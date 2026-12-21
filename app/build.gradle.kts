@@ -58,8 +58,9 @@ android {
     }
     lint {
         // AGP 8.7 / Kotlin 2.x compatibility workaround for the
-        // Lifecycle NullSafeMutableLiveData detector's UAST binary crash.
+        // Lifecycle NullSafeMutableLiveData and Compose runtime UAST binary crashes.
         disable += "NullSafeMutableLiveData"
+        disable += "RememberReturnType"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
