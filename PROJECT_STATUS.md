@@ -1,5 +1,13 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## Kapsamlı geliştirme turu — 21.12.2026 (yerel kaynak kodu)
+
+- **Fragman siyah ekran düzeltmesi (`HayalTrailerSupport.kt`, `Iptv.kt`, `HayalMediaDetailDialog.kt`):** YouTube `videoId` doğrulaması (`^[A-Za-z0-9_-]{11}$`), `rel(0)` / `ivLoadPolicy(3)`, `onPlayerReleased` güvenli temizleme, yükleniyor göstergesi, 12 sn zaman aşımı, Türkçe hata eşlemesi, satır içi **Tekrar dene**, doğrudan **YouTube'da aç** yedeği ve orijinal başlık etiketi eklendi.
+- **10 adımlı modüler ve animasyonlu kurulum sihirbazı (`HayalSetupMascot.kt`, `HayalComponentMetadata.kt`, `HayalComponents.kt`, `HayalSetup.kt`):** Compose `Canvas` kurumsal yardımcı maskot (düşük RAM ve kapalı animasyonda durağan mod), donanım/ABI/RAM/boş depolama algılama, 62 isteğe bağlı HayBook baskısı bildirimi, HTTP `Range` kaldığı yerden devam eden indirme, hız/ETA/kalan veri göstergesi, iptal/tekrar deneme ve tamamlanan bileşenleri yeniden indirmeyen kalıcı kuyruk eklendi.
+- **Ayarlar Merkezi ve 7 sekmeli birleşik düzenleyici (`SettingsCenterHelpers.kt`, `Pages.kt`, `UnifiedHomeEditor.kt`):** Temel/Gelişmiş görünüm kipi, favori ve son kullanılan sekmeler, gerçek geri alma yığını (`SettingsUndoStack`), kurulum sihirbazı/izin merkezi/modüler bileşen kısayolları ve aynı tercih deposunu paylaşan sekmeli ana ekran düzenleyici eklendi.
+- **Çevrimdışı rehber, Hakkımızda ve README (`Pages.kt`, `README.md`):** Arama ve kategori filtreli çevrimdışı kılavuz, gerçek sürüm/ABI/RAM/bileşen durumlu Hakkımızda ekranı ve doğrulanmış bağlantılı/ekran görüntülü `README.md` güncellendi.
+- **Açık / bu ortamda doğrulanamayanlar:** Bu sandbox ortamında `.git` uzak deposu, GitHub erişimi, Android emülatörü ve `adb` yoktur. PR #6 incelemesi, `git push`, GitHub Actions imzalı Release APK/R8/emülatör testleri, yeni emülatör ekran görüntüleri ve fiziksel cihazda Play Protect kurulum doğrulaması kullanıcı/CI tarafında tamamlanmalıdır.
+
 ## APK boyutu ve bileşenler
 
 - Dört ABI ve evrensel release için R8 ve kaynak küçültme etkin. WebRTC her APK’da desteklenen işlemciler için yer alır.

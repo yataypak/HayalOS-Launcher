@@ -123,6 +123,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     var trailerLanguage by remember(media.id){mutableStateOf("")}
     var trailerPlaying by remember(media.id){mutableStateOf(false)}
     var trailerError by remember(media.id){mutableStateOf("")}
+    var trailerReady by remember(media.id,trailerId){mutableStateOf(false)}
+    var trailerLoading by remember(media.id,trailerId){mutableStateOf(false)}
+    var trailerRetryNonce by remember(media.id,trailerId){mutableIntStateOf(0)}
     var trailerFullscreen by remember(media.id){mutableStateOf(false)}
     var trailerSecond by remember(media.id,trailerId){mutableFloatStateOf(0f)}
     var trailerRunning by remember(media.id,trailerId){mutableStateOf(false)}
@@ -267,20 +270,70 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     fun play(){onDismiss();onPlay(chosen)}
     fun playYouTube(v:DetailYouTube){HayalDetailDiscovery.requestPlayback(v.id,v.title);onDismiss();onPlay(media.copy(sourceId="",sourceItemId="",streamUrl="https://www.youtube.com/watch?v="+v.id,packageName="",intentUri="",sourceName="YouTube"))}
     fun openUrl(url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}.onFailure{android.widget.Toast.makeText(ctx,"Bağlantı açılamadı",android.widget.Toast.LENGTH_SHORT).show()}}
+    LaunchedEffect(trailerPlaying,trailerId,trailerRetryNonce,trailerFullscreen){
+        if(!trailerPlaying||trailerId.isBlank()||trailerError.isNotBlank())return@LaunchedEffect
+        if(!HayalTrailerSupport.isValidVideoId(trailerId)){
+            trailerError="INVALID_VIDEO_ID"
+            trailerLoading=false
+            return@LaunchedEffect
+        }
+        val started=System.currentTimeMillis()
+        while(trailerPlaying&&trailerError.isBlank()&&!trailerRunning){
+            delay(500L)
+            if(HayalTrailerSupport.shouldTimeout(trailerReady,trailerRunning,System.currentTimeMillis()-started)){
+                trailerLoading=false
+                trailerError="TIMEOUT"
+                break
+            }
+        }
+    }
     @Composable fun trailerSurface(modifier:Modifier,fullscreen:Boolean){
-        val initialSecond=remember(trailerId,fullscreen){trailerSecond}
-        val initialPlay=remember(trailerId,fullscreen){!fullscreen||trailerRunning}
+        val initialSecond=remember(trailerId,fullscreen,trailerRetryNonce){trailerSecond}
+        val initialPlay=remember(trailerId,fullscreen,trailerRetryNonce){true}
+        val validId=remember(trailerId){HayalTrailerSupport.isValidVideoId(trailerId)}
         FocusBox(modifier,RoundedCornerShape(9.dp),bareSurface=true,scaleOnFocus=false,focusKey="trailer_surface_${trailerId}_${fullscreen}",contentId=trailerId,onClick={
-            if(!trailerPlaying){trailerPlaying=true;trailerError=""}
-            else if(trailerError.isNotBlank()){trailerFullscreen=true;trailerError="";trailerPlayer=null;trailerPlaying=true}
+            if(!validId){trailerError="INVALID_VIDEO_ID";return@FocusBox}
+            if(!trailerPlaying){trailerPlaying=true;trailerLoading=true;trailerReady=false;trailerError=""}
+            else if(trailerError.isNotBlank()){
+                if(HayalTrailerSupport.canRetryInline(trailerError)){trailerError="";trailerReady=false;trailerLoading=true;trailerRetryNonce++}
+                else HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
+            }
             else if(trailerRunning)trailerPlayer?.pause() else trailerPlayer?.play()
-        },onLongClick={if(trailerPlaying){trailerFullscreen=!fullscreen}}){focused->
+        },onLongClick={if(trailerPlaying&&trailerError.isBlank()){trailerFullscreen=!fullscreen}}){focused->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(Color.Black).border(if(focused)2.dp else 1.dp,if(focused)accent else Color.Transparent,RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){
-                if(trailerPlaying&&trailerError.isBlank()){
-                    key(trailerId,fullscreen){YouTubeStreamSurface(videoId=trailerId,autoPlay=initialPlay,onPlayerReady={trailerPlayer=it},onPlayerError={trailerError=it},onTap={},onPlayingChanged={trailerRunning=it},onCurrentSecond={trailerSecond=it},embeddedTrailer=true,startSecond=initialSecond,onFullscreenRequest={trailerFullscreen=!fullscreen})}
+                if(trailerPlaying&&trailerError.isBlank()&&validId){
+                    key(trailerId,fullscreen,trailerRetryNonce){
+                        YouTubeStreamSurface(
+                            videoId=trailerId,
+                            autoPlay=initialPlay,
+                            onPlayerReady={trailerReady=true;trailerPlayer=it},
+                            onPlayerError={trailerLoading=false;trailerReady=false;trailerError=it},
+                            onTap={},
+                            onPlayingChanged={playing->trailerRunning=playing;if(playing){trailerLoading=false;trailerError=""}},
+                            onCurrentSecond={trailerSecond=it},
+                            embeddedTrailer=true,
+                            startSecond=initialSecond,
+                            onFullscreenRequest={trailerFullscreen=!fullscreen},
+                            onLoadingChanged={trailerLoading=it},
+                            onPlayerReleased={trailerPlayer=null;trailerReady=false;trailerRunning=false}
+                        )
+                    }
+                    if(trailerLoading&&!trailerRunning){
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.62f)),contentAlignment=Alignment.Center){
+                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                CircularProgressIndicator(color=accent,modifier=Modifier.size(28.dp),strokeWidth=2.5.dp)
+                                Text("Fragman yükleniyor…",color=Color.White,fontSize=10.sp)
+                            }
+                        }
+                    }
                 }else{
                     AsyncImage("https://i.ytimg.com/vi/"+trailerId+"/hqdefault.jpg","Fragman",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.30f)),contentAlignment=Alignment.Center){Icon(if(trailerError.isBlank())Icons.Rounded.PlayArrow else Icons.Rounded.Refresh,"Fragmanı oynat",tint=Color.White,modifier=Modifier.size(38.dp))}
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.38f)),contentAlignment=Alignment.Center){
+                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Icon(if(trailerError.isBlank())Icons.Rounded.PlayArrow else Icons.Rounded.Refresh,"Fragmanı oynat",tint=Color.White,modifier=Modifier.size(38.dp))
+                            if(trailerError.isNotBlank())Text(if(HayalTrailerSupport.canRetryInline(trailerError))"Tekrar dene" else "YouTube'da aç",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -392,6 +445,10 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
                                 Text(title,color=homeInk(theme),fontSize=if(wide)24.sp else 18.sp,fontWeight=FontWeight.Black,maxLines=3)
+                                val originalTitle=metadata?.originalTitle.orEmpty()
+                                if(originalTitle.isNotBlank()&&HayalMediaDetailMetadata.normalized(originalTitle)!=HayalMediaDetailMetadata.normalized(title)){
+                                    Text("Orijinal ad: $originalTitle",color=homeMuted(theme),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                     val rating=metadata?.rating.orEmpty()
                                     if(rating.isNotBlank())DetailTag("IMDb "+rating+"/10",true)
@@ -418,11 +475,26 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         }
                         if(trailerId.isNotBlank()){
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                    DetailSection("Fragman • "+if(trailerLanguage.startsWith("tr"))"Türkçe" else if(trailerLanguage.isNotBlank())Locale.forLanguageTag(trailerLanguage).getDisplayLanguage(Locale("tr","TR")) else "Dil doğrulanmadı")
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                    DetailSection("Fragman • "+HayalTrailerSupport.languageDisplayTurkish(trailerLanguage))
                                     Text("OK: oynat / duraklat • Uzun OK: tam ekran",color=homeMuted(theme),fontSize=11.sp)
-                                    if(trailerError.isNotBlank())Text("Gömülü oynatma başarısız. Tam ekranda tekrar dene veya YouTube uygulamasını aç.",color=homeMuted(theme),fontSize=11.sp)
-                                    if(trailerError.isNotBlank())DetailButton("YouTube'da aç",Icons.Rounded.SmartDisplay,Modifier.fillMaxWidth()){openUrl("https://www.youtube.com/watch?v="+trailerId)}
+                                    if(trailerError.isNotBlank()){
+                                        Text(HayalTrailerSupport.mapErrorTurkish(trailerError),color=Color(0xFFFFC982),fontSize=11.sp,lineHeight=15.sp)
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                            if(HayalTrailerSupport.canRetryInline(trailerError)){
+                                                DetailButton("Tekrar dene",Icons.Rounded.Refresh,Modifier.weight(1f),focusKey="detail_trailer_retry",contentId=trailerId){
+                                                    trailerError="";trailerReady=false;trailerLoading=true;trailerPlaying=true;trailerRetryNonce++
+                                                }
+                                            }
+                                            DetailButton("YouTube'da aç",Icons.Rounded.SmartDisplay,Modifier.weight(1f),focusKey="detail_trailer_open_yt",contentId=trailerId){
+                                                HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
+                                            }
+                                        }
+                                    } else {
+                                        DetailButton("YouTube'da aç",Icons.Rounded.OpenInNew,Modifier.width(156.dp),focusKey="detail_trailer_open_yt",contentId=trailerId){
+                                            HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
+                                        }
+                                    }
                                 }
                                 if(!trailerFullscreen)trailerSurface(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).focusRequester(trailerFocus),false)
                                 else Box(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).background(Color.Black),contentAlignment=Alignment.Center){Text("Tam ekran",color=Color.White)}
@@ -430,7 +502,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             DetailButton(if(chosen.intentUri.startsWith("https://www.justwatch.com/"))"Yayın yerini ara" else "Seçili kaynaktan oynat",Icons.Rounded.PlayArrow,Modifier.weight(1.5f).focusRequester(mainFocus),primary=true,focusKey="detail_play",contentId=media.id){play()}
-                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f),focusKey="detail_trailer_play",contentId=trailerId){if(trailerError.isNotBlank()){trailerFullscreen=true;trailerError="";trailerPlayer=null};trailerPlaying=true;trailerFocus.safeRequest()}
+                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f),focusKey="detail_trailer_play",contentId=trailerId){if(trailerError.isNotBlank()){trailerError="";trailerReady=false;trailerLoading=true;trailerPlayer=null;trailerRetryNonce++};trailerPlaying=true;trailerFocus.safeRequest()}
                             else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
                             if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f),focusKey="detail_episodes",contentId=media.id){showEpisodes=true}
                         }

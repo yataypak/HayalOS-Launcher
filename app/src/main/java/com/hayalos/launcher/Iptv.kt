@@ -3915,7 +3915,9 @@ internal fun YouTubeStreamSurface(
     surfaceModifier: Modifier = Modifier.fillMaxSize(),
     embeddedTrailer: Boolean = false,
     startSecond: Float = 0f,
-    onFullscreenRequest: (() -> Unit)? = null
+    onFullscreenRequest: (() -> Unit)? = null,
+    onLoadingChanged: (Boolean) -> Unit = {},
+    onPlayerReleased: () -> Unit = {}
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val readyCallback by rememberUpdatedState(onPlayerReady)
@@ -3923,12 +3925,25 @@ internal fun YouTubeStreamSurface(
     val stateCallback by rememberUpdatedState(onPlayingChanged)
     val secondCallback by rememberUpdatedState(onCurrentSecond)
     val fullscreenCallback by rememberUpdatedState(onFullscreenRequest)
-    var playerView by remember { mutableStateOf<YouTubePlayerView?>(null) }
-    var player by remember { mutableStateOf<YouTubePlayer?>(null) }
+    val loadingCallback by rememberUpdatedState(onLoadingChanged)
+    val releasedCallback by rememberUpdatedState(onPlayerReleased)
+    val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
+    var playerView by remember(cleanId) { mutableStateOf<YouTubePlayerView?>(null) }
+    var player by remember(cleanId) { mutableStateOf<YouTubePlayer?>(null) }
+
+    if (cleanId == null) {
+        LaunchedEffect(videoId) {
+            loadingCallback(false)
+            stateCallback(false)
+            errorCallback("INVALID_VIDEO_ID")
+        }
+        return
+    }
 
     AndroidView(
         modifier = surfaceModifier,
         factory = { viewContext ->
+            loadingCallback(true)
             YouTubePlayerView(viewContext).apply {
                 enableAutomaticInitialization = false
                 isFocusable = !embeddedTrailer
@@ -3940,6 +3955,8 @@ internal fun YouTubeStreamSurface(
                     .controls(1)
                     .fullscreen(if(embeddedTrailer)1 else 0)
                     .origin("https://"+viewContext.packageName)
+                    .rel(0)
+                    .ivLoadPolicy(3)
                     .autoplay(0)
                     .build()
                 if(embeddedTrailer)addFullscreenListener(object:com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener{
@@ -3953,9 +3970,14 @@ internal fun YouTubeStreamSurface(
                     override fun onReady(youTubePlayer: YouTubePlayer) {
                         player = youTubePlayer
                         readyCallback(youTubePlayer)
+                        val safeStart = startSecond.coerceAtLeast(0f)
+                        if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
+                        else youTubePlayer.cueVideo(cleanId, safeStart)
                     }
 
                     override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                        loadingCallback(false)
+                        stateCallback(false)
                         errorCallback(error.name)
                     }
 
@@ -3964,7 +3986,11 @@ internal fun YouTubeStreamSurface(
                     }
 
                     override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
-                        stateCallback(state == PlayerConstants.PlayerState.PLAYING)
+                        val isPlaying = state == PlayerConstants.PlayerState.PLAYING
+                        val isLoading = state == PlayerConstants.PlayerState.BUFFERING ||
+                            state == PlayerConstants.PlayerState.UNSTARTED
+                        loadingCallback(isLoading)
+                        stateCallback(isPlaying)
                     }
                 }, options)
                 if(!embeddedTrailer)setOnClickListener { onTap() }
@@ -3974,15 +4000,18 @@ internal fun YouTubeStreamSurface(
         update = { view -> if(!embeddedTrailer)view.setOnClickListener { onTap() } }
     )
 
-    LaunchedEffect(player, videoId, autoPlay) {
+    LaunchedEffect(player, cleanId, autoPlay) {
         player?.let {
-            if (autoPlay) it.loadVideo(videoId, startSecond) else it.cueVideo(videoId, startSecond)
+            loadingCallback(autoPlay)
+            val safeStart = startSecond.coerceAtLeast(0f)
+            if (autoPlay) it.loadVideo(cleanId, safeStart) else it.cueVideo(cleanId, safeStart)
         }
     }
 
     DisposableEffect(playerView, lifecycleOwner) {
         val view = playerView
         onDispose {
+            releasedCallback()
             view?.let {
                 lifecycleOwner.lifecycle.removeObserver(it)
                 it.release()

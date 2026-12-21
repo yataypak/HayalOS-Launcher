@@ -4,6 +4,8 @@
 
 - [ ] Fiziksel ARM32 ve ARM64 TV’de evrenselden cihaza özel APK’ya güncellemeyi, HayCast yayını, OCR ve çevrimdışı çeviriyi doğrula.
 - [ ] İki ardışık imzalı V2 sürümüyle fiziksel TV'de zamanlanmış denetimi, kesilen indirmeyi ve kullanıcı onaylı kurulumu doğrula. [Kurulum adımları](GEMINI_V2_UPDATES.md)
+- [ ] Yeni 10 adımlı kurulum sihirbazı, Compose maskot (reduced-motion / düşük RAM Mi Stick), HTTP `Range` devamlı bileşen indirme kuyruğu, fragman zaman aşımı/tekrar dene/YouTube aç akışı, 7 sekmeli ana ekran düzenleyici ve çevrimdışı rehberi fiziksel TV/telefon/Fire TV cihazlarında doğrula.
+- [ ] Gerçek cihazda Play Protect uyarısının durumunu test et ve gerekirse `docs/PLAY_PROTECT_AUDIT.md` metniyle resmi itiraz sürecini başlat.
 
 > Bu belge yalnızca henüz tamamlanmamış, cihazda doğrulanmamış veya daha iyi hale getirilmesi gereken işleri içerir. Tamamlanmış işler görev listesine eklenmez.
 > Repo: `yataypak/HayalOS-Launcher` · Çalışma dalı: `main`

@@ -136,6 +136,7 @@ internal object HayalComponents {
         expectedSha256: String? = null,
         minApi: Int = 26,
         maxApi: Int = Int.MAX_VALUE,
+        onTelemetry: ((ComponentDownloadProgress) -> Unit)? = null,
         progress: (Long, Long) -> Unit
     ): File =
         withContext(Dispatchers.IO) {
@@ -150,7 +151,7 @@ internal object HayalComponents {
             val dir = File(context.cacheDir, "components").apply { mkdirs() }
             val file = File(dir, component.asset)
             val partial = File(dir, component.asset + ".part.apk")
-            partial.delete()
+            var keepPartialOnCancel = false
             try {
                 val token = GeminiReleaseAccess(context).optionalToken()
                 val release = HayalUpdateManager.fetchReleaseJson(tag, token)
@@ -164,22 +165,47 @@ internal object HayalComponents {
                 val total = asset.getLong("size")
                 check(GeminiRelease.isAssetApi(url) && digest.matches(Regex("[a-f0-9]{64}")))
                 check(total in 1L..160L * 1024 * 1024)
+                val freeBytes = HayalComponentCatalog.freeStorageBytes(dir)
+                check(freeBytes <= 0L || freeBytes > total + 16L * 1024 * 1024) {
+                    "Yetersiz depolama alanı. Gerekli: ${HayalComponentCatalog.formatBytesTr(total)}, boş: ${HayalComponentCatalog.formatBytesTr(freeBytes)}."
+                }
+                val existingBytes = if (partial.isFile && partial.length() in 1L until total) partial.length() else {
+                    partial.delete(); 0L
+                }
                 val downloadUrl = if (token.isBlank()) GeminiRelease.publicAssetUrl(tag, component.asset) else url
                 val connection = HayalUpdateManager.openApkConnection(token, downloadUrl)
+                if (existingBytes > 0L) {
+                    connection.setRequestProperty("Range", "bytes=$existingBytes-")
+                }
                 try {
-                    check(connection.responseCode == 200) { "Bileşen indirilemedi (HTTP ${connection.responseCode})." }
-                    var bytes = 0L
+                    val code = connection.responseCode
+                    val resuming = code == 206 && existingBytes > 0L
+                    check(code == 200 || resuming) { "Bileşen indirilemedi (HTTP $code)." }
+                    var bytes = if (resuming) existingBytes else 0L
+                    if (!resuming) partial.delete()
+                    val startedAt = System.currentTimeMillis()
+                    var sessionBytes = 0L
                     connection.inputStream.use { input ->
-                        partial.outputStream().use { output ->
+                        java.io.FileOutputStream(partial, resuming).use { output ->
                             val buffer = ByteArray(65536)
+                            var lastTelemetryAt = 0L
                             while (true) {
                                 coroutineContext.ensureActive()
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 bytes += count
+                                sessionBytes += count
                                 check(bytes <= 160L * 1024 * 1024) { "Bileşen boyutu sınırı aşıldı." }
                                 output.write(buffer, 0, count)
                                 progress(bytes, total)
+                                val now = System.currentTimeMillis()
+                                if (onTelemetry != null && (now - lastTelemetryAt >= 200L || bytes == total)) {
+                                    lastTelemetryAt = now
+                                    val elapsedMs = (now - startedAt).coerceAtLeast(1L)
+                                    val speed = (sessionBytes * 1000L) / elapsedMs
+                                    val eta = HayalComponentCatalog.computeEtaSeconds((total - bytes).coerceAtLeast(0L), speed)
+                                    onTelemetry(ComponentDownloadProgress(bytes, total, speed, eta))
+                                }
                             }
                         }
                     }
@@ -203,13 +229,18 @@ internal object HayalComponents {
                 check(isAbiCompatible(partial)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
                 file.delete()
                 check(partial.renameTo(file)) { "Bileşen kaydedilemedi." }
+                HayalComponentCatalog.markCompleted(context, component)
                 recordInstallHistory(context, component, "İndirildi ve doğrulandı")
                 file
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                keepPartialOnCancel = true
+                recordInstallHistory(context, component, "İndirme duraklatıldı / iptal edildi")
+                throw e
             } catch (e: Throwable) {
                 recordInstallHistory(context, component, "Başarısız: ${e.message.orEmpty().take(80)}")
                 throw e
             } finally {
-                partial.delete()
+                if (!keepPartialOnCancel) partial.delete()
                 HayalBackgroundTasks.finish(taskId)
             }
         }
