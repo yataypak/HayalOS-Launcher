@@ -4,11 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.hayalos.components.api.SpeechEngine
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.Translator
-import com.google.mlkit.nl.translate.TranslatorOptions
+import com.hayalos.components.api.ITranslation
 import java.util.concurrent.Executors
 
 /**
@@ -21,7 +17,7 @@ internal class HayTvLiveCaptionEngine(context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var speech: SpeechEngine? = null
     @Volatile private var running = false
-    @Volatile private var translator: Translator? = null
+    @Volatile private var translator: HayalBinding<ITranslation>? = null
     @Volatile private var activeTarget = "en"
 
     fun start(
@@ -34,7 +30,7 @@ internal class HayTvLiveCaptionEngine(context: Context) {
     ) {
         stop()
         running = true
-        activeTarget = TranslateLanguage.fromLanguageTag(targetLanguageTag) ?: TranslateLanguage.ENGLISH
+        val requested = java.util.Locale.forLanguageTag(targetLanguageTag).language
         worker.execute {
             try {
                 main.post { onStatus("Türkçe konuşma modeli hazırlanıyor…") }
@@ -44,21 +40,17 @@ internal class HayTvLiveCaptionEngine(context: Context) {
                     main.post { if (running) onStatus("Türkçe ses modeli indiriliyor: %$percent") }
                 }
                 if (!running) return@execute
-                val options = TranslatorOptions.Builder()
-                    .setSourceLanguage(TranslateLanguage.TURKISH)
-                    .setTargetLanguage(activeTarget)
-                    .build()
-                val client = Translation.getClient(options)
+                val client = HayalBinding.translation(appContext)
                 translator = client
-                client.downloadModelIfNeeded(DownloadConditions.Builder().build())
-                    .addOnSuccessListener {
-                        if (!running) return@addOnSuccessListener
+                if (!running) { client.close(); translator = null; return@execute }
+                activeTarget = requested.takeIf { it in client.api.languages() } ?: "en"
+                client.api.prepare("tr", activeTarget, false)
+                main.post {
+                    if (running && translator === client) {
                         onStatus("Canlı altyazı açık • Türkçe → ${targetLanguageTag.uppercase()}")
                         listen(onPartial, onCaption, onTranslation, onStatus, onError)
                     }
-                    .addOnFailureListener { error ->
-                        if (running) onError("Çeviri modeli indirilemedi: ${error.message ?: "bilinmeyen hata"}")
-                    }
+                }
             } catch (error: Throwable) {
                 if (running) main.post { onError(error.message ?: "Ses modeli hazırlanamadı.") }
             }
@@ -81,13 +73,16 @@ internal class HayTvLiveCaptionEngine(context: Context) {
                     main.post {
                         if (!running) return@post
                         onCaption(text)
-                        translator?.translate(text)
-                            ?.addOnSuccessListener { translated ->
-                                if (running && translated.isNotBlank()) onTranslation(translated)
+                        val client = translator ?: return@post
+                        worker.execute {
+                            if (!running || translator !== client) return@execute
+                            try {
+                                val translated = client.api.translate("tr", activeTarget, text)
+                                main.post { if (running && translator === client && translated.isNotBlank()) onTranslation(translated) }
+                            } catch (error: Exception) {
+                                main.post { if (running && translator === client) onStatus("Altyazı hazır; çeviri yapılamadı: ${error.message ?: "ağ/model hatası"}") }
                             }
-                            ?.addOnFailureListener { error ->
-                                if (running) onStatus("Altyazı hazır; çeviri yapılamadı: ${error.message ?: "ağ/model hatası"}")
-                            }
+                        }
                         main.postDelayed({
                             if (running) listen(onPartial, onCaption, onTranslation, onStatus, onError)
                         }, 250L)

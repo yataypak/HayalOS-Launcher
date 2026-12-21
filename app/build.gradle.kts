@@ -27,6 +27,15 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("hayalAbiSplits").orNull == "true"
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     signingConfigs {
         val rootDebugKeystore = file("${rootDir}/debug.keystore")
         val rootDebugBase64 = file("${rootDir}/debug.keystore.base64")
@@ -69,7 +78,8 @@ android {
         release {
             versionNameSuffix = ciRunNumber?.let { "-ci.$it" } ?: ""
             if (hayalSigningReady) signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -82,12 +92,13 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
+    sourceSets["main"].aidl.srcDir(rootProject.file("component-api/src/main/aidl"))
     buildFeatures { compose = true; buildConfig = true; aidl = true }
     packaging {
         resources {
             excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**")
         }
-        jniLibs { useLegacyPackaging = false }
+        jniLibs { useLegacyPackaging = true }
     }
 }
 
@@ -98,7 +109,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
@@ -111,7 +121,6 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
     implementation("com.android.tools.build:apksig:8.7.3")
@@ -127,9 +136,7 @@ dependencies {
     implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")

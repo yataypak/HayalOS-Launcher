@@ -102,8 +102,7 @@ internal object HayalUpdateManager {
                 val assets = item.optJSONArray("assets") ?: continue
                 val releaseVersion = match.groupValues.getOrNull(1) ?: continue
                 // CI publishes APKs under the HayalOS product filename; retain legacy names too.
-                val expectedAssetNames = setOf(
-                    if (debugChannel) "HayalOS-debug-$releaseVersion-ci.$run.apk" else "HayalOS-$releaseVersion-ci.$run.apk",
+                val expectedAssetNames = GeminiRelease.assetNames("$releaseVersion-$channel.$run", Build.SUPPORTED_ABIS.toList()) + listOf(
                     if (debugChannel) "HayalOS-latest-debug.apk" else "HayalOS-latest.apk",
                     if (debugChannel) "app-debug.apk" else "app-release.apk"
                 )
@@ -212,21 +211,23 @@ internal object HayalUpdateManager {
             require(!release.optBoolean("draft", true)) { "Sürüm APK yayını henüz hazır değil." }
             require(release.optString("tag_name") == versionTag) { "Sürüm etiketi doğrulanamadı." }
 
-            val expectedAsset = GeminiRelease.assetName(version)
+            val expectedAssets = GeminiRelease.assetNames(version, Build.SUPPORTED_ABIS.toList())
             val assets = release.optJSONArray("assets") ?: JSONArray()
             var validAsset: org.json.JSONObject? = null
-            for (index in 0 until assets.length()) {
-                val asset = assets.optJSONObject(index) ?: continue
-                val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
-                if (asset.optString("name") == expectedAsset &&
-                    asset.optString("state") == "uploaded" &&
-                    asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
-                    digest.matches(Regex("[a-f0-9]{64}")) &&
-                    asset.optString("browser_download_url") == "${GeminiRelease.WEB}/download/$versionTag/$expectedAsset" &&
-                    GeminiRelease.isAssetApi(asset.optString("url"))
-                ) {
-                    validAsset = asset
-                    break
+            selection@ for (expectedAsset in expectedAssets) {
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: continue
+                    val digest = asset.optString("digest").removePrefix("sha256:").lowercase()
+                    if (asset.optString("name") == expectedAsset &&
+                        asset.optString("state") == "uploaded" &&
+                        asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
+                        digest.matches(Regex("[a-f0-9]{64}")) &&
+                        asset.optString("browser_download_url") == "${GeminiRelease.WEB}/download/$versionTag/$expectedAsset" &&
+                        GeminiRelease.isAssetApi(asset.optString("url"))
+                    ) {
+                        validAsset = asset
+                        break@selection
+                    }
                 }
             }
             require(validAsset != null) {

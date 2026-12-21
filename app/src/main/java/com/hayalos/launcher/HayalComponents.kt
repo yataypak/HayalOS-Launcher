@@ -26,6 +26,8 @@ import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 internal enum class HayalComponent(val pkg: String, val title: String, val asset: String, val entry: String) {
+    OCR("com.hayalos.launcher.component.ocr", "Metin tanıma (OCR)", "HayalOS-OCR.apk", "com.hayalos.components.ocr.OcrService"),
+    TRANSLATION("com.hayalos.launcher.component.translation", "Çeviri", "HayalOS-Ceviri.apk", "com.hayalos.components.translation.TranslationService"),
     SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine")
 }
 

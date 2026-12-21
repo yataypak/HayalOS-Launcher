@@ -401,19 +401,25 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
+    fun translationReady(): Boolean {
+        if (HayalComponents.isInstalled(ctx, HayalComponent.TRANSLATION)) return true
+        HayalComponents.openInstaller(ctx, HayalComponent.TRANSLATION)
+        return false
+    }
     fun prepareTranslationModels(all:Boolean){
+        if (!translationReady()) return
         if(busy)return
         stopSpeech();busy=true;dialog="";operationLabel="Dil modelleri indiriliyor…";operationProgress=0f;error=""
         scope.launch{
             try{
-                val codes=if(all)com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages() else listOf("en","ar","de","fr","es","ru","it","fa","az").filter{it in com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()}
-                val failures=HayBookTranslation.prepareLanguages(codes){done,count,code->withContext(Dispatchers.Main){operationLabel="Dil paketi: "+Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR"))+" • "+done+"/"+count;operationProgress=done.toFloat()/count.coerceAtLeast(1)}}
+                val failures=HayBookTranslation.prepareLanguages(ctx,all){done,count,code->withContext(Dispatchers.Main){operationLabel="Dil paketi: "+Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR"))+" • "+done+"/"+count;operationProgress=done.toFloat()/count.coerceAtLeast(1)}}
                 error=if(failures.isEmpty())"Çeviri dil paketleri hazır." else "İndirilemeyen diller: "+failures.joinToString(", ")
             }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
     fun translateBook(first:Int=0,last:Int=-1){
+        if (!translationReady()) return
         val original=book?:return
         if(busy)return
         stopSpeech();busy=true;error="";dialog="";operationLabel="Türkçe dil modeli hazırlanıyor…";operationProgress=0f
@@ -453,7 +459,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }
     fun downloadTurkish(title:String){if(busy)return;busy=true;error="";scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.downloadTurkishStory(ctx,title)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Eser indirilemedi."}}finally{busy=false}}}
     fun download(item:HayBookCatalog,open:Boolean=true){if(busy)return;busy=true;error="";operationLabel="Tam kitap indiriliyor: "+item.title;scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.download(ctx,item)};books=HayBookLibrary.books(ctx);if(open){selectBook(b.id);tab=0}}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"İndirme başarısız."}}finally{busy=false;operationLabel="";operationProgress=-1f}}}
-    LaunchedEffect(Unit){busy=true;operationLabel="Hazır tam kitaplar kütüphaneye kuruluyor…";try{withContext(Dispatchers.IO){HayBookLibrary.removeDemoBooks(ctx);HayBookLibrary.installBundled(ctx)};books=HayBookLibrary.books(ctx);if(chosen.isBlank()||books.none{it.id==chosen})chosen=HayBookLibrary.last(ctx).takeIf{id->books.any{it.id==id}}?:books.firstOrNull()?.id.orEmpty()}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}finally{busy=false;operationLabel=""}}
+    LaunchedEffect(Unit){busy=true;operationLabel="Kütüphane açılıyor…";try{withContext(Dispatchers.IO){HayBookLibrary.removeDemoBooks(ctx)};books=HayBookLibrary.books(ctx);if(chosen.isBlank()||books.none{it.id==chosen})chosen=HayBookLibrary.last(ctx).takeIf{id->books.any{it.id==id}}?:books.firstOrNull()?.id.orEmpty()}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}finally{busy=false;operationLabel=""}}
     LaunchedEffect(initialUri){if(initialUri.startsWith("content://"))importUri(Uri.parse(initialUri))}
     LaunchedEffect(chosen,book){loaded=null;loadedId="";stopSpeech();val b=book?:return@LaunchedEffect;val pos=HayBookLibrary.position(ctx,b.id);page=pos.page;speakPage=page;offset=pos.offset;audioMs=pos.audio;audioSeek=-1;marks=HayBookLibrary.marks(ctx,b.id);notes=HayBookLibrary.notes(ctx,b.id);try{loaded=withContext(Dispatchers.IO){HayBookLibrary.load(b)};speakPage=page.coerceIn(0,(loaded!!.count-1).coerceAtLeast(0));page=spreadStart(speakPage);offset=offset.coerceIn(0,loaded!!.pages.getOrNull(speakPage)?.length?:0);speakEnd=offset;loadedId=b.id}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Kitap okunamadı."}}}
     LaunchedEffect(chosen,page,offset,audioMs,speakPage,loaded){if(chosen.isNotBlank()&&loaded!=null)savePosition()}
@@ -779,7 +785,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         if(first==null||last==null||first<1||last<first||last>textPages.size)error="1 ile "+textPages.size+" arasında geçerli sayfa aralığı seç." else translateBook(first-1,last-1)
                     }
                     BookKey("Kitabın tamamını Türkçeye çevir",Icons.Rounded.Translate,Modifier.fillMaxWidth()){translateBook()}
-                    BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){dialog="Çeviri dili"}
+                    BookKey("Kaynak dili seç",Icons.Rounded.Language,Modifier.fillMaxWidth()){if(translationReady())dialog="Çeviri dili"}
                     BookKey("Dil paketleri",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
                 }
                 "Dil paketleri"->{
@@ -787,7 +793,14 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     BookKey("Türkçe ve yaygın dilleri indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){prepareTranslationModels(false)}
                     BookKey("Desteklenen tüm dilleri indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){prepareTranslationModels(true)}
                 }
-                "Çeviri dili"->{com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().filter{it!="tr"}.sortedBy{Locale.forLanguageTag(it).getDisplayLanguage(Locale("tr","TR"))}.forEach{code->BookKey(Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR")),Icons.Rounded.Language,Modifier.fillMaxWidth(),translationSource==code){translationSource=code;dialog="Türkçeye çevir"}}}
+                "Çeviri dili"->{
+                    var languages by remember { mutableStateOf(emptyList<String>()) }
+                    LaunchedEffect(Unit) {
+                        try { languages = HayBookTranslation.languages(ctx) }
+                        catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { error = e.message.orEmpty(); dialog = "" }
+                    }
+                    languages.sortedBy{Locale.forLanguageTag(it).getDisplayLanguage(Locale("tr","TR"))}.forEach{code->BookKey(Locale.forLanguageTag(code).getDisplayLanguage(Locale("tr","TR")),Icons.Rounded.Language,Modifier.fillMaxWidth(),translationSource==code){translationSource=code;dialog="Türkçeye çevir"}}}
                 "Kitap ara"->{HayalGatedTextField(query,{query=it.take(100)},singleLine=true,label={Text("Kitap veya yazar")},modifier=Modifier.fillMaxWidth());BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){dialog=""};BookKey("Aramayı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){query="";dialog=""}}
                 "Kitap filtreleri"->{Text("Yaş grubu",color=BookGold);(listOf("Tümü")+hayBookAges).forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),ageFilter==v){ageFilter=v}};Text("Dil",color=BookGold);(listOf("Tümü")+hayBookLanguages).forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),languageFilter==v){languageFilter=v}};Text("Tür",color=BookGold);(listOf("Tümü")+hayBookGenres+catalog.map{it.category}+"Hikâye").distinct().forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),genreFilter==v){genreFilter=v}}}
                 "Kitap bilgileri"->{if(book!=null){val t=remember(tagRefresh,book.id){HayBookLibrary.tags(ctx,book.id)};Text("Yaş grubu",color=BookGold);hayBookAges.forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.fillMaxWidth(),t.age==v){HayBookLibrary.tags(ctx,book.id,t.copy(age=v));tagRefresh++}};Text("Dil",color=BookGold);hayBookLanguages.forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),t.language==v){HayBookLibrary.tags(ctx,book.id,t.copy(language=v));tagRefresh++}};Text("Tür",color=BookGold);hayBookGenres.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.fillMaxWidth(),t.genre==v){HayBookLibrary.tags(ctx,book.id,t.copy(genre=v));tagRefresh++}}}}

@@ -2,6 +2,7 @@
 
 ## Gemini V2 cihaz doğrulaması
 
+- [ ] Fiziksel ARM32 ve ARM64 TV’de evrenselden cihaza özel APK’ya güncellemeyi, HayCast yayını, OCR ve çevrimdışı çeviriyi doğrula.
 - [ ] İki ardışık imzalı V2 sürümüyle fiziksel TV'de zamanlanmış denetimi, kesilen indirmeyi ve kullanıcı onaylı kurulumu doğrula. [Kurulum adımları](GEMINI_V2_UPDATES.md)
 
 > Bu belge yalnızca henüz tamamlanmamış, cihazda doğrulanmamış veya daha iyi hale getirilmesi gereken işleri içerir. Tamamlanmış işler görev listesine eklenmez.

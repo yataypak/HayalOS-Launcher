@@ -183,7 +183,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     LaunchedEffect(media.id,metadata?.description,metadata?.synopsisLanguage){
         translatedSynopsis=""
         val details=metadata?:return@LaunchedEffect
-        if(details.synopsisLanguage!="tr"&&details.description.isNotBlank())translatedSynopsis=HayalDetailDiscovery.turkishSynopsis(details.description,details.synopsisLanguage)
+        if(details.synopsisLanguage!="tr"&&details.description.isNotBlank())translatedSynopsis=HayalDetailDiscovery.turkishSynopsis(ctx,details.description,details.synopsisLanguage)
     }
     LaunchedEffect(media.id,metadata?.imdb,metadata?.trailer,metadata?.originalTitle,metadata?.turkishTitle,discoveryRevision){
         if(live)return@LaunchedEffect
