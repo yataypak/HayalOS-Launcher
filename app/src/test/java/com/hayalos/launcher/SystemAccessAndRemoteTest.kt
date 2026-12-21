@@ -76,6 +76,11 @@ class SystemAccessAndRemoteTest {
         assertEquals(SystemAccessState.AWAITING_USER_APPROVAL, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = true, permissionGranted = false, requiresManualSetup = false))
         assertEquals(SystemAccessState.GRANTED, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = true, permissionGranted = true))
 
+        assertEquals(SystemAccessState.NOT_REQUIRED, SystemPermissionPolicy.resolveShizukuState(managerInstalled = false, binderAvailable = false, permissionGranted = false))
+        assertEquals(SystemAccessState.AWAITING_SERVICE_CONNECTION, SystemPermissionPolicy.resolveShizukuState(managerInstalled = true, binderAvailable = false, permissionGranted = false))
+        assertEquals(SystemAccessState.AWAITING_USER_APPROVAL, SystemPermissionPolicy.resolveShizukuState(managerInstalled = true, binderAvailable = true, permissionGranted = false))
+        assertEquals(SystemAccessState.GRANTED, SystemPermissionPolicy.resolveShizukuState(managerInstalled = true, binderAvailable = true, permissionGranted = true))
+
         assertEquals(
             AppRuntimeEvidence.PROTECTED,
             classifyAppRuntimeEvidence(isProtected = true, inRunningProcesses = true, hasActiveNotificationOrMedia = true, isFlagStopped = false)

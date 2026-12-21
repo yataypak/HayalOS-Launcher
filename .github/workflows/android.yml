@@ -40,6 +40,9 @@ permissions:
   contents: write
   actions: write
 
+env:
+  HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID: ${{ vars.HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID }}
+
 jobs:
   build:
     name: HayalOS APK Derlemesi
@@ -120,8 +123,11 @@ jobs:
             echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
           fi
 
-      - name: Run unit tests and HayCast transfer checks
-        run: gradle --no-daemon --console=plain :app:testDebugUnitTest
+      - name: Run unit tests for every Android module
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :updater:testDebugUnitTest :speechcomponent:testDebugUnitTest
+
+      - name: Run Android lint for every Android module
+        run: gradle --no-daemon --console=plain :app:lintDebug :updater:lintDebug :speechcomponent:lintDebug
 
       - name: Name debug APK as HayalOS
         run: |
@@ -368,8 +374,8 @@ jobs:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::Release yayımlanmadı: HAYALOS_RELEASE_TOKEN boş. İmzalı APK Actions artifact olarak korundu."
-            exit 0
+            echo "::error::İmzalı Release yayımlanamadı: GitHub release token'ı boş. İmzalı APK yalnız artifact olarak korundu."
+            exit 1
           fi
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
           PREVIOUS_TAG=""
@@ -406,7 +412,8 @@ jobs:
           if [ "$PUBLISHED" = true ]; then
             echo "İmzalı Release yayımlandı: $TAG"
           else
-            echo "::warning::GitHub Release geçici olarak yayımlanamadı. İmzalı APK Actions artifact olarak korundu."
+            echo "::error::GitHub Release üç denemede yayımlanamadı. İmzalı APK Actions artifact olarak korundu; yayın tamamlanmadı."
+            exit 1
           fi
           exit 0
 
@@ -416,8 +423,8 @@ jobs:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::Sabit imzalı APK bağlantısı güncellenmedi: HAYALOS_RELEASE_TOKEN boş."
-            exit 0
+            echo "::error::Sabit imzalı APK bağlantısı güncellenmedi: GitHub release token'ı boş."
+            exit 1
           fi
           CURRENT_TITLE="$(gh release view latest --repo "$GITHUB_REPOSITORY" --json name --jq .name 2>/dev/null || true)"
           CURRENT_RUN="$(printf '%s' "$CURRENT_TITLE" | sed -nE 's/.*-ci\.([0-9]+)$/\1/p')"
@@ -443,20 +450,20 @@ jobs:
             sleep $((ATTEMPT * 10))
           done
           if [ "$UPDATED" != true ]; then
-            echo "::warning::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu. Eski APK için yeni sürüm metaverisi yayımlanmayacak."
-            exit 0
+            echo "::error::Sabit APK bağlantısı güncellenemedi; Actions artifact korundu. Eski APK için yeni sürüm metaverisi yayımlanmayacak."
+            exit 1
           fi
           # Refresh alias metadata only after the versioned signed release and APK exist.
           TAG="v4.4.0-ci.${GITHUB_RUN_NUMBER}"
           NOTES_FILE="$RUNNER_TEMP/hayalos-latest-release-notes.md"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$NOTES_FILE"; then
-            echo "::warning::Sürüm Release kaydı bulunamadı; imzalı APK Actions artifact olarak korundu."
-            exit 0
+            echo "::error::Sürüm Release kaydı bulunamadı; latest kanal metaverisi güncellenemedi."
+            exit 1
           fi
           printf '\n\nHayalOS-Version: 4.4.0-ci.%s\n' "$GITHUB_RUN_NUMBER" >> "$NOTES_FILE"
           if ! gh release edit latest --repo "$GITHUB_REPOSITORY" --title "HayalOS 4.4.0-ci.${GITHUB_RUN_NUMBER}" --notes-file "$NOTES_FILE"; then
-            echo "::warning::Sabit imzalı APK kanalının notları güncellenemedi; APK artifact olarak korundu."
-            exit 0
+            echo "::error::Sabit imzalı APK kanalının notları güncellenemedi; Release yayını tamamlanmadı."
+            exit 1
           fi
           exit 0
 
@@ -466,3 +473,8 @@ jobs:
           echo "Build geçmişi ve yayımlanmış sürümler otomatik olarak silinmeyecek."
           echo "Eski APK'lar release varlıkları olarak korunur; Actions artifact saklama süresi GitHub repo ayarlarına tabidir."
 
+      - name: Require the pinned signed release key on main
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.available != 'true' }}
+        run: |
+          echo "::error::Kalıcı release imza secret'ları eksik. Test/Debug adımları çalıştı ancak mevcut HayalOS sertifikasıyla imzalı APK veya Release üretilemedi. Mevcut SHA-256 pin korunmuştur; debug anahtarıyla imzalı APK yayımlanmayacak."
+          exit 1

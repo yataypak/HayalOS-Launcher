@@ -6,7 +6,7 @@ plugins {
 val signingReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
 android {
     namespace = "com.hayalos.components.speech"
-    compileSdk = 36
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.hayalos.launcher.component.speech"
         minSdk = 26

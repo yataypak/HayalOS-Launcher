@@ -134,6 +134,17 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var selectedFile by remember { mutableStateOf("") }
     var selectedFolder by remember { mutableStateOf("") }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val shizukuPermissionListener = remember(ctx) {
+        rikka.shizuku.Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
+            if (requestCode == HayalShizukuAccess.REQUEST_CODE) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post { refresh++ }
+            }
+        }
+    }
+    DisposableEffect(shizukuPermissionListener) {
+        rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        onDispose { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -391,10 +402,30 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     " • WRITE_SECURE_SETTINGS: ${report.writeSecureSettingsState.label}",
                 color = stateColor(report.writeSecureSettingsState), fontSize = 11.sp
             )
+            Text("ADB'nin açık olması uygulamaya adb shell yetkisi vermez; bu iznin Android tarafından ayrıca verilmesi gerekir.", color = Ink.muted, fontSize = 10.sp)
             Text(
-                "Shizuku: " + (if (report.shizukuInstalled) "Yüklü (bağlantı SDK'sı tanımlı değil)" else "Yüklü değil (gerekli değil)"),
-                color = if (report.shizukuInstalled) Color(0xFFE7C58E) else Ink.muted, fontSize = 11.sp
+                "Shizuku: ${report.shizukuState.label}" + when {
+                    !report.shizukuInstalled -> " • uygulama yüklü değil"
+                    !report.shizukuBinderAvailable -> " • servis bağlı değil"
+                    report.shizukuPermissionGranted -> " • HayalOS izni verildi"
+                    else -> " • kullanıcı onayı gerekli"
+                },
+                color = stateColor(report.shizukuState), fontSize = 11.sp
             )
+            if (report.shizukuInstalled && report.shizukuBinderAvailable && !report.shizukuPermissionGranted) {
+                GlassButton("HayalOS için Shizuku izni iste", Icons.Rounded.Security) {
+                    if (!HayalShizukuAccess.requestPermission()) {
+                        Toast.makeText(ctx, "Shizuku izni açılamadı. Shizuku servisini yeniden başlatıp tekrar dene.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } else if (!report.shizukuBinderAvailable) {
+                GlassButton("Shizuku uygulamasını aç", Icons.Rounded.Settings) {
+                    val launch = runCatching { ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") }.getOrNull()
+                    if (launch == null || !safeStartIntentCandidates(ctx, listOf(launch))) {
+                        Toast.makeText(ctx, "Shizuku bulunamadı. İsteğe bağlı olarak yükleyip servisini başlat.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
             Text(
                 "Root (su): " + (if (report.suBinaryPresent) "İkili bulundu — güvenlik gereği kullanılmaz" else "Tespit edilmedi (önerilen durum)"),
                 color = if (report.suBinaryPresent) Color(0xFFE7C58E) else Ink.muted, fontSize = 11.sp
@@ -409,7 +440,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
         if (showCat("Bulut", "HayBook")) Panel(Modifier.fillMaxWidth(), "Google hesabı ve bulut yedekleme") {
             Text("Google Drive API v3 (drive.appdata): ${report.driveState.label}", color = stateColor(report.driveState), fontSize = 11.sp)
-            Text("Google hesabı parolası istenmez ve geniş Drive erişimi talep edilmez. Harici Google Cloud OAuth istemci kimliği yapılandırılmadığı için doğrudan Drive senkronizasyonu pasiftir; şifreli SAF klasör yedeklemesi etkindir.", color = Ink.muted, fontSize = 10.sp)
+            Text(if (report.driveState == SystemAccessState.GRANTED) "Yalnızca drive.appdata kapsamı kullanılır; manuel yedekleme cihazda şifrelenir. Otomatik yedekleme için şifreli SAF klasörü kullanılabilir." else "Google Cloud Drive API/OAuth yapılandırması tamamlanmadı; paket adı ve imza SHA-1 kayıtları ile istemci kimliği gerekir. Şifreli SAF klasör yedeklemesi kullanılabilir.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("Yedekleme ayarları", Icons.Rounded.Settings) { ui.go("settings") }
         }
         if (showCat("Temel")) Panel(Modifier.fillMaxWidth(), "Konum erişimi") {

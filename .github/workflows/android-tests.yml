@@ -1,12 +1,19 @@
 name: HayalOS Android Tests
 
 on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * *'
 
 permissions:
   contents: read
+
+env:
+  HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID: ${{ vars.HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID }}
 
 concurrency:
   group: hayalos-android-tests-${{ github.event.pull_request.number || github.ref }}
@@ -32,7 +39,7 @@ jobs:
             base64 --decode debug.keystore.base64 > debug.keystore
           fi
       - name: JVM tests and instrumentation compilation
-        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebugAndroidTest :speechcomponent:assembleDebug
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :updater:testDebugUnitTest :speechcomponent:testDebugUnitTest :app:lintDebug :updater:lintDebug :speechcomponent:lintDebug :app:assembleDebugAndroidTest :speechcomponent:assembleDebug
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

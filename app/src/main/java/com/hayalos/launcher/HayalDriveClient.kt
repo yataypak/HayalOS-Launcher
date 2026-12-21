@@ -49,6 +49,7 @@ class HayalDriveClient(
 ) {
     private val gson = Gson()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+    private val driveFileIdPattern = Regex("^[A-Za-z0-9_-]{8,128}$")
 
     fun authState(accessToken: String?): DriveAuthState = when {
         !config.isConfigured -> DriveAuthState.NOT_CONFIGURED
@@ -60,17 +61,18 @@ class HayalDriveClient(
     fun parseFilesJson(rawJson: String): List<DriveBackupFile> = runCatching {
         val root = gson.fromJson(rawJson, JsonObject::class.java) ?: return emptyList()
         val files = root.getAsJsonArray("files") ?: return emptyList()
-        files.mapNotNull { el ->
+        files.mapNotNull { el -> runCatching {
             val obj = el.asJsonObject
             val id = obj.get("id")?.asString.orEmpty()
             val name = obj.get("name")?.asString.orEmpty()
-            if (id.isBlank() || name.isBlank()) null
+            if (!driveFileIdPattern.matches(id) || name.isBlank()) null
             else DriveBackupFile(
                 id = id,
                 name = name,
                 sizeBytes = obj.get("size")?.asString?.toLongOrNull() ?: 0L,
                 modifiedTime = obj.get("modifiedTime")?.asString.orEmpty()
             )
+        }.getOrNull()
         }
     }.getOrDefault(emptyList())
 

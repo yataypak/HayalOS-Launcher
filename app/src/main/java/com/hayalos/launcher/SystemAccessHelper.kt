@@ -125,6 +125,9 @@ data class SystemPermissionReport(
     val castState: SystemAccessState,
     val adbEnabled: Boolean,
     val shizukuInstalled: Boolean,
+    val shizukuBinderAvailable: Boolean,
+    val shizukuPermissionGranted: Boolean,
+    val shizukuState: SystemAccessState,
     val suBinaryPresent: Boolean,
     val safPersistedCount: Int,
     val requestedPermissions: Set<String>,
@@ -230,6 +233,17 @@ object SystemPermissionPolicy {
         toolAvailable && requiresManualSetup -> SystemAccessState.CONFIGURATION_REQUIRED
         toolAvailable -> SystemAccessState.AWAITING_USER_APPROVAL
         else -> SystemAccessState.NOT_REQUIRED
+    }
+
+    fun resolveShizukuState(
+        managerInstalled: Boolean,
+        binderAvailable: Boolean,
+        permissionGranted: Boolean
+    ): SystemAccessState = when {
+        !managerInstalled -> SystemAccessState.NOT_REQUIRED
+        !binderAvailable -> SystemAccessState.AWAITING_SERVICE_CONNECTION
+        permissionGranted -> SystemAccessState.GRANTED
+        else -> SystemAccessState.AWAITING_USER_APPROVAL
     }
 
     fun android17LocalNetworkPlanNote(sdkInt: Int): String =
@@ -689,21 +703,23 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         declaredInManifest = "android.permission.READ_TV_LISTINGS" in requested,
         granted = isRuntimePermissionGranted(context, "android.permission.READ_TV_LISTINGS")
     )
-    val driveState = SystemPermissionPolicy.resolveExternalConfigState(configured = false)
+    val driveState = SystemPermissionPolicy.resolveExternalConfigState(configured = BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isNotBlank())
     val castReadiness = HayalCastProtocol.readiness()
     val castState = SystemPermissionPolicy.resolveExternalConfigState(configured = castReadiness.ready)
     val adbEnabled = isAdbEnabled(context)
-    val shizukuInstalled = isPackageInstalledSafe(context, "moe.shizuku.privileged.api")
+    val shizukuInstalled = HayalShizukuAccess.managerInstalled(context)
+    val shizukuBinderAvailable = HayalShizukuAccess.binderAvailable()
+    val shizukuPermissionGranted = HayalShizukuAccess.permissionGranted()
     val suPresent = isSuBinaryPresent()
     val adbState = SystemPermissionPolicy.resolveElevatedToolState(
         toolAvailable = adbEnabled,
         permissionGranted = writeSecureState == SystemAccessState.GRANTED,
         requiresManualSetup = true
     )
-    val shizukuState = SystemPermissionPolicy.resolveElevatedToolState(
-        toolAvailable = shizukuInstalled,
-        permissionGranted = false,
-        requiresManualSetup = true
+    val shizukuState = SystemPermissionPolicy.resolveShizukuState(
+        managerInstalled = shizukuInstalled,
+        binderAvailable = shizukuBinderAvailable,
+        permissionGranted = shizukuPermissionGranted
     )
     val rootState = if (suPresent) SystemAccessState.RESTRICTED_BY_SYSTEM else SystemAccessState.NOT_REQUIRED
     val safCount = runCatching { context.contentResolver.persistedUriPermissions.size }.getOrDefault(0)
@@ -713,8 +729,8 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         SystemPermissionEntry("home_role", "Varsayılan Ana Ekran (ROLE_HOME)", "android.app.role.HOME", PermissionCategory.LAUNCHER, "API 26–36+", "Home tuşu ve açılışta HayalOS'un açılmasını sağlar.", "Launcher", homeState, if (isFire) "Fire OS Home tuşunu kilitler; Fire TV yönlendirme isteğe bağlıdır." else "", "Sistem ayarından HayalOS'u varsayılan ana ekran seç.", isSpecialAccess = true),
         SystemPermissionEntry("usage_stats", "Kullanım İstatistikleri", "PACKAGE_USAGE_STATS", PermissionCategory.LAUNCHER, "API 26–36+", "Son kullanılan uygulamalar sırası için özel AppOps erişimidir.", "Son Kullanılanlar / Arka Plan", usageAccessState, "Özel sistem erişimidir; normal çalışma zamanı izni değildir.", "Özel erişim > Kullanım erişimi > HayalOS.", isSpecialAccess = true),
         SystemPermissionEntry("write_secure", "Güvenli Sistem Ayarları (ADB/Sistem)", "WRITE_SECURE_SETTINGS", PermissionCategory.LAUNCHER, "API 26–36+", "Sadece sistem uygulamalarına veya kullanıcının ADB ile verdiği yetkiye açıktır.", "ADB yönetimi", writeSecureState, "Normal uygulama izni değildir; UI üzerinden istenemez.", "Gerekiyorsa yalnızca geliştirici ADB komutuyla verilir.", isSpecialAccess = true, isSystemOnly = true),
-        SystemPermissionEntry("adb_optional", "ADB Hata Ayıklama (İsteğe bağlı)", "Settings.Global.ADB_ENABLED", PermissionCategory.LAUNCHER, "API 26–36+", "İsteğe bağlı geliştirici köprüsüdür; normal kullanım için gerekli değildir.", "Gelişmiş yetki", adbState, if (adbEnabled) "ADB açık. WRITE_SECURE_SETTINGS durumu: ${writeSecureState.label}" else "ADB kapalı (isteğe bağlı).", "Yalnızca gelişmiş kullanıcılar için Geliştirici Seçenekleri'nden yönetilir.", isSpecialAccess = true, isSystemOnly = true),
-        SystemPermissionEntry("shizuku_optional", "Shizuku (İsteğe bağlı)", "moe.shizuku.privileged.api", PermissionCategory.LAUNCHER, "API 26–36+", "HayalOS standart Android API'leriyle çalışır; Shizuku SDK bağlantısı gömülü değildir.", "Gelişmiş yetki", shizukuState, if (shizukuInstalled) "Shizuku yüklü tespit edildi ancak doğrudan bağlama entegrasyonu tanımlı değil." else "Shizuku yüklü değil (gerekli değil).", "İleride isteğe bağlı eklenti olarak değerlendirilebilir."),
+        SystemPermissionEntry("adb_optional", "ADB Hata Ayıklama (İsteğe bağlı)", "Settings.Global.ADB_ENABLED", PermissionCategory.LAUNCHER, "API 26–36+", "ADB anahtarının açık olması HayalOS'a adb shell yetkisi vermez; WRITE_SECURE_SETTINGS ayrı bir sistem iznidir.", "Gelişmiş yetki", adbState, "USB/Wireless ADB: ${if (adbEnabled) "Açık" else "Kapalı"}; HayalOS shell erişimi elde etmez. WRITE_SECURE_SETTINGS: ${writeSecureState.label}", "ADB yalnızca geliştirici bağlantısını açar; HayalOS'a shell yetkisi vermez.", isSpecialAccess = true, isSystemOnly = true),
+        SystemPermissionEntry("shizuku_optional", "Shizuku (İsteğe bağlı)", "moe.shizuku.privileged.api", PermissionCategory.LAUNCHER, "API 26–36+", "Yalnızca Shizuku binder'ı bağlı ve kullanıcı HayalOS'a izin vermişse tekli/toplu uygulama durdurma kullanılabilir.", "Gelişmiş yetki", shizukuState, when { !shizukuInstalled -> "Shizuku uygulaması yüklü değil (isteğe bağlı)."; !shizukuBinderAvailable -> "Shizuku yüklü; servisi başlatıp bu ekrana dön."; shizukuPermissionGranted -> "Shizuku servisi bağlı ve HayalOS kullanıcı izni verilmiş."; else -> "Servis bağlı; HayalOS için kullanıcı onayı gerekli." }, "Shizuku uygulamasını aç ve servisi başlat; sonra HayalOS için izin ver."),
         SystemPermissionEntry("root_optional", "Root / su (İsteğe bağlı — önerilmez)", "su (yalnızca pasif kontrol)", PermissionCategory.LAUNCHER, "API 26–36+", "HayalOS asla root istemez ve su komutu çalıştırmaz.", "Güvenlik politikası", rootState, if (suPresent) "Cihazda su ikilisi bulundu ancak güvenlik nedeniyle kullanılmaz." else "Root tespit edilmedi (önerilen durum).", "Standart Android izinleri yeterlidir.", isSystemOnly = true),
         SystemPermissionEntry("read_tv_listings", "TV Kanal ve İzleme Satırları", "READ_TV_LISTINGS", PermissionCategory.LAUNCHER, "API 26–36+", "Android TV izlemeye devam et ve kanal önizleme satırlarını okur.", "TV Ana Ekran", readTvState, "TV sağlayıcısı olan cihazlarda geçerlidir.", "Uygulama izinlerinden yönetilir."),
         SystemPermissionEntry("accessibility_remote", "Kumanda Köprüsü (Erişilebilirlik)", "BIND_ACCESSIBILITY_SERVICE", PermissionCategory.KUMANDA, "API 26–36+", "Sistem son kullanılanlar, metin gönderme ve zorla durdurma yardımı sağlar.", "HayalOS Kumanda / Uygulama Değiştirici", remoteState, if (remoteEnabled && !remoteConnected) "Ayarlarda açık ancak Android henüz servisi bağlamadı." else "", "Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici.", isSpecialAccess = true),
@@ -733,7 +749,7 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         SystemPermissionEntry("media_files", "Fotoğraf, Video ve Ses Dosyaları", "READ_MEDIA_* / READ_EXTERNAL_STORAGE", PermissionCategory.MEDYA, "API 26–32 / 33 / 34+", "Yerel medya dosyalarına erişim. Android 14+ seçili fotoğraf/video (kısmi) erişimi destekler.", "HayPlayer / HayCast / Galeri", mediaState, "$mediaGrantedCount / ${files.size} izin verildi", "Android izin ekranında tam veya seçili medya erişimi seç."),
         SystemPermissionEntry("pip", "Resim İçinde Resim (PiP)", "FEATURE_PICTURE_IN_PICTURE", PermissionCategory.HAYPLAYER, "API 26–36+", "HayPlayer küçük oynatıcı desteği.", "HayPlayer", if (pipSupported) SystemAccessState.GRANTED else SystemAccessState.UNSUPPORTED, "Aktivite PiP desteği Manifest'te açıktır.", "Cihaz destekliyorsa otomatik kullanılır."),
         SystemPermissionEntry("saf_docs", "Kalıcı Belge ve Klasör (SAF)", "Persistable URI Permissions", PermissionCategory.HAYBOOK, "API 26–36+", "HayBook PDF/EPUB içe aktarma ve şifreli yedek klasörleri.", "HayBook / HayFeed / Yedekleme", if (safCount > 0) SystemAccessState.GRANTED else SystemAccessState.AWAITING_USER_APPROVAL, "Kalıcı izinli dosya/klasör sayısı: $safCount", "Dosya veya klasör seç düğmesiyle erişim ver."),
-        SystemPermissionEntry("drive_oauth", "Google Drive API v3 (Bulut Yedek)", "drive.appdata OAuth2", PermissionCategory.BULUT, "API 26–36+", "Parola istenmeden minimal drive.appdata kapsamıyla çalışır.", "Bulut Yedekleme", driveState, DriveAuthState.NOT_CONFIGURED.label + " • Şimdilik şifreli SAF yedekleme etkin.", "Google Cloud OAuth istemci kimliği yapılandırılması gerekir."),
+        SystemPermissionEntry("drive_oauth", "Google Drive API v3 (Bulut Yedek)", "drive.appdata OAuth2", PermissionCategory.BULUT, "API 26–36+", "Yalnız drive.appdata kapsamı ile kullanıcı onayı alır; şifreleme cihazda yapılır.", "Bulut Yedekleme", driveState, if (driveState == SystemAccessState.GRANTED) "OAuth istemci kimliği tanımlı; hesap onayı ilk kullanımda istenir." else "Google Cloud Drive API/OAuth istemci yapılandırması gerekli; SAF yedekleme çalışmaya devam eder.", "Google Cloud Drive API'yi etkinleştir; Android istemcisine paket adı ve imza SHA-1 değerlerini ekle; HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID tanımla."),
         SystemPermissionEntry("exact_alarm", "Kesin Alarm", "SCHEDULE_EXACT_ALARM", PermissionCategory.ARKA_PLAN, "API 31+ özel erişim", "Namaz/ezan vakitleri ve zamanlanmış yayın hatırlatmaları.", "Namaz / Zamanlanmış Kayıt", exactAlarmState, if (sdk >= 31 && exactAlarmState != SystemAccessState.GRANTED) "İzin kapalıysa Android esnek zamanlama kullanır ve kesin zaman garanti edilemez." else "", "Özel erişim > Alarmlar ve hatırlatıcılar > HayalOS.", isSpecialAccess = true),
         SystemPermissionEntry("battery", "Pil Optimizasyonu İstisnası", "IGNORE_BATTERY_OPTIMIZATIONS", PermissionCategory.ARKA_PLAN, "API 26–36+", "Arka plan servis kesintilerini azaltabilir; zorunlu değildir.", "Arka Plan / Ezan / HayCast", batteryState, "Üreticiye göre (Xiaomi/Fire OS) arka plan garantisi değişir.", "Pil optimizasyonu ayarlarından HayalOS'u seç.", isSpecialAccess = true),
         SystemPermissionEntry("install_packages", "Bilinmeyen Kaynak APK Yükleme", "REQUEST_INSTALL_PACKAGES", PermissionCategory.GUNCELLEME, "API 26–36+", "İmzalı HayalOS güncellemeleri ve isteğe bağlı bileşenler. Her APK onay ister.", "Güncelleme Merkezi", installState, "APK imza doğrulaması ve PackageInstaller onayı zorunludur.", "Bilinmeyen uygulamaları yükle > HayalOS.", isSpecialAccess = true),
@@ -787,6 +803,9 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         castState = castState,
         adbEnabled = adbEnabled,
         shizukuInstalled = shizukuInstalled,
+        shizukuBinderAvailable = shizukuBinderAvailable,
+        shizukuPermissionGranted = shizukuPermissionGranted,
+        shizukuState = shizukuState,
         suBinaryPresent = suPresent,
         safPersistedCount = safCount,
         requestedPermissions = requested,

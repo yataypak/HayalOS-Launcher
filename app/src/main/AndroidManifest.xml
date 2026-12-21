@@ -43,6 +43,7 @@
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <package android:name="com.hayalos.launcher.component.speech" />
+        <package android:name="moe.shizuku.privileged.api" />
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
@@ -88,6 +89,13 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.HayalOS"
         android:usesCleartextTraffic="true">
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize|layoutDirection|locale" android:supportsPictureInPicture="true" android:resizeableActivity="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

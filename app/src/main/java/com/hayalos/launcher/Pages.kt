@@ -910,6 +910,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx=LocalContext.current
     val theme=LocalTheme.current
     val store=ui.store
+    val scope=rememberCoroutineScope()
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
     var revision by remember { mutableIntStateOf(0) }
     var hidden by remember { mutableStateOf(setOf<String>()) }
@@ -1059,16 +1060,25 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             Toast.makeText(ctx, "Bu korumalı sistem uygulaması yanlışlıkla durdurulamaz.", Toast.LENGTH_LONG).show()
             return
         }
-        val a11yReady = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
-        if (!a11yReady) {
-            Toast.makeText(ctx, "Otomatik kapatma için Erişilebilirlik kapalı. Uygulama Bilgileri > Zorla Durdur açılıyor.", Toast.LENGTH_LONG).show()
-            openAppInfo(app.pkg)
-            return
+        fun fallback() {
+            val a11yReady = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
+            if (!a11yReady || !com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)) {
+                Toast.makeText(ctx, "Shizuku/Erişilebilirlik otomatik kapatma yapamadı. Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+                openAppInfo(app.pkg)
+            }
         }
-        val stoppedViaAccessibility = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)
-        if (!stoppedViaAccessibility) {
-            Toast.makeText(ctx, "Otomatik kapatma başlatılamadı. Uygulama Bilgileri > Zorla Durdur açılıyor.", Toast.LENGTH_LONG).show()
-            openAppInfo(app.pkg)
+        if (HayalShizukuAccess.permissionGranted()) {
+            scope.launch {
+                val stopped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    HayalShizukuAccess.forceStop(ctx, app.pkg)
+                }
+                if (stopped) {
+                    Toast.makeText(ctx, "Uygulama Shizuku ile durduruldu ve doğrulandı.", Toast.LENGTH_LONG).show()
+                    revision++
+                } else fallback()
+            }
+        } else {
+            fallback()
         }
     }
 
@@ -1189,8 +1199,12 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             )
         }
         if (closeAllDialog) {
-            val closable = runningApps.filter { it.pkg !in protectedPackages && it.pkg != ctx.packageName }
+            val closable = runningApps.filter { app ->
+                app.pkg !in protectedPackages && app.pkg != ctx.packageName && app.pkg != "moe.shizuku.privileged.api" &&
+                    runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 }.getOrDefault(false)
+            }
             val a11yConnected = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
+            val shizukuReady = HayalShizukuAccess.permissionGranted()
             HayalDialogFocusGuard("close_all_dialog")
             AlertDialog(
                 onDismissRequest = { closeAllDialog = false },
@@ -1199,8 +1213,9 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     Text(
                         when {
                             closable.isEmpty() -> "Kapatılabilecek doğrulanmış arka plan uygulaması yok. Android 8+ süreç görünürlüğünü kısıtladığı için diğer uygulamaları Son Kullanılanlar veya Sistem Pencereleri ekranından kontrol edebilirsin."
-                            !a11yConnected -> "Android 14+ kısıtı ve Erişilebilirlik kapalı olduğu için ${closable.size} uygulama toplu kapatılamaz. İstersen ilk uygulamanın (${closable.first().label}) Zorla Durdur ekranını açabiliriz."
-                            else -> "Android 14+ güvenlik kısıtı nedeniyle ${closable.size} uygulama tek tek kapatılır. İlk hedef: ${closable.first().label}. Korumalı sistem servislerine dokunulmaz."
+                            !a11yConnected && !shizukuReady -> "Shizuku izni ve Erişilebilirlik yok; otomatik toplu kapatma yapılamaz. Yalnızca ilk uygulamanın (${closable.first().label}) Android Zorla Durdur ekranı açılabilir."
+                            shizukuReady -> "${closable.size} kullanıcı uygulaması Shizuku ile sırayla durdurulup sistem durumuyla doğrulanacak. Korumalı/sistem uygulamaları dahil edilmez."
+                            else -> "${closable.size} kullanıcı uygulaması Android Uygulama Bilgileri üzerinden sırayla denenecek; her işlem FLAG_STOPPED ile doğrulanır. Üretici/Android desteği yoksa sıradaki uygulama başarısız olabilir."
                         }
                     )
                 },
@@ -1211,19 +1226,33 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             closable.isEmpty() -> {
                                 Toast.makeText(ctx, "Kapatılabilecek doğrulanmış uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
                             }
-                            !a11yConnected -> {
-                                Toast.makeText(ctx, "Otomatik kapatma yetkisi yok (Erişilebilirlik kapalı). Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+                            !a11yConnected && !shizukuReady -> {
+                                Toast.makeText(ctx, "Toplu kapatma yetkisi yok. Yalnızca ilk uygulama için Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
                                 openAppInfo(closable.first().pkg)
                             }
+                            shizukuReady -> {
+                                val targets = closable.toList()
+                                scope.launch {
+                                    var stopped = 0
+                                    var failed: TvApp? = null
+                                    for (target in targets) {
+                                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            HayalShizukuAccess.forceStop(ctx, target.pkg)
+                                        }
+                                        if (!ok) { failed = target; break }
+                                        stopped++
+                                    }
+                                    Toast.makeText(ctx, "$stopped/${targets.size} uygulama Shizuku ile durdurulup doğrulandı." + if (failed != null) " ${failed!!.label} için Android Uygulama Bilgileri açılıyor." else "", Toast.LENGTH_LONG).show()
+                                    failed?.let { openAppInfo(it.pkg) }
+                                    revision++
+                                }
+                            }
                             else -> {
-                                val first = closable.first()
-                                val started = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(first.pkg)
-                                if (started) {
-                                    val remaining = (closable.size - 1).coerceAtLeast(0)
-                                    Toast.makeText(ctx, "Kapatma başlatıldı: ${first.label}" + if (remaining > 0) " ($remaining uygulama sırada)." else ".", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(ctx, "Otomatik kapatma başlatılamadı. ${first.label} için Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
-                                    openAppInfo(first.pkg)
+                                val started = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStopBatch(closable.map { it.pkg })
+                                if (started) Toast.makeText(ctx, "${closable.size} uygulama doğrulamalı sıraya alındı.", Toast.LENGTH_LONG).show()
+                                else {
+                                    Toast.makeText(ctx, "Kuyruk başlatılamadı. ${closable.first().label} için Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+                                    openAppInfo(closable.first().pkg)
                                 }
                             }
                         }
@@ -1232,15 +1261,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         Text(
                             when {
                                 closable.isEmpty() -> "Tamam"
-                                !a11yConnected -> "İlkini Aç"
-                                else -> "İlkini Kapat"
+                                !a11yConnected && !shizukuReady -> "İlkini Aç"
+                                else -> "Sırayla Kapat"
                             }
                         )
                     }
                 },
                 dismissButton = {
                     Row {
-                        if (!a11yConnected && closable.isNotEmpty()) {
+                        if (!a11yConnected && !shizukuReady && closable.isNotEmpty()) {
                             TextButton(onClick = { closeAllDialog = false; openPermissionSettings(true) }) { Text("Erişilebilirlik") }
                         }
                         TextButton(onClick = { closeAllDialog = false }) { Text("Vazgeç") }
@@ -2238,6 +2267,94 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var cloudBusy by remember { mutableStateOf(false) }
     var cloudHistory by remember { mutableStateOf(false) }
     var cloudStatus by remember { mutableStateOf(HayalCloudBackup.status(ctx)) }
+    var driveAccessToken by remember { mutableStateOf<String?>(null) }
+    var driveFiles by remember { mutableStateOf<List<DriveBackupFile>>(emptyList()) }
+    var driveStatus by remember { mutableStateOf(if (BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isBlank()) DriveAuthState.NOT_CONFIGURED.label else DriveAuthState.NEEDS_SIGN_IN.label) }
+    var drivePendingAction by remember { mutableStateOf("NONE") }
+    var driveUploadRequested by remember { mutableStateOf(false) }
+    var driveRestoreFile by remember { mutableStateOf<DriveBackupFile?>(null) }
+    val driveClient = remember { HayalDriveClient(DriveApiConfig(BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID)) }
+    fun loadDriveBackups(token: String) {
+        scope.launch {
+            driveStatus = "Google Drive yedekleri alınıyor…"
+            val result = withContext(Dispatchers.IO) { driveClient.listBackups(token) }
+            result.onSuccess { files -> driveFiles = files; driveStatus = "${files.size} şifreli yedek bulundu" }
+                .onFailure { error ->
+                    if (error.message.orEmpty().contains("süresi doldu", ignoreCase = true)) driveAccessToken = null
+                    driveStatus = error.message ?: "Drive listeleme başarısız"
+                    Toast.makeText(ctx, driveStatus, Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+    fun acceptDriveToken(token: String) {
+        driveAccessToken = token
+        driveStatus = "Drive bağlantısı hazır (kısa ömürlü token yalnız bellekte)"
+        when (val action = drivePendingAction) {
+            "LIST" -> loadDriveBackups(token)
+            "UPLOAD" -> { driveUploadRequested = true; cloudPassword = "" }
+            else -> if (action.startsWith("RESTORE:")) {
+                val id = action.substringAfter(':')
+                driveFiles.firstOrNull { it.id == id }?.let { driveRestoreFile = it; cloudPassword = "" }
+            }
+        }
+        drivePendingAction = "NONE"
+    }
+    val driveAuthorizationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { activityResult ->
+        if (activityResult.resultCode == Activity.RESULT_OK) {
+            runCatching {
+                val result = com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(ctx)
+                    .getAuthorizationResultFromIntent(activityResult.data)
+                result.accessToken?.takeIf { it.isNotBlank() } ?: error("Google kısa ömürlü erişim token'ı döndürmedi.")
+            }.onSuccess(::acceptDriveToken).onFailure {
+                drivePendingAction = "NONE"
+                driveStatus = "Drive yetkilendirmesi başarısız"
+                Toast.makeText(ctx, it.message ?: driveStatus, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            drivePendingAction = "NONE"
+            driveStatus = "Google Drive izni verilmedi"
+        }
+    }
+    fun requestDriveAccess(action: String) {
+        if (BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isBlank()) {
+            driveStatus = "Google Cloud OAuth yapılandırması gerekli"
+            Toast.makeText(ctx, "Google Cloud'da Drive API'yi etkinleştir. Android OAuth istemcisine com.hayalos.launcher paket adını ve imzalama sertifikasının SHA-1 parmak izini ekle; HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID yapılandırmasını tanımla. Şifreli SAF yedekleme kullanılabilir.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val activity = ctx.findActivity()
+        if (activity == null) {
+            Toast.makeText(ctx, "Google hesabı yetkilendirmesi başlatılamadı.", Toast.LENGTH_LONG).show()
+            return
+        }
+        drivePendingAction = action
+        val request = com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.appdata")))
+            .build()
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(activity)
+            .authorize(request)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val pendingIntent = result.pendingIntent
+                    if (pendingIntent == null) {
+                        drivePendingAction = "NONE"
+                        Toast.makeText(ctx, "Google izin onayı ekranı başlatılamadı.", Toast.LENGTH_LONG).show()
+                    } else {
+                        driveAuthorizationLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+                    }
+                } else {
+                    val token = result.accessToken?.takeIf { it.isNotBlank() }
+                    if (token == null) {
+                        drivePendingAction = "NONE"
+                        Toast.makeText(ctx, "Google kısa ömürlü token döndürmedi.", Toast.LENGTH_LONG).show()
+                    } else acceptDriveToken(token)
+                }
+            }
+            .addOnFailureListener { error ->
+                drivePendingAction = "NONE"
+                driveStatus = "Drive yetkilendirmesi başlatılamadı"
+                Toast.makeText(ctx, error.message ?: driveStatus, Toast.LENGTH_LONG).show()
+            }
+    }
     LaunchedEffect(tab){
         while(tab==13){cloudStatus=HayalCloudBackup.status(ctx);kotlinx.coroutines.delay(3000L)}
     }
@@ -2654,8 +2771,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Şimdi yedekle",cloudStatus,"Başlat"){if(HayalCloudBackup.enabled(ctx)){HayalCloudBackup.now(ctx);cloudStatus="Yedekleme sırada"}else cloudFolderPicker.launch(null)},
             SRow("Yedek geçmişi","Bu cihazın doğruladığı son 20 dosya","Göster"){cloudHistory=true},
             SRow("Otomatik yedeklemeyi kapat","Oluşturulan yedek dosyaları silinmez","Kapat"){HayalCloudBackup.disable(ctx);backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)},
-            SRow("Doğrudan Google Drive API v3", DriveAuthState.NOT_CONFIGURED.label + " • Şimdilik şifreli SAF yedeklemesi etkin", "Pasif") {
-                Toast.makeText(ctx, "Google Cloud OAuth istemci kimliği tanımlı değil. Şifreli SAF yedekleme çalışmaya devam ediyor.", Toast.LENGTH_LONG).show()
+            SRow("Google Drive appData bağlantısı", driveStatus, if(driveAccessToken==null)"Bağlan" else "Yeniden bağlan") { requestDriveAccess("NONE") },
+            SRow("Drive yedeklerini listele", "Yalnızca uygulamanın gizli appDataFolder alanı okunur", "${driveFiles.size} yedek") {
+                val token=driveAccessToken
+                if(token!=null)loadDriveBackups(token) else requestDriveAccess("LIST")
+            },
+            SRow("Drive’a şifreli yedek yükle", "AES-256-GCM/PBKDF2 şifreli HayalOS yedeği; parola Google’a gönderilmez", "Yükle") {
+                if(driveAccessToken!=null){driveUploadRequested=true;cloudPassword=""}else requestDriveAccess("UPLOAD")
             },
             SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
@@ -2667,7 +2789,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Devam et medya tercihlerini yedekle", "Kaldığın yerden devam et kartının desteklenen kayıtlarını yedeğe ekler", onOff(backupContinue)) { toggleBackupOption("include_continue", backupContinue) },
             SRow("İçerik güncelleme tercihlerini yedekle", "Akış kataloglarının yerel kontrol tercihlerini yedeğe ekler; indirilen medya dosyaları eklenmez", onOff(backupContentUpdates)) { toggleBackupOption("include_content_updates", backupContentUpdates) },
             SRow("Yedekten geri yükle", "Dosyalar, USB bellek veya bulut depolamadan HayalOS JSON yedeğini seç", "Dosya seç") { backupImportLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-        )
+        ) + driveFiles.map { file ->
+            SRow("Drive yedeği: ${file.name}", "${file.sizeBytes} bayt • ${file.modifiedTime}", "Geri yükle") {
+                if(driveAccessToken!=null){driveRestoreFile=file;cloudPassword=""}else requestDriveAccess("RESTORE:${file.id}")
+            }
+        }
         15 -> emptyList()
         16 -> listOf(
         )
@@ -2934,26 +3060,48 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             dismissButton = { TextButton(onClick = { showSettingsResetConfirm = false }) { Text("Vazgeç") } }
         )
     }
-    if(cloudFolder!=null||cloudEncryptedImport!=null){
-        val importing=cloudEncryptedImport!=null
+    if(cloudFolder!=null||cloudEncryptedImport!=null||driveUploadRequested||driveRestoreFile!=null){
+        val importing=cloudEncryptedImport!=null||driveRestoreFile!=null
+        val uploadingToDrive=driveUploadRequested
         HayalDialogFocusGuard("settings_cloud_backup_pass")
-        AlertDialog(onDismissRequest={if(!cloudBusy){cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}},
-            title={Text(if(importing)"Şifreli yedeği aç" else "Otomatik yedek parolası")},
+        AlertDialog(onDismissRequest={if(!cloudBusy){cloudFolder=null;cloudEncryptedImport=null;driveUploadRequested=false;driveRestoreFile=null;cloudPassword=""}},
+            title={Text(if(importing)"Şifreli yedeği aç" else if(uploadingToDrive)"Drive’a şifreli yedek yükle" else "Otomatik yedek parolası")},
             text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text(if(importing)"Yedek oluşturulurken belirlenen parolayı gir." else "En az 10 karakterli parola belirle ve güvenli yerde sakla. Başka cihazda geri yüklemek için gerekir. Bulut eşitlemesini seçilen depolama sağlayıcısı yapar.")
+                Text(when { importing -> "Yedek oluşturulurken belirlenen parolayı gir. Drive dosyası indirilip yerel olarak çözülecek."; uploadingToDrive -> "En az 10 karakterli bir yedek parolası gir. Yedek Google’a gönderilmeden önce cihazda AES-256-GCM ile şifrelenir; parolayı kaydetmez ve unutursan geri yüklenemez."; else -> "En az 10 karakterli parola belirle ve güvenli yerde sakla. Başka cihazda geri yüklemek için gerekir. Bulut eşitlemesini seçilen depolama sağlayıcısı yapar." })
                 OutlinedTextField(value=cloudPassword,onValueChange={cloudPassword=it},singleLine=true,label={Text("Yedek parolası")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!cloudBusy)
             }},
             confirmButton={TextButton(enabled=!cloudBusy&&cloudPassword.length>=10,onClick={
-                val folder=cloudFolder;val input=cloudEncryptedImport;val password=cloudPassword
+                val folder=cloudFolder;val input=cloudEncryptedImport;val restoreFile=driveRestoreFile;val uploadDrive=driveUploadRequested;val password=cloudPassword;val token=driveAccessToken
                 cloudBusy=true
                 scope.launch{
-                    val result=withContext(Dispatchers.IO){runCatching{if(input!=null)HayalCloudBackup.decrypt(input,password) else {HayalCloudBackup.configure(ctx,requireNotNull(folder),password);""}}}
+                    val result=withContext(Dispatchers.IO){runCatching{
+                        when {
+                            input!=null -> HayalCloudBackup.decrypt(input,password)
+                            restoreFile!=null -> HayalCloudBackup.decrypt(driveClient.downloadBackup(requireNotNull(token),restoreFile.id).getOrThrow(),password)
+                            uploadDrive -> {
+                                val encrypted=HayalCloudBackup.createEncryptedBackup(ctx,password)
+                                val name="HayalOS-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.ROOT).format(java.util.Date())}.json"
+                                driveClient.uploadEncryptedBackup(requireNotNull(token),name,encrypted).getOrThrow()
+                                "__DRIVE_UPLOAD_SUCCESS__"
+                            }
+                            else -> {HayalCloudBackup.configure(ctx,requireNotNull(folder),password);""}
+                        }
+                    }}
                     cloudBusy=false
-                    result.onSuccess{decoded->cloudFolder=null;cloudEncryptedImport=null;cloudPassword="";if(input!=null)pendingBackupRestore=decoded else {backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)}}
-                        .onFailure{Toast.makeText(ctx,if(importing)"Parola yanlış veya yedek bozuk." else "Yedekleme kurulamadı. Yazılabilir bir klasör seç.",Toast.LENGTH_LONG).show()}
+                    result.onSuccess{decoded->
+                        cloudFolder=null;cloudEncryptedImport=null;driveUploadRequested=false;driveRestoreFile=null;cloudPassword=""
+                        when {
+                            input!=null||restoreFile!=null -> pendingBackupRestore=decoded
+                            uploadDrive -> { driveStatus="Şifreli yedek Drive appDataFolder’a yüklendi";Toast.makeText(ctx,"Yedek şifrelendi ve Google Drive’a yüklendi.",Toast.LENGTH_LONG).show();driveAccessToken?.let(::loadDriveBackups) }
+                            else -> {backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)}
+                        }
+                    }.onFailure{error->
+                        if(error.message.orEmpty().contains("süresi doldu",ignoreCase=true))driveAccessToken=null
+                        Toast.makeText(ctx,when { restoreFile!=null -> "Drive’dan indirme/parola doğrulama başarısız. Parolayı, bağlantıyı ve Drive erişimini kontrol et.";uploadDrive -> "Drive yedeği yüklenemedi: ${error.message.orEmpty()}";importing -> "Parola yanlış veya yedek bozuk.";else -> "Yedekleme kurulamadı. Yazılabilir bir klasör seç." },Toast.LENGTH_LONG).show()
+                    }
                 }
-            }){Text(if(cloudBusy)"İşleniyor…" else if(importing)"Aç" else "Etkinleştir")}},
-            dismissButton={TextButton(enabled=!cloudBusy,onClick={cloudFolder=null;cloudEncryptedImport=null;cloudPassword=""}){Text("Vazgeç")}})
+            }){Text(if(cloudBusy)"İşleniyor…" else if(importing)"İndir ve aç" else if(uploadingToDrive)"Şifrele ve yükle" else "Etkinleştir")}},
+            dismissButton={TextButton(enabled=!cloudBusy,onClick={cloudFolder=null;cloudEncryptedImport=null;driveUploadRequested=false;driveRestoreFile=null;cloudPassword=""}){Text("Vazgeç")}})
     }
     if(cloudHistory){
         HayalDialogFocusGuard("settings_cloud_history")

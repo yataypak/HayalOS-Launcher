@@ -115,6 +115,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
 
     private fun safeCloseTarget(target:String):Boolean {
         if(target.isBlank()||target==packageName||target=="android"||target=="com.android.systemui")return false
+        if(target=="moe.shizuku.privileged.api")return false
+        val appInfo=runCatching{packageManager.getApplicationInfo(target,0)}.getOrNull()?:return false
+        if(appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM!=0)return false
         val home=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).let{packageManager.resolveActivity(it,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName}
         val ime=android.provider.Settings.Secure.getString(contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().substringBefore('/')
         val enabled=android.provider.Settings.Secure.getString(contentResolver,android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').map{it.substringBefore('/')}
@@ -139,51 +142,74 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
         return false
     }
-    private fun startForceStop(target:String):Boolean{
-        val scope=serviceScope?:return false
-        if(forceStopJob?.isActive==true||!safeCloseTarget(target))return false
+    private suspend fun forceStopThroughSettings(target:String):Boolean{
+        if(!safeCloseTarget(target))return false
         val info=runCatching{packageManager.getApplicationInfo(target,0)}.getOrNull()?:return false
+        if(isStopped(target))return true
         val label=packageManager.getApplicationLabel(info).toString().trim().lowercase(java.util.Locale.ROOT)
         val settingsIntent=Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val settingsPackage=packageManager.resolveActivity(settingsIntent,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?:return false
         if(target==settingsPackage)return false
-        if(isStopped(target)){Toast.makeText(this,"Uygulama zaten durdurulmuş.",Toast.LENGTH_SHORT).show();return true}
+        return try{
+            startActivity(settingsIntent)
+            val forceWords=setOf("force stop","zorla durdur","durmaya zorla","zorla durdurma","durdurmaya zorla")
+            var clicked=false
+            repeat(28){
+                if(!clicked){
+                    kotlinx.coroutines.delay(250)
+                    val root=rootInActiveWindow
+                    if(root?.packageName?.toString()==settingsPackage){
+                        val targetShown=findStopNode(root){nodeText(it)==label||nodeText(it)==target}!=null
+                        val button=findStopNode(root){nodeText(it) in forceWords}
+                        if(targetShown&&button!=null)clicked=clickStopNode(button)
+                    }
+                }
+            }
+            if(!clicked)return false
+            var confirmed=false
+            repeat(24){
+                if(!confirmed&&!isStopped(target)){
+                    kotlinx.coroutines.delay(250)
+                    val root=rootInActiveWindow
+                    if(root?.packageName?.toString()==settingsPackage){
+                        val warning=findStopNode(root){n->val t=nodeText(n);(t.contains("force stop")||t.contains("zorla durdur")||t.contains("durdurmaya zorla"))&&t !in forceWords}
+                        val positive=findStopNode(root){n->n.isEnabled&&(n.viewIdResourceName=="android:id/button1"||nodeText(n) in setOf("ok","tamam","onayla"))}
+                        if(warning!=null&&positive!=null)confirmed=clickStopNode(positive)
+                    }
+                }
+            }
+            repeat(10){if(!isStopped(target))kotlinx.coroutines.delay(200)}
+            val stopped=isStopped(target)
+            if(rootInActiveWindow?.packageName?.toString()==settingsPackage)performGlobalAction(GLOBAL_ACTION_BACK)
+            stopped
+        }catch(c:kotlinx.coroutines.CancellationException){throw c}
+        catch(_:Exception){false}
+    }
+    private fun startForceStop(target:String):Boolean{
+        val scope=serviceScope?:return false
+        if(forceStopJob?.isActive==true||!safeCloseTarget(target))return false
+        if(isStopped(target))return true
         forceStopJob=scope.launch{
-            try{
-                startActivity(settingsIntent)
-                val forceWords=setOf("force stop","zorla durdur","durmaya zorla","zorla durdurma","durdurmaya zorla")
-                var clicked=false
-                repeat(28){
-                    if(!clicked){
-                        kotlinx.coroutines.delay(250)
-                        val root=rootInActiveWindow
-                        if(root?.packageName?.toString()==settingsPackage){
-                            val targetShown=findStopNode(root){nodeText(it)==label||nodeText(it)==target}!=null
-                            val button=findStopNode(root){nodeText(it) in forceWords}
-                            if(targetShown&&button!=null)clicked=clickStopNode(button)
-                        }
-                    }
-                }
-                if(!clicked){Toast.makeText(this@HayalRemoteAccessibilityService,"Otomatik düğme bulunamadı. Zorla durdur seçeneğini elle kullan.",Toast.LENGTH_LONG).show();return@launch}
-                var confirmed=false
-                repeat(24){
-                    if(!confirmed&&!isStopped(target)){
-                        kotlinx.coroutines.delay(250)
-                        val root=rootInActiveWindow
-                        if(root?.packageName?.toString()==settingsPackage){
-                            val warning=findStopNode(root){n->val t=nodeText(n);(t.contains("force stop")||t.contains("zorla durdur")||t.contains("durdurmaya zorla"))&&t !in forceWords}
-                            val positive=findStopNode(root){n->n.isEnabled&&(n.viewIdResourceName=="android:id/button1"||nodeText(n) in setOf("ok","tamam","onayla"))}
-                            if(warning!=null&&positive!=null)confirmed=clickStopNode(positive)
-                        }
-                    }
-                }
-                repeat(10){if(!isStopped(target))kotlinx.coroutines.delay(200)}
-                if(isStopped(target)){
-                    Toast.makeText(this@HayalRemoteAccessibilityService,"Uygulama durduruldu.",Toast.LENGTH_SHORT).show()
-                    if(rootInActiveWindow?.packageName?.toString()==settingsPackage)performGlobalAction(GLOBAL_ACTION_BACK)
-                }else Toast.makeText(this@HayalRemoteAccessibilityService,"Durdurma doğrulanamadı. Sistem ayarından kontrol et.",Toast.LENGTH_LONG).show()
-            }catch(c:kotlinx.coroutines.CancellationException){throw c}
-            catch(e:Exception){Toast.makeText(this@HayalRemoteAccessibilityService,"Uygulama kapatılamadı.",Toast.LENGTH_SHORT).show()}
+            val stopped=forceStopThroughSettings(target)
+            Toast.makeText(this@HayalRemoteAccessibilityService,if(stopped)"Uygulama durduruldu ve doğrulandı." else "Durdurma doğrulanamadı. Sistem ayarından kontrol et.",Toast.LENGTH_LONG).show()
+        }
+        return true
+    }
+    private fun startForceStopBatch(targets:List<String>):Boolean{
+        val scope=serviceScope?:return false
+        if(forceStopJob?.isActive==true)return false
+        val queue=targets.distinct().take(50).filter(::safeCloseTarget)
+        if(queue.isEmpty())return false
+        forceStopJob=scope.launch{
+            var stopped=0
+            var failed=0
+            for(target in queue){
+                if(forceStopThroughSettings(target))stopped++ else failed++
+                kotlinx.coroutines.delay(350)
+            }
+            val message=if(failed==0)"$stopped/${queue.size} uygulama sırayla durduruldu ve doğrulandı."
+                else "$stopped/${queue.size} uygulama durduruldu. $failed uygulama doğrulanamadı; ayar ekranında elle tamamla."
+            Toast.makeText(this@HayalRemoteAccessibilityService,message,Toast.LENGTH_LONG).show()
         }
         return true
     }
@@ -505,6 +531,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var activeService:HayalRemoteAccessibilityService?=null
         fun requestForceStop(target:String):Boolean=activeService?.startForceStop(target)?:false
+        fun requestForceStopBatch(targets:List<String>):Boolean=activeService?.startForceStopBatch(targets)?:false
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
         const val ACTION_DEVICE_HOME = "com.hayalos.launcher.action.OPEN_DEVICE_HOME"
         const val ACTION_INSERT_TEXT = "com.hayalos.launcher.action.INSERT_REMOTE_TEXT"

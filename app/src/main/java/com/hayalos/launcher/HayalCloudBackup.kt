@@ -10,6 +10,8 @@ import android.util.Base64
 import androidx.work.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.google.gson.Gson
+import com.google.gson.JsonObject
 import org.json.JSONObject
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -66,7 +68,23 @@ internal object HayalCloudBackup {
         cipher.updateAAD(FORMAT.toByteArray(Charsets.UTF_8))
         return JSONObject().put("format",FORMAT).put("salt",b64(salt)).put("nonce",b64(nonce)).put("data",b64(cipher.doFinal(bytes))).toString()
     }
-    fun encrypted(data:String)=runCatching{JSONObject(data).optString("format")==FORMAT}.getOrDefault(false)
+    fun encrypted(data:String)=runCatching {
+        val envelope=Gson().fromJson(data,JsonObject::class.java) ?: return@runCatching false
+        if(envelope.get("format")?.asString!=FORMAT)return@runCatching false
+        val decoder=java.util.Base64.getDecoder()
+        val salt=decoder.decode(envelope.get("salt")?.asString.orEmpty())
+        val nonce=decoder.decode(envelope.get("nonce")?.asString.orEmpty())
+        val ciphertext=decoder.decode(envelope.get("data")?.asString.orEmpty())
+        salt.size==16&&nonce.size==12&&ciphertext.size in 16..(MAX+16)
+    }.getOrDefault(false)
+    fun createEncryptedBackup(ctx:Context,password:String):String {
+        require(password.length>=10){"En az 10 karakterli yedek parolası gerekli."}
+        val opts=ctx.getSharedPreferences("hayalos_backup_options",Context.MODE_PRIVATE)
+        val plain=HayalBackup.create(ctx,opts.getBoolean("include_widgets",true),opts.getBoolean("include_prayer",true),
+            opts.getBoolean("include_feeds",true),opts.getBoolean("include_updates",true),opts.getBoolean("include_dock",true),
+            opts.getBoolean("include_icons",true),opts.getBoolean("include_continue",true),opts.getBoolean("include_content_updates",true))
+        return encrypt(plain,password)
+    }
     fun decrypt(data:String,password:String):String {
         require(data.length<=MAX_FILE)
         val root=JSONObject(data);require(root.getString("format")==FORMAT)
