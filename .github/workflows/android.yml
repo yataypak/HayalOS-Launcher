@@ -139,7 +139,9 @@ jobs:
             echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
           fi
 
-      - name: Run unit tests for every Android module
+      # All APKs use the signing environment configured above. Never override it
+      # or repackage a previously signed APK after testing and lint.
+      - name: Run unit tests and assemble debug and release for every Android module
         run: gradle --no-daemon --console=plain test assembleDebug assembleRelease
 
       - name: Run Android lint for every Android module
@@ -159,16 +161,15 @@ jobs:
           retention-days: 7
 
       # Separate, same-signer component packages are never included in the base APK.
-      - name: Build optional speech component
+      - name: Verify optional speech component
         if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
-          gradle --no-daemon --console=plain :speechcomponent:assembleRelease
           mkdir -p "$RUNNER_TEMP/hayalos-components"
           cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
-            CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
+            CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u)"
             test "$CERT" = "89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
           done
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
@@ -181,25 +182,6 @@ jobs:
           path: ${{ runner.temp }}/hayalos-components/*.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Build signed release APK
-        if: ${{ steps.signing.outputs.available == 'true' }}
-        env:
-          HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
-          HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
-          HAYALOS_KEY_PASSWORD: ${{ secrets.HAYALOS_KEY_PASSWORD }}
-        run: |
-          for attempt in 1 2 3; do
-            echo "Release derleme denemesi: $attempt/3"
-            if gradle --no-daemon :app:assembleRelease; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Gradle/dependency erişimi başarısız; 20 saniye sonra yeniden denenecek."
-              sleep 20
-            fi
-          done
-          exit 1
 
       - name: Name signed release APK as HayalOS
         if: ${{ steps.signing.outputs.available == 'true' }}
@@ -234,7 +216,7 @@ jobs:
           REPORT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf '%s\n' "$REPORT"
           if [ "${{ steps.signing.outputs.available }}" = true ]; then
-            CERT=$(awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$REPORT")
+            CERT=$(awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$REPORT" | sort -u)
             test "$CERT" = "89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
           fi
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.hayalos.launcher.debug'"
@@ -253,7 +235,7 @@ jobs:
           printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
           printf '%s\n' "$CERT_REPORT"
           EXPECTED_CERT_SHA256="89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
-          ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF); exit}')"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u)"
           if [ -z "$ACTUAL_CERT_SHA256" ]; then
             echo "::error::APK imza sertifikası SHA-256 parmak izi okunamadı."
             exit 1
