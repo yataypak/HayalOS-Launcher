@@ -1,9 +1,13 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.IBinder
 import android.os.Process
 import rikka.shizuku.Shizuku
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -12,7 +16,6 @@ import java.util.concurrent.TimeUnit
  */
 object HayalShizukuAccess {
     const val REQUEST_CODE = 8421
-    private val packagePattern = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 
     fun managerInstalled(context: Context): Boolean = isPackageInstalledSafe(context, "moe.shizuku.privileged.api")
 
@@ -28,12 +31,9 @@ object HayalShizukuAccess {
         true
     }.getOrDefault(false)
 
-    /**
-     * Executes a single whitelisted package action via Shizuku and requires shell/root UID.
-     * Returns true only when the command exits successfully and PackageManager confirms STOPPED.
-     */
+    /** Executes one fixed Shizuku UserService operation and verifies STOPPED in the app process. */
     fun forceStop(context: Context, packageName: String): Boolean {
-        if (!packagePattern.matches(packageName) || packageName == context.packageName ||
+        if (!ShizukuCommandPolicy.acceptsPackageName(packageName) || packageName == context.packageName ||
             packageName == "moe.shizuku.privileged.api"
         ) return false
         val target = runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.getOrNull() ?: return false
@@ -41,22 +41,44 @@ object HayalShizukuAccess {
         if (isProtectedSystemApp(context, packageName) || !permissionGranted()) return false
         val uid = runCatching { Shizuku.getUid() }.getOrDefault(-1)
         if (uid != Process.ROOT_UID && uid != 2000) return false
-        return runCatching {
-            @Suppress("DEPRECATION")
-            val process = Shizuku.newProcess(arrayOf("am", "force-stop", packageName), null, null)
-            if (!process.waitFor(10, TimeUnit.SECONDS)) {
-                process.destroy()
-                return@runCatching false
+        val args = Shizuku.UserServiceArgs(ComponentName(context, HayalShizukuUserService::class.java))
+            .tag("hayalos-force-stop-v1")
+            .version(1)
+            .daemon(false)
+        val connected = CountDownLatch(1)
+        var remote: IHayalShizukuUserService? = null
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                remote = IHayalShizukuUserService.Stub.asInterface(service)
+                connected.countDown()
             }
-            if (process.exitValue() != 0) return@runCatching false
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                remote = null
+                connected.countDown()
+            }
+        }
+        return try {
+            Shizuku.bindUserService(args, connection)
+            if (!connected.await(8, TimeUnit.SECONDS)) return false
+            if (remote?.forceStopPackage(packageName) != true) return false
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
             while (System.nanoTime() < deadline) {
-                val stopped = context.packageManager.getApplicationInfo(packageName, 0).flags and
-                    android.content.pm.ApplicationInfo.FLAG_STOPPED != 0
-                if (stopped) return@runCatching true
+                val stopped = runCatching {
+                    context.packageManager.getApplicationInfo(packageName, 0).flags and
+                        android.content.pm.ApplicationInfo.FLAG_STOPPED != 0
+                }.getOrDefault(false)
+                if (stopped) return true
                 Thread.sleep(100)
             }
             false
-        }.getOrDefault(false)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { Shizuku.unbindUserService(args, connection, true) }
+        }
     }
 }

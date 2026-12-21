@@ -8,6 +8,17 @@ import org.junit.Test
 class SystemAccessAndRemoteTest {
 
     @Test
+    fun shizukuCommandPolicyAcceptsOnlyPackageNames() {
+        assertTrue(ShizukuCommandPolicy.acceptsPackageName("com.example.player"))
+        assertTrue(ShizukuCommandPolicy.acceptsPackageName("org.example.app_2"))
+        assertFalse(ShizukuCommandPolicy.acceptsPackageName(""))
+        assertFalse(ShizukuCommandPolicy.acceptsPackageName("com.example;reboot"))
+        assertFalse(ShizukuCommandPolicy.acceptsPackageName("com.example app"))
+        assertFalse(ShizukuCommandPolicy.acceptsPackageName("example"))
+        assertFalse(ShizukuCommandPolicy.acceptsPackageName("com..example"))
+    }
+
+    @Test
     fun systemAccessStateLabelsMatchTurkishUiContract() {
         assertEquals("Verildi", SystemAccessState.GRANTED.label)
         assertEquals("Verilmedi", SystemAccessState.DENIED.label)
