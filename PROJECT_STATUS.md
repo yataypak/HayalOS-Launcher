@@ -513,3 +513,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - Main 87ca834 üzerindeki 10 adım, maskot, modüler indirme ve azaltılmış hareket korundu. PR #6 izin kartları, ayrı işlem satırları, 44 dp işlem yüksekliği ve gruplandırma aktarıldı.
 - Önbellekteki tam APK güncel Release SHA-256, imza, paket, ABI ve sürüm doğrulamasından tekrar geçerse yeniden indirilmez. Silinmiş önbellek artık tamamlandı sayılmaz; geçersiz HTTP 206 yanıtı temiz indirmeye döner. İptal edilen kuyruk işinin sonlanması beklenir.
 - Kaynak regresyon kontrolü eklendi. Bu commit için Android CI ve gerçek cihaz doğrulaması bekleniyor; Play Protect ve YouTube oynatma doğrulanmadı.
+
+## Google Studio ve PR #6 ortak birleştirmesi
+
+- Google Studio f6cd378: bağımsız bileşen yükleyicide duraklatma/iptal ve devam, sessiz kart fragmanında video kimliği ve hata yönetimi, YouTube origin yardımcı fonksiyonu korundu.
+- PR #6: mevcut 10 aşamalı kurulumda izin kartları ve grupları, imza/SHA-256/ABI doğrulamalı önbellek, geçersiz HTTP 206 dönüşü ve kuyruk iptal düzeltmeleri korundu. Önbellek durumu kurulu durumundan ayrı gösterilir.
+- İki dalın birleştirilmiş hali için CI ve fiziksel cihaz doğrulaması gereklidir. Paket adı, anahtarlar, imza ve manifest değiştirilmedi.

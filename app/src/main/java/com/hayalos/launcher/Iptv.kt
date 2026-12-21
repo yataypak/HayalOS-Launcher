@@ -3955,7 +3955,7 @@ internal fun YouTubeStreamSurface(
                 val options = IFramePlayerOptions.Builder(viewContext)
                     .controls(1)
                     .fullscreen(if(embeddedTrailer)1 else 0)
-                    .origin("https://"+viewContext.packageName)
+                    .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
                     .rel(0)
                     .ivLoadPolicy(3)
                     .autoplay(0)
