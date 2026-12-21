@@ -485,27 +485,45 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun isSensitiveInput(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        if (node.isPassword) return true
+        val variation = node.inputType and android.text.InputType.TYPE_MASK_VARIATION
+        val inputClass = node.inputType and android.text.InputType.TYPE_MASK_CLASS
+        return (inputClass == android.text.InputType.TYPE_CLASS_TEXT &&
+            (variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (inputClass == android.text.InputType.TYPE_CLASS_NUMBER &&
+                variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || (event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
                     event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) return
         val node = runCatching { event.source }.getOrNull()
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            foregroundPackageName = event.packageName?.toString().orEmpty()
-        } else if (node?.packageName != null) {
-            foregroundPackageName = node.packageName.toString()
+        try {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                foregroundPackageName = event.packageName?.toString().orEmpty()
+            } else if (node?.packageName != null) {
+                foregroundPackageName = node.packageName.toString()
+            }
+            val sensitive = isSensitiveInput(node)
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && node != null) {
+                passwordFieldFocused = sensitive
+            } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                refreshPasswordFocus()
+            }
+            val label = if (sensitive || passwordFieldFocused) {
+                "Parola alanı"
+            } else {
+                val text = node?.text?.toString().orEmpty().ifBlank { node?.contentDescription?.toString().orEmpty() }
+                text.ifBlank { node?.className?.toString()?.substringAfterLast('.')?.take(48).orEmpty() }
+            }
+            HayTvPhoneRemote.publishRemoteFocus(label)
+        } finally {
+            runCatching { node?.recycle() }
         }
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED && node != null) {
-            passwordFieldFocused = node.isPassword
-        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            refreshPasswordFocus()
-        }
-        val label = if (node?.isPassword == true) {
-            "Parola alanı"
-        } else {
-            val text = node?.text?.toString().orEmpty().ifBlank { node?.contentDescription?.toString().orEmpty() }
-            text.ifBlank { node?.className?.toString()?.substringAfterLast('.')?.take(48).orEmpty() }
-        }
-        HayTvPhoneRemote.publishRemoteFocus(label)
     }
 
     override fun onInterrupt() = Unit
