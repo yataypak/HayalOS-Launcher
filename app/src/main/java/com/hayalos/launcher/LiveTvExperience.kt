@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -144,10 +146,15 @@ internal fun LiveTvExperience(
         android.widget.Toast.makeText(context, "Depo adresi kopyalandı", android.widget.Toast.LENGTH_SHORT).show()
     }
     val sourcePickerFirstFocus = remember { FocusRequester() }
-    LaunchedEffect(showReadySourcePicker, readyCategory) {
-        if (showReadySourcePicker) {
-            delay(120)
-            runCatching { sourcePickerFirstFocus.requestFocus() }
+    LaunchedEffect(readyCategory) {
+        if (showReadySourcePicker && HayalFocusHub.dialogStack.top()?.dialogId == "livetv_ready_source_picker") {
+            val epoch = HayalFocusHub.userNavigationEpoch()
+            delay(80)
+            if (HayalFocusHub.userNavigationEpoch() == epoch &&
+                HayalFocusHub.dialogStack.top()?.dialogId == "livetv_ready_source_picker"
+            ) {
+                sourcePickerFirstFocus.safeRequest()
+            }
         }
     }
     var autoPlay by remember { mutableStateOf(IptvPreferences.autoPlay(context)) }
@@ -223,7 +230,9 @@ internal fun LiveTvExperience(
     val pageBg = themeColor(Color(0xFF080D18), LocalTheme.current)
     val panelBg = themeColor(Color(0xFF111B2B), LocalTheme.current)
     val mutedText = Color(0xFF9EADC2)
+    val liveSectionId = "livetv_${route.name.lowercase()}"
 
+    CompositionLocalProvider(LocalFocusSection provides liveSectionId) {
     Row(Modifier.fillMaxSize().background(pageBg)
         .background(Brush.horizontalGradient(listOf(themeColor(Color(0xFF101D32), LocalTheme.current), pageBg)))
         .padding(if(compact) 8.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -250,7 +259,7 @@ internal fun LiveTvExperience(
             }
 
             if (route == LiveRoute.LIVE || route == LiveRoute.RADIO || route == LiveRoute.MOVIES || route == LiveRoute.SERIES || route == LiveRoute.FAVORITES) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("livetv_cats_${route.name.lowercase()}")),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LiveChip("TÜMÜ", group == "Tümü", accent) { group = "Tümü" }
                     categoryGroups.forEach { category ->
@@ -297,14 +306,24 @@ internal fun LiveTvExperience(
                                         route = LiveRoute.SOURCES; showReadySourcePicker = true
                                     }
                                 } else {
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("livetv_home_cats")), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         homeChannelGroups.forEach { category ->
                                             LiveChip(category.uppercase(), homeChannelGroup == category, accent) { homeChannelGroup = category }
                                         }
                                     }
-                                    LazyColumn(Modifier.weight(1f).focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        items(homeVisibleChannels, key = { it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { item ->
-                                            FocusBox(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(9.dp), onClick = { onPlay(item) }) { focused ->
+                                    val homeChannelIds = remember(homeVisibleChannels) { homeVisibleChannels.map { it.sourceId + "|" + it.id } }
+                                    val homeListState = rememberHayalLazyListState(liveSectionId, homeVisibleChannels.size, homeChannelIds)
+                                    LazyColumn(state = homeListState, modifier = Modifier.weight(1f).focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        itemsIndexed(homeVisibleChannels, key = { _, it -> it.sourceId + "|" + it.id + "|" + it.kind + "|" + it.seriesId }) { chIdx, item ->
+                                            val chContentId = item.sourceId + "|" + item.id
+                                            FocusBox(
+                                                Modifier.fillMaxWidth().height(48.dp),
+                                                RoundedCornerShape(9.dp),
+                                                focusKey = buildStableFocusKey("home_ch", chContentId, chContentId),
+                                                contentId = chContentId,
+                                                focusIndex = chIdx,
+                                                onClick = { onPlay(item) }
+                                            ) { focused ->
                                                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF08121D)), contentAlignment = Alignment.Center) {
@@ -394,12 +413,16 @@ internal fun LiveTvExperience(
                                         ) { showReadySourcePicker = true }
                                     }
                                 } else {
-                                    LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val sourceIds = remember(filteredSources) { filteredSources.map { it.id } }
+                                    val sourcesListState = rememberHayalLazyListState(liveSectionId, filteredSources.size, sourceIds)
+                                    LazyColumn(state = sourcesListState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         if (filteredSources.isEmpty()) {
                                             item { LiveEmpty("Kaynak bulunamadı", "Arama ifadesini değiştir veya yeni kaynak ekle.", "ARAMAYI TEMİZLE") { sourceSearch = "" } }
                                         }
-                                        items(filteredSources, key = { it.id }) { src ->
+                                        itemsIndexed(filteredSources, key = { _, it -> it.id }) { srcIdx, src ->
                                             var sourceFocused by remember(src.id) { mutableStateOf(false) }
+                                            val srcFocusKey = buildStableFocusKey("source_card", src.id, src.id)
+                                            val srcRequester = rememberHayalFocusRequester(liveSectionId, srcFocusKey, src.id, srcIdx, isFocusedProvider = { sourceFocused })
                                             Column(
                                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                                                     .background(
@@ -414,7 +437,9 @@ internal fun LiveTvExperience(
                                                         if (sourceFocused || src.id == activeSourceId) accent else Color.White.copy(alpha = .08f),
                                                         RoundedCornerShape(13.dp)
                                                     )
+                                                    .focusRequester(srcRequester)
                                                     .onFocusChanged { sourceFocused = it.isFocused }
+                                                    .hayalRememberFocus(liveSectionId, srcFocusKey, srcIdx, src.id)
                                                     .focusable()
                                                     .clickable { onSelectSource(src.id) }
                                                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -588,9 +613,14 @@ internal fun LiveTvExperience(
                             if(sources.isEmpty()) "Önce Kaynak bölümünden bir IPTV kaynağı ekle." else "Bu kategori için içerik bulunamadı.",
                             if(sources.isEmpty()) "KAYNAKLARI AÇ" else null) { route=LiveRoute.SOURCES }
                         else if(route==LiveRoute.LIVE || route==LiveRoute.RADIO) {
-                            LazyColumn(Modifier.weight(1f).focusRestorer(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                items(visible,key={it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId}) { item ->
+                            val visibleIds = remember(visible) { visible.map { it.sourceId + "|" + it.id } }
+                            val channelListState = rememberHayalLazyListState(liveSectionId, visible.size, visibleIds)
+                            LazyColumn(state=channelListState,modifier=Modifier.weight(1f).focusRestorer(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                itemsIndexed(visible,key={ _, it -> it.sourceId+"|"+it.id+"|"+it.kind+"|"+it.seriesId }) { rowIdx, item ->
                                     var channelFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
+                                    val rowContentId = item.sourceId + "|" + item.id
+                                    val rowFocusKey = buildStableFocusKey("live_ch", rowContentId, rowContentId)
+                                    val rowRequester = rememberHayalFocusRequester(liveSectionId, rowFocusKey, rowContentId, rowIdx, isFocusedProvider = { channelFocused })
                                     val current = programs.firstOrNull { p ->
                                         p.sourceId.equals(item.sourceId, true) &&
                                             (if(item.epgId.isNotBlank()) p.channelId.equals(item.epgId,true) else p.channelId.equals(item.name.trim(),true)) &&
@@ -602,10 +632,12 @@ internal fun LiveTvExperience(
                                             p.startMillis >= (current?.endMillis ?: nowMillis)
                                     }.minByOrNull { it.startMillis }
                                     Row(Modifier.fillMaxWidth().height(if(compact) 66.dp else 76.dp)
-                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==item.sourceId+"|"+item.id) themeColor(Color(0xFF20344D), LocalTheme.current) else if(channelFocused) accent.copy(alpha=.12f) else panelBg)
-                                        .border(if(channelFocused) 2.dp else if(previewKey==item.sourceId+"|"+item.id) 1.5.dp else 1.dp,if(channelFocused || previewKey==item.sourceId+"|"+item.id) accent else Color.White.copy(alpha=.06f),RoundedCornerShape(13.dp))
-                                        .clickable { previewKey=item.sourceId+"|"+item.id; selectedChannelDetail=item }
+                                        .clip(RoundedCornerShape(13.dp)).background(if(previewKey==rowContentId) themeColor(Color(0xFF20344D), LocalTheme.current) else if(channelFocused) accent.copy(alpha=.12f) else panelBg)
+                                        .border(if(channelFocused) 2.dp else if(previewKey==rowContentId) 1.5.dp else 1.dp,if(channelFocused || previewKey==rowContentId) accent else Color.White.copy(alpha=.06f),RoundedCornerShape(13.dp))
+                                        .focusRequester(rowRequester)
+                                        .clickable { previewKey=rowContentId; selectedChannelDetail=item }
                                         .onFocusChanged { channelFocused = it.isFocused }
+                                        .hayalRememberFocus(liveSectionId, rowFocusKey, rowIdx, rowContentId)
                                         .focusable()
                                         .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
@@ -631,17 +663,25 @@ internal fun LiveTvExperience(
                                 }
                             }
                         } else {
+                            val vodIds = remember(visible) { visible.map { it.sourceId + "|" + it.id } }
+                            val vodGridState = rememberHayalLazyGridState(liveSectionId, visible.size, vodIds)
                             LazyVerticalGrid(columns=GridCells.Adaptive(if(compact) 112.dp else 166.dp),
+                                state=vodGridState,
                                 modifier=Modifier.weight(1f).focusRestorer(),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                gridItems(visible,key={it.sourceId+"|"+it.id}) { item ->
+                                gridItemsIndexed(visible,key={ _, it -> it.sourceId+"|"+it.id }) { cardIdx, item ->
                                     var posterFocused by remember(item.sourceId + "|" + item.id) { mutableStateOf(false) }
+                                    val posterContentId = item.sourceId + "|" + item.id
+                                    val posterFocusKey = buildStableFocusKey("vod_card", posterContentId, posterContentId)
+                                    val posterRequester = rememberHayalFocusRequester(liveSectionId, posterFocusKey, posterContentId, cardIdx, isFocusedProvider = { posterFocused })
                                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
                                         .background(if(posterFocused) accent.copy(alpha=.13f) else panelBg)
                                         .border(if(posterFocused) 2.dp else 1.dp,if(posterFocused) accent else Color.White.copy(alpha=.07f),RoundedCornerShape(15.dp))
+                                        .focusRequester(posterRequester)
                                         .clickable {
-                                            previewKey=item.sourceId+"|"+item.id
+                                            previewKey=posterContentId
                                             if(item.kind=="series") { selectedSeries=item; onLoadEpisodes(item) } else onPlay(item)
                                         }.onFocusChanged { posterFocused = it.isFocused }
+                                        .hayalRememberFocus(liveSectionId, posterFocusKey, cardIdx, posterContentId)
                                         .focusable()
                                         .padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                         Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)),contentAlignment=Alignment.Center) {
@@ -665,7 +705,9 @@ internal fun LiveTvExperience(
             }
         }
     }
+    }
             selectedChannelDetail?.let { channel ->
+                val detailDialogId = "livetv_channel_detail_${channel.id}"
                 val channelKey = channel.epgId.ifBlank { channel.name.trim() }
                 val channelPrograms = programs.filter { it.channelId.equals(channelKey, true) }.sortedBy { it.startMillis }
                 val currentProgram = channelPrograms.firstOrNull { nowMillis >= it.startMillis && nowMillis < it.endMillis }
@@ -675,6 +717,7 @@ internal fun LiveTvExperience(
                     onDismissRequest = { selectedChannelDetail = null },
                     containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
                     title = {
+                        HayalDialogFocusGuard(detailDialogId)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)), contentAlignment = Alignment.Center) {
                                 if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
@@ -688,6 +731,7 @@ internal fun LiveTvExperience(
                         }
                     },
                     text = {
+                        CompositionLocalProvider(LocalFocusSection provides detailDialogId) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("ŞU ANDA", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
                             Text(currentProgram?.title ?: "EPG üzerinden güncel program bilgisi bulunamadı.",
@@ -705,6 +749,7 @@ internal fun LiveTvExperience(
                             Text(nextProgram?.let { "${it.title}  •  ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.startMillis))}" }
                                 ?: "Sıradaki program bilgisi bulunamadı.", color = Color(0xFFB8C5D5), fontSize = 10.sp)
                             if (channel.description.isNotBlank()) Text(channel.description, color = Color(0xFFB8C5D5), fontSize = 10.sp)
+                        }
                         }
                     },
                     confirmButton = {
@@ -728,11 +773,19 @@ internal fun LiveTvExperience(
             }
             if(pendingDeleteSource != null) {
                 val target = pendingDeleteSource!!
+                val delDialogId = "livetv_delete_source_${target.id}"
                 AlertDialog(
                     onDismissRequest = { pendingDeleteSource = null },
                     containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
-                    title = { Text("Kaynağı sil?", color = Color.White, fontWeight = FontWeight.Bold) },
-                    text = { Text("${target.name} kaynağı ve bu kaynağa bağlı kayıtlı yayın listesi kaldırılacak. Bu işlem geri alınamaz.", color = Color(0xFFB7C5D5)) },
+                    title = {
+                        HayalDialogFocusGuard(delDialogId)
+                        Text("Kaynağı sil?", color = Color.White, fontWeight = FontWeight.Bold)
+                    },
+                    text = {
+                        CompositionLocalProvider(LocalFocusSection provides delDialogId) {
+                            Text("${target.name} kaynağı ve bu kaynağa bağlı kayıtlı yayın listesi kaldırılacak. Bu işlem geri alınamaz.", color = Color(0xFFB7C5D5))
+                        }
+                    },
                     confirmButton = {
                         TextButton(onClick = { onRemoveSource(target.id); pendingDeleteSource = null }) {
                             Text("Kaynağı sil", color = Color(0xFFFF8989))
@@ -757,6 +810,8 @@ internal fun LiveTvExperience(
                     onDismissRequest = { showReadySourcePicker = false },
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
+                    HayalDialogFocusGuard("livetv_ready_source_picker", sourcePickerFirstFocus)
+                    CompositionLocalProvider(LocalFocusSection provides "livetv_ready_source_picker") {
                     Column(
                         Modifier.fillMaxWidth(.96f).widthIn(max = 1120.dp).fillMaxHeight(.92f)
                             .clip(RoundedCornerShape(24.dp))
@@ -863,7 +918,8 @@ internal fun LiveTvExperience(
                                     if (pluginRepoMessage.isNotBlank()) {
                                         Text(pluginRepoMessage, color = if (pluginRepoBusy) accent else Color(0xFFB9D8C8), fontSize = 8.sp, lineHeight = 12.sp)
                                     }
-                                    LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    val pluginRepoState = rememberHayalLazyListState("livetv_plugin_repos")
+                                    LazyColumn(state = pluginRepoState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                         item {
                                             Text("ÖNERİLEN HAZIR DEPOLAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                         }
@@ -977,14 +1033,17 @@ internal fun LiveTvExperience(
                                     Spacer(Modifier.weight(1f))
                                     Text("${readyItems.size} sonuç", color = mutedText, fontSize = 8.sp)
                                 }
+                                val readyIds = remember(readyItems) { readyItems.map { it.address } }
+                                val readyGridState = rememberHayalLazyGridState("livetv_ready_grid_$readyCategory", readyItems.size, readyIds)
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(if (compact) 145.dp else 218.dp),
+                                    state = readyGridState,
                                     modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(),
                                     contentPadding = PaddingValues(3.dp),
                                     verticalArrangement = Arrangement.spacedBy(9.dp),
                                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                                 ) {
-                                    gridItems(readyItems, key = { it.address }) { item ->
+                                    gridItemsIndexed(readyItems, key = { _, it -> it.address }) { rIdx, item ->
                                         val itemIcon = when {
                                             item.sourceType == "stremio" -> Icons.Rounded.Extension
                                             item.sourceType == "xtream" -> Icons.Rounded.Dns
@@ -1005,6 +1064,9 @@ internal fun LiveTvExperience(
                                                 }
                                                 .then(if (item == readyItems.firstOrNull()) Modifier.focusRequester(sourcePickerFirstFocus) else Modifier),
                                             RoundedCornerShape(14.dp),
+                                            focusKey = buildStableFocusKey("ready_src", item.address, item.address),
+                                            contentId = item.address,
+                                            focusIndex = rIdx,
                                             onClick = {
                                                 val existing = sources.firstOrNull {
                                                     it.type == item.sourceType && it.address.trimEnd('/') == item.address.trimEnd('/') &&
@@ -1116,16 +1178,21 @@ internal fun LiveTvExperience(
                             color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
                         )
                     }
+                    }
                 }
             }
             if(showSourceWizard) {
                 AlertDialog(
                     onDismissRequest = { showSourceWizard = false; editingSource = null; sourceError = "" },
                     containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
-                    title = { Text(if(editingSource == null) "Yeni yayın kaynağı" else "Kaynağı düzenle", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = {
+                        HayalDialogFocusGuard("livetv_source_wizard")
+                        Text(if(editingSource == null) "Yeni yayın kaynağı" else "Kaynağı düzenle", color = Color.White, fontWeight = FontWeight.Bold)
+                    },
                     text = {
+                        CompositionLocalProvider(LocalFocusSection provides "livetv_source_wizard") {
                         Column(
-                            Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                            Modifier.heightIn(max = 500.dp).verticalScroll(rememberHayalScrollState("livetv_source_wizard_scroll")),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("Bağlantı türü", color = Color(0xFFB7C5D5), fontSize = 11.sp)
@@ -1155,6 +1222,7 @@ internal fun LiveTvExperience(
                             OutlinedTextField(sourceHeaders, { sourceHeaders = it }, label = { Text("Ek HTTP başlıkları (Her satıra bir başlık)") }, minLines = 2, maxLines = 3)
                             OutlinedTextField(sourceTimeout, { sourceTimeout = it.filter(Char::isDigit).take(2) }, label = { Text("Bağlantı zaman aşımı (saniye)") }, singleLine = true)
                             if(sourceError.isNotBlank()) Text(sourceError, color = Color(0xFFFF9696), fontSize = 10.sp)
+                        }
                         }
                     },
                     confirmButton = {

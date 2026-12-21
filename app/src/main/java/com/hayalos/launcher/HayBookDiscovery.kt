@@ -14,7 +14,7 @@ internal object HayBookDiscovery {
             "Tarih ve biyografi" to listOf(148,699,1827,2484,4367),
             "Bilim ve teknoloji" to listOf(944,1227,1228,33224,39272),
             "Şiir ve tiyatro" to listOf(20,58,136,301,1045),
-            "Felsefe" to listOf(1998,4363,5827,10615,19796)
+            "Felsefe" to listOf(1998,4363,5827,10615,59)
         )
         val fixes=mapOf(36 to "Bilim kurgu",308 to "Macera ve gezi",834 to "Polisiye ve gizem",863 to "Polisiye ve gizem",1155 to "Polisiye ve gizem",172 to "Dünya klasikleri",46 to "Dünya klasikleri",950 to "Macera ve gezi",1364 to "Macera ve gezi",3777 to "Macera ve gezi")
         val entries=(0 until a.length()).map{val j=a.getJSONObject(it);val id=j.getInt("id");HayBookCatalog(id,j.getString("title"),j.getString("author"),fixes[id]?:j.getString("category"),j.optString("language","en"),j.getInt("year"))}
@@ -25,7 +25,7 @@ internal object HayBookDiscovery {
         return (starters+prioritized+entries).distinctBy{it.id}.sortedBy{if(it.language=="tr")0 else 1}
     }
     fun wikiSearch(query:String,page:Int):Pair<List<HayBookCatalog>,Int>{
-        val term=query.trim().ifBlank{"incategory:\"Türkçe kitaplar\""}
+        val term=query.trim().ifBlank{"incategory:\"Kitaplar\""}
         val q=URLEncoder.encode(term.take(140),"UTF-8")
         val c=URL("https://tr.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srwhat=text&srlimit=24&sroffset="+((page.coerceIn(1,1000)-1)*24)+"&format=json&srsearch="+q).openConnection() as HttpURLConnection
         c.connectTimeout=12000;c.readTimeout=20000;c.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")

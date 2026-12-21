@@ -12,11 +12,11 @@ import java.io.File
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
-/** The publisher's documented 2.0.4 Turkish DFKI engine, not a browser link. */
+/** The publisher's documented 2.0.3 Turkish DFKI engine, not a browser link. */
 internal object HayBookVoiceDownload {
-    private const val version="2.0.4"
+    private const val version="2.0.3"
     suspend fun download(ctx:Context,onProgress:suspend (Int)->Unit):File=withContext(Dispatchers.IO){
-        val abi=Build.SUPPORTED_ABIS.firstOrNull{it in listOf("arm64-v8a","armeabi-v7a","x86_64","x86")}
+        val abi=Build.SUPPORTED_ABIS.firstOrNull{it in listOf("arm64-v8a","armeabi-v7a","x86")}
             ?:error("Bu cihaz mimarisi için Türkçe ses motoru bulunamadı.")
         val filename="sherpa-onnx-$version-$abi-tur-tts-engine-vits-piper-tr_TR-dfki-medium.apk"
         val url=URL("https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/$version/$filename")

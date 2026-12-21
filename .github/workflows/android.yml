@@ -88,8 +88,10 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Kalıcı HayalOS imza anahtarı eksik. Debug ve Release APK birlikte üretilebilmesi için HAYALOS_KEYSTORE_BASE64, HAYALOS_STORE_PASSWORD, HAYALOS_KEY_ALIAS ve HAYALOS_KEY_PASSWORD zorunludur."
-            exit 1
+            if [ ! -f "$GITHUB_WORKSPACE/debug.keystore" ] && [ -f "$GITHUB_WORKSPACE/debug.keystore.base64" ]; then
+              base64 --decode "$GITHUB_WORKSPACE/debug.keystore.base64" > "$GITHUB_WORKSPACE/debug.keystore"
+            fi
+            echo "::warning::Kalıcı HayalOS imza anahtarı tanımlı değil. İmzalı Release ve isteğe bağlı bileşen üretimi atlanacak; bağımsız test amaçlı Debug APK debugConfig ile derlenecek."
           fi
 
       # Emulator cores are downloaded on demand after installation, only when a game is launched.
@@ -118,8 +120,8 @@ jobs:
             echo 'APK derlemesi başlamadan önceki adım başarısız oldu; ilgili adımın logunu inceleyin.'
           fi
 
-      - name: Verify HayCast transfer integrity
-        run: gradle --no-daemon --console=plain :app:testDebugUnitTest --tests com.hayalos.launcher.HayCastFileTransferStoreTest
+      - name: Run unit tests and HayCast transfer checks
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest
 
       - name: Name debug APK as HayalOS
         run: |
@@ -136,6 +138,7 @@ jobs:
 
       # Separate, same-signer component packages are never included in the base APK.
       - name: Build optional speech component
+        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           gradle --no-daemon --console=plain :speechcomponent:assembleRelease
           mkdir -p "$RUNNER_TEMP/hayalos-components"
@@ -150,6 +153,7 @@ jobs:
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.signing.outputs.available == 'true' }}
         with:
           name: HayalOS-optional-components-${{ github.run_number }}
           path: ${{ runner.temp }}/hayalos-components/*.apk
@@ -246,6 +250,7 @@ jobs:
           fi
 
       - name: Build signed release APK
+        if: ${{ steps.signing.outputs.available == 'true' }}
         env:
           HAYALOS_STORE_PASSWORD: ${{ secrets.HAYALOS_STORE_PASSWORD }}
           HAYALOS_KEY_ALIAS: ${{ secrets.HAYALOS_KEY_ALIAS }}
@@ -264,6 +269,7 @@ jobs:
           exit 1
 
       - name: Name signed release APK as HayalOS
+        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
@@ -275,7 +281,9 @@ jobs:
           import glob, os, zipfile
           forbidden = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so"}
           required = {"libtranslate_jni.so", "libjingle_peerconnection_so.so"}
-          for apk in glob.glob("app/build/outputs/apk/*/HayalOS-*.apk"):
+          apks = glob.glob("app/build/outputs/apk/*/HayalOS-*.apk")
+          assert apks, "No HayalOS APK found"
+          for apk in apks:
               with zipfile.ZipFile(apk) as z:
                   libs = {n.rsplit("/", 1)[-1] for n in z.namelist() if n.startswith("lib/")}
               assert not (libs & forbidden), f"Optional or removed native library in {apk}: {libs & forbidden}"
@@ -285,7 +293,18 @@ jobs:
               print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
           PY
 
+      - name: Verify debug APK signature and installable metadata
+        run: |
+          APK="app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.hayalos.launcher.debug'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "sdkVersion:'26'"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "targetSdkVersion:'34'"
+
       - name: Verify and report release signing certificate
+        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           test -s "$APK"
@@ -310,6 +329,7 @@ jobs:
           echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
 
       - name: Validate APK structure and package metadata
+        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -325,6 +345,7 @@ jobs:
           echo "APK arşivi, hizalama, paket adı ve SDK metaverisi doğrulandı."
 
       - name: Verify APK signature and installable metadata
+        if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -334,6 +355,7 @@ jobs:
           echo "APK imza, ZIP hizalama ve paket metaverisi kontrolleri başarılı."
 
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.signing.outputs.available == 'true' }}
         with:
           name: HayalOS-signed-release-APK-${{ github.run_number }}
           path: app/build/outputs/apk/release/HayalOS-*.apk

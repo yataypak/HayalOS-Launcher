@@ -10,39 +10,39 @@
   },
   {
     "id": -101,
-    "title": "Kuyucaklı Yusuf",
-    "author": "Sabahattin Ali",
+    "title": "Aşk-ı Memnu (1. Bölüm)",
+    "author": "Halid Ziya Uşaklıgil",
     "category": "Türkçe roman",
     "language": "tr",
-    "wikiPage": "Kuyucaklı Yusuf",
-    "minChars": 65000
+    "wikiPage": "Aşk-ı Memnu/Bölüm 1",
+    "minChars": 40000
   },
   {
     "id": -102,
-    "title": "Efruz Bey",
-    "author": "Ömer Seyfettin",
+    "title": "On Beşinci Yıl Kitabı",
+    "author": "Vikikaynak",
     "category": "Türkçe roman",
     "language": "tr",
-    "wikiPage": "Efruz Bey",
-    "minChars": 30000
+    "wikiPage": "On Beşinci Yıl Kitabı",
+    "minChars": 50000
   },
   {
     "id": -103,
-    "title": "Mai ve Siyah",
-    "author": "Halid Ziya Uşaklıgil",
+    "title": "İstanbul'da Semai Kahveleri ve Meydan Şairleri",
+    "author": "Vikikaynak",
     "category": "Türkçe roman",
     "language": "tr",
-    "wikiPage": "Mai ve Siyah",
-    "minChars": 65000
+    "wikiPage": "İstanbul'da Semai Kahveleri ve Meydan Şairleri",
+    "minChars": 30000
   },
   {
     "id": -104,
-    "title": "Aşk-ı Memnu",
-    "author": "Halid Ziya Uşaklıgil",
+    "title": "Sefâretnâme-i Şâhî",
+    "author": "Morali Seyyid Ali Efendi",
     "category": "Türkçe roman",
     "language": "tr",
-    "wikiPage": "Aşk-ı Memnu",
-    "minChars": 65000
+    "wikiPage": "Sefâretnâme-i Şâhî",
+    "minChars": 35000
   },
   {
     "id": -105,
@@ -51,7 +51,16 @@
     "category": "Tarih ve biyografi",
     "language": "tr",
     "wikiPage": "Nutuk",
-    "minChars": 150000
+    "minChars": 30000
+  },
+  {
+    "id": -111,
+    "title": "İstiklâl Harbimizin Esasları",
+    "author": "Kâzım Karabekir",
+    "category": "Tarih ve biyografi",
+    "language": "tr",
+    "wikiPage": "İstiklâl Harbimizin Esasları",
+    "minChars": 200000
   },
   {
     "id": -106,
@@ -60,7 +69,7 @@
     "category": "Türkçe hikâye",
     "language": "tr",
     "wikiPage": "Yalnız Efe",
-    "minChars": 12000
+    "minChars": 10000
   },
   {
     "id": -107,
@@ -491,7 +500,7 @@
     "minChars": 10000
   },
   {
-    "id": 19796,
+    "id": 59,
     "title": "Discourse on the Method",
     "author": "René Descartes",
     "category": "Felsefe",

@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 import kotlin.math.*
 import kotlin.random.Random
@@ -11,7 +12,10 @@ import kotlin.random.Random
 /** Generated PCM ambience: no microphone, no download, no copyrighted audio recordings. */
 @Composable
 internal fun UniverseSoundEffect(scene:Int,enabled:Boolean,volume:Float){
+    val context=LocalContext.current
+    val latestVolume by rememberUpdatedState(volume)
     var player by remember{mutableStateOf<AudioTrack?>(null)}
+    var duckScale by remember{mutableFloatStateOf(1f)}
     LaunchedEffect(scene,enabled){
         if(!enabled)return@LaunchedEffect
         var track:AudioTrack?=null
@@ -24,12 +28,19 @@ internal fun UniverseSoundEffect(scene:Int,enabled:Boolean,volume:Float){
             if(created.state!=AudioTrack.STATE_INITIALIZED)return@LaunchedEffect
             if(created.write(samples,0,samples.size)!=samples.size)return@LaunchedEffect
             if(created.setLoopPoints(0,samples.size,-1)!=AudioTrack.SUCCESS)return@LaunchedEffect
-            created.setVolume(volume.coerceIn(0f,1f));player=created;created.play()
+            HayalAudioFocusCoordinator.request(
+                context=context,
+                owner=HayalAudioFocusCoordinator.Owner.PREVIEW,
+                transient=false,
+                onPause={runCatching{track?.pause()}},
+                onDuck={scale->duckScale=scale;runCatching{track?.setVolume((latestVolume*scale).coerceIn(0f,1f))}}
+            )
+            created.setVolume((latestVolume*duckScale).coerceIn(0f,1f));player=created;created.play()
             awaitCancellation()
         }catch(c:CancellationException){throw c}catch(_:Exception){/* Unsupported audio output must not interrupt the visuals. */}
-        finally{player=null;track?.let{runCatching{it.stop()};runCatching{it.release()}}}
+        finally{player=null;HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PREVIEW);track?.let{runCatching{it.stop()};runCatching{it.release()}}}
     }
-    LaunchedEffect(volume,player){runCatching{player?.setVolume(volume.coerceIn(0f,1f))}}
+    LaunchedEffect(volume,duckScale,player){runCatching{player?.setVolume((volume*duckScale).coerceIn(0f,1f))}}
 }
 internal fun universeAmbientPcm(scene:Int,rate:Int=22050):ShortArray{
     val n=rate*6;val random=Random(1907+scene);var low=0.0;var lower=0.0;var crack=0.0

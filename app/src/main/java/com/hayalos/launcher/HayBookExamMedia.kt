@@ -49,14 +49,34 @@ internal fun hayExamVisualQuestions():List<HayExamQuestion>{
     var frame by remember(q.id){mutableFloatStateOf(0f)}
     var videoError by remember(q.id){mutableStateOf("")}
     var video by remember(q.id){mutableStateOf<VideoView?>(null)}
+    var mediaPlayerRef by remember(q.id){mutableStateOf<android.media.MediaPlayer?>(null)}
     val animated=q.scene in setOf("red","pedestrian","distance")
     val videoAvailable=q.videoUrl.isNotBlank()
     val ctx=LocalContext.current
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    fun pauseVideoPlayback(){
+        video?.pause()
+        playing=false
+        HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)
+    }
+    fun startVideoPlayback(fromBeginning:Boolean=false){
+        val v=video?:return
+        HayalAudioFocusCoordinator.request(
+            context=ctx,
+            owner=HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO,
+            transient=false,
+            onPause={video?.pause();playing=false},
+            onDuck={level->runCatching{mediaPlayerRef?.setVolume(level,level)}}
+        )
+        if(fromBeginning)v.seekTo(0)
+        runCatching{mediaPlayerRef?.setVolume(1f,1f)}
+        v.start()
+        playing=true
+    }
     DisposableEffect(q.id,lifecycle){
-        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE){video?.pause();playing=false;callback(false)}}
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE){pauseVideoPlayback();callback(false)}}
         lifecycle.addObserver(observer)
-        onDispose{lifecycle.removeObserver(observer);video?.stopPlayback();callback(false)}
+        onDispose{lifecycle.removeObserver(observer);video?.stopPlayback();HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO);callback(false)}
     }
     LaunchedEffect(playing,animated){
         if(playing&&animated){frame=0f;while(frame<1f){delay(40);frame=(frame+.01f).coerceAtMost(1f)};playing=false}
@@ -88,14 +108,14 @@ internal fun hayExamVisualQuestions():List<HayExamQuestion>{
     if(videoAvailable){
         AndroidView(factory={context->VideoView(context).apply{
             isFocusable=false;video=this
-            setOnPreparedListener{mp->mp.isLooping=false;videoError=""}
-            setOnCompletionListener{playing=false}
-            setOnErrorListener{_,_,_->videoError="Video açılamadı; bağlantıyı kontrol et.";playing=false;true}
+            setOnPreparedListener{mp->mediaPlayerRef=mp;mp.isLooping=false;videoError=""}
+            setOnCompletionListener{playing=false;HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)}
+            setOnErrorListener{_,_,_->videoError="Video açılamadı; bağlantıyı kontrol et.";playing=false;HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO);true}
             setVideoURI(Uri.parse(q.videoUrl))
         }},modifier=Modifier.fillMaxWidth().height(if(wide)180.dp else 150.dp).clip(RoundedCornerShape(8.dp)))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            BookKey(if(playing)"Videoyu duraklat" else "Videoyu oynat",if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.weight(1f)){if(playing)video?.pause()else video?.start();playing=!playing}
-            BookKey("Baştan izle",Icons.Rounded.Replay,Modifier.weight(1f)){video?.seekTo(0);video?.start();playing=true}
+            BookKey(if(playing)"Videoyu duraklat" else "Videoyu oynat",if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.weight(1f)){if(playing)pauseVideoPlayback() else startVideoPlayback(false)}
+            BookKey("Baştan izle",Icons.Rounded.Replay,Modifier.weight(1f)){startVideoPlayback(true)}
         }
         if(videoError.isNotBlank())Text(videoError,color=Color(0xFFFFA99A),fontSize=11.sp)
     }else {
@@ -105,5 +125,17 @@ internal fun hayExamVisualQuestions():List<HayExamQuestion>{
             else BookKey("Görseli büyüt",Icons.Rounded.ZoomIn,Modifier.weight(1f)){expanded=true}
         }
     }
-    if(expanded)AlertDialog(onDismissRequest={expanded=false},title={Text("Soru görseli")},text={Box(Modifier.fillMaxWidth().height(250.dp)){visual(Modifier.fillMaxSize())}},confirmButton={TextButton(onClick={expanded=false}){Text("Kapat")}})
+    if(expanded)AlertDialog(
+        onDismissRequest={expanded=false},
+        title={
+            HayalDialogFocusGuard("haybook_exam_media_${q.id}")
+            Text("Soru görseli")
+        },
+        text={
+            CompositionLocalProvider(LocalFocusSection provides "haybook_exam_media_${q.id}"){
+                Box(Modifier.fillMaxWidth().height(250.dp)){visual(Modifier.fillMaxSize())}
+            }
+        },
+        confirmButton={TextButton(onClick={expanded=false}){Text("Kapat")}}
+    )
 }

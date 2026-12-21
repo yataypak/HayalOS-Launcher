@@ -47,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -348,7 +349,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 }).focusable(), contentAlignment = Alignment.Center) {
                 when (item.type) {
                     "image" -> if (item.mediaUri.isNotBlank()) AsyncImage(model = Uri.parse(item.mediaUri), contentDescription = item.title, modifier = Modifier.fillMaxSize()) else Text("＋ Görsel ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
-                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; start() } } }, modifier = Modifier.fillMaxSize()) else Text("＋ Video ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
+                    "video" -> if (item.mediaUri.isNotBlank()) AndroidView(factory = { ctx -> VideoView(ctx).apply { setVideoURI(Uri.parse(item.mediaUri)); setOnPreparedListener { it.isLooping = true; it.setVolume(0f, 0f); start() } } }, modifier = Modifier.fillMaxSize()) else Text("＋ Video ekle", color = Color(item.textColor), fontSize = item.fontSize.sp)
                     "custom" -> {
                         val document = remember(item.htmlCode, item.cssCode, item.jsCode) {
                             "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>${item.cssCode}</style></head><body>${item.htmlCode}<script>${item.jsCode.replace("</script", "<\\/script", ignoreCase = true)}</script></body></html>"
@@ -499,8 +500,12 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
         }
         if (phonePairUrl.isNotBlank() || phonePairError.isNotBlank()) {
             AlertDialog(onDismissRequest = { phonePairUrl = ""; phonePairError = "" },
-                title = { Text("Telefon ile canlı düzenleme") },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_pair")
+                    Text("Telefon ile canlı düzenleme")
+                },
                 text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_pair") {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (phonePairError.isNotBlank()) Text(phonePairError, color = Color(0xFFFFB4AB))
@@ -521,11 +526,18 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             TextButton(onClick = { BlankCanvasRemoteServer.stop(); phonePairUrl = "" }) { Text("Eşleştirmeyi durdur") }
                         }
                     }
+                    }
                 }, confirmButton = { TextButton(onClick = { phonePairUrl = ""; phonePairError = "" }) { Text("Kapat") } })
         }
         if (showAdd) {
-            AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Bileşen ekle") },
-                text = { Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            AlertDialog(onDismissRequest = { showAdd = false },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_add")
+                    Text("Bileşen ekle")
+                },
+                text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_add") {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberHayalScrollState("blank_canvas_add_scroll")), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showAdd = false; showTemplatePicker = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF355A80), contentColor = Color.White)) { Text("✦  Hazır şablon seç") }
                     val addOptions = listOf("text" to "Metin", "button" to "Buton", "link" to "Bağlantı", "clock" to "Saat", "weather" to "Hava durumu", "prayer" to "Namaz vakitleri", "calendar" to "Takvim", "app" to "Uygulama", "shortcut" to "Kısayol", "icon" to "İkon", "menu" to "Menü", "shelf" to "Raf / kartlar", "widget" to "Widget", "image" to "Görsel", "video" to "Video", "custom" to "Kod bileşeni")
                     addOptions.chunked(2).forEach { optionRow ->
@@ -548,7 +560,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
+                } } }, confirmButton = { TextButton(onClick = { showAdd = false }) { Text("Kapat") } })
         }
         if (showTemplatePicker) {
             val readyTemplates = listOf(
@@ -591,8 +603,14 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 "KOD" to readyTemplates.filter { it.first == "custom" },
                 "KISAYOL" to readyTemplates.filter { it.first == "link" }
             )
-            AlertDialog(onDismissRequest = { showTemplatePicker = false }, title = { Text("100 hazır tasarım • 10 kategori") },
-                text = { Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            AlertDialog(onDismissRequest = { showTemplatePicker = false },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_templates")
+                    Text("100 hazır tasarım • 10 kategori")
+                },
+                text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_templates") {
+                    Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberHayalScrollState("blank_canvas_templates_scroll")), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Her kategoride 10 farklı başlangıç tasarımı var. Ekledikten sonra konum, boyut, renk, çerçeve ve içerik ayarlarını değiştirebilirsin.", color = Color(0xFFB8C7D9), fontSize = 11.sp)
                     templateSections.forEachIndexed { sectionIndex, section ->
                         Text(section.first, color = Color(0xFF70D8FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
@@ -650,7 +668,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }
                     }
                     }
-                }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
+                } }, confirmButton = { TextButton(onClick = { showTemplatePicker = false }) { Text("Kapat") } })
         }
         if (showTargetPicker) {
             val targets = listOf(
@@ -659,8 +677,14 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                 "notif" to "Bildirimler", "settings" to "Ayarlar", "prayer_settings" to "Namaz ayarları",
                 "nowplaying" to "Şimdi oynatılıyor"
             )
-            AlertDialog(onDismissRequest = { showTargetPicker = false }, title = { Text("Açılacak bölümü seç") },
-                text = { Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+            AlertDialog(onDismissRequest = { showTargetPicker = false },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_target_picker")
+                    Text("Açılacak bölümü seç")
+                },
+                text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_target_picker") {
+                    Column(Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberHayalScrollState("blank_canvas_target_scroll")),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     targets.forEach { (route, label) ->
                         TextButton(onClick = {
@@ -670,15 +694,19 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             showTargetPicker = false
                         }, modifier = Modifier.fillMaxWidth()) { Text(label, color = Color.White) }
                     }
-                } }, confirmButton = { TextButton(onClick = { showTargetPicker = false }) { Text("Kapat") } })
+                } } }, confirmButton = { TextButton(onClick = { showTargetPicker = false }) { Text("Kapat") } })
         }
         if (showAppPicker) {
             AlertDialog(
                 onDismissRequest = { showAppPicker = false },
-                title = { Text("Uygulama seç") },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_app_picker")
+                    Text("Uygulama seç")
+                },
                 text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_app_picker") {
                     Column(
-                        Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberHayalScrollState("blank_canvas_app_scroll")),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (ui.apps.isEmpty()) {
@@ -715,13 +743,20 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                             }
                         }
                     }
+                    }
                 },
                 confirmButton = { TextButton(onClick = { showAppPicker = false }) { Text("Kapat") } }
             )
         }
         if (showBackground) {
-            AlertDialog(onDismissRequest = { showBackground = false }, title = { Text("Arka plan stüdyosu") },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AlertDialog(onDismissRequest = { showBackground = false },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_background")
+                    Text("Arka plan stüdyosu")
+                },
+                text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_background") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Renk", color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(0xFF080D17, 0xFF101827, 0xFF1B1030, 0xFF082B32, 0xFF31131C, 0xFFF1F3F6).forEach { c ->
@@ -751,12 +786,18 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         TextButton(onClick = { bgX = (bgX + .03f).coerceAtMost(1f - bgW); BlankCanvasStore.setBackgroundRect(context, bgX, bgY, bgW, bgH) }) { Text("→") }
                     }
                     TextButton(onClick = { backgroundUri = ""; BlankCanvasStore.setBackgroundUri(context, "") }) { Text("Arka plan medyasını kaldır") }
-                } }, confirmButton = { TextButton(onClick = { showBackground = false }) { Text("Tamam") } })
+                } } }, confirmButton = { TextButton(onClick = { showBackground = false }) { Text("Tamam") } })
         }
         editing?.let { id ->
             val item = items.firstOrNull { it.id == id }
-            if (item != null) AlertDialog(onDismissRequest = { editing = null }, title = { Text("Bileşeni düzenle") },
-                text = { Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (item != null) AlertDialog(onDismissRequest = { editing = null },
+                title = {
+                    HayalDialogFocusGuard("blank_canvas_edit_$id")
+                    Text("Bileşeni düzenle")
+                },
+                text = {
+                    CompositionLocalProvider(LocalFocusSection provides "blank_canvas_edit_$id") {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberHayalScrollState("blank_canvas_edit_scroll")), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Text("Geri al") }
                         TextButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Text("Yinele") }
@@ -923,7 +964,7 @@ fun BlankCanvasThemeHome(ui: UiCtx) {
                         }) { Text("Çoğalt") }
                         TextButton(onClick = { recordUndo(); items.removeAll { it.id == id }; BlankCanvasStore.save(context, items); editing = null }) { Text("Bileşeni sil") }
                     }
-                } }, confirmButton = { TextButton(onClick = {
+                } } }, confirmButton = { TextButton(onClick = {
                     recordUndo()
                                 val i = items.indexOfFirst { it.id == id }
                     if (i >= 0) items[i] = items[i].copy(title = draftTitle, action = draftAction, htmlCode = draftHtml, cssCode = draftCss, jsCode = draftJs,

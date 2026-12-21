@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -21,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
@@ -45,11 +48,14 @@ internal fun LiveGuideTimeline(
     val totalWidth = hourWidth * windowHours
     var timelineStart by rememberSaveable { mutableLongStateOf((nowMillis / 3_600_000L) * 3_600_000L) }
     var selected by remember { mutableStateOf<Pair<IptvEntry, IptvProgram>?>(null) }
-    val scroll = rememberScrollState()
+    val scroll = rememberHayalScrollState("livetv_guide_timeline")
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dateFormat = remember { SimpleDateFormat("EEE, d MMM", Locale("tr", "TR")) }
     val end = timelineStart + windowHours * 3_600_000L
     val visibleChannels = remember(entries) { entries.filter { it.kind == "live" } }
+    val channelIds = remember(visibleChannels) { visibleChannels.map { it.sourceId + "|" + it.id } }
+    val guideListState = rememberHayalLazyListState("livetv_guide_channels", visibleChannels.size, channelIds)
+    CompositionLocalProvider(LocalFocusSection provides "livetv_guide") {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xFF101A28)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -80,18 +86,25 @@ internal fun LiveGuideTimeline(
                         }
                     }
                 }
-                LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    items(visibleChannels, key = { it.sourceId + "|" + it.id }) { channel ->
+                LazyColumn(state = guideListState, modifier = Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    itemsIndexed(visibleChannels, key = { _, it -> it.sourceId + "|" + it.id }) { chIndex, channel ->
                         val channelPrograms = programs.filter { p ->
                             (if(channel.epgId.isNotBlank()) p.channelId.equals(channel.epgId, true) else p.channelId.equals(channel.name.trim(), true)) &&
                                 p.endMillis > timelineStart && p.startMillis < end
                         }.sortedBy { it.startMillis }
                         var channelFocused by remember(channel.id, channel.sourceId) { mutableStateOf(false) }
+                        val chContentId = channel.sourceId + "|" + channel.id
+                        val chFocusKey = buildStableFocusKey("guide_ch", chContentId, chContentId)
+                        val chFocusRequester = rememberHayalFocusRequester("livetv_guide", chFocusKey, chContentId, chIndex, isFocusedProvider = { channelFocused })
                         Row(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(10.dp))
                             .background(if(channelFocused) accent.copy(alpha=.14f) else Color(0xFF172536))
                             .border(if(channelFocused) 2.dp else 0.dp, if(channelFocused) accent else Color.Transparent, RoundedCornerShape(10.dp)),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.width(170.dp).fillMaxHeight().onFocusChanged { channelFocused = it.isFocused }
+                            Row(Modifier.width(170.dp).fillMaxHeight()
+                                .focusRequester(chFocusRequester)
+                                .onFocusChanged { channelFocused = it.isFocused }
+                                .hayalRememberFocus("livetv_guide", chFocusKey, chIndex, chContentId)
+                                .focusable()
                                 .clickable { onPlay(channel) }.padding(horizontal=10.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0A1420)), contentAlignment = Alignment.Center) {
@@ -112,6 +125,8 @@ internal fun LiveGuideTimeline(
                                     }
                                     channelPrograms.forEach { program ->
                                         var programFocused by remember(channel.id, program.startMillis) { mutableStateOf(false) }
+                                        val progKey = buildStableFocusKey("guide_prog", "${channel.id}_${program.startMillis}", chContentId)
+                                        val progFocusRequester = rememberHayalFocusRequester("livetv_guide", progKey, chContentId, chIndex, isFocusedProvider = { programFocused })
                                         val start = maxOf(program.startMillis, timelineStart)
                                         val finish = minOf(program.endMillis, end)
                                         val x = ((start - timelineStart).toFloat() / 3_600_000f * 190f).coerceAtLeast(0f)
@@ -122,7 +137,10 @@ internal fun LiveGuideTimeline(
                                             .background(if(current) accent.copy(alpha=.25f) else Color(0xFF203247))
                                             .border(if(current || programFocused) 1.5.dp else .5.dp,
                                                 if(programFocused) Color.White else if(current) accent else Color.White.copy(alpha=.09f), RoundedCornerShape(8.dp))
+                                            .focusRequester(progFocusRequester)
                                             .onFocusChanged { programFocused = it.isFocused }
+                                            .hayalRememberFocus("livetv_guide", progKey, chIndex, chContentId)
+                                            .focusable()
                                             .clickable { selected = channel to program }.padding(horizontal=7.dp, vertical=5.dp),
                                             verticalAlignment=Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
@@ -145,12 +163,18 @@ internal fun LiveGuideTimeline(
             }
         }
     }
+    }
     selected?.let { (channel, program) ->
+        val progDialogId = "livetv_guide_program_${channel.id}_${program.startMillis}"
         AlertDialog(
             onDismissRequest = { selected = null },
             containerColor = Color(0xFF111C2A),
-            title = { Text(program.title, color=Color.White, fontWeight=FontWeight.Bold) },
+            title = {
+                HayalDialogFocusGuard(progDialogId)
+                Text(program.title, color=Color.White, fontWeight=FontWeight.Bold)
+            },
             text = {
+                CompositionLocalProvider(LocalFocusSection provides progDialogId) {
                 Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     Text(channel.name, color=accent, fontSize=11.sp, fontWeight=FontWeight.Bold)
                     Text(dateFormat.format(Date(program.startMillis)) + "  •  " +
@@ -175,6 +199,7 @@ internal fun LiveGuideTimeline(
                         )
                     }
                 }
+                }
             },
             confirmButton = { TextButton(onClick={ selected=null; onPlay(channel) }) { Text("Kanalı izle", color=accent) } },
             dismissButton = { TextButton(onClick={ selected=null }) { Text("Kapat", color=Color.White) } }
@@ -184,11 +209,17 @@ internal fun LiveGuideTimeline(
 
 @Composable
 private fun GuideAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, onClick: () -> Unit) {
+    val section = LocalFocusSection.current
+    val focusKey = remember(section, label) { buildStableFocusKey("guide_action", label) }
     var focused by remember { mutableStateOf(false) }
+    val requester = rememberHayalFocusRequester(section, focusKey, label, isFocusedProvider = { focused })
     Row(Modifier.height(40.dp).clip(RoundedCornerShape(9.dp))
         .background(if(focused) accent.copy(alpha=.18f) else Color.White.copy(alpha=.06f))
         .border(if(focused) 1.5.dp else 1.dp, if(focused) accent else Color.Transparent, RoundedCornerShape(9.dp))
+        .focusRequester(requester)
         .onFocusChanged { focused = it.isFocused }
+        .hayalRememberFocus(section, focusKey, -1, label)
+        .focusable()
         .clickable(onClick=onClick).padding(horizontal=10.dp), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         Icon(icon, null, tint=accent, modifier=Modifier.size(14.dp))
