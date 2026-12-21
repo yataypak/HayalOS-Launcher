@@ -835,7 +835,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "settings" -> { page = "settings"; quick = false }
                     "search" -> { page = "search"; quick = false }
                     "back", "b" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_BACK)
-                    "menu", "start" -> if (page == "home") { appsTab = "Tümü"; page = "apps" } else if (page in setOf("hayfeed","haylife","haybook")) dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU) else quick = true
+                    "menu", "start" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_MENU)
                     "quick_settings" -> quick = true
                     "up" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_UP)
                     "down" -> dispatchPhoneRemoteKey(ctx, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
@@ -1089,10 +1089,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     sheet!=null -> sheet=null
                     appSwitch -> {if(page!="recent"){recentReturnPage=page;page="recent"};lastMenuTapAt=0L}
                     page=="home" -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
-                    page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=700L -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
+                    page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=advanced.remoteMenuDoublePressMs() -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
                     page=="apps" -> {page="home";lastMenuTapAt=0L}
-                    page=="recent" -> {page=recentReturnPage;lastMenuTapAt=0L}
-                    else -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
+                    page=="recent" -> {page=recentReturnPage.ifBlank{"home"};lastMenuTapAt=0L}
+                    else -> {recentReturnPage=page;appsTab="Tümü";page="apps";lastMenuTapAt=now}
                 }
             }
             true
@@ -1159,7 +1159,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
                     when {
                         isPhysicalAppSwitchKey -> {
-                            dispatchRemoteAction("open_apps")
+                            if (page != "recent") { recentReturnPage = page; page = "recent" }
                             lastMenuTapAt = 0L
                         }
                         renaming != null -> renaming = null
@@ -1174,10 +1174,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         page == "apps" -> {
                             val now = SystemClock.elapsedRealtime()
                             if (lastMenuTapAt > 0L && now - lastMenuTapAt <= advanced.remoteMenuDoublePressMs()) {
-                                // Çift MENU: gerçek Android son uygulamalar ekranını açmayı dene.
-                                // Erişilebilirlik servisi kapalıysa sistem güvenlik sınırı nedeniyle
-                                // launcher içindeki son uygulamalar görünümüne geri dön.
-                                dispatchRemoteAction("open_apps")
+                                recentReturnPage = "home"
+                                page = "recent"
                                 lastMenuTapAt = 0L
                             } else {
                                 page = "home"

@@ -905,6 +905,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
 // ───────────────────────── Son uygulamalar değiştiricisi ─────────────────────────
 @Composable
 fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
     val ctx=LocalContext.current
     val theme=LocalTheme.current
     val store=ui.store
