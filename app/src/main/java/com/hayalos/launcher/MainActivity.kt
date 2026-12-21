@@ -800,12 +800,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else {
                     Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
-            } else if (action in setOf("open_haytv", "open_hayapps", "open_haygame", "open_hayfeed")) {
+            } else if (action in setOf("open_haytv", "open_hayapps", "open_haygame", "open_hayfeed", "open_notifications")) {
                 when (action) {
                     "open_haytv" -> page = "haytv"
                     "open_hayapps" -> { appsTab = "Tümü"; page = "apps" }
                     "open_haygame" -> { appsTab = "Oyun"; page = "apps" }
                     "open_hayfeed" -> page = "hayfeed"
+                    "open_notifications" -> page = "notif"
                 }
                 sheet = null; renaming = null; quick = false
             } else if (action == "home" || action == "exit") {
