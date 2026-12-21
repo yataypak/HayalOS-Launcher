@@ -548,5 +548,16 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("R.drawable.ic_hayalos", setup)
         self.assertIn("HayalBrandMark", source("TvHome.kt"))
 
+    def test_persistent_hls_recording_plan(self):
+        player = source("HayTvPlayer.kt")
+        worker = source("HayTvScheduledRecording.kt")
+        manifest = (ROOT.parents[3] / "AndroidManifest.xml").read_text(encoding="utf-8")
+        for marker in ("HayTvScheduledRecording.schedule(", "HayTvScheduledRecording.cancel(", "scheduleRights", "backgroundRecordPlan"):
+            self.assertIn(marker, player)
+        for marker in ("OneTimeWorkRequestBuilder", "enqueueUniqueWork", "NetworkType.CONNECTED", "locked_channels", "setForeground(", "FOREGROUND_SERVICE_TYPE_DATA_SYNC", "maxBytes=2L*1024*1024*1024", "HayTvScheduledRecording.finish"):
+            self.assertIn(marker, worker)
+        self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", manifest)
+        self.assertIn("androidx.work.impl.foreground.SystemForegroundService", manifest)
+
 if __name__ == "__main__":
     unittest.main()
