@@ -2,7 +2,7 @@
 
 Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletilmiş katalog (`HayalSettingsCatalog.kt`) üzerinden kullanıcıya sunulan **gerçek, kalıcı ve canlı bağlı** ayarların eksiksiz dökümünü içerir.
 
-> Hiçbir ayar göstermelik değildir: her satır kendi `SharedPreferences` deposunu veya gerçek Android sistem API'sini okur/yazar. Statik taban toplamı **586 gerçek ayar**dır (gizlenen uygulamalar ve Drive yedekleri varsa dinamik satırlar buna eklenir).
+> Hiçbir ayar göstermelik değildir: her satır kendi `SharedPreferences` deposunu veya gerçek Android sistem API'sini okur/yazar. Statik taban toplamı **650 gerçek ayar**dır (gizlenen uygulamalar ve Drive yedekleri varsa dinamik satırlar buna eklenir).
 
 ---
 
@@ -13,7 +13,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 | 1 | Görünüm ve kişiselleştirme | Görünüm | 13 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 2 | Görünüm ve kişiselleştirme | Ana ekran | 7 | `Pages.kt`, `Model.kt` | `hayalos_v2`, `hayalos_unified_home` |
 | 19 | Görünüm ve kişiselleştirme | **Üst menü ve ikonlar** | **179** | `HayalSettingsCatalog.kt`, `TvHome.kt`, `TopIconAppearance.kt` | `hayalos_top_nav_buttons`, `hayalos_top_menu_buttons`, `hayalos_top_menu_frame`, `hayalos_top_icon_appearance` |
-| 20 | Görünüm ve kişiselleştirme | **Raflar ve kartlar** | **198** | `HayalSettingsCatalog.kt`, `UnifiedHomeTheme.kt`, `TopIconAppearance.kt` | `hayalos_unified_home`, `hayalos_shelf_title_appearance` |
+| 20 | Görünüm ve kişiselleştirme | **Raflar ve kartlar** | **262** | `HayalSettingsCatalog.kt`, `UnifiedHomeTheme.kt`, `TopIconAppearance.kt` | `hayalos_unified_home`, `hayalos_shelf_title_appearance` |
 | 3 | Görünüm ve kişiselleştirme | Widget'ler | 24 (5 + 19 widget) | `Pages.kt`, `StudioHome.kt` | `hayalos_v2`, `WidgetLayoutState` (`HayalWidgetKeys`) |
 | 5 | Görünüm ve kişiselleştirme | Dock | 18 | `Pages.kt`, `Model.kt`, `Widgets.kt` | `hayalos_v2`, `hayalos_dock_appearance` |
 | 6 | Görünüm ve kişiselleştirme | Akıllı sahneler | 15 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
@@ -28,7 +28,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 | 13 | Sistem ve bakım | Yedekleme | 18 (+ Drive yedekleri) | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
 | 14 | Sistem ve bakım | Sistem | 32 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
 | 18 | Cihaz bağlantısı | HayCast • Sistem Bağlantıları | 2 | `Pages.kt`, `PhoneEditCenter.kt` | `HayCast` eşleştirme deposu |
-| — | **Toplam (statik taban)** | **18 sekme (17 satırlı)** | **586** | — | — |
+| — | **Toplam (statik taban)** | **18 sekme (17 satırlı)** | **650** | — | — |
 
 ---
 
@@ -64,7 +64,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
   - `ring` (Boolean)
   - `iconBackground` (Boolean)
   - `backgroundColor` (0..10)
-  - `backgroundOpacity` (0..4)
+  - `backgroundOpacity` (0..5: 6 kademe)
   - `outline` (Boolean)
   - `outlineColor` (0..10)
   - `outlineWidth` (0..4 dp)
@@ -75,7 +75,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 
 ---
 
-## Sekme 20 — Raflar ve kartlar (198 gerçek ayar)
+## Sekme 20 — Raflar ve kartlar (262 gerçek ayar)
 
 **Kaynak:** `app/src/main/java/com/hayalos/launcher/HayalSettingsCatalog.kt` (`shelvesAndCardRows`)
 
@@ -89,15 +89,16 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 - **Bölümler:** `widgets` ve `catalog_permission` hariç 10 bölüm
 - **Değer aralığı:** `%80` – `%120` (10'ar adım)
 
-### C. 8 raf × 22 başlık/kategori/kart görünüm özelliği (176 ayar)
+### C. 8 raf × 30 başlık/kategori/kart görünüm özelliği (240 ayar)
 - **Depo:** `hayalos_shelf_title_appearance` (`ShelfTitleAppearancePrefs` / `ShelfTitleAppearance`)
 - **Raflar (8):** `movies`, `series`, `channels`, `favorite_tv`, `favorite_radio`, `radio`, `continue`, `widgets`
-- **Her raf için 22 özellik:**
+- **Her raf için 30 özellik:**
   - `background`, `outline`, `iconBackground`, `showCategoryDots`, `categoryBackground`, `categoryOutline`, `cardOverlay`, `cardOutline` (Boolean)
-  - `radius`, `opacity`, `cardRadius` (0..4)
-  - `accent`, `categoryColor` (-1..9: Tema + 10 renk)
-  - `titleTextColor` (0..9)
-  - `railWidth`, `cardWidth`, `cardHeight`, `categoryHeight`, `titleSize`, `iconSize`, `categoryTextSize` (0..4)
+  - `radius`, `opacity`, `categoryRadius`, `cardRadius` (0..4)
+  - `accent`, `categoryColor`, `cardColor` (-1..9: Tema + 10 renk)
+  - `titleTextColor`, `iconColor`, `categoryTextColor`, `cardTextColor` (0..9)
+  - `titleIcon` (-1..7: Otomatik + 8 simge)
+  - `railWidth`, `cardWidth`, `cardHeight`, `categoryHeight`, `titleSize`, `iconSize`, `categoryTextSize`, `cardTextSize`, `cardGap` (0..4)
   - `fontFamily` (0..4: Varsayılan, Sans-Serif, Serif, Monospace, El yazısı)
 
 ---
@@ -129,7 +130,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 ## Arama, sayım ve geri alma (Undo) davranışı
 
 - **Ayar sayacı:** `SettingsPage` içindeki `tabCountMap` her ana grup ve alt kategori üzerinde gerçek satır sayısını gösterir; üst başlıkta toplam **`$totalIndexedCount gerçek ayar`** yer alır.
-- **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden **17 satırlı sekmenin tamamı (586+ gerçek ayar + dinamik gizli uygulamalar ve Drive yedekleri)** taranır; başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında gerçek işlem anlık olarak uygulanıp değer yenilenir.
+- **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden **17 satırlı sekmenin tamamı (650+ gerçek ayar + dinamik gizli uygulamalar ve Drive yedekleri)** taranır; başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında gerçek işlem anlık olarak uygulanıp değer yenilenir. Arama aktifken kumandada **Geri** tuşu önce aramayı temizler.
 - **Geri alma (`SettingsUndoStack`):** Katalog sekmelerindeki ve uzun basışlı **`UnifiedHomeEditor`** (14 kategori, 12 bileşen hedefi) içindeki her değişiklik gerçek geri alma geri çağrısıyla kaydedilir.
 - **Düzenleyici ↔ Ayarlar eşliği:** `UnifiedHomeEditor.kt` doğrudan `TopMenuFramePrefs`, `TopIconAppearancePrefs`, `ShelfTitleAppearancePrefs`, `UnifiedHomeSections` ve `hayalos_v2` depolarını okur/yazar; iki ayrı kopya ayar yoktur.
 

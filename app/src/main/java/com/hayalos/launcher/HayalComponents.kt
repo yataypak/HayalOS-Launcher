@@ -357,10 +357,14 @@ class ComponentInstallActivity : ComponentActivity() {
                     }
                 }
                 val uri = FileProvider.getUriForFile(this@ComponentInstallActivity, "$packageName.components", file)
-                startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kurulum onayına gönderildi")
-                status.text = "Android kurulum ekranında onayla."
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kurulum onayına gönderildi")
+                    status.text = "Android kurulum ekranında onayla."
+                }.onFailure {
+                    status.text = "Bu cihazda APK kurulum ekranı açılamadı."
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "İndirme iptal edildi")
                 throw e

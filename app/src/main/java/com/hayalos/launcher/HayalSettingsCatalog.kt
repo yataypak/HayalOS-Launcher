@@ -20,6 +20,7 @@ internal object HayalSettingsCatalog {
     private val fontNames = listOf("Varsayılan", "Sans-Serif", "Serif", "Monospace", "El yazısı")
     private val scaleNames = listOf("En küçük", "Küçük", "Dengeli", "Geniş", "En geniş")
     private val opacityNames = listOf("Çok hafif", "Hafif", "Dengeli", "Yoğun", "Tam")
+    private val iconOpacityNames = listOf("Çok hafif", "Hafif", "Dengeli", "Yoğun", "Çok yoğun", "Tam")
     private val radiusNames = listOf("Keskin", "Hafif", "Dengeli", "Yumuşak", "Yuvarlak")
     private val gradientNames = listOf("Yok", "Yumuşak", "Çapraz", "Yatay", "Dikey")
     private val aspectNames = listOf("Sığdır", "Kırp", "Genişlet")
@@ -132,7 +133,7 @@ internal object HayalSettingsCatalog {
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Halka", "$label simgesi etrafında dekoratif halka", onOff(a.ring)) { updateIcon("Halka", a.copy(ring = !a.ring)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Zemin", "$label simgesinin arka plan dolgusu", onOff(a.iconBackground)) { updateIcon("Zemin", a.copy(iconBackground = !a.iconBackground)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Zemin rengi", "$label arka plan rengi", colorLabel(a.backgroundColor - 1)) { updateIcon("Zemin rengi", a.copy(backgroundColor = (a.backgroundColor + 1) % 11)) }
-            out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Zemin saydamlığı", "$label arka plan opaklığı", opacityNames[a.backgroundOpacity.coerceIn(0, 4)]) { updateIcon("Opaklık", a.copy(backgroundOpacity = (a.backgroundOpacity + 1) % 5)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Zemin saydamlığı", "$label arka plan opaklığı", iconOpacityNames[a.backgroundOpacity.coerceIn(0, 5)]) { updateIcon("Opaklık", a.copy(backgroundOpacity = (a.backgroundOpacity + 1) % 6)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Çerçeve", "$label dış çizgi görünürlüğü", onOff(a.outline)) { updateIcon("Çerçeve", a.copy(outline = !a.outline)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Çerçeve rengi", "$label kontur çizgisi rengi", colorLabel(a.outlineColor - 1)) { updateIcon("Çerçeve rengi", a.copy(outlineColor = (a.outlineColor + 1) % 11)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Çerçeve kalınlığı", "$label kontur genişliği", "${a.outlineWidth.coerceIn(0, 4)} dp") { updateIcon("Kalınlık", a.copy(outlineWidth = (a.outlineWidth + 1) % 5)) }
@@ -144,7 +145,7 @@ internal object HayalSettingsCatalog {
         return out
     }
 
-    /** Tab 20: Ana Ekran Bölümleri, Boyutları ve 8 Raf × 22 Kart Görünüm Ayarı (198 gerçek ayar). */
+    /** Tab 20: Ana Ekran Bölümleri, Boyutları ve 8 Raf × 30 Kart Görünüm Ayarı (262 gerçek ayar). */
     fun shelvesAndCardRows(
         ctx: Context,
         themeId: String,
@@ -201,6 +202,14 @@ internal object HayalSettingsCatalog {
             out += IndexedSettingRow(tabId, tabLabel, "$label • Kart gölge katmanı", "$label kart afişi altındaki okunabilirlik karartması", onOff(a.cardOverlay)) { updateShelf("Kart gölge", a.copy(cardOverlay = !a.cardOverlay)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label • Kart çerçevesi", "$label içerik kartı kenar çizgisi", onOff(a.cardOutline)) { updateShelf("Kart çerçevesi", a.copy(cardOutline = !a.cardOutline)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label • Kart yazı tipi", "$label raf başlık ve kart yazı ailesi", fontNames[a.fontFamily.coerceIn(0, 4)]) { updateShelf("Yazı tipi", a.copy(fontFamily = (a.fontFamily + 1) % 5)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Başlık ikonu", "$label raf başlığı sol simge stili", if (a.titleIcon < 0) "Otomatik" else "Simge ${a.titleIcon + 1}") { updateShelf("Başlık ikonu", a.copy(titleIcon = if (a.titleIcon >= 7) -1 else a.titleIcon + 1)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • İkon rengi", "$label raf başlık simgesinin rengi", colorLabel(a.iconColor)) { updateShelf("İkon rengi", a.copy(iconColor = (a.iconColor + 1) % 10)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kategori köşesi", "$label kategori çiplerinin köşe yarıçapı", radiusNames[a.categoryRadius.coerceIn(0, 4)]) { updateShelf("Kategori köşesi", a.copy(categoryRadius = (a.categoryRadius + 1) % 5)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kategori yazı rengi", "$label kategori çipleri metin rengi", colorLabel(a.categoryTextColor)) { updateShelf("Kategori yazı rengi", a.copy(categoryTextColor = (a.categoryTextColor + 1) % 10)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kart yazı boyutu", "$label içerik kartlarındaki metin ölçeği", scaleNames[a.cardTextSize.coerceIn(0, 4)]) { updateShelf("Kart yazı boyutu", a.copy(cardTextSize = (a.cardTextSize + 1) % 5)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kart boşluğu", "$label içerik kartları arasındaki yatay aralık", scaleNames[a.cardGap.coerceIn(0, 4)]) { updateShelf("Kart boşluğu", a.copy(cardGap = (a.cardGap + 1) % 5)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kart zemin rengi", "$label içerik kartı vurgu tonu", colorLabel(a.cardColor)) { updateShelf("Kart zemin rengi", a.copy(cardColor = if (a.cardColor >= 9) -1 else a.cardColor + 1)) }
+            out += IndexedSettingRow(tabId, tabLabel, "$label • Kart yazı rengi", "$label içerik kartı başlık rengi", colorLabel(a.cardTextColor)) { updateShelf("Kart yazı rengi", a.copy(cardTextColor = (a.cardTextColor + 1) % 10)) }
         }
         return out
     }

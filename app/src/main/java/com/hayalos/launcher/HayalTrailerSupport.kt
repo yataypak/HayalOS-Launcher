@@ -68,8 +68,9 @@ internal object HayalTrailerSupport {
             clean.startsWith("tr", ignoreCase = true) -> "Türkçe"
             clean.startsWith("en", ignoreCase = true) -> "İngilizce"
             else -> runCatching {
-                Locale.forLanguageTag(clean).getDisplayLanguage(Locale("tr", "TR"))
-                    .replaceFirstChar { it.titlecase(Locale("tr", "TR")) }
+                val tr = Locale.forLanguageTag("tr-TR")
+                Locale.forLanguageTag(clean).getDisplayLanguage(tr)
+                    .replaceFirstChar { it.titlecase(tr) }
             }.getOrDefault(clean.uppercase(Locale.ROOT))
         }
     }

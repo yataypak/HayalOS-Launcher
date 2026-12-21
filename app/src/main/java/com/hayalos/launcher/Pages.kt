@@ -2931,6 +2931,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
         val query = settingQuery.trim()
+        androidx.activity.compose.BackHandler(enabled = query.isNotEmpty()) { settingQuery = "" }
         val filteredRows = if (query.isNotEmpty()) {
             val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
                 rowsForTab(tabId).map { row ->
