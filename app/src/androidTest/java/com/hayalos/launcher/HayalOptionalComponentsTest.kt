@@ -3,7 +3,10 @@ package com.hayalos.launcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
-import org.junit.Assume.assumeTrue
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.zip.ZipFile
@@ -20,16 +23,59 @@ class HayalOptionalComponentsTest {
         for (name in listOf("libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so")) {
             assertFalse("Optional or removed library bundled: $name", name in names)
         }
-        assertTrue("Translation must remain built in", "libtranslate_jni.so" in names)
+        assertFalse("libtranslate_jni.so" in names)
+        assertFalse("libmlkit_google_ocr_pipeline.so" in names)
         assertTrue("HayCast must remain built in", "libjingle_peerconnection_so.so" in names)
     }
 
     @Test fun installedSameSignerComponentsCanLoad() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("optionalComponents") == "true")
         assertTrue(HayalComponents.isInstalled(context, HayalComponent.SPEECH))
         val speech = HayalComponents.speech(context)
         assertEquals("com.hayalos.components.speech.VoskEngine", speech.javaClass.name)
         Class.forName("org.vosk.LibVosk", true, speech.javaClass.classLoader)
         speech.stop()
+    }
+
+    @Test fun allStarterTitlesRemainAvailableWithoutBundledBooks() {
+        val plan = org.json.JSONArray(context.assets.open("haybook/starter_plan.json").bufferedReader().use { it.readText() })
+        val catalog = HayBookDiscovery.bundled(context).associateBy { it.id }
+        for (index in 0 until plan.length()) {
+            val entry = plan.getJSONObject(index)
+            assertEquals(entry.getString("title"), catalog[entry.getInt("id")]?.title)
+        }
+        assertTrue(context.assets.list("haybook/starter").isNullOrEmpty())
+    }
+
+    private fun verifyEngine(component: HayalComponent, library: String) {
+        assertTrue(component.title, HayalComponents.isInstalled(context, component))
+        val info = context.packageManager.getApplicationInfo(component.pkg, 0)
+        ZipFile(info.sourceDir).use { apk ->
+            assertTrue(library, apk.entries().asSequence().any { it.name.endsWith("/$library") })
+        }
+    }
+
+    @Test fun translationServiceReportsSupportedLanguages() {
+        verifyEngine(HayalComponent.TRANSLATION, "libtranslate_jni.so")
+        HayalBinding.translation(context).use {
+            assertTrue(it.api.languages().toSet().containsAll(setOf("tr", "en", "fr", "de")))
+        }
+    }
+
+    @Test fun ocrReadsPageAcrossProcesses() {
+        verifyEngine(HayalComponent.OCR, "libmlkit_google_ocr_pipeline.so")
+        val page = Bitmap.createBitmap(960, 260, Bitmap.Config.ARGB_8888)
+        try {
+            page.eraseColor(Color.WHITE)
+            Canvas(page).drawText("HELLO WORLD", 70f, 170f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 100f
+            })
+            HayalBinding.ocr(context).use {
+                val text = it.api.readPage(context, page)
+                assertTrue(text, text.contains("HELLO", ignoreCase = true))
+            }
+        } finally {
+            page.recycle()
+        }
     }
 }

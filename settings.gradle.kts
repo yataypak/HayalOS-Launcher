@@ -27,3 +27,4 @@ include(":app")
 include(":updater")
 
 include(":speechcomponent")
+include(":translationcomponent", ":ocrcomponent")

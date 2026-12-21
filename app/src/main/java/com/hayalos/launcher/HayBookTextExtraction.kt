@@ -1,10 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.hayalos.components.api.IOcr
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -24,14 +21,19 @@ internal object HayBookTextExtraction {
         val output=mutableListOf<String>()
         var recognized=0
         var size=0
-        val recognizer=if(allowLatinOcr)TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)else null
+        var recognizer: HayalBinding<IOcr>? = null
         try {
             suspend fun append(index:Int,embedded:String) {
                 coroutineContext.ensureActive()
                 var text=embedded.trim()
-                if(text.isBlank()&&recognizer!=null){
+                if(text.isBlank() && allowLatinOcr){
+                    if (!HayalComponents.isInstalled(ctx, HayalComponent.OCR)) {
+                        withContext(Dispatchers.Main) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) }
+                        error("OCR bileşenini kurduktan sonra metin çıkarmayı yeniden başlat.")
+                    }
+                    val client = recognizer ?: HayalBinding.ocr(ctx).also { recognizer = it }
                     val bitmap=HayBookLibrary.image(book,original,index)?:error("Sayfa açılamadı: "+(index+1))
-                    try{text=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0))).text.trim()}
+                    try{text=client.api.readPage(ctx, bitmap).trim()}
                     finally{bitmap.recycle()}
                 }
                 if(text.isNotBlank())recognized++

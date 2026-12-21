@@ -169,7 +169,7 @@ object FreeWallpaperCatalog {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 8000
         connection.readTimeout = 10000
-        connection.setRequestProperty("User-Agent", "HayalOSLauncher/4.2 (wallpaper browser)")
+        connection.setRequestProperty("User-Agent", "HayalOS-Launcher/4.2 (wallpaper browser)")
         return try {
             if (connection.responseCode !in 200..299) return emptyList()
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })

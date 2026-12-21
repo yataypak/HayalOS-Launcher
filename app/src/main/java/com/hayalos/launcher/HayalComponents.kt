@@ -26,6 +26,8 @@ import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 internal enum class HayalComponent(val pkg: String, val title: String, val asset: String, val entry: String) {
+    OCR("com.hayalos.launcher.component.ocr", "Metin tanıma (OCR)", "HayalOS-OCR.apk", "com.hayalos.components.ocr.OcrService"),
+    TRANSLATION("com.hayalos.launcher.component.translation", "Çeviri", "HayalOS-Ceviri.apk", "com.hayalos.components.translation.TranslationService"),
     SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine")
 }
 
@@ -150,7 +152,7 @@ internal object HayalComponents {
             val partial = File(dir, component.asset + ".part.apk")
             partial.delete()
             try {
-                val token = GeminiReleaseAccess(context).token()
+                val token = GeminiReleaseAccess(context).optionalToken()
                 val release = HayalUpdateManager.fetchReleaseJson(tag, token)
                 check(!release.optBoolean("draft", true) && release.optString("tag_name") == tag)
                 val assets = release.getJSONArray("assets")
@@ -162,7 +164,8 @@ internal object HayalComponents {
                 val total = asset.getLong("size")
                 check(GeminiRelease.isAssetApi(url) && digest.matches(Regex("[a-f0-9]{64}")))
                 check(total in 1L..160L * 1024 * 1024)
-                val connection = HayalUpdateManager.openApkConnection(token, url)
+                val downloadUrl = if (token.isBlank()) GeminiRelease.publicAssetUrl(tag, component.asset) else url
+                val connection = HayalUpdateManager.openApkConnection(token, downloadUrl)
                 try {
                     check(connection.responseCode == 200) { "Bileşen indirilemedi (HTTP ${connection.responseCode})." }
                     var bytes = 0L

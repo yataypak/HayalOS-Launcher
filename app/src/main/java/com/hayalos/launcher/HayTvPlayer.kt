@@ -3923,6 +3923,9 @@ internal fun HayTvPlayerPage(
                         else if (!HayalComponents.isInstalled(context, HayalComponent.SPEECH)) {
                             captionStatus = "Ses tanıma bileşenini kurduktan sonra Başlat'a bas."
                             HayalComponents.openInstaller(context, HayalComponent.SPEECH)
+                        } else if (!HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) {
+                            captionStatus = "Çeviri bileşenini kurduktan sonra Başlat'a bas."
+                            HayalComponents.openInstaller(context, HayalComponent.TRANSLATION)
                         } else if (captionPermissionGranted) captionEnabled = true
                         else captionPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }) { Text(if (captionEnabled) "Durdur" else "Başlat") }

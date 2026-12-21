@@ -1,11 +1,12 @@
 # HayalOS Launcher — Açık Eksikler ve İyileştirme Listesi
 
-## Gemini V2 cihaz doğrulaması
+## HayalOS-Launcher cihaz doğrulaması
 
+- [ ] Fiziksel ARM32 ve ARM64 TV’de evrenselden cihaza özel APK’ya güncellemeyi, HayCast yayını, OCR ve çevrimdışı çeviriyi doğrula.
 - [ ] İki ardışık imzalı V2 sürümüyle fiziksel TV'de zamanlanmış denetimi, kesilen indirmeyi ve kullanıcı onaylı kurulumu doğrula. [Kurulum adımları](GEMINI_V2_UPDATES.md)
 
 > Bu belge yalnızca henüz tamamlanmamış, cihazda doğrulanmamış veya daha iyi hale getirilmesi gereken işleri içerir. Tamamlanmış işler görev listesine eklenmez.
-> Repo: `yataypak/HayalOS-Gemini-V2` · Çalışma dalı: `main`
+> Repo: `yataypak/HayalOS-Launcher` · Çalışma dalı: `main`
 > Sohbetler arası devam kaydı: [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 
 ## Çalışma kuralları
@@ -106,3 +107,5 @@
 Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır.
 
 - [ ] İsteğe bağlı imzalı ses tanıma paketinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/Libretro/OpenVPN yerel kütüphanelerinin kalmadığını ölç.
+
+- [ ] Birleştirilmiş ABI/isteğe bağlı motorlar, JP2 JPEG2000 R8 bağımlılığı ve açık depo anahtarsız güncelleme akışını CI + fiziksel cihazlarda doğrula; eski depo ve imza sistemini geri getirme.

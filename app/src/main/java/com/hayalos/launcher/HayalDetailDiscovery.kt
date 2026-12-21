@@ -78,17 +78,19 @@ internal object HayalDetailDiscovery {
         videos[cacheKey]=System.currentTimeMillis() to out
         out
     }
-    suspend fun turkishSynopsis(text:String,language:String):String=withContext(Dispatchers.IO){
+    suspend fun turkishSynopsis(ctx:Context,text:String,language:String):String=withContext(Dispatchers.IO){
         if(text.isBlank()||language=="tr")return@withContext text
         if(language!="en")return@withContext ""
         translated[text]?.let{return@withContext it}
-        val translator=com.google.mlkit.nl.translate.Translation.getClient(com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage("en").setTargetLanguage("tr").build())
-        try{
-            com.google.android.gms.tasks.Tasks.await(translator.downloadModelIfNeeded(),30,java.util.concurrent.TimeUnit.SECONDS)
-            val value=com.google.android.gms.tasks.Tasks.await(translator.translate(text.take(4000)),20,java.util.concurrent.TimeUnit.SECONDS)
+        if (!HayalComponents.isInstalled(ctx, HayalComponent.TRANSLATION)) return@withContext ""
+        try {
+            val value = HayalBinding.translation(ctx).use {
+                it.api.prepare("en", "tr", false)
+                it.api.translate("en", "tr", text.take(4000))
+            }
             if(translated.size>100)translated.clear()
             translated[text]=value;value
-        }catch(e:Exception){""}finally{translator.close()}
+        }catch(e:Exception){""}
     }
     /** Read actual track metadata from the selected, authorized source without starting playback. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

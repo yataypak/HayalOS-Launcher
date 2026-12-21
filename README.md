@@ -6,9 +6,9 @@
 **Televizyonunu yalnızca uygulama açan bir ekrandan, kendi kullanımına göre düzenlediğin bir kontrol merkezine dönüştür.**
 
 [**Tam Uygulama Rehberi**](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md) ·
-[**APK ve Test Sürümleri**](https://github.com/yataypak/HayalOSLauncher/releases) ·
-[**GitHub Actions**](https://github.com/yataypak/HayalOSLauncher/actions) ·
-[![HayCast PWA ZIP indir](https://img.shields.io/badge/HayCast_PWA-ZIP_İndir-d9b879?style=for-the-badge&logo=googlechrome&logoColor=111111)](https://github.com/yataypak/HayalOSLauncher/releases/download/latest-pwa/HayCast-PWA-latest.zip)
+[**APK ve Test Sürümleri**](https://github.com/yataypak/HayalOS-Launcher/releases) ·
+[**GitHub Actions**](https://github.com/yataypak/HayalOS-Launcher/actions) ·
+[![HayCast PWA ZIP indir](https://img.shields.io/badge/HayCast_PWA-ZIP_İndir-d9b879?style=for-the-badge&logo=googlechrome&logoColor=111111)](https://github.com/yataypak/HayalOS-Launcher/releases/download/latest-pwa/HayCast-PWA-latest.zip)
 
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)
@@ -240,7 +240,7 @@ APK kurulumu her zaman Android'in kullanıcı onayına tabidir. Debug ve Release
 
 ## İlk kurulum
 
-1. [GitHub Releases](https://github.com/yataypak/HayalOSLauncher/releases) sayfasından uygun APK'yı indir veya [Actions](https://github.com/yataypak/HayalOSLauncher/actions/workflows/android.yml) bölümündeki başarılı derlemenin artefaktını kullan.
+1. [GitHub Releases](https://github.com/yataypak/HayalOS-Launcher/releases) sayfasından uygun APK'yı indir veya [Actions](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml) bölümündeki başarılı derlemenin artefaktını kullan.
 2. APK'yı Android TV/Google TV cihazına aktar ve Android paket yükleyicisinden kur.
 3. İlk açılışta istenen bildirim iznini değerlendir.
 4. Ayarlar → Sistem → Varsayılan ana ekran üzerinden HayalOS'u HOME uygulaması olarak seç.
@@ -287,7 +287,7 @@ Android bildirim erişimi, kesin alarm, erişilebilirlik, TV Input Manager/HDMI,
 | [Özellikler ve Modüller](docs/OZELLIKLER-VE-MODULLER.md) | Modüller, teknik kapsam ve izin sınırları |
 | [Gerçek ekran görüntüleri](docs/screenshots/) | Kullanıcının paylaştığı uygulama ekranları ve otomatik çekim galerisi |
 | [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) | Kullanılan veya uyarlanan üçüncü taraf bileşenlerin bildirimleri |
-| [GitHub Actions](https://github.com/yataypak/HayalOSLauncher/actions) | Derleme ve test kayıtları |
+| [GitHub Actions](https://github.com/yataypak/HayalOS-Launcher/actions) | Derleme ve test kayıtları |
 
 Bir sorun bildirirken cihaz modeli, Android sürümü, HayalOS sürümü, hangi ekranda olduğunu ve ekrandaki hata mesajını paylaş. PIN, parola, Xtream bilgisi, özel playlist URL'si veya kişisel bildirim içeriğini herkese açık issue'lara ekleme.
 
@@ -316,8 +316,8 @@ GitHub Actions, <code>4.2.0</code> dalındaki güncellemelerde debug APK derleme
 
 **HAYALOS · Televizyonunda kendi düzenin.**
 
-[Kaynak kodu](https://github.com/yataypak/HayalOSLauncher/tree/4.2.0) ·
-[APK sürümleri](https://github.com/yataypak/HayalOSLauncher/releases) ·
+[Kaynak kodu](https://github.com/yataypak/HayalOS-Launcher/tree/main) ·
+[APK sürümleri](https://github.com/yataypak/HayalOS-Launcher/releases) ·
 [Tam kullanım rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
 
 </div>
