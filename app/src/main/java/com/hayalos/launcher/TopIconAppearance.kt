@@ -209,7 +209,7 @@ fun TopIconAppearanceDialog(
             val iconPreviewColor = if (a.backgroundColor == 0) Color(0xFF34465F) else TopIconAppearancePrefs.palette[(a.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]
             Box(Modifier.fillMaxWidth().height(48.dp).clip(iconPreviewShape)
                 .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
-                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.palette[(a.outlineColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)] else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
+                .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.outlineColor(context, iconKey, Color(0xFF75D8FF)) else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = (12+a.size*3).sp)
                     if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
@@ -228,8 +228,9 @@ fun TopIconAppearanceDialog(
                     row.forEach { (name, preset) ->
                         FocusBox(Modifier.weight(1f).height(46.dp), RoundedCornerShape(9.dp), onClick = { TopIconAppearancePrefs.set(context, iconKey, preset) }) {
                             Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                val dotColor = if (preset.backgroundColor == 0) Color(0xFF34465F) else TopIconAppearancePrefs.palette[(preset.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]
                                 Box(Modifier.size(17.dp).clip(if (preset.shape == 0) CircleShape else RoundedCornerShape(6.dp))
-                                    .background(TopIconAppearancePrefs.palette[(preset.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]))
+                                    .background(dotColor).border(1.dp, Color.White.copy(alpha = .45f), if (preset.shape == 0) CircleShape else RoundedCornerShape(6.dp)))
                                 Text(name, color = Color.White, fontSize = 8.sp)
                             }
                         }
@@ -410,8 +411,10 @@ fun TopMenuFrameAppearanceDialog(onDismiss: () -> Unit, onPickImage: () -> Unit 
                     row.forEach { (name, preset) ->
                         FocusBox(Modifier.weight(1f).height(52.dp), RoundedCornerShape(10.dp), onClick = { TopMenuFramePrefs.set(context, preset) }) {
                             Column(Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val presetBg = if (preset.backgroundColor == 0) Color(0xFF34465F) else colors[(preset.backgroundColor - 1).coerceIn(0, colors.lastIndex)]
+                                val presetOutline = if (preset.outlineColor == 0) Color(0xFF75D8FF) else colors[(preset.outlineColor - 1).coerceIn(0, colors.lastIndex)]
                                 Box(Modifier.fillMaxWidth(.8f).height(12.dp).clip(RoundedCornerShape(6.dp))
-                                    .background(Brush.horizontalGradient(listOf(colors[(preset.backgroundColor - 1).coerceIn(0, colors.lastIndex)], colors[(preset.outlineColor - 1).coerceIn(0, colors.lastIndex)])))
+                                    .background(Brush.horizontalGradient(listOf(presetBg, presetOutline)))
                                     .border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(6.dp)))
                                 Text(name, color = Color.White, fontSize = 8.sp)
                             }

@@ -325,7 +325,9 @@ class ComponentInstallActivity : ComponentActivity() {
     }
     private fun refresh() {
         val installed = HayalComponents.isInstalled(this, component)
-        val lastHistory = HayalComponents.installHistory(this).firstOrNull()?.substringAfterLast('|')
+        val lastHistory = HayalComponents.installHistory(this)
+            .firstOrNull { it.split('|').getOrNull(1) == component.name }
+            ?.substringAfterLast('|')
         status.text = buildString {
             append(
                 if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
