@@ -1248,8 +1248,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                 }
                             }
                             else -> {
-                                val started = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStopBatch(closable.map { it.pkg })
-                                if (started) Toast.makeText(ctx, "${closable.size} uygulama doğrulamalı sıraya alındı.", Toast.LENGTH_LONG).show()
+                                val queued = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStopBatch(closable.map { it.pkg })
+                                if (queued > 0) Toast.makeText(ctx, "$queued/${closable.size} uygulama doğrulamalı sıraya alındı." + if (queued < closable.size) " ${closable.size - queued} korumalı/uygun olmayan hedef atlandı." else "", Toast.LENGTH_LONG).show()
                                 else {
                                     Toast.makeText(ctx, "Kuyruk başlatılamadı. ${closable.first().label} için Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
                                     openAppInfo(closable.first().pkg)

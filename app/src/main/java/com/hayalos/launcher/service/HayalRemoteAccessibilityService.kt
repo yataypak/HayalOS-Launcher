@@ -195,11 +195,11 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
         return true
     }
-    private fun startForceStopBatch(targets:List<String>):Boolean{
-        val scope=serviceScope?:return false
-        if(forceStopJob?.isActive==true)return false
-        val queue=targets.distinct().take(50).filter(::safeCloseTarget)
-        if(queue.isEmpty())return false
+    private fun startForceStopBatch(targets:List<String>):Int{
+        val scope=serviceScope?:return 0
+        if(forceStopJob?.isActive==true)return 0
+        val queue=targets.distinct().filter(::safeCloseTarget)
+        if(queue.isEmpty())return 0
         forceStopJob=scope.launch{
             var stopped=0
             var failed=0
@@ -211,7 +211,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                 else "$stopped/${queue.size} uygulama durduruldu. $failed uygulama doğrulanamadı; ayar ekranında elle tamamla."
             Toast.makeText(this@HayalRemoteAccessibilityService,message,Toast.LENGTH_LONG).show()
         }
-        return true
+        return queue.size
     }
 
     private var receiverRegistered = false
@@ -531,7 +531,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var activeService:HayalRemoteAccessibilityService?=null
         fun requestForceStop(target:String):Boolean=activeService?.startForceStop(target)?:false
-        fun requestForceStopBatch(targets:List<String>):Boolean=activeService?.startForceStopBatch(targets)?:false
+        fun requestForceStopBatch(targets:List<String>):Int=activeService?.startForceStopBatch(targets)?:0
         const val ACTION_OPEN_RECENTS = "com.hayalos.launcher.action.OPEN_SYSTEM_RECENTS"
         const val ACTION_DEVICE_HOME = "com.hayalos.launcher.action.OPEN_DEVICE_HOME"
         const val ACTION_INSERT_TEXT = "com.hayalos.launcher.action.INSERT_REMOTE_TEXT"

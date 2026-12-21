@@ -14,7 +14,7 @@ val googleDriveAndroidClientId = System.getenv("HAYALOS_GOOGLE_DRIVE_OAUTH_CLIEN
 
 android {
     namespace = "com.hayalos.launcher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.hayalos.launcher"
