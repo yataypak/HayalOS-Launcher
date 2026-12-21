@@ -702,7 +702,7 @@ private fun GeminiAccessSetting(context: Context, onChanged: () -> Unit) {
     LaunchedEffect(context) {
         configured = withContext(Dispatchers.IO) { runCatching { GeminiReleaseAccess(context).configured() }.getOrDefault(false) }
     }
-    GlassButton(if (configured) "Gemini V2 erişimini yönet" else "Gemini V2 okuma anahtarını tanımla",
+    GlassButton(if (configured) "GitHub erişimini yönet" else "İsteğe bağlı GitHub okuma anahtarı",
         Icons.Rounded.Settings, Modifier.fillMaxWidth()) { editing = true }
     if (!editing) return
 
@@ -728,10 +728,10 @@ private fun GeminiAccessSetting(context: Context, onChanged: () -> Unit) {
             securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
         ),
         onDismissRequest = { if (!busy) editing = false },
-        title = { Text("Özel depo erişimi") },
+        title = { Text("GitHub erişimi (isteğe bağlı)") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("GitHub’da yalnızca yataypak/HayalOS-Gemini-V2 için Contents → Read-only izinli fine-grained token oluştur. Anahtar bu cihazda şifreli saklanır.")
+                Text("HayalOS-Launcher herkese açık; güncelleme için anahtar gerekmez. API kotası için istersen yalnızca bu depoya Contents → Read-only izinli fine-grained token oluştur. Anahtar cihazda şifreli saklanır.")
                 androidx.compose.material3.OutlinedTextField(
                     value = input, onValueChange = { input = it }, enabled = !busy, singleLine = true,
                     label = { Text("GitHub okuma anahtarı") },

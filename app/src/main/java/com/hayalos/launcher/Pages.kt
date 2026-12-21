@@ -3515,7 +3515,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan her menüye, ayar ekranlarına ve IPTV kullanımına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("GitHub'da tam uygulama el kitabını aç", Icons.Rounded.OpenInNew) {
                 runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
                 }.onFailure {
                     Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
                 }
@@ -3655,8 +3655,8 @@ fun HayalContactPage(onBack: () -> Unit) {
         PageHeader("İLETİŞİM", "Öneri, hata bildirimi ve proje bağlantıları", onBack)
         Panel(Modifier.fillMaxWidth(), "Geri bildirim gönder") {
             Text("Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını yaz. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.", color = Ink.text, fontSize = 12.sp)
-            GlassButton("GitHub hata bildirimi / öneri", Icons.Rounded.OpenInNew) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher/issues/new"))) } }
-            GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOSLauncher"))) } }
+            GlassButton("GitHub hata bildirimi / öneri", Icons.Rounded.OpenInNew) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) } }
+            GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) } }
         }
         Panel(Modifier.fillMaxWidth(), "Bildirimde bulunurken") { Text("• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü", color = Ink.muted, fontSize = 11.sp) }
     }

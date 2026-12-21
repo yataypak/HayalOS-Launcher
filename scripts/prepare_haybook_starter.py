@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/assets/hayboo
 OUT = pathlib.Path(__file__).resolve().parents[1] / "build/haybook/starter"
 OUT.mkdir(parents=True, exist_ok=True)
 PLAN = json.loads((ROOT / "starter_plan.json").read_text(encoding="utf-8"))
-UA = "HayalOS HayBook starter pack (https://github.com/yataypak/HayalOSLauncher)"
+UA = "HayalOS HayBook starter pack (https://github.com/yataypak/HayalOS-Launcher)"
 LIMIT = 40_000_000
 
 def fetch(url):

@@ -14,13 +14,17 @@ class GeminiReleaseAccessTest {
         val access = GeminiReleaseAccess(context, store)
         val sample = "github_pat_" + java.util.UUID.randomUUID().toString().replace("-", "")
         try {
+            access.save("")
+            assertEquals("", access.optionalToken())
             access.save(sample)
+            assertEquals(sample, access.optionalToken())
             assertEquals(sample, GeminiReleaseAccess(context, store).token())
             val raw = context.getSharedPreferences(store, 0).all
             assertTrue(raw.isNotEmpty())
             assertFalse(raw.toString().contains(sample))
             access.save("")
             assertFalse(access.configured())
+            assertEquals("", access.optionalToken())
             assertThrows(IllegalArgumentException::class.java) { access.save(sample + "\ninvalid") }
         } finally {
             context.deleteSharedPreferences(store)
