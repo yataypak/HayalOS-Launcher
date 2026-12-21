@@ -105,7 +105,8 @@ class LauncherSettingsAndWidgetStateTest {
 
         val cfg = Cfg(prefs)
         cfg.applyPreset("work")
-        assertEquals("aurora", Themes[cfg.theme.intValue].id)
+        assertEquals("skin-light", Themes[cfg.theme.intValue].id)
+        assertEquals(cfg.theme.intValue, Cfg(prefs).theme.intValue)
         assertTrue(cfg.wClock.value)
         assertTrue(cfg.wCalendar.value)
         assertTrue(cfg.wFav.value)
@@ -114,7 +115,8 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.wTimer.value)
 
         cfg.applyPreset("news")
-        assertEquals("horizon", Themes[cfg.theme.intValue].id)
+        assertEquals("skin-sunset", Themes[cfg.theme.intValue].id)
+        assertEquals(cfg.theme.intValue, Cfg(prefs).theme.intValue)
         assertTrue(cfg.wNews.value)
         assertTrue(cfg.wSports.value)
         assertTrue(cfg.wExchange.value)
@@ -134,7 +136,8 @@ class LauncherSettingsAndWidgetStateTest {
         assertEquals(false, prefs.getBoolean("wNews", true))
 
         cfg.applyPreset("family")
-        assertEquals("aurora", Themes[cfg.theme.intValue].id)
+        assertEquals("skin-light", Themes[cfg.theme.intValue].id)
+        assertEquals(cfg.theme.intValue, Cfg(prefs).theme.intValue)
         assertTrue(cfg.modulePrayer.value)
         assertTrue(cfg.wPrayer.value)
         assertTrue(cfg.wQuran.value)

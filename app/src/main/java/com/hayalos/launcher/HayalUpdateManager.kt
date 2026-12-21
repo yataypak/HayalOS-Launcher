@@ -50,7 +50,7 @@ internal data class HayalUpdateRelease(
     val publishedAt: String,
     val apkSize: Long,
     val sha256: String,
-    /** GitHub asset API endpoint used if the browser CDN returns a transient 404. */
+    /** Private downloads start at the authenticated GitHub asset API. */
     val assetApiUrl: String = ""
 )
 
@@ -170,11 +170,12 @@ internal object HayalUpdateManager {
     private fun requestCatalog(context: Context, channel: String, forceRefresh: Boolean): Pair<JSONArray, Boolean> {
         require(channel == "ci" || channel == "debug") { "Bilinmeyen güncelleme kanalı." }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = GeminiReleaseAccess(context).token()
         val alias = if (channel == "debug") "latest-debug" else "latest"
-        val cachedRaw = prefs.getString("v4_release_catalog", null)
-        val cachedChannel = prefs.getString("v4_release_catalog_channel", "")
+        val cachedRaw = prefs.getString("gemini_release_catalog", null)
+        val cachedChannel = prefs.getString("gemini_release_catalog_channel", "")
         val cachedCatalog = if (cachedChannel == channel) runCatching { JSONArray(cachedRaw.orEmpty()) }.getOrNull() else null
-        val cachedAt = prefs.getLong("v4_release_catalog_saved_at", 0L)
+        val cachedAt = prefs.getLong("gemini_release_catalog_saved_at", 0L)
         // Reopening the update center should not wait for two GitHub API round-trips when
         // the exact same verified immutable release was checked moments ago. The refresh
         // button explicitly bypasses this short cache.
@@ -188,8 +189,8 @@ internal object HayalUpdateManager {
             // The moving alias is metadata only. Never download its mutable APK asset:
             // GitHub replaces that asset by deleting and re-uploading it, which creates
             // a short HTTP 404 window for devices checking or downloading at that moment.
-            val aliasUrl = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$alias"
-            val aliasRelease = fetchReleaseJson(aliasUrl)
+            val aliasRelease = fetchReleaseJson(alias, token)
+            require(aliasRelease.optString("tag_name") == alias) { "Güncelleme kanalı doğrulanamadı." }
             require(!aliasRelease.optBoolean("draft", true)) { "Güncelleme yayını henüz taslak durumda." }
 
             val title = aliasRelease.optString("name").trim()
@@ -207,16 +208,11 @@ internal object HayalUpdateManager {
             // Resolve the immutable, versioned release before selecting its APK.
             // This avoids the mutable latest/latest-debug asset replacement race.
             val versionTag = "v$version"
-            val versionedUrl = "https://api.github.com/repos/yataypak/HayalOSLauncher/releases/tags/$versionTag"
-            val release = fetchReleaseJson(versionedUrl)
+            val release = fetchReleaseJson(versionTag, token)
             require(!release.optBoolean("draft", true)) { "Sürüm APK yayını henüz hazır değil." }
             require(release.optString("tag_name") == versionTag) { "Sürüm etiketi doğrulanamadı." }
 
-            val expectedAsset = if (channel == "debug") {
-                "HayalOS-debug-4.4.0-ci.$run.apk"
-            } else {
-                "HayalOS-4.4.0-ci.$run.apk"
-            }
+            val expectedAsset = GeminiRelease.assetName(version)
             val assets = release.optJSONArray("assets") ?: JSONArray()
             var validAsset: org.json.JSONObject? = null
             for (index in 0 until assets.length()) {
@@ -226,7 +222,8 @@ internal object HayalUpdateManager {
                     asset.optString("state") == "uploaded" &&
                     asset.optLong("size", 0L) in 1L..MAX_APK_BYTES &&
                     digest.matches(Regex("[a-f0-9]{64}")) &&
-                    isTrustedAsset(asset.optString("browser_download_url"))
+                    asset.optString("browser_download_url") == "${GeminiRelease.WEB}/download/$versionTag/$expectedAsset" &&
+                    GeminiRelease.isAssetApi(asset.optString("url"))
                 ) {
                     validAsset = asset
                     break
@@ -236,22 +233,23 @@ internal object HayalUpdateManager {
                 "Sürüm APK dosyası henüz yüklenmemiş veya SHA-256 bilgisi geçersiz. Biraz sonra tekrar dene."
             }
             val pageUrl = release.optString("html_url")
-            require(isTrustedReleasePage(pageUrl)) { "Güncelleme yayın adresi güvenilir değil." }
+            require(pageUrl == "${GeminiRelease.WEB}/tag/$versionTag") { "Güncelleme yayın adresi güvenilir değil." }
 
             release.put("assets", JSONArray().put(validAsset))
             val normalized = JSONArray().put(release)
             prefs.edit()
-                .putString("v4_release_catalog", normalized.toString())
-                .putString("v4_release_catalog_channel", channel)
-                .putLong("v4_release_catalog_saved_at", System.currentTimeMillis())
+                .putString("gemini_release_catalog", normalized.toString())
+                .putString("gemini_release_catalog_channel", channel)
+                .putLong("gemini_release_catalog_saved_at", System.currentTimeMillis())
                 .apply()
             return normalized to false
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            if (error is SecurityException) throw error
             // A previously verified immutable release URL remains usable during
             // temporary GitHub API outages; it is never the mutable "latest" asset.
-            val savedAt = prefs.getLong("v4_release_catalog_saved_at", 0L)
+            val savedAt = prefs.getLong("gemini_release_catalog_saved_at", 0L)
             if (cachedChannel == channel && isFreshCache(cachedRaw, savedAt)) {
                 if (cachedCatalog != null && cachedCatalog.length() == 1) {
                     prefs.edit().putString(
@@ -265,13 +263,15 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun fetchReleaseJson(endpoint: String): org.json.JSONObject {
+    internal fun fetchReleaseJson(tag: String, token: String): org.json.JSONObject {
+        val endpoint = GeminiRelease.tagUrl(tag)
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12000
             readTimeout = 18000
             instanceFollowRedirects = false
             useCaches = false
             requestMethod = "GET"
+            setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "HayalOS-Updater/7")
@@ -280,12 +280,14 @@ internal object HayalUpdateManager {
         }
         try {
             val code = connection.responseCode
+            if (code == 401 || code == 404 || (code == 403 && connection.getHeaderField("X-RateLimit-Remaining") != "0")) {
+                throw SecurityException("Gemini V2 yayınına erişilemedi (HTTP $code). Yayın etiketini ve anahtarın Contents okuma iznini kontrol et.")
+            }
             if (code == 403 || code == 429) {
                 throw IllegalStateException("GitHub geçici istek sınırına ulaşıldı (HTTP $code). Biraz sonra tekrar dene.")
             }
             require(code == HttpURLConnection.HTTP_OK) {
-                if (code == HttpURLConnection.HTTP_NOT_FOUND) "Yayın bulunamadı (HTTP 404): $endpoint"
-                else "Güncelleme kataloğu alınamadı (HTTP $code)."
+                "Güncelleme kataloğu alınamadı (HTTP $code)."
             }
             val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             require(raw.length in 2..MAX_CATALOG_BYTES) { "Güncelleme kataloğu boş veya beklenenden büyük." }
@@ -299,31 +301,26 @@ internal object HayalUpdateManager {
         !cached.isNullOrBlank() && savedAt > 0L &&
             System.currentTimeMillis() - savedAt <= 7L * 24L * 60L * 60L * 1000L
 
-    private fun isTrustedAsset(raw: String): Boolean {
-        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
-        if (uri.scheme != "https") return false
-        val path = uri.path.orEmpty()
-        return (uri.host.equals("github.com", true) &&
-            path.startsWith("/yataypak/HayalOSLauncher/releases/download/")) ||
-            (uri.host.equals("api.github.com", true) &&
-                Regex("^/repos/yataypak/HayalOSLauncher/releases/assets/[0-9]+$").matches(path))
-    }
+    private fun isTrustedAsset(raw: String): Boolean =
+        GeminiRelease.isAssetApi(raw) || raw.startsWith("${GeminiRelease.WEB}/download/")
 
-    private fun isTrustedReleasePage(raw: String): Boolean {
-        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host.equals("github.com", true) &&
-            uri.path.orEmpty().startsWith("/yataypak/HayalOSLauncher/releases/tag/")
-    }
+    private fun isTrustedReleasePage(raw: String) = raw.startsWith("${GeminiRelease.WEB}/tag/")
 
     fun downloadApkToDownloads(context: Context, release: HayalUpdateRelease): Long {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "APK doğrulama bilgisi eksik." }
         val fileName = "HayalOS-${release.tag}.apk".replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val useAssetApi = isTrustedAsset(release.assetApiUrl)
-        val downloadUrl = if (useAssetApi) release.assetApiUrl else release.apkUrl
+        // Never persist a device credential in DownloadManager or forward it to a CDN.
+        require(GeminiRelease.isAssetApi(release.assetApiUrl))
+        val probe = openApkConnection(GeminiReleaseAccess(context).token(), release.assetApiUrl, "bytes=0-0")
+        val downloadUrl = try {
+            require(probe.responseCode in 200..299 && probe.url.host in setOf(
+                "release-assets.githubusercontent.com", "objects.githubusercontent.com"
+            )) { "Geçici APK adresi doğrulanamadı." }
+            probe.url.toString()
+        } finally { probe.disconnect() }
         val request = DownloadManager.Request(Uri.parse(downloadUrl)).apply {
-            if (useAssetApi) addRequestHeader("Accept", "application/octet-stream")
             setTitle(fileName)
             setDescription("HayalOS APK • ${release.tag}")
             setMimeType("application/vnd.android.package-archive")
@@ -352,9 +349,9 @@ internal object HayalUpdateManager {
     )
 
     /** Validate every redirect before opening it, and request uncompressed APK bytes. */
-    private fun openApkConnection(rawUrl: String, range: String? = null): HttpURLConnection {
+    internal fun openApkConnection(token: String, rawUrl: String, range: String? = null): HttpURLConnection {
         var url = URL(rawUrl)
-        repeat(8) {
+        repeat(8) { hop ->
             require(url.protocol.equals("https", true) && url.userInfo == null &&
                 apkDownloadHosts.any { url.host.equals(it, true) } && (url.port == -1 || url.port == 443)) {
                 "APK indirme güvenli olmayan bir sunucuya yönlendirildi."
@@ -363,6 +360,10 @@ internal object HayalUpdateManager {
                 connectTimeout = 15000
                 readTimeout = 30000
                 instanceFollowRedirects = false
+                // A signed CDN redirect must never receive the device credential.
+                if (hop == 0 && GeminiRelease.isAssetApi(rawUrl)) {
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
                 setRequestProperty("User-Agent", "HayalOS-Updater/4")
                 setRequestProperty("Accept", if (url.host.equals("api.github.com", true))
                     "application/octet-stream" else "application/vnd.android.package-archive")
@@ -391,17 +392,18 @@ internal object HayalUpdateManager {
      * parallel file: only a completely verified file can replace the normal partial.
      * Unsupported Range/CDN errors automatically fall back to the resumable stream.
      */
-    private fun tryParallelApk(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit): Boolean {
+    private fun tryParallelApk(token: String, release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit): Boolean {
         if (release.apkSize < PARALLEL_MIN_BYTES || destination.length() > 0L ||
             Runtime.getRuntime().availableProcessors() < 2) return false
 
         val staging = File(destination.parentFile, destination.name + ".parallel")
         if (staging.exists() && !staging.delete()) return false
         val resolvedUrl = try {
-            val probe = openApkConnection(release.apkUrl, "bytes=0-0")
+            val probe = openApkConnection(token, release.apkUrl, "bytes=0-0")
             try {
                 if (probe.responseCode != HttpURLConnection.HTTP_PARTIAL ||
                     !matchesApkRange(probe.getHeaderField("Content-Range"), 0, 0, release.apkSize)) return false
+                if (probe.url.toString() != release.apkUrl && GeminiRelease.isAssetApi(probe.url.toString())) return false
                 probe.url.toString()
             } finally { probe.disconnect() }
         } catch (_: Exception) { return false }
@@ -420,7 +422,7 @@ internal object HayalUpdateManager {
                     var connection: HttpURLConnection? = null
                     try {
                         if (stopped.get()) return@Callable false
-                        val active = openApkConnection(resolvedUrl, "bytes=$first-$last")
+                        val active = openApkConnection(token, resolvedUrl, "bytes=$first-$last")
                         connection = active
                         require(active.responseCode == HttpURLConnection.HTTP_PARTIAL &&
                             matchesApkRange(active.getHeaderField("Content-Range"), first, last, release.apkSize)) {
@@ -481,18 +483,19 @@ internal object HayalUpdateManager {
         }
     }
 
-    internal fun downloadVerifiedApk(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit = {}, onProgress: (Int) -> Unit) {
+    internal fun downloadVerifiedApk(context: Context, release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit = {}, onProgress: (Int) -> Unit) {
         require(isTrustedAsset(release.apkUrl)) { "Güvenli APK bağlantısı doğrulanamadı." }
         require(release.apkSize in 1L..MAX_APK_BYTES) { "Yayın APK boyutu geçersiz." }
         require(release.sha256.matches(Regex("[a-f0-9]{64}"))) { "SHA-256 doğrulama bilgisi bulunamadı." }
         destination.parentFile?.let { parent -> require(parent.exists() || parent.mkdirs()) { "Güncelleme klasörü oluşturulamadı." } }
-        if (tryParallelApk(release, destination, onBytes, onProgress)) return
+        val token = GeminiReleaseAccess(context).token()
+        require(GeminiRelease.isAssetApi(release.assetApiUrl)) { "V2 APK adresi doğrulanamadı." }
+        val apiRelease = release.copy(apkUrl = release.assetApiUrl)
+        if (tryParallelApk(token, apiRelease, destination, onBytes, onProgress)) return
         onBytes(destination.length().coerceAtMost(release.apkSize))
         onProgress(((destination.length().coerceAtMost(release.apkSize) * 80L) / release.apkSize).toInt())
         var networkRetries = 0
         var integrityRetries = 0
-        var useAssetApi = false
-        val alternateAvailable = isTrustedAsset(release.assetApiUrl) && release.assetApiUrl != release.apkUrl
         while (true) {
             try {
                 if (destination.length() >= release.apkSize) {
@@ -502,8 +505,7 @@ internal object HayalUpdateManager {
                     }
                     require(destination.delete()) { "Bozuk APK parçası silinemedi." }
                 }
-                val downloadRelease = if (useAssetApi) release.copy(apkUrl = release.assetApiUrl) else release
-                downloadToFile(downloadRelease, destination, onBytes, onProgress)
+                downloadToFile(token, apiRelease, destination, onBytes, onProgress)
                 return
             } catch (error: Exception) {
                 if (error is CancellationException || error is InterruptedException) throw error
@@ -514,18 +516,11 @@ internal object HayalUpdateManager {
                         message.contains("digest", ignoreCase = true) -> {
                         if (destination.exists()) require(destination.delete()) { "Bozuk APK parçası silinemedi." }
                         if (integrityRetries++ >= 2) throw error
-                        if (alternateAvailable) useAssetApi = true
                         onProgress(0)
                     }
                     (message.contains("HTTP 416") || message.contains("Content-Range")) && destination.length() > 0L -> {
                         require(destination.delete()) { "Geçersiz APK parçası silinemedi." }
                         onProgress(0)
-                    }
-                    (message.contains("HTTP 404") || message.contains("HTTP 403")) &&
-                        !useAssetApi && alternateAvailable -> {
-                        useAssetApi = true
-                        // Retain partial bytes; exact Content-Range and final SHA-256
-                        // will verify the resumed transfer against the same release.
                     }
                     (error is java.net.SocketTimeoutException || error is java.net.SocketException ||
                         error is java.net.UnknownHostException || error is java.io.EOFException ||
@@ -533,7 +528,6 @@ internal object HayalUpdateManager {
                         Regex("HTTP (404|408|500|502|503|504)").containsMatchIn(message)) &&
                         networkRetries < 3 -> {
                         networkRetries++
-                        if (networkRetries >= 2 && alternateAvailable) useAssetApi = true
                         Thread.sleep(500L * networkRetries)
                     }
                     else -> throw error
@@ -542,10 +536,10 @@ internal object HayalUpdateManager {
         }
     }
 
-    private fun downloadToFile(release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit) {
+    private fun downloadToFile(token: String, release: HayalUpdateRelease, destination: File, onBytes: (Long) -> Unit, onProgress: (Int) -> Unit) {
         val offset = if (destination.isFile) destination.length() else 0L
         require(offset < release.apkSize) { "İndirme parçası beklenen dosya boyutuna ulaştı." }
-        val active = openApkConnection(release.apkUrl, if (offset > 0L) "bytes=$offset-" else null)
+        val active = openApkConnection(token, release.apkUrl, if (offset > 0L) "bytes=$offset-" else null)
         try {
             val response = active.responseCode
             val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL

@@ -1,5 +1,11 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## Gemini V2 derleme ve güncelleme kanalları
+
+- `cc5250f` tabanındaki V2 sertifikası, Shizuku UserService, Google Drive OAuth, sistem izinleri ve testler korundu. AGP 8.10.1, Gradle 8.11.1 ve Java 17 kullanılıyor.
+- APK #18 için ilk yayında en fazla 20 mevcut commit okunur. Android Tests #9 için aktarım özeti, odak, sahne ve raf testleri güncel davranışları sınar.
+- APK ve ses bileşeni özel Gemini V2 deposundan alınır. [Cihaz erişimi ve yayın](docs/GEMINI_V2_UPDATES.md).
+
 ## Kritik Teknik Doğrulama — 21.12.2026
 - Çökme, donma ve yaşam döngüsü: `GlobalScope` kullanımı bulunmuyor; servis kapsamları (`HayalRemoteAccessibilityService`, `HayCastWebRtcCaptureService`) `onDestroy` içinde `cancel()` ile sonlandırılıyor; `MainActivity` dinamik paket dinleyicisi Android 14 (API 34) `Context.RECEIVER_EXPORTED` standardına bağlandı; `onTrimMemory` Coil ve AppCache temizliğini işletiyor.
 - Düşük donanımlı cihaz (1 GB, 1.5 GB, 2 GB RAM): `isLowRamDevice` bayrağı ile bellek önbelleği %8'e, disk önbelleği 24 MB'a düşürülüyor; donanım bitmapleri devre dışı bırakılarak GPU bellek taşması (`EGL_BAD_ALLOC`) engelleniyor; animasyonlar ve çapraz geçişler kapatılıyor. ARM32 (`armeabi-v7a`), ARM64 (`arm64-v8a`), x86 ve x86_64 yerel ikili kütüphaneleri tam ve dengeli.

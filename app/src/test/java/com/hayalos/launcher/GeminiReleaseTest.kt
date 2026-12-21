@@ -1,0 +1,29 @@
+package com.hayalos.launcher
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class GeminiReleaseTest {
+    private val api = "https://api.github.com/repos/yataypak/HayalOS-Gemini-V2/releases"
+
+    @Test fun privateAssetIsBoundToTheExactRepository() {
+        val asset = "$api/assets/123"
+        assertTrue(GeminiRelease.isAssetApi(asset))
+        listOf(
+            asset.replace("https:", "http:"), asset.replace(".com/", ".com:8443/"),
+            asset.replace(".com/", ".com.example.org/"), asset.replace(".com/", ".com@evil.org/"),
+            asset.replace("HayalOS-Gemini-V2", "HayalOSLauncher"),
+            asset.replace("api.github.com", "release-assets.githubusercontent.com"),
+            "$asset?token=value", "$asset#x", "$asset/../456", "$api/assets/%31", "$api/assets/"
+        ).forEach { assertFalse(it, GeminiRelease.isAssetApi(it)) }
+    }
+
+    @Test fun bothChannelsUseVersionedAssets() {
+        assertEquals("HayalOS-4.4.0-ci.20.apk", GeminiRelease.assetName("4.4.0-ci.20"))
+        assertEquals("HayalOS-debug-4.4.0-ci.21.apk", GeminiRelease.assetName("4.4.0-debug.21"))
+        assertEquals("HayalOS-4.5.1-ci.22.apk", GeminiRelease.assetName("4.5.1-ci.22"))
+        assertEquals("$api/tags/latest-debug", GeminiRelease.tagUrl("latest-debug"))
+        assertThrows(IllegalArgumentException::class.java) { GeminiRelease.tagUrl("../other") }
+        assertThrows(IllegalArgumentException::class.java) { GeminiRelease.assetName("4.4.0-dev.20") }
+    }
+}

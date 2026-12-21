@@ -1,12 +1,19 @@
 name: HayalOS Android Tests
 
 on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * *'
 
 permissions:
   contents: read
+
+env:
+  HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID: ${{ vars.HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID }}
 
 concurrency:
   group: hayalos-android-tests-${{ github.event.pull_request.number || github.ref }}
@@ -15,7 +22,7 @@ concurrency:
 jobs:
   tests:
     name: JVM and Android TV tests
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -25,51 +32,55 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Prepare debug keystore if missing
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             base64 --decode debug.keystore.base64 > debug.keystore
           fi
       - name: JVM tests and instrumentation compilation
-        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebugAndroidTest :speechcomponent:assembleDebug
-      - name: Free disk space and prepare emulator environment
+        run: gradle --no-daemon --console=plain testDebugUnitTest lintDebug :app:assembleDebugAndroidTest :speechcomponent:assembleDebug
+      - name: Free disk space for Android emulator
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk /usr/share/swift /opt/hostedtoolcache/CodeQL || true
-          mkdir -p "$HOME/.android" "$HOME/.config"
-          if [ ! -e "$HOME/.config/.android" ]; then
-            ln -s "$HOME/.android" "$HOME/.config/.android"
+          df -h "$HOME"
+          # These preinstalled toolchains are not used by this Android/Gradle job.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$HOME"
+          available_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
+          if [ "$available_kb" -lt 10485760 ]; then
+            echo '::error::Android TV emulator requires at least 10 GiB free before installing the system image.'
+            exit 1
           fi
-          df -h
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle || true
-          sudo chmod 666 /dev/kvm || true
-          test -r /dev/kvm && test -w /dev/kvm && ls -l /dev/kvm
-          adb kill-server || true
-          adb start-server
+          test -e /dev/kvm
       - name: Run all Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: 60
-          ADB_INSTALL_TIMEOUT: 10
         with:
           api-level: 30
           target: android-tv
           arch: x86
           profile: tv_1080p
-          cores: 2
-          ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -feature -Vulkan -camera-back none
-          emulator-boot-timeout: 900
-          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-boot-timeout: 600
           script: |
-            adb wait-for-device
             adb install -r speechcomponent/build/outputs/apk/debug/speechcomponent-debug.apk
             gradle --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.optionalComponents=true
+      - name: Android testlerinde atlama olmadığını denetle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          cases = [case for report in Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml")
+                   for case in ElementTree.parse(report).iter("testcase")]
+          assert cases and all(case.find("skipped") is None for case in cases), "Test sonucu eksik veya atlanmış"
+          print(f"{len(cases)} Android testi çalıştırıldı.")
+          PY
       - name: Preserve test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,6 +89,10 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/test-results/
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/
+            updater/build/reports/lint-results-*
+            speechcomponent/build/reports/lint-results-*
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
           if-no-files-found: ignore

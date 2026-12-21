@@ -21,11 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 internal enum class HayalComponent(val pkg: String, val title: String, val asset: String, val entry: String) {
@@ -35,8 +32,6 @@ internal enum class HayalComponent(val pkg: String, val title: String, val asset
 internal object HayalComponents {
     private const val ABI_VERSION = 1L
     private val loaders = mutableMapOf<String, ClassLoader>()
-    private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS).followSslRedirects(false).build()
     private fun version(info: android.content.pm.PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
@@ -153,15 +148,25 @@ internal object HayalComponents {
             val dir = File(context.cacheDir, "components").apply { mkdirs() }
             val file = File(dir, component.asset)
             val partial = File(dir, component.asset + ".part.apk")
-            val url = "https://github.com/yataypak/HayalOSLauncher/releases/download/$tag/${component.asset}"
             partial.delete()
             try {
-                http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                    check(response.isSuccessful) { "Bileşen indirilemedi (HTTP ${response.code})." }
-                    val body = response.body ?: error("Boş indirme yanıtı.")
-                    val total = body.contentLength()
+                val token = GeminiReleaseAccess(context).token()
+                val release = HayalUpdateManager.fetchReleaseJson(tag, token)
+                check(!release.optBoolean("draft", true) && release.optString("tag_name") == tag)
+                val assets = release.getJSONArray("assets")
+                val asset = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
+                    it.optString("name") == component.asset && it.optString("state") == "uploaded"
+                }
+                val url = asset.getString("url")
+                val digest = asset.getString("digest").removePrefix("sha256:")
+                val total = asset.getLong("size")
+                check(GeminiRelease.isAssetApi(url) && digest.matches(Regex("[a-f0-9]{64}")))
+                check(total in 1L..160L * 1024 * 1024)
+                val connection = HayalUpdateManager.openApkConnection(token, url)
+                try {
+                    check(connection.responseCode == 200) { "Bileşen indirilemedi (HTTP ${connection.responseCode})." }
                     var bytes = 0L
-                    body.byteStream().use { input ->
+                    connection.inputStream.use { input ->
                         partial.outputStream().use { output ->
                             val buffer = ByteArray(65536)
                             while (true) {
@@ -175,8 +180,11 @@ internal object HayalComponents {
                             }
                         }
                     }
-                    if (total > 0) check(bytes == total) { "Bileşen eksik indirildi." }
+                    check(bytes == total) { "Bileşen eksik indirildi." }
+                } finally {
+                    connection.disconnect()
                 }
+                check(verifySha256(partial, digest)) { "GitHub bileşen özeti eşleşmiyor." }
                 if (!expectedSha256.isNullOrBlank()) {
                     check(verifySha256(partial, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
                 }

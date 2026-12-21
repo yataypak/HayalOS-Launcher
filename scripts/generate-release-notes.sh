@@ -3,26 +3,31 @@ set -euo pipefail
 
 TAG="${1:-unknown}"
 TARGET_SHA="${2:-HEAD}"
+RUNNER_TEMP="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 OUTPUT_FILE="${3:-$RUNNER_TEMP/hayalos-release-notes.md}"
 PREVIOUS_TAG="${4:-}"
 
-git fetch --tags --force origin
-FEATURES="$RUNNER_TEMP/hayalos-notes-features.txt"
-ADDED="$RUNNER_TEMP/hayalos-notes-added.txt"
-FIXES="$RUNNER_TEMP/hayalos-notes-fixes.txt"
-IMPROVEMENTS="$RUNNER_TEMP/hayalos-notes-improvements.txt"
+# The workflow checks out all tags and history. Keep generation local and deterministic.
+work=$(mktemp -d "$RUNNER_TEMP/hayalos-notes.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+FEATURES="$work/hayalos-notes-features.txt"
+ADDED="$work/hayalos-notes-added.txt"
+FIXES="$work/hayalos-notes-fixes.txt"
+IMPROVEMENTS="$work/hayalos-notes-improvements.txt"
 : > "$FEATURES"
 : > "$ADDED"
 : > "$FIXES"
 : > "$IMPROVEMENTS"
 
-if [ -n "$PREVIOUS_TAG" ] && git rev-parse -q --verify "refs/tags/$PREVIOUS_TAG" >/dev/null; then
-  RANGE="$PREVIOUS_TAG..$TARGET_SHA"
+target=$(git rev-parse --verify --end-of-options "$TARGET_SHA^{commit}")
+if [ -n "$PREVIOUS_TAG" ] && previous=$(git rev-parse -q --verify "refs/tags/$PREVIOUS_TAG^{commit}") &&
+    git merge-base --is-ancestor "$previous" "$target"; then
+  range=("$previous..$target")
 else
-  RANGE="$TARGET_SHA~20..$TARGET_SHA"
+  range=(--max-count=20 "$target")
 fi
 
-git log --reverse --no-merges --format='%H%x09%s' "$RANGE" | while IFS=$'\t' read -r SHA SUBJECT; do
+git log --reverse --no-merges --format='%H%x09%s' "${range[@]}" -- | while IFS=$'\t' read -r SHA SUBJECT; do
   LOWER=$(printf '%s' "$SUBJECT" | tr '[:upper:]' '[:lower:]')
   FILES=$(git show --pretty='' --name-only "$SHA" | tr '\n' ' ')
   CATEGORY="İyileştirmeler"

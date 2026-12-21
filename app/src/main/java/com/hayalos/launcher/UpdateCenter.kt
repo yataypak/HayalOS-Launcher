@@ -423,7 +423,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     startupCheck, { startupCheck = it; HayalUpdateManager.setCheckOnStartup(context, it) },
                     wifiOnly, { wifiOnly = it; HayalUpdateManager.setWifiOnly(context, it) },
                     notifications, { notifications = it; HayalUpdateManager.setNotificationsEnabled(context, it) },
-                    contentChecking, contentMessage, contentLastCheck
+                    contentChecking, contentMessage, contentLastCheck, { check = null; refreshKey++ }
                 ) {
                     if (!contentChecking) {
                         contentChecking = true
@@ -658,11 +658,13 @@ private fun UpdateSettingsTab(
     contentChecking: Boolean,
     contentMessage: String,
     contentLastCheck: Long,
+    onAccessChanged: () -> Unit,
     onContentCheck: () -> Unit
 ) {
     UpdateGlassCard(Modifier.fillMaxSize()) {
         Text("GÜNCELLEME TERCİHLERİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
         Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_settings")), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            GeminiAccessSetting(context, onAccessChanged)
             UpdateSettingRow("Otomatik sürüm kontrolü", "Zamanlanmış kontrol; ağ aç/kapa olayı tetiklemez.", autoCheck, onAutoCheck)
             UpdateSettingRow("Uygulama açılışında kontrol", "Launcher açıldığında bir defa kontrol et.", startupCheck, onStartupCheck)
             UpdateSettingRow("Yalnızca Wi-Fi", "Yalnızca otomatik sürüm kontrollerini sınırlar; elle başlatılan APK indirmesi bağlı Wi-Fi veya mobil ağda çalışır. Bağlantı kesilirse indirme otomatik sürer.", wifiOnly, onWifiOnly)
@@ -690,4 +692,67 @@ private fun UpdateSettingRow(
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
+}
+
+@Composable
+private fun GeminiAccessSetting(context: Context, onChanged: () -> Unit) {
+    var configured by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(context) {
+        configured = withContext(Dispatchers.IO) { runCatching { GeminiReleaseAccess(context).configured() }.getOrDefault(false) }
+    }
+    GlassButton(if (configured) "Gemini V2 erişimini yönet" else "Gemini V2 okuma anahtarını tanımla",
+        Icons.Rounded.Settings, Modifier.fillMaxWidth()) { editing = true }
+    if (!editing) return
+
+    var input by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    fun save(value: String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { runCatching { GeminiReleaseAccess(context).save(value) }.isSuccess }
+            busy = false
+            if (saved) {
+                configured = value.isNotEmpty()
+                input = ""
+                editing = false
+                onChanged()
+            } else error = "İşlem başarısız. Anahtar biçimini ve cihaz güvenliğini kontrol et."
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        properties = androidx.compose.ui.window.DialogProperties(
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+        ),
+        onDismissRequest = { if (!busy) editing = false },
+        title = { Text("Özel depo erişimi") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("GitHub’da yalnızca yataypak/HayalOS-Gemini-V2 için Contents → Read-only izinli fine-grained token oluştur. Anahtar bu cihazda şifreli saklanır.")
+                androidx.compose.material3.OutlinedTextField(
+                    value = input, onValueChange = { input = it }, enabled = !busy, singleLine = true,
+                    label = { Text("GitHub okuma anahtarı") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                    )
+                )
+                if (error.isNotEmpty()) Text(error)
+                if (configured) androidx.compose.material3.TextButton(enabled = !busy, onClick = { save("") }) {
+                    Text("Kayıtlı anahtarı sil")
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = !busy && input.isNotBlank(), onClick = { save(input.trim()) }) {
+                Text("Kaydet ve kontrol et")
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(enabled = !busy, onClick = { editing = false }) { Text("İptal") }
+        }
+    )
 }

@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
         handledMenuKeys.add(id)
         return true
     }
+    // The Activity superclass dispatch path is required to preserve Android's standard key handling.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if(keyDiagnosticsActive)return super.dispatchKeyEvent(event)
         if(routeLauncherMenu(event))return true
@@ -1078,6 +1080,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
         val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
+        val isMenu=event.keyCode==android.view.KeyEvent.KEYCODE_MENU || event.keyCode==android.view.KeyEvent.KEYCODE_STEM_1 || appSwitch
         if(page=="keytest" || (page=="haytv"&&HayTvRemoteActionBus.capturingKey)) false
         else {
             if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
@@ -1088,6 +1091,30 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     quick -> quick=false
                     sheet!=null -> sheet=null
                     appSwitch -> {if(page!="recent"){recentReturnPage=page;page="recent"};lastMenuTapAt=0L}
+                    isMenu -> {
+                        if(lastMenuTapAt > 0L && now - lastMenuTapAt <= advanced.remoteMenuDoublePressMs()) {
+                            recentReturnPage = if(page == "apps") "home" else page
+                            page = "recent"
+                            lastMenuTapAt = 0L
+                        } else {
+                            if(page == "home") {
+                                appsTab = "Tümü"
+                                page = "apps"
+                                lastMenuTapAt = now
+                            } else if(page == "apps") {
+                                page = "home"
+                                lastMenuTapAt = 0L
+                            } else if(page == "recent") {
+                                page = recentReturnPage.ifBlank{"home"}
+                                lastMenuTapAt = 0L
+                            } else {
+                                recentReturnPage = page
+                                appsTab = "Tümü"
+                                page = "apps"
+                                lastMenuTapAt = now
+                            }
+                        }
+                    }
                     page=="home" -> {appsTab="Tümü";page="apps";lastMenuTapAt=now}
                     page=="apps" && lastMenuTapAt>0L && now-lastMenuTapAt<=advanced.remoteMenuDoublePressMs() -> {recentReturnPage="home";page="recent";lastMenuTapAt=0L}
                     page=="apps" -> {page="home";lastMenuTapAt=0L}
