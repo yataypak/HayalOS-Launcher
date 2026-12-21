@@ -36,6 +36,8 @@ Kaynak kodu taraması (`app/src/`, `updater/src/`, `scripts/`) sonucunda hiçbir
 ## 3. Diğer Manifest ve Birleşmiş Manifest Bulguları
 
 - `android:usesCleartextTraffic="true"`: Yerel ağdaki HayCast HTTP/WS sunucusu ve HTTP IPTV yayınları için gereklidir. Dış sunucu iletişimlerinde HTTPS tercih edilmelidir.
+- `READ_MEDIA_AUDIO`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`: `AccessMedia.kt` ve `SystemAccessHelper.kt` içinde yerel medya erişimi ve kısmi seçim kontrolü için tanımlıdır. Gelecek Play Store sürümünde genel depolama/medya izinleri yerine sıfır izinli Android Photo Picker tercih edilmelidir.
+- `android.permission.INTERACT_ACROSS_USERS_FULL` (`ShizukuProvider` üzerinde): Shizuku servis sağlayıcısının (`rikka.shizuku.ShizukuProvider`) kendi çağrı güvenliği kısıtıdır; uygulamanın talep ettiği normal bir izin değildir.
 - `moe.shizuku.manager.permission.API_V23`: `dev.rikka.shizuku:api` kütüphanesinden birleşir; Shizuku yalnızca kullanıcı isteğiyle bağlanır.
 - `androidx.work.impl.foreground.SystemForegroundService`: Hem `:app` hem `:updater` manifestlerinde `tools:node="merge"` ile `dataSync` tanımlandığı için birleşmiş manifestte `dataSync|dataSync` olarak görünür; işlevsel etkisi yoktur ancak `:app` manifestindeki regresyon testi korunduğu için bırakılmıştır.
 - `android:allowBackup="false"` ve `@xml/data_extraction_rules`: Tüm otomatik bulut yedekleri ve cihaz aktarımları kapalıdır.

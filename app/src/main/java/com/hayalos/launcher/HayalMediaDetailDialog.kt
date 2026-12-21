@@ -561,10 +561,29 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     }
     if(trailerFullscreen)Dialog(onDismissRequest={trailerFullscreen=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
         val fullFocus=remember{FocusRequester()}
+        androidx.activity.compose.BackHandler(enabled=true){trailerFullscreen=false}
         HayalDialogFocusGuard(dialogId="media_trailer_full_${media.id}",firstFocusRequester=fullFocus)
         LaunchedEffect(Unit){withFrameNanos{};fullFocus.safeRequest()}
         Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){
             trailerSurface(Modifier.fillMaxWidth().aspectRatio(16f/9f).focusRequester(fullFocus),true)
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp,start=16.dp,end=16.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha=.72f)).padding(horizontal=10.dp,vertical=6.dp),
+                horizontalArrangement=Arrangement.spacedBy(8.dp),
+                verticalAlignment=Alignment.CenterVertically
+            ){
+                if(trailerError.isNotBlank()&&HayalTrailerSupport.canRetryInline(trailerError)){
+                    DetailButton("Tekrar dene",Icons.Rounded.Refresh,Modifier.width(136.dp),focusKey="full_trailer_retry",contentId=trailerId){
+                        trailerError="";trailerReady=false;trailerLoading=true;trailerPlaying=true;trailerRetryNonce++
+                    }
+                }
+                DetailButton("YouTube'da aç",Icons.Rounded.SmartDisplay,Modifier.width(146.dp),focusKey="full_trailer_open_yt",contentId=trailerId){
+                    HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
+                }
+                DetailButton("Tam ekrandan çık",Icons.Rounded.Close,Modifier.width(160.dp),focusKey="full_trailer_exit",contentId=trailerId){
+                    trailerFullscreen=false
+                }
+            }
         }
     }
     LaunchedEffect(trailerFullscreen){if(!trailerFullscreen&&trailerPlaying){withFrameNanos{};trailerFocus.safeRequest()}}

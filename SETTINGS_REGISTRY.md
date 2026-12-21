@@ -129,8 +129,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 ## Arama, sayım ve geri alma (Undo) davranışı
 
 - **Ayar sayacı:** `SettingsPage` içindeki `tabCountMap` her ana grup ve alt kategori üzerinde gerçek satır sayısını gösterir; üst başlıkta toplam **`$totalIndexedCount gerçek ayar`** yer alır.
-- **Kategoriler arası arama:** Arama kutusu aktif sekmenin tüm satırlarıyla birlikte `HayalSettingsCatalog` içindeki diğer 3 katalog sekmesini (`19`, `20`, `21` — toplam 391 ayar) tarar ve başka sekmeden eşleşen sonuçları **`[Sekme Adı] ...`** önekiyle gösterir.
-  - *Bilinen sınır:* Diğer statik `Pages.kt` sekmeleri (ör. `1`, `5`, `7`, `14`) şu an yalnızca ilgili sekme açıkken arama dizinine girer; sonraki iterasyonda tüm sekmelerin ortak deklaratif dizine taşınması önerilir.
+- **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden **17 satırlı sekmenin tamamı (586+ gerçek ayar + dinamik gizli uygulamalar ve Drive yedekleri)** taranır; başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında gerçek işlem anlık olarak uygulanıp değer yenilenir.
 - **Geri alma (`SettingsUndoStack`):** Katalog sekmelerindeki ve uzun basışlı **`UnifiedHomeEditor`** (14 kategori, 12 bileşen hedefi) içindeki her değişiklik gerçek geri alma geri çağrısıyla kaydedilir.
 - **Düzenleyici ↔ Ayarlar eşliği:** `UnifiedHomeEditor.kt` doğrudan `TopMenuFramePrefs`, `TopIconAppearancePrefs`, `ShelfTitleAppearancePrefs`, `UnifiedHomeSections` ve `hayalos_v2` depolarını okur/yazar; iki ayrı kopya ayar yoktur.
 

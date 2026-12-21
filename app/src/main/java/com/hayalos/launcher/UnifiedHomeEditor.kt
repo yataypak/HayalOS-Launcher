@@ -169,15 +169,76 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                 }
                 val previewFont = shelfApp?.let { fontFamilies[it.fontFamily.coerceIn(0, 4)] } ?: FontFamily.Default
                 val previewShape = RoundedCornerShape(previewRadius)
-                Row(
+                val previewAccent = shelfApp?.let { colorSwatches.getOrElse(it.accent.coerceAtLeast(0)) { theme.hues.a } } ?: theme.hues.a
+                Column(
                     Modifier.fillMaxWidth().clip(previewShape).background(previewBg)
                         .border(if (previewBorder == Color.Transparent) 0.dp else 1.5.dp, previewBorder, previewShape)
                         .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("CANLI ÖNİZLEME • ${target.label}", color = homeInk(theme), fontFamily = previewFont, fontSize = if (c.bigText.value) 13.sp else 11.sp, fontWeight = FontWeight.Bold)
-                    Text("Şeffaflık: ${listOf("Düşük", "Orta", "Yüksek")[c.glass.intValue.coerceIn(0, 2)]} • ${visibleTabs.size} sekme", color = homeMuted(theme), fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("CANLI ÖNİZLEME • ${target.label}", color = homeInk(theme), fontFamily = previewFont, fontSize = if (c.bigText.value) 12.sp else 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Şeffaflık: ${listOf("Düşük", "Orta", "Yüksek")[c.glass.intValue.coerceIn(0, 2)]} • ${visibleTabs.size} sekme", color = homeMuted(theme), fontSize = 9.sp)
+                    }
+                    when {
+                        target.id == "top" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("Ana", "Player", "Book", "Cast", "Ara").forEach { itemLabel ->
+                                Box(
+                                    Modifier.clip(RoundedCornerShape((frame.radius * 2 + 4).dp))
+                                        .background(previewAccent.copy(alpha = if (frame.background) 0.30f else 0.10f))
+                                        .border(if (frame.outline) 1.dp else 0.dp, if (frame.outline) previewBorder else Color.Transparent, RoundedCornerShape((frame.radius * 2 + 4).dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) { Text(itemLabel, color = homeInk(theme), fontSize = 9.sp) }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("12:45", color = homeInk(theme), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        target.id == "dock" -> {
+                            val showRing = dockPrefs.getBoolean("showIconRing", true)
+                            val showLabels = dockPrefs.getBoolean("showLabels", false)
+                            val tileDp = (22f * dockPrefs.getFloat("iconScale", 1f).coerceIn(0.65f, 1.4f)).dp
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                                listOf("TV", "Film", "Dizi", "Ayar").forEach { itemLabel ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(
+                                            Modifier.size(tileDp).clip(RoundedCornerShape(if (showRing) 8.dp else 4.dp))
+                                                .background(if (showRing) theme.hues.a.copy(alpha = .32f) else Color.Transparent)
+                                                .border(if (showRing) 1.dp else 0.dp, if (showRing) theme.hues.c else Color.Transparent, RoundedCornerShape(if (showRing) 8.dp else 4.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(itemLabel.take(1), color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                                        if (showLabels) Text(itemLabel, color = homeMuted(theme), fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                        }
+                        shelfApp != null -> {
+                            val miniW = (34 + shelfApp.cardWidth * 8).dp
+                            val miniH = (20 + shelfApp.cardHeight * 4).dp
+                            val miniRadius = RoundedCornerShape((shelfApp.cardRadius * 3 + 3).dp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(target.label, color = previewAccent, fontFamily = previewFont, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(max = 90.dp))
+                                repeat(4) { idx ->
+                                    Box(
+                                        Modifier.width(miniW).height(miniH).clip(miniRadius)
+                                            .background(previewAccent.copy(alpha = 0.18f + idx * 0.05f))
+                                            .border(if (shelfApp.cardOutline) 1.dp else 0.dp, if (shelfApp.cardOutline) previewAccent else Color.Transparent, miniRadius)
+                                    )
+                                }
+                            }
+                        }
+                        target.id == "poster" -> Box(
+                            Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp))
+                                .background(theme.hues.a.copy(alpha = 0.25f)).padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) { Text("Öne Çıkan Afiş Alanı • ${theme.title}", color = homeInk(theme), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("Üst", "Afiş", "Raflar", "Dock").forEach { part ->
+                                Box(Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(5.dp)).background(theme.hues.a.copy(alpha = .20f)), contentAlignment = Alignment.Center) {
+                                    Text(part, color = homeInk(theme), fontSize = 8.sp)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // 14 capability-filtered tabs
@@ -236,15 +297,15 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                     }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("+", color = homeInk(theme), fontSize = 18.sp) } }
                                 }
                             }
-                            if (shelfApp != null && target.shelfKey != null) {
-                                val sk = target.shelfKey
-                                EditorToggleRow(theme, "${target.label} kart genişliği", "${shelfApp.cardWidth + 1}/5", true) {
-                                    pushUndo("Kart genişliği") { ShelfTitleAppearancePrefs.set(context, sk, shelfApp) }
-                                    ShelfTitleAppearancePrefs.set(context, sk, shelfApp.copy(cardWidth = (shelfApp.cardWidth + 1) % 5))
+                            target.shelfKey?.let { sk ->
+                                val sa = shelfApp ?: return@let
+                                EditorToggleRow(theme, "${target.label} kart genişliği", "${sa.cardWidth + 1}/5", true) {
+                                    pushUndo("Kart genişliği") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(cardWidth = (sa.cardWidth + 1) % 5))
                                 }
-                                EditorToggleRow(theme, "${target.label} kart yüksekliği", "${shelfApp.cardHeight + 1}/5", true) {
-                                    pushUndo("Kart yüksekliği") { ShelfTitleAppearancePrefs.set(context, sk, shelfApp) }
-                                    ShelfTitleAppearancePrefs.set(context, sk, shelfApp.copy(cardHeight = (shelfApp.cardHeight + 1) % 5))
+                                EditorToggleRow(theme, "${target.label} kart yüksekliği", "${sa.cardHeight + 1}/5", true) {
+                                    pushUndo("Kart yüksekliği") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(cardHeight = (sa.cardHeight + 1) % 5))
                                 }
                             }
                             if (target.id == "all" || target.id == "dock") {
@@ -290,6 +351,14 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                     }) { focused ->
                                         Box(Modifier.fillMaxSize().clip(CircleShape).background(col).border(if (focused) 2.5.dp else 1.dp, if (focused) Color.White else Color.Black.copy(.4f), CircleShape))
                                     }
+                                }
+                            }
+                            if (target.id == "all" || target.id == "dock") {
+                                val dockStyles = listOf("Tema varsayılanı", "Cam", "Neon", "Minimal", "macOS Dock", "Aurora", "Gece", "Kontur", "Prizma", "Gece Camı", "Titanyum")
+                                val curStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
+                                EditorToggleRow(theme, "Dock görünüm stili", dockStyles[curStyle], true) {
+                                    pushUndo("Dock stili") { dockPrefs.edit().putInt("visualStyle", curStyle).apply() }
+                                    dockPrefs.edit().putInt("visualStyle", (curStyle + 1) % 11).apply()
                                 }
                             }
                             EditorToggleRow(theme, "Tema galerisi", theme.title, true) { onDismiss(); ui.go("theme_install") }
@@ -350,19 +419,28 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 pushUndo("Dock adları") { dockPrefs.edit().putBoolean("showLabels", showLabels).apply() }
                                 dockPrefs.edit().putBoolean("showLabels", !showLabels).apply()
                             }
-                            if (shelfApp != null && target.shelfKey != null) {
+                            target.shelfKey?.let { sk ->
+                                val sa = shelfApp ?: return@let
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     fontOptions.forEachIndexed { idx, fname ->
-                                        val selected = shelfApp.fontFamily == idx
+                                        val selected = sa.fontFamily == idx
                                         FocusBox(Modifier.height(34.dp), RoundedCornerShape(8.dp), selected = selected, onClick = {
-                                            pushUndo("Yazı tipi") { ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp) }
-                                            ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp.copy(fontFamily = idx))
+                                            pushUndo("Yazı tipi") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                            ShelfTitleAppearancePrefs.set(context, sk, sa.copy(fontFamily = idx))
                                         }) { focused ->
                                             Box(Modifier.fillMaxHeight().background(theme.hues.a.copy(alpha = if (focused || selected) .26f else .08f)).border(1.dp, if (selected || focused) theme.hues.c else theme.border1, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                                                 Text(fname, color = homeInk(theme), fontFamily = fontFamilies[idx], fontSize = 11.sp)
                                             }
                                         }
                                     }
+                                }
+                                EditorToggleRow(theme, "${target.label} kategori noktaları", if (sa.showCategoryDots) "Açık" else "Kapalı", sa.showCategoryDots) {
+                                    pushUndo("Kategori noktaları") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(showCategoryDots = !sa.showCategoryDots))
+                                }
+                                EditorToggleRow(theme, "${target.label} başlık yazı rengi", "${sa.titleTextColor + 1}/10", true) {
+                                    pushUndo("Başlık rengi") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(titleTextColor = (sa.titleTextColor + 1) % 10))
                                 }
                             }
                         }
@@ -381,10 +459,28 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 pushUndo("Dock kenarlığı") { dockPrefs.edit().putBoolean("showBorder", dockBorder).apply() }
                                 dockPrefs.edit().putBoolean("showBorder", !dockBorder).apply()
                             }
-                            if (shelfApp != null && target.shelfKey != null) {
-                                EditorToggleRow(theme, "${target.label} kart çerçevesi", if (shelfApp.cardOutline) "Açık" else "Kapalı", shelfApp.cardOutline) {
-                                    pushUndo("Kart çerçevesi") { ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp) }
-                                    ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp.copy(cardOutline = !shelfApp.cardOutline))
+                            if (target.id == "all" || target.id == "dock") {
+                                val round = dockPrefs.getInt("roundness", -1)
+                                EditorToggleRow(theme, "Dock köşe yuvarlaklığı", if (round < 0) "Otomatik" else "$round dp", true) {
+                                    val opts = listOf(-1, 8, 14, 20, 28, 36, 44)
+                                    val next = opts[(opts.indexOf(round).coerceAtLeast(0) + 1) % opts.size]
+                                    pushUndo("Dock köşesi") { dockPrefs.edit().putInt("roundness", round).apply() }
+                                    dockPrefs.edit().putInt("roundness", next).apply()
+                                }
+                            }
+                            target.shelfKey?.let { sk ->
+                                val sa = shelfApp ?: return@let
+                                EditorToggleRow(theme, "${target.label} başlık çerçevesi", if (sa.outline) "Açık" else "Kapalı", sa.outline) {
+                                    pushUndo("Başlık çerçevesi") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(outline = !sa.outline))
+                                }
+                                EditorToggleRow(theme, "${target.label} kart çerçevesi", if (sa.cardOutline) "Açık" else "Kapalı", sa.cardOutline) {
+                                    pushUndo("Kart çerçevesi") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(cardOutline = !sa.cardOutline))
+                                }
+                                EditorToggleRow(theme, "${target.label} kart köşesi", "${sa.cardRadius + 1}/5", true) {
+                                    pushUndo("Kart köşesi") { ShelfTitleAppearancePrefs.set(context, sk, sa) }
+                                    ShelfTitleAppearancePrefs.set(context, sk, sa.copy(cardRadius = (sa.cardRadius + 1) % 5))
                                 }
                             }
                         }
@@ -471,6 +567,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 sections.reset()
                                 TopMenuFramePrefs.reset(context)
                                 FocusAppearanceState.reset(context)
+                                HayalSettingsCatalog.shelfLabels.forEach { (k, _) -> ShelfTitleAppearancePrefs.reset(context, k) }
+                                HayalSettingsCatalog.topIconLabels.forEach { (k, _) -> TopIconAppearancePrefs.reset(context, k) }
                                 c.setBool("wContinue", c.wContinue, true)
                                 c.setBool("wDock", c.wDock, true)
                                 TopNavButtonPrefs.keys.forEach { TopNavButtonPrefs.setVisible(context, it, true) }
@@ -489,6 +587,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                     GlassButton("Varsayılan", Icons.Rounded.Refresh, Modifier.weight(1f)) {
                         sections.reset()
                         TopMenuFramePrefs.reset(context)
+                        HayalSettingsCatalog.shelfLabels.forEach { (k, _) -> ShelfTitleAppearancePrefs.reset(context, k) }
+                        HayalSettingsCatalog.topIconLabels.forEach { (k, _) -> TopIconAppearancePrefs.reset(context, k) }
                         c.setBool("wContinue", c.wContinue, true)
                         c.setBool("wDock", c.wDock, true)
                         TopNavButtonPrefs.keys.forEach { TopNavButtonPrefs.setVisible(context, it, true) }

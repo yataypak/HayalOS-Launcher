@@ -2447,7 +2447,22 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> "Akıllı öneriler"
     }
     // Android'in resmi Settings intent'leri: üretici/Android sürümünde bulunmayanlar güvenli uyarı verir.
-    val rows = when (tab) {
+    val tabCatalog19 = remember(catalogRevision) {
+        HayalSettingsCatalog.topMenuAndIconRows(ctx) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    val tabCatalog20 = remember(catalogRevision, activeTheme.id) {
+        HayalSettingsCatalog.shelvesAndCardRows(ctx, activeTheme.id) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    val tabCatalog21 = remember(catalogRevision) {
+        HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    fun rowsForTab(targetTab: Int): List<SRow> = when (targetTab) {
         0 -> emptyList()
         1 -> listOf(
             SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
@@ -2889,45 +2904,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("HayCast • Telefon bağlantısı", "QR kodla telefonu HayCast'a bağla; kumanda, TV ekranı, uygulamalar, Player ve medya aktarımı izinlerini yönet.", "Bağlan") { ui.go("phone_edit") },
             SRow("HayCast • Bağlantı güvenliği", "Eşleştirme isteğini TV'de onayla, izinleri ayrı ayrı seç, QR anahtarını yenile veya aktif oturumu kapat.", "Güvenlik") { ui.go("phone_edit") }
         )
-        19 -> remember(catalogRevision) {
-            HayalSettingsCatalog.topMenuAndIconRows(ctx) { label, undo ->
-                undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-            }.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
-        }
-        20 -> remember(catalogRevision, activeTheme.id) {
-            HayalSettingsCatalog.shelvesAndCardRows(ctx, activeTheme.id) { label, undo ->
-                undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-            }.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
-        }
-        21 -> remember(catalogRevision) {
-            HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
-                undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-            }.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
-        }
+        19 -> tabCatalog19.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
+        20 -> tabCatalog20.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
+        21 -> tabCatalog21.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
         else -> emptyList()
     }
-    val tabCatalog19 = remember(catalogRevision) {
-        HayalSettingsCatalog.topMenuAndIconRows(ctx) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-        }
-    }
-    val tabCatalog20 = remember(catalogRevision, activeTheme.id) {
-        HayalSettingsCatalog.shelvesAndCardRows(ctx, activeTheme.id) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-        }
-    }
-    val tabCatalog21 = remember(catalogRevision) {
-        HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
-        }
-    }
-    val allSearchIndex = remember(rows, tab, tabCatalog19, tabCatalog20, tabCatalog21) {
-        val activeLabel = visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar"
-        val current = rows.map { IndexedSettingRow(tab, activeLabel, it.title, it.desc, it.value, it.onClick) }
-        val extra = (tabCatalog19 + tabCatalog20 + tabCatalog21).filter { it.tabId != tab }
-            .map { r -> r.copy(onClick = { r.onClick(); catalogRevision++ }) }
-        current + extra
-    }
+    val rows = rowsForTab(tab)
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
             1 to 13, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
@@ -2948,18 +2930,23 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
-        val filteredRows = remember(rows, allSearchIndex, settingQuery, settingsViewMode) {
-            val query = settingQuery.trim()
-            if (query.isNotEmpty()) {
-                SettingsCenterStore.filterRows(allSearchIndex, query, settingsViewMode).map { r ->
-                    val prefix = if (r.tabId != tab) "[${r.tabLabel}] " else ""
-                    SRow(prefix + r.title, r.desc, r.value, r.onClick)
+        val query = settingQuery.trim()
+        val filteredRows = if (query.isNotEmpty()) {
+            val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
+                rowsForTab(tabId).map { row ->
+                    IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
+                        row.onClick()
+                        catalogRevision++
+                    }
                 }
-            } else {
-                val modeFiltered = if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
-                    !SettingsCenterStore.isAdvancedOnlyRow(it.title)
-                }
-                modeFiltered
+            }
+            SettingsCenterStore.filterRows(globalIndex, query, settingsViewMode).map { r ->
+                val prefix = if (r.tabId != tab) "[${r.tabLabel}] " else ""
+                SRow(prefix + r.title, r.desc, r.value, r.onClick)
+            }
+        } else {
+            if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
+                !SettingsCenterStore.isAdvancedOnlyRow(it.title)
             }
         }
         val activeTabTitle = if (settingQuery.trim().isNotEmpty()) "Tüm ayarlarda ara: \"${settingQuery.trim()}\""

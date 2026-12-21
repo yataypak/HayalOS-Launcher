@@ -331,6 +331,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val freeStorage = remember(refresh) { HayalComponentCatalog.freeStorageBytes(ctx.cacheDir) }
     val am = remember(ctx) { ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
     val lowRam = remember(am) { am?.isLowRamDevice == true }
+    val reduceMotion = remember(ctx, lowRam) { lowRam || shouldReduceSetupMotion(ctx) }
     val ramClassMb = remember(am) { am?.memoryClass ?: 0 }
     var control by rememberSaveable { mutableStateOf(if (tv || fire) "Kumanda" else "Dokunmatik") }
     var selectedComponents by remember { mutableStateOf(HayalComponentCatalog.loadSelection(ctx)) }
@@ -416,7 +417,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
             val targetRatio = ((step + 1).toFloat() / setupChapters.size.toFloat()).coerceIn(0.1f, 1f)
             val progressRatio by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = targetRatio,
-                animationSpec = tween(durationMillis = if (lowRam) 0 else 280),
+                animationSpec = tween(durationMillis = if (reduceMotion) 0 else 280),
                 label = "setup_progress"
             )
             val progressPercent = (targetRatio * 100f).toInt()
@@ -427,9 +428,13 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                 Text("%$progressPercent • ${step + 1}/${setupChapters.size} • ${setupChapters[step].label}", color = SetupGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             AnimatedContent(targetState=step,modifier=Modifier.weight(1f).fillMaxWidth(),transitionSpec={
-                val forward=targetState>initialState
-                (fadeIn(tween(220))+slideInHorizontally(tween(260)){if(forward)it/10 else -it/10}) togetherWith
-                    (fadeOut(tween(160))+slideOutHorizontally(tween(200)){if(forward)-it/12 else it/12})
+                if (reduceMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    val forward=targetState>initialState
+                    (fadeIn(tween(220))+slideInHorizontally(tween(260)){if(forward)it/10 else -it/10}) togetherWith
+                        (fadeOut(tween(160))+slideOutHorizontally(tween(200)){if(forward)-it/12 else it/12})
+                }
             },label="premium-setup"){ active ->
                 val chapter=setupChapters[active]
                 val content: @Composable ()->Unit = {
