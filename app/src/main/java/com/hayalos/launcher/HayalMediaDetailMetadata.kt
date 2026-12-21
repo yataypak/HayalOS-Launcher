@@ -45,7 +45,7 @@ internal object HayalMediaDetailMetadata {
         val connection=url.openConnection() as HttpURLConnection
         connection.connectTimeout=7000;connection.readTimeout=10000;connection.instanceFollowRedirects=false
         connection.setRequestProperty("Accept","application/json")
-        connection.setRequestProperty("User-Agent","HayalOSLauncher/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+        connection.setRequestProperty("User-Agent","HayalOS-Launcher/1.0 (https://github.com/yataypak/HayalOS-Launcher)")
         if(token.isNotBlank()&&url.host=="api.themoviedb.org")connection.setRequestProperty("Authorization","Bearer "+token)
         try{
             require(connection.responseCode==200){"Metadata HTTP "+connection.responseCode}

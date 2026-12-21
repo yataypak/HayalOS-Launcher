@@ -28,7 +28,7 @@ internal object HayBookDiscovery {
         val term=query.trim().ifBlank{"incategory:\"Kitaplar\""}
         val q=URLEncoder.encode(term.take(140),"UTF-8")
         val c=URL("https://tr.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srwhat=text&srlimit=24&sroffset="+((page.coerceIn(1,1000)-1)*24)+"&format=json&srsearch="+q).openConnection() as HttpURLConnection
-        c.connectTimeout=12000;c.readTimeout=20000;c.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+        c.connectTimeout=12000;c.readTimeout=20000;c.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOS-Launcher)")
         try{
             require(c.responseCode==200){"Vikikaynak HTTP "+c.responseCode}
             val result=JSONObject(c.inputStream.bufferedReader().use{it.readText()}).getJSONObject("query")
