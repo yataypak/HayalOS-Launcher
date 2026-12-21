@@ -297,7 +297,9 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_haybook_pdf_text_and_ocr(self):
         extract = source("HayBookTextExtraction.kt")
         reader = source("HayBookPage.kt")
-        for marker in ("PDFTextStripper", "TextRecognizerOptions.DEFAULT_OPTIONS", "bitmap.recycle()", "saveExtracted"):
+        service = Path(__file__).resolve().parents[1] / "ocrcomponent/src/main/java/com/hayalos/components/ocr/OcrService.kt"
+        self.assertIn("TextRecognizerOptions.DEFAULT_OPTIONS", service.read_text())
+        for marker in ("PDFTextStripper", "HayalBinding.ocr(ctx)", "client.api.readPage", "bitmap.recycle()", "saveExtracted"):
             self.assertIn(marker, extract)
         self.assertIn("extractReadableBook()", reader)
         self.assertIn("HayBookTextExtraction.createReadableCopy", reader)
@@ -390,14 +392,18 @@ class LauncherRegressionGuards(unittest.TestCase):
         lib = source("HayBookLibrary.kt")
         catalog = source("HayBookCatalogShelf.kt")
         translation = source("HayBookTranslation.kt")
-        self.assertIn("HayBookLibrary.installBundled(ctx)", reader)
+        self.assertNotIn("HayBookLibrary.installBundled(ctx)", reader)
+        self.assertIn("HayBookLibrary.download(ctx,", reader)
+        self.assertIn("downloadEdition(c,b)", lib)
+        self.assertIn('digest == edition.getString("sha256")', lib)
         self.assertNotIn("HayBookLibrary.ensureSample(ctx)", reader)
         self.assertNotIn("HayBookLibrary.ensureStarterStories(ctx)", reader)
         self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", reader)
         self.assertIn("HayBookLibrary.importUrl(ctx", reader)
         self.assertIn("TAM KİTABI İNDİR", catalog)
         self.assertIn("HayBookDiscovery.wikiSearch", catalog)
-        self.assertIn("TranslateLanguage.TURKISH", translation)
+        self.assertIn('service.api.translate(source, "tr", page)', translation)
+        self.assertIn('service.api.prepare(code, "tr", true)', translation)
         self.assertIn("selected.forEachIndexed", translation)
         self.assertIn("HayBookLibrary.saveTranslation", translation)
         self.assertIn("SHA-256", lib)

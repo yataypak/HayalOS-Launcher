@@ -26,4 +26,15 @@ class GeminiReleaseTest {
         assertThrows(IllegalArgumentException::class.java) { GeminiRelease.tagUrl("../other") }
         assertThrows(IllegalArgumentException::class.java) { GeminiRelease.assetName("4.4.0-dev.20") }
     }
+
+    @Test fun abiSelectionPreservesDeviceOrderAndUniversalFallback() {
+        val prefix = "HayalOS-4.4.0-ci.26"
+        for (abis in listOf(listOf("arm64-v8a", "armeabi-v7a"), listOf("x86_64", "x86"))) {
+            assertEquals(abis.map { "$prefix-$it.apk" } + "$prefix.apk",
+                GeminiRelease.assetNames("4.4.0-ci.26", abis + abis))
+        }
+        assertEquals(listOf("$prefix.apk"), GeminiRelease.assetNames("4.4.0-ci.26", listOf("mips", "../x86")))
+        assertEquals(listOf("HayalOS-debug-4.4.0-ci.26.apk"),
+            GeminiRelease.assetNames("4.4.0-debug.26", listOf("arm64-v8a")))
+    }
 }

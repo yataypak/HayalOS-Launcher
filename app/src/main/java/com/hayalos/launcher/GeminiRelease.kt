@@ -13,12 +13,21 @@ internal object GeminiRelease {
     private val assetPattern = Regex("""${Regex.escape(API)}/assets/[0-9]+""")
 
     fun tagUrl(tag: String): String {
-        require(tag in setOf("latest", "latest-debug", "hayalos-components-v1") ||
+        require(tag in setOf("latest", "latest-debug", "hayalos-components-v1", "haybook-editions-v1") ||
             (tag.startsWith("v") && versionPattern.matches(tag.drop(1))))
         return "$API/tags/$tag"
     }
 
     fun isAssetApi(raw: String) = assetPattern.matches(raw)
+
+    private val abis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+
+    fun assetNames(version: String, supported: List<String>): List<String> {
+        val universal = assetName(version)
+        if (version.contains("-debug.")) return listOf(universal)
+        val prefix = universal.removeSuffix(".apk")
+        return supported.distinct().filter { it in abis }.map { "$prefix-$it.apk" } + universal
+    }
 
     fun assetName(version: String): String {
         val (base, channel, run) = requireNotNull(versionPattern.matchEntire(version)).destructured

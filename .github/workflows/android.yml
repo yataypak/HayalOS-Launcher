@@ -8,6 +8,8 @@ on:
       - "updater/**"
       - "component-api/**"
       - "speechcomponent/**"
+      - "translationcomponent/**"
+      - "ocrcomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -22,6 +24,8 @@ on:
       - "updater/**"
       - "component-api/**"
       - "speechcomponent/**"
+      - "translationcomponent/**"
+      - "ocrcomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -53,7 +57,7 @@ jobs:
   build:
     name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,15 +65,6 @@ jobs:
 
       - name: Sürüm notlarını kısa geçmiş ve etiketlerle doğrula
         run: bash scripts/test-release-notes.sh
-
-      - name: Cache verified HayBook editions
-        uses: actions/cache@v4
-        with:
-          path: app/src/main/assets/haybook/starter
-          key: haybook-full-v1-${{ hashFiles('app/src/main/assets/haybook/starter_plan.json', 'scripts/prepare_haybook_starter.py') }}
-
-      - name: Prepare full offline HayBook books
-        run: python3 scripts/prepare_haybook_starter.py
 
       - name: Check launcher source regression guards
         run: python3 scripts/check_launcher_regressions.py
@@ -120,7 +115,7 @@ jobs:
           : > build.log
           for attempt in 1 2 3; do
             echo "Debug derleme denemesi: $attempt/3"
-            if gradle --no-daemon --console=plain --stacktrace :app:clean :app:assembleDebug 2>&1 | tee -a build.log; then
+            if gradle -PhayalAbiSplits=true --no-daemon --console=plain --stacktrace :app:clean :app:assembleDebug 2>&1 | tee -a build.log; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -142,14 +137,14 @@ jobs:
       # All APKs use the signing environment configured above. Never override it
       # or repackage a previously signed APK after testing and lint.
       - name: Run unit tests and assemble debug and release for every Android module
-        run: gradle --no-daemon --console=plain test assembleDebug assembleRelease
+        run: gradle -PhayalAbiSplits=true --no-daemon --console=plain --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4500m -Dfile.encoding=UTF-8 -XX:+UseParallelGC" test assembleDebug assembleRelease
 
       - name: Run Android lint for every Android module
-        run: gradle --no-daemon --console=plain lintDebug lintRelease
+        run: gradle -PhayalAbiSplits=true --no-daemon --console=plain lintDebug lintRelease
 
       - name: Name debug APK as HayalOS
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/debug/app-universal-debug.apk"
           test -s "$APK"
           mv "$APK" "app/build/outputs/apk/debug/HayalOS-debug-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
 
@@ -161,11 +156,13 @@ jobs:
           retention-days: 7
 
       # Separate, same-signer component packages are never included in the base APK.
-      - name: Verify optional speech component
+      - name: Verify optional components
         if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
           mkdir -p "$RUNNER_TEMP/hayalos-components"
           cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
+          cp ocrcomponent/build/outputs/apk/release/ocrcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk"
+          cp translationcomponent/build/outputs/apk/release/translationcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
@@ -173,6 +170,8 @@ jobs:
             test "$CERT" = "89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
           done
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk" | grep -F "package: name='com.hayalos.launcher.component.ocr'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk" | grep -F "package: name='com.hayalos.launcher.component.translation'"
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 
       - uses: actions/upload-artifact@v4
@@ -186,27 +185,19 @@ jobs:
       - name: Name signed release APK as HayalOS
         if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          mv "$APK" "app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
+          dir=app/build/outputs/apk/release
+          for abi in universal armeabi-v7a arm64-v8a x86 x86_64; do
+            suffix="-$abi"
+            if [ "$abi" = universal ]; then suffix=""; fi
+            test -s "$dir/app-$abi-release.apk"
+            mv "$dir/app-$abi-release.apk" "$dir/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}${suffix}.apk"
+          done
 
-      - name: Verify lean APK and report component sizes
-        run: |
-          python3 - <<'PY'
-          import glob, os, zipfile
-          forbidden = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so"}
-          required = {"libtranslate_jni.so", "libjingle_peerconnection_so.so"}
-          apks = glob.glob("app/build/outputs/apk/*/HayalOS-*.apk")
-          assert apks, "No HayalOS APK found"
-          for apk in apks:
-              with zipfile.ZipFile(apk) as z:
-                  libs = {n.rsplit("/", 1)[-1] for n in z.namelist() if n.startswith("lib/")}
-              assert not (libs & forbidden), f"Optional or removed native library in {apk}: {libs & forbidden}"
-              assert required <= libs, f"Required built-in native library missing: {required-libs}"
-              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
-          for apk in glob.glob(os.environ["RUNNER_TEMP"] + "/hayalos-components/*.apk"):
-              print(f"{apk}: {os.path.getsize(apk)/1e6:.2f} MB")
-          PY
+      - name: Verify ABI matrix, catalogs and component boundaries
+        env:
+          SIGNED: ${{ steps.signing.outputs.available }}
+        run: python3 scripts/check_apk_sizes.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
 
       - name: Verify debug APK signature and installable metadata
         run: |
@@ -226,53 +217,41 @@ jobs:
       - name: Verify and report release signing certificate
         if: ${{ steps.signing.outputs.available == 'true' }}
         run: |
-          APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-          test -x "$APKSIGNER"
-          CERT_REPORT="$("$APKSIGNER" verify --min-sdk-version 23 --verbose --print-certs "$APK")"
-          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v1 scheme (JAR signing): true"
-          printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
-          printf '%s\n' "$CERT_REPORT"
-          EXPECTED_CERT_SHA256="89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
-          ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u)"
-          if [ -z "$ACTUAL_CERT_SHA256" ]; then
-            echo "::error::APK imza sertifikası SHA-256 parmak izi okunamadı."
-            exit 1
-          fi
-          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
-            echo "::error::Beklenmeyen HayalOS imza anahtarı. Beklenen: $EXPECTED_CERT_SHA256"
-            echo "::error::Bulunan: $ACTUAL_CERT_SHA256"
-            echo "::error::Uyumsuz APK yayımlanmayacak."
-            exit 1
-          fi
-          echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
-
-      - name: Validate APK structure and package metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
-        run: |
-          APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          AAPT="$BUILD_TOOLS/aapt"
-          ZIPALIGN="$BUILD_TOOLS/zipalign"
-          test -x "$AAPT"
-          test -x "$ZIPALIGN"
-          "$ZIPALIGN" -c -v 4 "$APK"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.hayalos.launcher'"
-          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
-          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
-          echo "APK arşivi, hizalama, paket adı ve SDK metaverisi doğrulandı."
-
-      - name: Verify APK signature and installable metadata
-        if: ${{ steps.signing.outputs.available == 'true' }}
-        run: |
-          APK="app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
-          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
-          echo "APK imza, ZIP hizalama ve paket metaverisi kontrolleri başarılı."
+          for APK in app/build/outputs/apk/release/HayalOS-*.apk; do
+            test -s "$APK"
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+            test -x "$APKSIGNER"
+            CERT_REPORT="$("$APKSIGNER" verify --min-sdk-version 23 --verbose --print-certs "$APK")"
+            printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v1 scheme (JAR signing): true"
+            printf '%s\n' "$CERT_REPORT" | grep -F "Verified using v2 scheme (APK Signature Scheme v2): true"
+            printf '%s\n' "$CERT_REPORT"
+            EXPECTED_CERT_SHA256="89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f"
+            ACTUAL_CERT_SHA256="$(printf '%s\n' "$CERT_REPORT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u)"
+            if [ -z "$ACTUAL_CERT_SHA256" ]; then
+              echo "::error::APK imza sertifikası SHA-256 parmak izi okunamadı."
+              exit 1
+            fi
+            if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+              echo "::error::Beklenmeyen HayalOS imza anahtarı. Beklenen: $EXPECTED_CERT_SHA256"
+              echo "::error::Bulunan: $ACTUAL_CERT_SHA256"
+              echo "::error::Uyumsuz APK yayımlanmayacak."
+              exit 1
+            fi
+            echo "HayalOS kalıcı imza sertifikası doğrulandı: $ACTUAL_CERT_SHA256"
+            BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+            AAPT="$BUILD_TOOLS/aapt"
+            ZIPALIGN="$BUILD_TOOLS/zipalign"
+            test -x "$AAPT"
+            test -x "$ZIPALIGN"
+            "$ZIPALIGN" -c 4 "$APK"
+            BADGING="$("$AAPT" dump badging "$APK")"
+            printf '%s\n' "$BADGING" | grep -F "package: name='com.hayalos.launcher'"
+            printf '%s\n' "$BADGING" | grep -F "sdkVersion:'26'"
+            printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'34'"
+            BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+            "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          done
 
       - uses: actions/upload-artifact@v4
         if: ${{ steps.signing.outputs.available == 'true' }}
@@ -299,6 +278,12 @@ jobs:
           echo "::error::Bu commit için başarılı Android TV testi bulunamadı ($state)."
           exit 1
 
+      - name: Publish verified on-demand HayBook editions
+        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
+        run: python3 scripts/haybook_editions.py --publish
+
       - name: Publish optional component ABI v1
         if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
@@ -307,7 +292,7 @@ jobs:
           set -euo pipefail
           TAG="hayalos-components-v1"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma. Ayrı APK; HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
+            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma, çeviri ve OCR. Ayrı APK dosyaları, HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
           else
             for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
               ASSET="$(basename "$APK")"
@@ -331,8 +316,8 @@ jobs:
           NOTES_FILE="$RUNNER_TEMP/hayalos-debug-release-notes.md"
           bash scripts/generate-release-notes.sh "$TAG" "$GITHUB_SHA" "$NOTES_FILE" "$PREVIOUS_TAG"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" app/build/outputs/apk/debug/*.apk --clobber --repo "$GITHUB_REPOSITORY"
-          elif gh release create "$TAG" app/build/outputs/apk/debug/*.apk \
+            gh release upload "$TAG" app/build/outputs/apk/debug/HayalOS-debug-*.apk --clobber --repo "$GITHUB_REPOSITORY"
+          elif gh release create "$TAG" app/build/outputs/apk/debug/HayalOS-debug-*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
@@ -414,12 +399,12 @@ jobs:
           PUBLISHED=false
           for ATTEMPT in 1 2 3; do
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              if gh release upload "$TAG" app/build/outputs/apk/release/*.apk --clobber --repo "$GITHUB_REPOSITORY"; then
+              if gh release upload "$TAG" app/build/outputs/apk/release/HayalOS-*.apk --clobber --repo "$GITHUB_REPOSITORY"; then
                 PUBLISHED=true
                 break
               fi
             else
-              if gh release create "$TAG" app/build/outputs/apk/release/*.apk \
+              if gh release create "$TAG" app/build/outputs/apk/release/HayalOS-*.apk \
                 --repo "$GITHUB_REPOSITORY" \
                 --target "$GITHUB_SHA" \
                 --prerelease \

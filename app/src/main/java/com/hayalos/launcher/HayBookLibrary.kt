@@ -276,25 +276,34 @@ internal object HayBookLibrary{
         File(b.file).delete();if(b.cover.isNotBlank())File(b.cover).delete()
     }
     fun removeDemoBooks(c:Context){books(c).filter{it.id=="haybook_sample"||it.origin.startsWith("HayBook özgün kısa masal")}.forEach{removeRecord(c,it)}}
-    fun installBundled(c:Context):Int{
-        val a=runCatching{JSONArray(c.assets.open("haybook/starter/manifest.json").bufferedReader().use{it.readText()})}.getOrElse{return 0}
-        var count=0
-        for(i in 0 until a.length()){
-            val j=a.getJSONObject(i);val id=j.getInt("id")
-            val b=HayBookCatalog(id,j.getString("title"),j.getString("author"),j.getString("category"),j.optString("language","en"),0,j.optString("wikiPage"))
-            if(installed(c,b)!=null){count++;continue}
-            runCatching{
-                val file=j.getString("file");require(file.matches(Regex("[A-Za-z0-9_.-]+")))
-                val bytes=c.assets.open("haybook/starter/"+file).use{read(it,40_000_000)}
-                val digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
-                require(digest==j.getString("sha256")){"Hazır kitap bütünlük hatası"}
-                val format=file.substringAfterLast('.')
-                val record=ingest(c,b.title+"."+format,format,catalogOrigin(b),bytes.inputStream(),b.author)
-                tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else "İngilizce",b.category))
-                count++
-            }
-        }
-        return count
+    // Only an explicit catalog selection can fetch a pinned edition. Readers without
+    // private release access keep the original public Gutenberg / Wikisource path.
+    private fun downloadEdition(c: Context, b: HayBookCatalog): HayBookRecord? {
+        val edition = c.assets.open("haybook/editions.json").bufferedReader().use {
+            JSONObject(it.readText()).optJSONObject(b.id.toString())
+        } ?: return null
+        val token = runCatching { GeminiReleaseAccess(c).token() }.getOrNull() ?: return null
+        val tag = "haybook-editions-v1"
+        val release = runCatching { HayalUpdateManager.fetchReleaseJson(tag, token) }.getOrNull() ?: return null
+        require(!release.optBoolean("draft", true) && release.getString("tag_name") == tag)
+        val name = edition.getString("file")
+        val assets = release.getJSONArray("assets")
+        val asset = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .singleOrNull { it.optString("name") == name && it.optString("state") == "uploaded" } ?: return null
+        val url = asset.getString("url")
+        val size = asset.getLong("size")
+        require(GeminiRelease.isAssetApi(url) && size in 1L..40_000_000L)
+        val conn = HayalUpdateManager.openApkConnection(token, url)
+        val bytes = try {
+            require(conn.responseCode == 200) { "Kitap indirilemedi." }
+            read(conn.inputStream, size.toInt())
+        } finally { conn.disconnect() }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        require(bytes.size.toLong() == size && digest == edition.getString("sha256")) { "Kitap bütünlük hatası" }
+        val format = name.substringAfterLast('.')
+        val record = ingest(c, b.title + "." + format, format, catalogOrigin(b), bytes.inputStream(), b.author)
+        tags(c, record.id, HayBookTags("Belirtilmemiş", if (b.language == "tr") "Türkçe" else "İngilizce", b.category))
+        return record
     }
     fun saveExtracted(c:Context,original:HayBookRecord,text:String):HayBookRecord{
         val origin="HayBook çıkarılmış metin • "+original.id
@@ -337,7 +346,12 @@ internal object HayBookLibrary{
         }
         throw (lastError?:IllegalStateException("Kitap kaynağı açılamadı"))
     }
-    fun download(c:Context,b:HayBookCatalog):HayBookRecord{if(b.wikiPage.isNotBlank())return downloadWiki(c,b);val origin="Gutenberg #"+b.id+" • "+b.language;books(c).firstOrNull{it.origin==origin || it.origin=="Gutenberg #"+b.id}?.let{return it};val conn=openGutenbergTextConnection(b.id);try{val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,read(conn.inputStream).let{bytes->val raw=String(bytes,Charsets.UTF_8);require(raw.contains(Regex("\\*\\*\\* END OF (THE |THIS )?PROJECT GUTENBERG",RegexOption.IGNORE_CASE))&&raw.length>3000){"Eksik veya geçersiz Gutenberg metni"};bytes.inputStream()},b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageConn=openBookConnection("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");try{val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
+    fun download(c:Context,b:HayBookCatalog):HayBookRecord{
+        installed(c,b)?.let { return it }
+        downloadEdition(c,b)?.let { return it }
+        if(b.wikiPage.isNotBlank())return downloadWiki(c,b)
+        val origin=catalogOrigin(b)
+        val conn=openGutenbergTextConnection(b.id);try{val record=ingest(c,b.title+(if(b.language=="tr")" (Türkçe).txt" else if(b.language=="en")" (İngilizce).txt" else " ("+b.language+").txt"),"txt",origin,read(conn.inputStream).let{bytes->val raw=String(bytes,Charsets.UTF_8);require(raw.contains(Regex("\\*\\*\\* END OF (THE |THIS )?PROJECT GUTENBERG",RegexOption.IGNORE_CASE))&&raw.length>3000){"Eksik veya geçersiz Gutenberg metni"};bytes.inputStream()},b.author);tags(c,record.id,HayBookTags("Belirtilmemiş",if(b.language=="tr")"Türkçe" else if(b.language=="en")"İngilizce" else "Diğer",b.category));return runCatching{val cover=File(root(c),record.id+".jpg");val imageConn=openBookConnection("https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg");try{val bmp=decode(read(imageConn.inputStream,2_000_000),800)?:error("Kapak okunamadı");try{cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,85,it)}}finally{bmp.recycle()};record.copy(cover=cover.absolutePath).also{add(c,it)}}finally{imageConn.disconnect()}}.getOrDefault(record)}finally{conn.disconnect()}}
     @Synchronized fun ensureStarterStories(c:Context){
         val stories=listOf(
             Triple("Minik Tilki ve Yıldız","HayBook • Özgün kısa masal","Minik tilki her akşam gökyüzündeki en parlak yıldızı selamlardı. Bir gece bulutlar yıldızı saklayınca onun kaybolduğunu sandı. Bilge baykuş, yıldızın bulutların ardında olduğunu anlattı. Tilki sabırla bekledi. Rüzgâr bulutları uzaklaştırınca yıldız yeniden parladı. O gece tilki, göremediğimiz şeylerin her zaman kaybolmadığını öğrendi."),

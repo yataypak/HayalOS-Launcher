@@ -1,5 +1,10 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## APK boyutu ve bileşenler
+
+- Dört ABI ve evrensel release için R8 ve kaynak küçültme etkin. WebRTC her APK’da desteklenen işlemciler için yer alır.
+- 62 HayBook baskısı, OCR ve çeviri isteğe bağlıdır. [Derleme ve kurulum](docs/GEMINI_V2_UPDATES.md).
+
 ## Gemini V2 derleme ve güncelleme kanalları
 
 - `cc5250f` tabanındaki V2 sertifikası, Shizuku UserService, Google Drive OAuth, sistem izinleri ve testler korundu. AGP 8.10.1, Gradle 8.11.1 ve Java 17 kullanılıyor.

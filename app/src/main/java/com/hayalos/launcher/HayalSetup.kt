@@ -357,6 +357,8 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 Text("Ekran paylaşımı: ${report.mediaProjectionState.label}. Bulut Drive API: ${report.driveState.label}. Ekran üstünde gösterme / sistem ayarları / kamera: ${SystemAccessState.NOT_REQUIRED.label}.",color=Color(0xFFD2DEEA),fontSize=11.sp)
                                 SetupAction("Diğer özel erişimler, uyumluluk matrisi ve dosya seçimi",Icons.Rounded.Security,Modifier.fillMaxWidth()){ui.go("permissions")}
                                 SetupAction("Ses tanıma bileşeni (isteğe bağlı)",Icons.Rounded.Mic,Modifier.fillMaxWidth()){HayalComponents.openInstaller(ctx,HayalComponent.SPEECH)}
+                                SetupAction("Çeviri bileşeni (isteğe bağlı)",Icons.Rounded.Extension,Modifier.fillMaxWidth()){HayalComponents.openInstaller(ctx,HayalComponent.TRANSLATION)}
+                                SetupAction("Metin tanıma (OCR) bileşeni (isteğe bağlı)",Icons.Rounded.Extension,Modifier.fillMaxWidth()){HayalComponents.openInstaller(ctx,HayalComponent.OCR)}
                             }
                             2 -> {
                                 SetupStatus("HayalOS bildirimleri","Güncelleme, indirme, vakit ve bağlantı uyarıları.",stateText(report.notificationState),"Android 13+ izin penceresini onayla; eski sürümlerde uygulama bildirim ayarını aç.",Icons.Rounded.Notifications,"Bildirimleri yönet"){

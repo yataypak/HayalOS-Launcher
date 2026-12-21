@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <permission android:name="com.hayalos.launcher.component.translation.BIND" android:protectionLevel="signature" />
+    <application android:allowBackup="false" android:label="HayalOS Çeviri" android:usesCleartextTraffic="false">
+        <service android:name=".TranslationService" android:exported="true" android:permission="com.hayalos.launcher.component.translation.BIND" />
+    </application>
+</manifest>

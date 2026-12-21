@@ -39,7 +39,7 @@ jobs:
             base64 --decode debug.keystore.base64 > debug.keystore
           fi
       - name: JVM tests and instrumentation compilation
-        run: gradle --no-daemon --console=plain testDebugUnitTest lintDebug :app:assembleDebugAndroidTest :speechcomponent:assembleDebug
+        run: gradle --no-daemon --console=plain testDebugUnitTest lintDebug :app:assembleDebugAndroidTest :speechcomponent:assembleDebug :ocrcomponent:assembleDebug :translationcomponent:assembleDebug
       - name: Free disk space for Android emulator
         run: |
           df -h "$HOME"
@@ -70,6 +70,8 @@ jobs:
           emulator-boot-timeout: 600
           script: |
             adb install -r speechcomponent/build/outputs/apk/debug/speechcomponent-debug.apk
+            adb install -r translationcomponent/build/outputs/apk/debug/translationcomponent-debug.apk
+            adb install -r ocrcomponent/build/outputs/apk/debug/ocrcomponent-debug.apk
             gradle --no-daemon --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.optionalComponents=true
       - name: Android testlerinde atlama olmadığını denetle
         run: |
@@ -93,6 +95,8 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/
             updater/build/reports/lint-results-*
             speechcomponent/build/reports/lint-results-*
+            translationcomponent/build/reports/lint-results-*
+            ocrcomponent/build/reports/lint-results-*
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
           if-no-files-found: ignore

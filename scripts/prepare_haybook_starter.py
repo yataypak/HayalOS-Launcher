@@ -1,4 +1,4 @@
-"""Fetch full, openly available editions for APK assets, never snippets."""
+"""Fetch full, openly available editions for offline verification, never snippets."""
 import concurrent.futures
 import hashlib
 import io
@@ -12,8 +12,8 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/assets/haybook"
-OUT = ROOT / "starter"
-OUT.mkdir(exist_ok=True)
+OUT = pathlib.Path(__file__).resolve().parents[1] / "build/haybook/starter"
+OUT.mkdir(parents=True, exist_ok=True)
 PLAN = json.loads((ROOT / "starter_plan.json").read_text(encoding="utf-8"))
 UA = "HayalOS HayBook starter pack (https://github.com/yataypak/HayalOSLauncher)"
 LIMIT = 40_000_000
