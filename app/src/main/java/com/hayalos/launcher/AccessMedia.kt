@@ -97,18 +97,36 @@ internal fun notificationListenerGranted(context: Context): Boolean {
     }
 }
 
-internal fun nearestCityFromLastLocation(context: Context): Int? = runCatching {
-    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    val location = manager.getProviders(true).mapNotNull { provider ->
-        runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-    }.maxByOrNull { it.time } ?: return null
-    Cities.indices.minByOrNull { index ->
-        val city = Cities[index]
-        val distance = FloatArray(1)
-        Location.distanceBetween(location.latitude, location.longitude, city.lat, city.lon, distance)
-        distance[0]
+internal fun nearestCityFromLastLocation(context: Context): Int? {
+    val hasFineLocation = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    val hasCoarseLocation = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.ACCESS_COARSE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    if (!hasFineLocation && !hasCoarseLocation) return null
+
+    return try {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val location = manager.getProviders(true).mapNotNull { provider ->
+            try {
+                manager.getLastKnownLocation(provider)
+            } catch (_: SecurityException) {
+                null
+            }
+        }.maxByOrNull { it.time } ?: return null
+        Cities.indices.minByOrNull { index ->
+            val city = Cities[index]
+            val distance = FloatArray(1)
+            Location.distanceBetween(location.latitude, location.longitude, city.lat, city.lon, distance)
+            distance[0]
+        }
+    } catch (_: SecurityException) {
+        null
+    } catch (_: RuntimeException) {
+        null
     }
-}.getOrNull()
+}
 
 internal fun mediaPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(

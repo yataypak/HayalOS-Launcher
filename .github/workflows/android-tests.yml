@@ -68,6 +68,10 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/test-results/
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/
+            updater/build/reports/lint-results-*
+            speechcomponent/build/reports/lint-results-*
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
           if-no-files-found: ignore
