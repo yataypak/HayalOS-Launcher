@@ -13,43 +13,49 @@
 
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" />
-  <img alt="Kotlin 2.x" src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white" />
+  <img alt="Kotlin 2.2" src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white" />
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4" />
   <img alt="Sürüm 4.4.0" src="https://img.shields.io/badge/Sürüm-4.4.0-1F6FEB" />
 </p>
+
+> **Not:** Bu projede doğrulanmış resmî web sitesi veya Telegram bağlantısı tanımlı değildir; tüm güncellemeler, derlemeler ve bildirimler yalnızca yukarıdaki resmî GitHub bağlantılarından yapılır.
 
 ---
 
 ## Öne çıkan özellikler
 
-- **10 adımlı modüler ve animasyonlu kurulum sihirbazı:** Karşılama, donanım/ABI/depolama tanıma, tema seçimi, kontrol yöntemi, temel izinler, bildirim erişimi, modüler bileşen seçimi, duraklat/devam et destekli sıralı indirme kuyruğu, varsayılan launcher seçimi ve kurulum özeti. Compose `Canvas` tabanlı yardımcı maskot düşük RAM ve kapalı sistem animasyonlarında hafif/durağan moda geçer.
-- **Birleşik ana ekran ve 7 sekmeli düzenleyici:** Uzun basmayla açılan düzenleme merkezi (`Genel`, `Boyut ve yerleşim`, `Renk ve stil`, `İkon ve yazılar`, `Efekt ve animasyon`, `Hazır tasarımlar`, `Yönetim`) doğrudan Ayarlar Merkezi ile aynı tercih deposunu kullanır ve geri alma (`Geri al`) desteği sunar.
-- **Gelişmiş Ayarlar Merkezi:** Temel / Gelişmiş görünüm kipi, favori ve son kullanılan sekmeler, gerçek geri alma yığını (`SettingsUndoStack`), canlı görünüm özeti, doğrudan İzin Merkezi / Kurulum Sihirbazı / Modüler Bileşen kısayolları.
-- **HayPlayer ve Film/Dizi Detay Merkezi:** Canlı TV, IPTV, EPG, film/dizi detayları, doğrulanmış YouTube `videoId` kontrolü, yükleniyor göstergesi, 12 sn zaman aşımı, Türkçe hata mesajları, satır içi tekrar deneme ve doğrudan **YouTube'da aç** yedeği.
+- **10 adımlı modüler ve animasyonlu kurulum sihirbazı:** Karşılama, donanım/ABI/RAM/depolama tanıma, tema seçimi, kontrol yöntemi (kumanda/dokunmatik/fare/gamepad), temel Android izinleri, bildirim erişimi, gerçek GitHub Release verisine bağlı modüler bileşen seçimi, duraklat/devam et/iptal/tekrar dene destekli indirme kuyruğu, varsayılan launcher seçimi ve kurulum özeti. **10 farklı aşama animasyonlu** Compose `Canvas` maskot, düşük RAM veya kapalı sistem animasyonlarında durağan moda geçer.
+- **586 gerçek, kalıcı ve canlı bağlı ayar (`SETTINGS_REGISTRY.md`):** Temel/Gelişmiş görünüm kipi, kategori ve alt kategorilerde gerçek ayar sayıları, **kategoriler arası canlı arama** (katalog sekmelerinde), favori ve son kullanılan sekmeler, gerçek geri alma yığını (`SettingsUndoStack`) ve doğrudan İzin Merkezi / Kurulum Sihirbazı / Modüler Bileşen kısayolları.
+- **14 kategorili birleşik ana ekran düzenleyicisi (`UnifiedHomeEditor`):** Uzun basmayla açılan düzenleyici 12 bileşen hedefini destekler (`Genel`, `Boyut`, `Konum ve yerleşim`, `Renkler`, `Arka plan`, `İkonlar`, `Yazılar ve fontlar`, `Çerçeve`, `Gölge ve ışık`, `Animasyon`, `Kumanda odağı`, `İçerik ve kaynaklar`, `Hazır tasarımlar`, `Yönetim ve sıfırlama`), canlı mini önizleme ve renk/yazı tipi örnekleri sunar ve Ayarlar Merkezi ile **aynı `SharedPreferences` depolarını** paylaşır.
+- **HayPlayer ve sertleştirilmiş fragman oynatıcısı:** Canlı TV, IPTV, EPG, film/dizi detayları, doğrulanmış YouTube `videoId` kontrolü, `153` / `101` / `150` / `100` / `2` / `5` hata eşlemesi, çift `loadVideo` önlemi, `BackHandler` ile tam ekrandan güvenli çıkış, 12 sn zaman aşımı, satır içi tekrar deneme ve doğrudan **YouTube'da aç** yedeği.
 - **HayBook kütüphanesi:** Çevrimdışı kitaplık, 62 isteğe bağlı indirilebilir baskı ve talep üzerine kurulan imzalı **Ses tanıma (Vosk)**, **Çeviri (ML Kit)** ve **OCR** modülleri.
 - **HayCast:** QR eşleştirme ve açık kullanıcı onayıyla yerel telefon kumandası ve medya paylaşımı (HTTPS PWA eşlikçisiyle).
-- **Çevrimdışı Kullanım Kılavuzu ve Hakkımızda:** Uygulama içi arama, kategori filtresi, gömülü rehber ekran görüntüleri, gerçek sürüm/ABI/RAM/bileşen durumu ve lisans bilgileri.
+- **Çevrimdışı Kullanım Kılavuzu ve Hakkımızda:** Arama, kategori filtresi, **büyütülebilir (zoomable)** gömülü rehber ekran görüntüleri, doğrudan `Ayarlar Merkezi` / `Modüller` / `Hakkımızda` kısayolları, gerçek sürüm/ABI/RAM/bileşen durumu ve lisans bilgileri.
 - **Gizlilik ve İzin Uyumluluğu:** Her izin için neden/gizlilik/zorunluluk açıklaması, desteklenmeyen cihaz tespiti ve hassas parola alanlarını maskeleyen erişilebilirlik koruması. Ayrıntılar: [`docs/PLAY_PROTECT_AUDIT.md`](docs/PLAY_PROTECT_AUDIT.md).
 
 ---
 
 ## Gerçek uygulama ekran görüntüleri
 
-> Depoda mevcut olan emülatör/uygulama görüntüleri aşağıda listelenmiştir. Oyun Merkezi daha önce kapsamdan çıkarıldığı için burada yer almamaktadır.
+> Aşağıdaki görüntüler depoda hâlihazırda bulunan doğrulanmış ekran görüntüleridir. Daha önce kapsamdan çıkarılan Oyun Merkezi (`37-oyun-merkezi.webp`) burada yer almaz. Yeni ekranlar için GitHub Actions üzerindeki `capture-app-screenshots.yml` iş akışı dinamik `versionName` ve cihaz bilgisiyle gerçek Android TV emülatöründen kayıt alır.
 
 | Ana ekran (TV) | Kontrol Merkezi | Ayarlar |
 | :---: | :---: | :---: |
 | ![Ana ekran](docs/screenshots/tv-emulator/05-ana-ekran.webp) | ![Kontrol Merkezi](docs/screenshots/tv-emulator/02-kontrol-merkezi.webp) | ![Ayarlar](docs/screenshots/tv-emulator/03-ayarlar-genel.webp) |
 
-| Uygulama Merkezi | Canlı TV / IPTV | Güncelleme Merkezi |
+| Uygulama Merkezi | Favoriler | Canlı TV / IPTV |
 | :---: | :---: | :---: |
-| ![Uygulama Merkezi](docs/screenshots/tv-emulator/35-uygulama-merkezi.webp) | ![Canlı TV](docs/screenshots/iptv-canli-tv.webp) | ![Güncelleme Merkezi](docs/screenshots/guncelleme-merkezi.webp) |
+| ![Uygulama Merkezi](docs/screenshots/tv-emulator/35-uygulama-merkezi.webp) | ![Favoriler](docs/screenshots/tv-emulator/36-favoriler.webp) | ![Canlı TV](docs/screenshots/iptv-canli-tv.webp) |
+
+| Güncelleme Merkezi | Medya Kütüphanesi | TV Canlı Yayın |
+| :---: | :---: | :---: |
+| ![Güncelleme Merkezi](docs/screenshots/guncelleme-merkezi.webp) | ![Medya Kütüphanesi](docs/screenshots/tv-emulator/39-medya-kutuphanesi.webp) | ![TV Canlı Yayın](docs/screenshots/tv-emulator/38-canli-tv.webp) |
 
 ---
 
 ## Modüler mimari
 
-Temel APK küçük tutulur; ağır yerel kütüphaneler yalnızca kullanıcı onayıyla ayrı imzalı APK bileşenleri olarak indirilir ve SHA-256 + sertifika imzası + paket adı + sürüm + ABI doğrulamasından geçer:
+Temel APK küçük tutulur; ağır yerel kütüphaneler yalnızca kullanıcı onayıyla ayrı imzalı APK bileşenleri olarak (`hayalos-components-v1` sürüm etiketinden) indirilir. Kısmi indirmeler HTTP `Content-Range` ve `.part.sha256` yan dosyasıyla doğrulanır; `416` veya uyuşmayan yanıtlarda temiz yeniden indirme başlatılır. Kurulumdan önce paket adı, sürüm, ABI, SHA-256 ve sertifika imzası denetlenir:
 
 | Modül | Paket | Açıklama |
 | --- | --- | --- |
@@ -61,11 +67,11 @@ Temel APK küçük tutulur; ağır yerel kütüphaneler yalnızca kullanıcı on
 
 ---
 
-## Kurulum
+## Kurulum ve kullanım
 
 1. [GitHub Releases](https://github.com/yataypak/HayalOS-Launcher/releases) sayfasından cihaz mimarinize uygun APK'yı (veya evrensel APK'yı) indirin ya da [GitHub Actions](https://github.com/yataypak/HayalOS-Launcher/actions) üzerinden başarılı bir derleme artefaktı seçin.
 2. İlk açılışta **10 adımlı kurulum sihirbazı** cihaz profilinizi algılar ve yalnızca kullanacağınız izinleri / bileşenleri isteğe bağlı olarak sunar.
-3. Kurulumdan sonra tüm izinleri **Ayarlar → Bildirim ve izin merkezi** bölümünden, rehberi ise **Ayarlar → Sistem → HayalOS kullanım kılavuzu** bölümünden yönetebilirsiniz.
+3. Ana ekranda herhangi bir alana uzun basarak **14 kategorili düzenleyiciyi** açabilir, tüm ayarlara **Ayarlar** ekranından ulaşabilir ve rehberi **Ayarlar → Sistem → HayalOS kullanım kılavuzu** bölümünden çevrimdışı okuyabilirsiniz.
 
 ---
 
@@ -85,6 +91,7 @@ python3 scripts/check_launcher_regressions.py
 
 ## Belgeler
 
+- [Ayarlar kayıt defteri (586 gerçek ayar)](SETTINGS_REGISTRY.md)
 - [Tam uygulama rehberi](docs/HAYALOS-TAM-UYGULAMA-REHBERI.md)
 - [Play Protect ve izin denetimi](docs/PLAY_PROTECT_AUDIT.md)
 - [Proje durumu](PROJECT_STATUS.md)

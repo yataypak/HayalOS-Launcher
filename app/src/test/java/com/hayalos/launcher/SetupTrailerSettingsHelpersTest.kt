@@ -92,4 +92,77 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals(2, value)
         assertNull(undo.popAndUndo())
     }
+
+    @Test
+    fun trailerNumericErrorCodesAndReferrerOrigin() {
+        assertEquals("https://com.hayalos.launcher", HayalTrailerSupport.referrerOrigin("com.hayalos.launcher"))
+        assertEquals("https://com.hayalos.launcher.debug", HayalTrailerSupport.referrerOrigin(" https://com.hayalos.launcher.debug/ "))
+
+        assertFalse(HayalTrailerSupport.canRetryInline("153"))
+        assertFalse(HayalTrailerSupport.canRetryInline("101"))
+        assertFalse(HayalTrailerSupport.canRetryInline("150"))
+        assertFalse(HayalTrailerSupport.canRetryInline("100"))
+        assertTrue(HayalTrailerSupport.canRetryInline("2"))
+        assertTrue(HayalTrailerSupport.canRetryInline("5"))
+
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("153").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("101").contains("gömülü oynatmaya kapalı"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("150").contains("gömülü oynatmaya kapalı"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("100").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("2").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("5").isNotBlank())
+    }
+
+    @Test
+    fun componentContentRangeAndResumeValidation() {
+        val parsed = HayalComponentCatalog.parseContentRange("bytes 100-999/2000")
+        assertEquals(ParsedContentRange(100L, 999L, 2000L), parsed)
+        assertNull(HayalComponentCatalog.parseContentRange("bytes 500-100/2000"))
+        assertNull(HayalComponentCatalog.parseContentRange("bytes 0-2000/2000"))
+        assertNull(HayalComponentCatalog.parseContentRange("invalid"))
+
+        assertTrue(HayalComponentCatalog.validateResumeResponse(206, "bytes 100-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(206, "bytes 0-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(206, "bytes 100-999/3000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(200, "bytes 100-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(416, "bytes */2000", 100L, 2000L))
+
+        val remote = mapOf(
+            HayalComponent.SPEECH to RemoteComponentInfo(
+                component = HayalComponent.SPEECH,
+                tag = HayalComponentCatalog.COMPONENTS_RELEASE_TAG,
+                sizeBytes = 10_000_000L,
+                sha256 = "abc123",
+                assetUrl = "https://example.invalid/speech.apk",
+                updatedAt = "2026-12-21T00:00:00Z"
+            ),
+            HayalComponent.OCR to RemoteComponentInfo(
+                component = HayalComponent.OCR,
+                tag = HayalComponentCatalog.COMPONENTS_RELEASE_TAG,
+                sizeBytes = 5_000_000L,
+                sha256 = "def456",
+                assetUrl = "https://example.invalid/ocr.apk",
+                updatedAt = "2026-12-21T00:00:00Z"
+            )
+        )
+        assertEquals(
+            15_000_000L,
+            HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = false)
+        )
+        assertEquals(
+            15_000_000L + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES,
+            HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = true)
+        )
+        assertEquals(0L, HayalComponentCatalog.totalRequiredBytes(emptySet(), remote, includeMargin = true))
+    }
+
+    @Test
+    fun setupMascotHasTenStagesAndEditorHasFourteenCategories() {
+        assertEquals(10, HayalMascotMood.entries.size)
+        assertEquals(14, editorAllTabs.size)
+        assertEquals(12, editorComponentTargets.size)
+        assertTrue(editorComponentTargets.all { it.supportedTabs.isNotEmpty() })
+        assertTrue(editorComponentTargets.all { target -> target.supportedTabs.all { id -> id in 0..13 } })
+    }
 }
+

@@ -2,6 +2,8 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.os.StatFs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -13,6 +15,21 @@ internal data class ComponentDescriptor(
     val privacyNote: String,
     val versionLabel: String = "v1 (ABI 1)",
     val estimatedSizeLabel: String
+)
+
+internal data class RemoteComponentInfo(
+    val component: HayalComponent,
+    val tag: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    val assetUrl: String,
+    val updatedAt: String
+)
+
+internal data class ParsedContentRange(
+    val start: Long,
+    val end: Long,
+    val total: Long?
 )
 
 internal data class ComponentDownloadProgress(
@@ -28,6 +45,9 @@ internal data class ComponentDownloadProgress(
 }
 
 internal object HayalComponentCatalog {
+    const val COMPONENTS_RELEASE_TAG = "hayalos-components-v1"
+    const val STORAGE_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
+
     fun descriptor(component: HayalComponent): ComponentDescriptor = when (component) {
         HayalComponent.SPEECH -> ComponentDescriptor(
             component = component,
@@ -35,7 +55,7 @@ internal object HayalComponentCatalog {
             sections = "HayBook sesli sınav, sesli arama ve erişilebilir komutlar",
             requiredPermissions = "Mikrofon (yalnız kullanım anında)",
             privacyNote = "Ses kaydı cihazda yerel işlenir; sunucuya gönderilmez.",
-            estimatedSizeLabel = "≈ 13–14 MB (model hariç)"
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
         HayalComponent.TRANSLATION -> ComponentDescriptor(
             component = component,
@@ -43,7 +63,7 @@ internal object HayalComponentCatalog {
             sections = "HayBook kitap çevirisi, film/dizi konu özeti",
             requiredPermissions = "Ek Android izni gerektirmez",
             privacyNote = "Çeviriler cihaz içinde gerçekleştirilir.",
-            estimatedSizeLabel = "Sürüme göre değişir"
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
         HayalComponent.OCR -> ComponentDescriptor(
             component = component,
@@ -51,11 +71,85 @@ internal object HayalComponentCatalog {
             sections = "HayBook PDF okuyucu ve belge araçları",
             requiredPermissions = "Ek Android izni gerektirmez (yalnız seçilen dosya okunur)",
             privacyNote = "Görsel ve metin verileri cihaz dışına çıkmaz.",
-            estimatedSizeLabel = "Sürüme göre değişir"
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
     }
 
     fun all(): List<ComponentDescriptor> = HayalComponent.entries.map(::descriptor)
+
+    /**
+     * Fetches real APK size, SHA-256 digest, tag and timestamp from the official GitHub Release.
+     * Never fabricates sizes when offline; returns an empty map on network errors.
+     */
+    suspend fun fetchRemoteCatalog(context: Context): Map<HayalComponent, RemoteComponentInfo> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val token = GeminiReleaseAccess(context).optionalToken()
+                val release = HayalUpdateManager.fetchReleaseJson(COMPONENTS_RELEASE_TAG, token)
+                if (release.optBoolean("draft", true) || release.optString("tag_name") != COMPONENTS_RELEASE_TAG) {
+                    return@runCatching emptyMap()
+                }
+                val assets = release.optJSONArray("assets") ?: return@runCatching emptyMap()
+                val map = mutableMapOf<HayalComponent, RemoteComponentInfo>()
+                for (i in 0 until assets.length()) {
+                    val obj = assets.optJSONObject(i) ?: continue
+                    val name = obj.optString("name")
+                    val state = obj.optString("state")
+                    val comp = HayalComponent.entries.firstOrNull { it.asset == name } ?: continue
+                    if (state != "uploaded") continue
+                    val digest = obj.optString("digest").removePrefix("sha256:").lowercase(Locale.ROOT)
+                    val size = obj.optLong("size", 0L)
+                    if (size <= 0L) continue
+                    map[comp] = RemoteComponentInfo(
+                        component = comp,
+                        tag = release.optString("tag_name", COMPONENTS_RELEASE_TAG),
+                        sizeBytes = size,
+                        sha256 = digest.takeIf { it.matches(Regex("[0-9a-f]{64}")) }.orEmpty(),
+                        assetUrl = obj.optString("url"),
+                        updatedAt = obj.optString("updated_at")
+                    )
+                }
+                map
+            }.getOrDefault(emptyMap())
+        }
+
+    fun totalRequiredBytes(
+        selected: Set<HayalComponent>,
+        remote: Map<HayalComponent, RemoteComponentInfo>,
+        includeMargin: Boolean = false
+    ): Long {
+        val sum = selected.sumOf { comp -> remote[comp]?.sizeBytes ?: 0L }
+        return if (includeMargin && sum > 0L) sum + STORAGE_SAFETY_MARGIN_BYTES else sum
+    }
+
+    fun parseContentRange(header: String?): ParsedContentRange? {
+        if (header.isNullOrBlank()) return null
+        val match = Regex("""^bytes\s+(\d+)-(\d+)/(\d+|\*)$""", RegexOption.IGNORE_CASE).matchEntire(header.trim())
+            ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].toLongOrNull() ?: return null
+        val total = match.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
+        if (start > end) return null
+        if (total != null && end >= total) return null
+        return ParsedContentRange(start, end, total)
+    }
+
+    /**
+     * Validates whether a server response can safely resume a partial download.
+     * Returns true for safe HTTP 206 resume, false if the client must restart from byte 0.
+     */
+    fun validateResumeResponse(
+        httpCode: Int,
+        contentRangeHeader: String?,
+        expectedStart: Long,
+        expectedTotal: Long
+    ): Boolean {
+        if (httpCode != 206 || expectedStart <= 0L) return false
+        val parsed = parseContentRange(contentRangeHeader) ?: return false
+        if (parsed.start != expectedStart) return false
+        if (parsed.total != null && expectedTotal > 0L && parsed.total != expectedTotal) return false
+        return true
+    }
 
     fun hayBookEditionCount(context: Context): Int = runCatching {
         context.assets.open("haybook/editions.json").bufferedReader().use { reader ->

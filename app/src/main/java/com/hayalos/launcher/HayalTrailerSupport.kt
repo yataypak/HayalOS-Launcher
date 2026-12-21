@@ -13,26 +13,47 @@ internal object HayalTrailerSupport {
     fun watchUrl(videoId: String): String? =
         cleanVideoId(videoId)?.let { "https://www.youtube.com/watch?v=$it" }
 
-    fun mapErrorTurkish(errorCode: String): String = when (errorCode.trim().uppercase(Locale.ROOT)) {
+    fun referrerOrigin(packageName: String): String {
+        val clean = packageName.trim()
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .trimEnd('/')
+            .ifBlank { "com.hayalos.launcher" }
+        return "https://$clean"
+    }
+
+    fun normalizeErrorCode(raw: String): String = when (raw.trim().uppercase(Locale.ROOT)) {
+        "2" -> "INVALID_PARAMETER_IN_REQUEST"
+        "5" -> "HTML_5_PLAYER"
+        "100" -> "VIDEO_NOT_FOUND"
+        "101", "150" -> "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"
+        "153" -> "PLAYER_CONFIGURATION_153"
+        else -> raw.trim().uppercase(Locale.ROOT)
+    }
+
+    fun mapErrorTurkish(errorCode: String): String = when (normalizeErrorCode(errorCode)) {
         "INVALID_VIDEO_ID", "INVALID_PARAMETER_IN_REQUEST" ->
-            "Fragman kimliği geçersiz veya YouTube tarafından kabul edilmedi."
+            "Fragman kimliği geçersiz veya YouTube tarafından kabul edilmedi (Hata 2)."
         "HTML_5_PLAYER" ->
-            "Cihazdaki gömülü oynatıcı bu fragmanı işleyemedi."
+            "Cihazdaki gömülü oynatıcı bu fragmanı işleyemedi (Hata 5)."
         "VIDEO_NOT_FOUND" ->
-            "Fragman YouTube'da kaldırılmış, gizli veya bulunamıyor."
+            "Fragman YouTube'da kaldırılmış, gizli veya bulunamıyor (Hata 100)."
         "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER" ->
-            "Bu fragman telif/yayıncı ayarları nedeniyle uygulama içinde gömülü oynatmaya kapalı. YouTube uygulamasında veya tarayıcıda açabilirsiniz."
+            "Bu fragman yayıncı/telif ayarları nedeniyle gömülü oynatmaya kapalı (Hata 101/150). Resmi YouTube uygulamasında veya tarayıcıda açabilirsiniz."
+        "PLAYER_CONFIGURATION_153" ->
+            "YouTube istemci/yönlendirici (Referer/Origin) doğrulaması reddedildi (Hata 153). Cihaz WebView sürümünü güncelleyin veya resmi YouTube uygulamasında açın."
         "TIMEOUT" ->
             "Fragman oynatıcısı zaman aşımına uğradı. Ağ bağlantısını kontrol edip tekrar deneyin."
         "UNKNOWN" ->
-            "YouTube oynatıcısı beklenmeyen bir hata bildirdi."
+            "YouTube oynatıcısı beklenmeyen bir hata bildirdi. Tekrar deneyin veya YouTube uygulamasında açın."
         else ->
-            "Gömülü fragman oynatılamadı. Tekrar deneyin veya YouTube uygulamasında açın."
+            "Gömülü fragman oynatılamadı. Tekrar deneyin veya resmi YouTube uygulamasında açın."
     }
 
-    fun canRetryInline(errorCode: String): Boolean = when (errorCode.trim().uppercase(Locale.ROOT)) {
+    fun canRetryInline(errorCode: String): Boolean = when (normalizeErrorCode(errorCode)) {
         "VIDEO_NOT_FOUND",
         "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "PLAYER_CONFIGURATION_153",
         "INVALID_VIDEO_ID" -> false
         else -> true
     }

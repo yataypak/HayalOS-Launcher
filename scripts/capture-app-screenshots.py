@@ -177,6 +177,31 @@ def capture_subpage(category, row, name, note):
         shot(name, note)
         back()
 
+def read_version_name():
+    gradle = Path("app/build.gradle.kts")
+    if gradle.is_file():
+        match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle.read_text(encoding="utf-8", errors="replace"))
+        if match:
+            return match.group(1)
+    return "unknown"
+
+def getprop(name):
+    raw = adb(["shell", "getprop", name], capture=True, check=False, timeout=8).decode("utf-8", "replace").strip()
+    return raw or "unknown"
+
+def device_info():
+    return {
+        "model": getprop("ro.product.model"),
+        "manufacturer": getprop("ro.product.manufacturer"),
+        "android_release": getprop("ro.build.version.release"),
+        "sdk_int": getprop("ro.build.version.sdk"),
+        "abi": getprop("ro.product.cpu.abi"),
+        "resolution": f"{WIDTH}x{HEIGHT}",
+    }
+
+VERSION_NAME = read_version_name()
+DEVICE_INFO = device_info()
+
 # Only capture screens reached by the verified TV navigation path.
 # Avoid guessed category names: duplicate labels can otherwise capture the wrong page.
 launch()
@@ -190,6 +215,12 @@ if not enter_settings():
         raise RuntimeError("Ayarlar ekranına ulaşılamadı.")
 
 shot("03-ayarlar-genel", "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı.")
+
+# Optional expanded Settings & Guide screens (captured only if actually opened).
+capture_setting("Üst menü ve ikonlar", "40-ayarlar-ust-menu-ikonlar", "Ayarlar: Üst menü ve ikonlar kataloğu.")
+capture_setting("Raflar ve kartlar", "41-ayarlar-raflar-kartlar", "Ayarlar: Raflar ve kartlar kataloğu.")
+capture_setting("HayPlayer ve oynatma", "42-ayarlar-hayplayer", "Ayarlar: HayPlayer ve oynatma tercihleri.")
+capture_setting("Bildirim ve izin merkezi", "43-izin-merkezi", "Bildirim ve izin merkezi.")
 
 # The left navigation item returns to the actual home page.
 if tap("Ana ekran", 8):
@@ -209,10 +240,10 @@ else:
 
 # Additional first-level TV pages. These are real app screens; empty states are retained as-is.
 if tap("Ana ekran", 8):
-    if tap("HayLife", 8):
-        shot("37-haylife", "HayLife yaşam merkezi.")
+    if tap("HayBook", 8) or tap("HayLife", 8):
+        shot("37-haybook", "HayBook kitaplık ve yaşam merkezi.")
     else:
-        print("WARN HayLife açılamadı; bu görüntü atlandı.")
+        print("WARN HayBook açılamadı; bu görüntü atlandı.")
 
 if tap("Ana ekran", 8):
     if tap("HayPlayer", 8):
@@ -224,16 +255,19 @@ if tap("Ana ekran", 8):
     if tap("HayCast", 8):
         shot("39-haycast", "HayCast bağlantı ve dosya merkezi.")
     else:
-        print("WARN Kütüphane açılamadı; bu görüntü atlandı.")
+        print("WARN HayCast açılamadı; bu görüntü atlandı.")
 
 manifest = {
     "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
-    "branch": "4.2.0",
+    "version": VERSION_NAME,
     "app_package": PKG,
     "resolution": f"{WIDTH}x{HEIGHT}",
+    "device": DEVICE_INFO,
     "screenshots": records
 }
 (OUT / "screenshots.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+print(f"VERSION={VERSION_NAME} DEVICE={DEVICE_INFO['model']} API={DEVICE_INFO['sdk_int']} ABI={DEVICE_INFO['abi']}")
 print("TOTAL_SCREENSHOTS=" + str(len(records)))
 if len(records) < 5:
     sys.exit("Beşten az doğrulanmış TV ekranı yakalandı; iş akışı başarısız sayılacak.")
+

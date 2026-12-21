@@ -3930,6 +3930,7 @@ internal fun YouTubeStreamSurface(
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
     var playerView by remember(cleanId) { mutableStateOf<YouTubePlayerView?>(null) }
     var player by remember(cleanId) { mutableStateOf<YouTubePlayer?>(null) }
+    var lastLoadedKey by remember(cleanId) { mutableStateOf("") }
 
     if (cleanId == null) {
         LaunchedEffect(videoId) {
@@ -3971,6 +3972,7 @@ internal fun YouTubeStreamSurface(
                         player = youTubePlayer
                         readyCallback(youTubePlayer)
                         val safeStart = startSecond.coerceAtLeast(0f)
+                        lastLoadedKey = "$cleanId|$autoPlay"
                         if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
                         else youTubePlayer.cueVideo(cleanId, safeStart)
                     }
@@ -4001,22 +4003,26 @@ internal fun YouTubeStreamSurface(
     )
 
     LaunchedEffect(player, cleanId, autoPlay) {
-        player?.let {
-            loadingCallback(autoPlay)
-            val safeStart = startSecond.coerceAtLeast(0f)
-            if (autoPlay) it.loadVideo(cleanId, safeStart) else it.cueVideo(cleanId, safeStart)
-        }
+        val currentPlayer = player ?: return@LaunchedEffect
+        val key = "$cleanId|$autoPlay"
+        if (lastLoadedKey == key) return@LaunchedEffect
+        lastLoadedKey = key
+        loadingCallback(autoPlay)
+        val safeStart = startSecond.coerceAtLeast(0f)
+        if (autoPlay) currentPlayer.loadVideo(cleanId, safeStart) else currentPlayer.cueVideo(cleanId, safeStart)
     }
 
     DisposableEffect(playerView, lifecycleOwner) {
         val view = playerView
         onDispose {
+            runCatching { player?.pause() }
             releasedCallback()
             view?.let {
                 lifecycleOwner.lifecycle.removeObserver(it)
                 it.release()
             }
             player = null
+            lastLoadedKey = ""
         }
     }
 }

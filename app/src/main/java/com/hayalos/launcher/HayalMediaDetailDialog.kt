@@ -363,7 +363,18 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }
     }
     val detailSectionId="media_detail_${media.id}"
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+    DisposableEffect(media.id){
+        onDispose{
+            runCatching{trailerPlayer?.pause()}
+            trailerPlayer=null
+            trailerRunning=false
+            trailerPlaying=false
+        }
+    }
+    Dialog(onDismissRequest={
+        if(trailerFullscreen){trailerFullscreen=false}else{runCatching{trailerPlayer?.pause()};onDismiss()}
+    },properties=DialogProperties(usePlatformDefaultWidth=false)){
+        androidx.activity.compose.BackHandler(enabled=trailerFullscreen){trailerFullscreen=false}
         HayalDialogFocusGuard(dialogId=detailSectionId,firstFocusRequester=headerFocus)
         CompositionLocalProvider(LocalFocusSection provides detailSectionId){
         BoxWithConstraints(Modifier.fillMaxSize(.97f).clip(RoundedCornerShape(18.dp)).background(homeBackgroundBrush(theme)).border(1.5.dp,accent.copy(alpha=.8f),RoundedCornerShape(18.dp)).padding(10.dp)){
