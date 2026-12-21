@@ -385,6 +385,28 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 openSystemSettingsSafe(ctx, Settings.ACTION_USAGE_ACCESS_SETTINGS)
             }
         }
+        if (showCat("Launcher", "Kumanda", "Arka Plan")) Panel(Modifier.fillMaxWidth(), "İsteğe bağlı gelişmiş yetkiler (ADB / Shizuku / Root)") {
+            Text(
+                "ADB hata ayıklama: " + (if (report.adbEnabled) "Açık" else "Kapalı") +
+                    " • WRITE_SECURE_SETTINGS: ${report.writeSecureSettingsState.label}",
+                color = stateColor(report.writeSecureSettingsState), fontSize = 11.sp
+            )
+            Text(
+                "Shizuku: " + (if (report.shizukuInstalled) "Yüklü (bağlantı SDK'sı tanımlı değil)" else "Yüklü değil (gerekli değil)"),
+                color = if (report.shizukuInstalled) Color(0xFFE7C58E) else Ink.muted, fontSize = 11.sp
+            )
+            Text(
+                "Root (su): " + (if (report.suBinaryPresent) "İkili bulundu — güvenlik gereği kullanılmaz" else "Tespit edilmedi (önerilen durum)"),
+                color = if (report.suBinaryPresent) Color(0xFFE7C58E) else Ink.muted, fontSize = 11.sp
+            )
+            Text(
+                "HayalOS standart Android API'leriyle çalışır; asla root istemez veya su çalıştırmaz. Android 14+ arka plan uygulama durdurma kısıtlarını aşmak için zorunlu yetki talep edilmez.",
+                color = Ink.muted, fontSize = 10.sp
+            )
+            GlassButton("Geliştirici seçenekleri", Icons.Rounded.Settings) {
+                openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            }
+        }
         if (showCat("Bulut", "HayBook")) Panel(Modifier.fillMaxWidth(), "Google hesabı ve bulut yedekleme") {
             Text("Google Drive API v3 (drive.appdata): ${report.driveState.label}", color = stateColor(report.driveState), fontSize = 11.sp)
             Text("Google hesabı parolası istenmez ve geniş Drive erişimi talep edilmez. Harici Google Cloud OAuth istemci kimliği yapılandırılmadığı için doğrudan Drive senkronizasyonu pasiftir; şifreli SAF klasör yedeklemesi etkindir.", color = Ink.muted, fontSize = 10.sp)

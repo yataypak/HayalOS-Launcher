@@ -123,6 +123,9 @@ data class SystemPermissionReport(
     val mediaProjectionState: SystemAccessState,
     val driveState: SystemAccessState,
     val castState: SystemAccessState,
+    val adbEnabled: Boolean,
+    val shizukuInstalled: Boolean,
+    val suBinaryPresent: Boolean,
     val safPersistedCount: Int,
     val requestedPermissions: Set<String>,
     val entries: List<SystemPermissionEntry>
@@ -217,6 +220,17 @@ object SystemPermissionPolicy {
 
     fun resolveExternalConfigState(configured: Boolean): SystemAccessState =
         if (configured) SystemAccessState.GRANTED else SystemAccessState.CONFIGURATION_REQUIRED
+
+    fun resolveElevatedToolState(
+        toolAvailable: Boolean,
+        permissionGranted: Boolean,
+        requiresManualSetup: Boolean = true
+    ): SystemAccessState = when {
+        permissionGranted -> SystemAccessState.GRANTED
+        toolAvailable && requiresManualSetup -> SystemAccessState.CONFIGURATION_REQUIRED
+        toolAvailable -> SystemAccessState.AWAITING_USER_APPROVAL
+        else -> SystemAccessState.NOT_REQUIRED
+    }
 
     fun android17LocalNetworkPlanNote(sdkInt: Int): String =
         if (sdkInt >= 37) {
@@ -524,6 +538,25 @@ internal fun hasManifestPermission(context: Context, permission: String): Boolea
 internal fun isRuntimePermissionGranted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
+internal fun isAdbEnabled(context: Context): Boolean = runCatching {
+    Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+}.getOrDefault(false)
+
+internal fun isPackageInstalledSafe(context: Context, pkg: String): Boolean = runCatching {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(pkg, 0)
+    }
+    true
+}.getOrDefault(false)
+
+internal fun isSuBinaryPresent(): Boolean = runCatching {
+    // Yalnızca pasif dosya varlık kontrolü; su komutu asla çalıştırılmaz.
+    listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { java.io.File(it).exists() }
+}.getOrDefault(false)
+
 internal fun isAccessibilityServiceEnabledCentral(context: Context, service: Class<*>): Boolean = runCatching {
     val expected = ComponentName(context, service)
     val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
@@ -659,6 +692,20 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
     val driveState = SystemPermissionPolicy.resolveExternalConfigState(configured = false)
     val castReadiness = HayalCastProtocol.readiness()
     val castState = SystemPermissionPolicy.resolveExternalConfigState(configured = castReadiness.ready)
+    val adbEnabled = isAdbEnabled(context)
+    val shizukuInstalled = isPackageInstalledSafe(context, "moe.shizuku.privileged.api")
+    val suPresent = isSuBinaryPresent()
+    val adbState = SystemPermissionPolicy.resolveElevatedToolState(
+        toolAvailable = adbEnabled,
+        permissionGranted = writeSecureState == SystemAccessState.GRANTED,
+        requiresManualSetup = true
+    )
+    val shizukuState = SystemPermissionPolicy.resolveElevatedToolState(
+        toolAvailable = shizukuInstalled,
+        permissionGranted = false,
+        requiresManualSetup = true
+    )
+    val rootState = if (suPresent) SystemAccessState.RESTRICTED_BY_SYSTEM else SystemAccessState.NOT_REQUIRED
     val safCount = runCatching { context.contentResolver.persistedUriPermissions.size }.getOrDefault(0)
     val mediaProjectionState = SystemAccessState.AWAITING_USER_APPROVAL
 
@@ -666,6 +713,9 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         SystemPermissionEntry("home_role", "Varsayılan Ana Ekran (ROLE_HOME)", "android.app.role.HOME", PermissionCategory.LAUNCHER, "API 26–36+", "Home tuşu ve açılışta HayalOS'un açılmasını sağlar.", "Launcher", homeState, if (isFire) "Fire OS Home tuşunu kilitler; Fire TV yönlendirme isteğe bağlıdır." else "", "Sistem ayarından HayalOS'u varsayılan ana ekran seç.", isSpecialAccess = true),
         SystemPermissionEntry("usage_stats", "Kullanım İstatistikleri", "PACKAGE_USAGE_STATS", PermissionCategory.LAUNCHER, "API 26–36+", "Son kullanılan uygulamalar sırası için özel AppOps erişimidir.", "Son Kullanılanlar / Arka Plan", usageAccessState, "Özel sistem erişimidir; normal çalışma zamanı izni değildir.", "Özel erişim > Kullanım erişimi > HayalOS.", isSpecialAccess = true),
         SystemPermissionEntry("write_secure", "Güvenli Sistem Ayarları (ADB/Sistem)", "WRITE_SECURE_SETTINGS", PermissionCategory.LAUNCHER, "API 26–36+", "Sadece sistem uygulamalarına veya kullanıcının ADB ile verdiği yetkiye açıktır.", "ADB yönetimi", writeSecureState, "Normal uygulama izni değildir; UI üzerinden istenemez.", "Gerekiyorsa yalnızca geliştirici ADB komutuyla verilir.", isSpecialAccess = true, isSystemOnly = true),
+        SystemPermissionEntry("adb_optional", "ADB Hata Ayıklama (İsteğe bağlı)", "Settings.Global.ADB_ENABLED", PermissionCategory.LAUNCHER, "API 26–36+", "İsteğe bağlı geliştirici köprüsüdür; normal kullanım için gerekli değildir.", "Gelişmiş yetki", adbState, if (adbEnabled) "ADB açık. WRITE_SECURE_SETTINGS durumu: ${writeSecureState.label}" else "ADB kapalı (isteğe bağlı).", "Yalnızca gelişmiş kullanıcılar için Geliştirici Seçenekleri'nden yönetilir.", isSpecialAccess = true, isSystemOnly = true),
+        SystemPermissionEntry("shizuku_optional", "Shizuku (İsteğe bağlı)", "moe.shizuku.privileged.api", PermissionCategory.LAUNCHER, "API 26–36+", "HayalOS standart Android API'leriyle çalışır; Shizuku SDK bağlantısı gömülü değildir.", "Gelişmiş yetki", shizukuState, if (shizukuInstalled) "Shizuku yüklü tespit edildi ancak doğrudan bağlama entegrasyonu tanımlı değil." else "Shizuku yüklü değil (gerekli değil).", "İleride isteğe bağlı eklenti olarak değerlendirilebilir."),
+        SystemPermissionEntry("root_optional", "Root / su (İsteğe bağlı — önerilmez)", "su (yalnızca pasif kontrol)", PermissionCategory.LAUNCHER, "API 26–36+", "HayalOS asla root istemez ve su komutu çalıştırmaz.", "Güvenlik politikası", rootState, if (suPresent) "Cihazda su ikilisi bulundu ancak güvenlik nedeniyle kullanılmaz." else "Root tespit edilmedi (önerilen durum).", "Standart Android izinleri yeterlidir.", isSystemOnly = true),
         SystemPermissionEntry("read_tv_listings", "TV Kanal ve İzleme Satırları", "READ_TV_LISTINGS", PermissionCategory.LAUNCHER, "API 26–36+", "Android TV izlemeye devam et ve kanal önizleme satırlarını okur.", "TV Ana Ekran", readTvState, "TV sağlayıcısı olan cihazlarda geçerlidir.", "Uygulama izinlerinden yönetilir."),
         SystemPermissionEntry("accessibility_remote", "Kumanda Köprüsü (Erişilebilirlik)", "BIND_ACCESSIBILITY_SERVICE", PermissionCategory.KUMANDA, "API 26–36+", "Sistem son kullanılanlar, metin gönderme ve zorla durdurma yardımı sağlar.", "HayalOS Kumanda / Uygulama Değiştirici", remoteState, if (remoteEnabled && !remoteConnected) "Ayarlarda açık ancak Android henüz servisi bağlamadı." else "", "Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici.", isSpecialAccess = true),
         SystemPermissionEntry("accessibility_firetv", "Fire TV Ana Ekran Yönlendirme", "BIND_ACCESSIBILITY_SERVICE", PermissionCategory.LAUNCHER, "Fire OS", "Fire TV'de Amazon Home açıldığında HayalOS'a dönmeye yardımcı olur.", "Fire TV", fireState, if (!isFire) "Yalnızca Amazon Fire TV cihazlarında gereklidir." else if (fireEnabled && !fireConnected) "Ayarlarda açık, servis bağlantısı bekleniyor." else "", "Erişilebilirlik > HayalOS Fire TV Ana Ekran Yönlendirme.", isSpecialAccess = true),
@@ -735,6 +785,9 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         mediaProjectionState = mediaProjectionState,
         driveState = driveState,
         castState = castState,
+        adbEnabled = adbEnabled,
+        shizukuInstalled = shizukuInstalled,
+        suBinaryPresent = suPresent,
         safPersistedCount = safCount,
         requestedPermissions = requested,
         entries = entries

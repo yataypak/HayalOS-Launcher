@@ -948,6 +948,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     var runningPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var notifActivePackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeTab by rememberSaveable { mutableStateOf("running") } // "running" or "recent"
     var closeAllDialog by remember { mutableStateOf(false) }
 
@@ -956,6 +957,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             stoppedPackages = emptySet()
             protectedPackages = emptySet()
             runningPackages = emptySet()
+            notifActivePackages = emptySet()
             return@LaunchedEffect
         }
         protectedPackages = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -974,20 +976,44 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         running.add(p.processName.substringBefore(':'))
                     }
                 }
-                Pair(stopped, running)
+                val notifPkgs = if (com.hayalos.launcher.service.HayalNotificationListener.connected) {
+                    com.hayalos.launcher.service.HayalNotificationListener.items
+                        .map { it.packageName }
+                        .filterTo(mutableSetOf()) { it.isNotBlank() && it != ctx.packageName }
+                } else emptySet()
+                Triple(stopped, running, notifPkgs)
             }
             stoppedPackages = res.first
             runningPackages = res.second
+            notifActivePackages = res.third
             kotlinx.coroutines.delay(1800)
         }
     }
 
-    val runningApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
-        it.pkg != ctx.packageName && it.pkg !in hidden && (it.pkg in runningPackages || it.pkg !in stoppedPackages.orEmpty())
+    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
+        it.pkg != ctx.packageName && it.pkg !in hidden
+    }
+    val evidenceMap = allCandidateApps.associate { app ->
+        app.pkg to classifyAppRuntimeEvidence(
+            isProtected = app.pkg in protectedPackages || app.pkg == ctx.packageName,
+            inRunningProcesses = app.pkg in runningPackages,
+            hasActiveNotificationOrMedia = app.pkg in notifActivePackages,
+            isFlagStopped = app.pkg in stoppedPackages.orEmpty()
+        )
+    }
+
+    // Yalnızca durdurulmamış ve gerçek süreç veya aktif bildirim/medya kanıtı olan uygulamalar "Çalışan" sayılır.
+    val runningApps = allCandidateApps.filter {
+        it.pkg !in stoppedPackages.orEmpty() && (
+            evidenceMap[it.pkg] == AppRuntimeEvidence.PROCESS_ACTIVE ||
+                evidenceMap[it.pkg] == AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
+            )
     }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
 
-    val recentApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
-        it.pkg != ctx.packageName && it.pkg !in hidden && it.pkg !in stoppedPackages.orEmpty() && maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) > 0L
+    val unconfirmedCount = allCandidateApps.count { evidenceMap[it.pkg] == AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED }
+
+    val recentApps = allCandidateApps.filter { app ->
+        maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L) > 0L || app.pkg in notifActivePackages
     }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
 
     val displayList = if (activeTab == "running") runningApps else recentApps
@@ -1033,15 +1059,22 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             Toast.makeText(ctx, "Bu korumalı sistem uygulaması yanlışlıkla durdurulamaz.", Toast.LENGTH_LONG).show()
             return
         }
+        val a11yReady = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
+        if (!a11yReady) {
+            Toast.makeText(ctx, "Otomatik kapatma için Erişilebilirlik kapalı. Uygulama Bilgileri > Zorla Durdur açılıyor.", Toast.LENGTH_LONG).show()
+            openAppInfo(app.pkg)
+            return
+        }
         val stoppedViaAccessibility = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)
         if (!stoppedViaAccessibility) {
+            Toast.makeText(ctx, "Otomatik kapatma başlatılamadı. Uygulama Bilgileri > Zorla Durdur açılıyor.", Toast.LENGTH_LONG).show()
             openAppInfo(app.pkg)
         }
     }
 
     CompositionLocalProvider(LocalFocusSection provides "recent") {
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageHeader("Arka Plan ve Uygulama Yönetimi", if (store.guestMode) "Misafir oturumu" else "${runningApps.size} çalışan • ${recentApps.size} son kullanılan", onBack)
+            PageHeader("Arka Plan ve Uygulama Yönetimi", if (store.guestMode) "Misafir oturumu" else "${runningApps.size} doğrulanmış çalışan • ${recentApps.size} son kullanılan", onBack)
             
             // Tabs row: Running vs Recent
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1058,11 +1091,36 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
 
-            Text("Arka plandaki çalışan uygulamalar ve son kullanılanlar ayrı gösterilir. HayalOS ve kritik sistem servisleri korumalıdır. Kapatma desteklenmiyorsa Zorla Durdur ekranı açılır.", color = homeMuted(theme), fontSize = 11.sp)
+            Text(
+                buildString {
+                    append("Android 8+ ve 14+ üçüncü taraf süreç görünürlüğünü ve toplu kapatmayı kısıtlar. ")
+                    append("Arka Plan sekmesi yalnızca doğrulanmış süreç veya aktif bildirim/medya oturumlarını listeler. ")
+                    if (unconfirmedCount > 0 && !store.guestMode) {
+                        append("($unconfirmedCount durdurulmamış uygulama sistem tarafından doğrulanamıyor.)")
+                    }
+                    if (!access && !store.guestMode) {
+                        append(" Kullanım erişimi kapalı olduğu için son kullanım sırası eksiktir.")
+                    }
+                },
+                color = homeMuted(theme), fontSize = 11.sp
+            )
 
             if (displayList.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir." else if (stoppedPackages == null) "Uygulama durumları kontrol ediliyor…" else "Bu kategoride gösterilecek uygulama yok.", color = homeMuted(theme))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            when {
+                                store.guestMode -> "Misafir oturumunda kişisel geçmiş gizlidir."
+                                stoppedPackages == null -> "Uygulama durumları kontrol ediliyor…"
+                                activeTab == "running" -> "Doğrulanmış aktif süreç veya bildirim/medya oturumu bulunamadı."
+                                else -> "Bu kategoride gösterilecek uygulama yok."
+                            },
+                            color = homeMuted(theme)
+                        )
+                        if (!store.guestMode && stoppedPackages != null && activeTab == "running" && recentApps.isNotEmpty()) {
+                            GlassButton("Son Kullanılanları Göster (${recentApps.size})", Icons.Rounded.Apps) { activeTab = "recent" }
+                        }
+                    }
                 }
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val columns = if (!grid) 1 else if (maxWidth >= 850.dp) 4 else if (maxWidth >= 540.dp) 3 else 2
@@ -1070,8 +1128,10 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
                     items(displayList.size, key = { displayList[it].pkg }) { idx ->
                         val app = displayList[idx]
-                        val isProtected = app.pkg in protectedPackages || app.pkg == ctx.packageName
-                        val isRunning = app.pkg in runningPackages
+                        val evidence = evidenceMap[app.pkg] ?: AppRuntimeEvidence.STOPPED
+                        val isProtected = evidence == AppRuntimeEvidence.PROTECTED
+                        val isConfirmedActive = evidence == AppRuntimeEvidence.PROCESS_ACTIVE || evidence == AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
+                        val lastTs = maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L)
                         val durationMs = usageDuration[app.pkg] ?: 0L
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
@@ -1083,11 +1143,12 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                         Text(app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             when {
-                                                isProtected -> "Korumalı sistem servisi"
-                                                isRunning -> "Arka planda çalışıyor"
-                                                else -> "Son kullanım: " + date.format(Date(maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L)))
+                                                isProtected -> evidence.label
+                                                isConfirmedActive -> evidence.label
+                                                lastTs > 0L -> "Son kullanım: ${date.format(Date(lastTs))} • ${evidence.label}"
+                                                else -> evidence.label
                                             },
-                                            color = if (isRunning) LocalTheme.current.hues.a else homeMuted(theme), fontSize = 10.sp, maxLines = 1
+                                            color = if (isConfirmedActive) LocalTheme.current.hues.a else homeMuted(theme), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                                         )
                                         if (durationMs > 0L) {
                                             Text("7 gün: ${formatUsageDurationTurkish(durationMs)}", color = homeMuted(theme), fontSize = 9.sp, maxLines = 1)
@@ -1110,7 +1171,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { closeTarget = null },
                 title = { Text(app.label) },
-                text = { Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş veriler kaybolabilir. Başarısız olursa Android uygulama bilgi ekranından Zorla Durdur seçeneği açılır.") },
+                text = { Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş veriler kaybolabilir. Erişilebilirlik kapalıysa veya otomatik kapatma desteklenmiyorsa Android Uygulama Bilgileri > Zorla Durdur ekranı açılır.") },
                 confirmButton = {
                     TextButton(onClick = {
                         val target = app
@@ -1128,25 +1189,62 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             )
         }
         if (closeAllDialog) {
+            val closable = runningApps.filter { it.pkg !in protectedPackages && it.pkg != ctx.packageName }
+            val a11yConnected = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
             HayalDialogFocusGuard("close_all_dialog")
             AlertDialog(
                 onDismissRequest = { closeAllDialog = false },
-                title = { Text("Tüm Arka Plan Uygulamalarını Kapat") },
-                text = { Text("Korumalı sistem servisleri haricindeki tüm çalışan uygulamalar durdurulacaktır. Devam edilsin mi?") },
+                title = { Text("Arka Plan Uygulamalarını Kapat") },
+                text = {
+                    Text(
+                        when {
+                            closable.isEmpty() -> "Kapatılabilecek doğrulanmış arka plan uygulaması yok. Android 8+ süreç görünürlüğünü kısıtladığı için diğer uygulamaları Son Kullanılanlar veya Sistem Pencereleri ekranından kontrol edebilirsin."
+                            !a11yConnected -> "Android 14+ kısıtı ve Erişilebilirlik kapalı olduğu için ${closable.size} uygulama toplu kapatılamaz. İstersen ilk uygulamanın (${closable.first().label}) Zorla Durdur ekranını açabiliriz."
+                            else -> "Android 14+ güvenlik kısıtı nedeniyle ${closable.size} uygulama tek tek kapatılır. İlk hedef: ${closable.first().label}. Korumalı sistem servislerine dokunulmaz."
+                        }
+                    )
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         closeAllDialog = false
-                        runningApps.forEach { app ->
-                            if (app.pkg !in protectedPackages && app.pkg != ctx.packageName) {
-                                com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)
+                        when {
+                            closable.isEmpty() -> {
+                                Toast.makeText(ctx, "Kapatılabilecek doğrulanmış uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
+                            }
+                            !a11yConnected -> {
+                                Toast.makeText(ctx, "Otomatik kapatma yetkisi yok (Erişilebilirlik kapalı). Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+                                openAppInfo(closable.first().pkg)
+                            }
+                            else -> {
+                                val first = closable.first()
+                                val started = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(first.pkg)
+                                if (started) {
+                                    val remaining = (closable.size - 1).coerceAtLeast(0)
+                                    Toast.makeText(ctx, "Kapatma başlatıldı: ${first.label}" + if (remaining > 0) " ($remaining uygulama sırada)." else ".", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(ctx, "Otomatik kapatma başlatılamadı. ${first.label} için Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
+                                    openAppInfo(first.pkg)
+                                }
                             }
                         }
                         revision++
-                        Toast.makeText(ctx, "Çalışan uygulamalar kapatıldı/kontrol edildi.", Toast.LENGTH_SHORT).show()
-                    }) { Text("Tümünü Kapat") }
+                    }) {
+                        Text(
+                            when {
+                                closable.isEmpty() -> "Tamam"
+                                !a11yConnected -> "İlkini Aç"
+                                else -> "İlkini Kapat"
+                            }
+                        )
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { closeAllDialog = false }) { Text("Vazgeç") }
+                    Row {
+                        if (!a11yConnected && closable.isNotEmpty()) {
+                            TextButton(onClick = { closeAllDialog = false; openPermissionSettings(true) }) { Text("Erişilebilirlik") }
+                        }
+                        TextButton(onClick = { closeAllDialog = false }) { Text("Vazgeç") }
+                    }
                 }
             )
         }

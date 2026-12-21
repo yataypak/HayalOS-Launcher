@@ -70,6 +70,35 @@ class SystemAccessAndRemoteTest {
     }
 
     @Test
+    fun elevatedToolPolicyAndRuntimeEvidenceAreHonest() {
+        assertEquals(SystemAccessState.NOT_REQUIRED, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = false, permissionGranted = false))
+        assertEquals(SystemAccessState.CONFIGURATION_REQUIRED, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = true, permissionGranted = false, requiresManualSetup = true))
+        assertEquals(SystemAccessState.AWAITING_USER_APPROVAL, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = true, permissionGranted = false, requiresManualSetup = false))
+        assertEquals(SystemAccessState.GRANTED, SystemPermissionPolicy.resolveElevatedToolState(toolAvailable = true, permissionGranted = true))
+
+        assertEquals(
+            AppRuntimeEvidence.PROTECTED,
+            classifyAppRuntimeEvidence(isProtected = true, inRunningProcesses = true, hasActiveNotificationOrMedia = true, isFlagStopped = false)
+        )
+        assertEquals(
+            AppRuntimeEvidence.PROCESS_ACTIVE,
+            classifyAppRuntimeEvidence(isProtected = false, inRunningProcesses = true, hasActiveNotificationOrMedia = false, isFlagStopped = false)
+        )
+        assertEquals(
+            AppRuntimeEvidence.NOTIFICATION_OR_MEDIA,
+            classifyAppRuntimeEvidence(isProtected = false, inRunningProcesses = false, hasActiveNotificationOrMedia = true, isFlagStopped = false)
+        )
+        assertEquals(
+            AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED,
+            classifyAppRuntimeEvidence(isProtected = false, inRunningProcesses = false, hasActiveNotificationOrMedia = false, isFlagStopped = false)
+        )
+        assertEquals(
+            AppRuntimeEvidence.STOPPED,
+            classifyAppRuntimeEvidence(isProtected = false, inRunningProcesses = false, hasActiveNotificationOrMedia = false, isFlagStopped = true)
+        )
+    }
+
+    @Test
     fun remoteTimingPolicyDefaultsAndClamping() {
         assertEquals(550L, RemoteTimingPolicy.DEFAULT_LONG_PRESS_MS)
         assertEquals(380L, RemoteTimingPolicy.DEFAULT_DOUBLE_PRESS_MS)
