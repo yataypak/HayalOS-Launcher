@@ -1,7 +1,11 @@
 # HayalOS Launcher — Açık Eksikler ve İyileştirme Listesi
 
+## Gemini V2 cihaz doğrulaması
+
+- [ ] İki ardışık imzalı V2 sürümüyle fiziksel TV'de zamanlanmış denetimi, kesilen indirmeyi ve kullanıcı onaylı kurulumu doğrula. [Kurulum adımları](GEMINI_V2_UPDATES.md)
+
 > Bu belge yalnızca henüz tamamlanmamış, cihazda doğrulanmamış veya daha iyi hale getirilmesi gereken işleri içerir. Tamamlanmış işler görev listesine eklenmez.
-> Repo: `yataypak/HayalOSLauncher` · Çalışma dalı: `main`
+> Repo: `yataypak/HayalOS-Gemini-V2` · Çalışma dalı: `main`
 > Sohbetler arası devam kaydı: [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 
 ## Çalışma kuralları

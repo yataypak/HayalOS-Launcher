@@ -140,7 +140,7 @@ jobs:
           fi
 
       - name: Run unit tests for every Android module
-        run: gradle --no-daemon --console=plain test
+        run: gradle --no-daemon --console=plain test assembleDebug assembleRelease
 
       - name: Run Android lint for every Android module
         run: gradle --no-daemon --console=plain lintDebug lintRelease

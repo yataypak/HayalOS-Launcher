@@ -80,7 +80,7 @@ internal object HayalUpdaterEngine {
                     val partial = File(dir, "$tag.apk.part")
                     if (!apk.isFile || apk.length() != release.apkSize || !HayalUpdateManager.sha256(apk).equals(release.sha256, true)) {
                         if (apk.exists()) require(apk.delete())
-                        HayalUpdateManager.downloadVerifiedApk(release, partial, meter::bytes, onProgress)
+                        HayalUpdateManager.downloadVerifiedApk(context, release, partial, meter::bytes, onProgress)
                         require(partial.renameTo(apk)) { "APK dosyası kaydedilemedi." }
                     }
                     meter.phase("Doğrulanıyor")
@@ -130,8 +130,8 @@ internal object HayalUpdaterEngine {
             instance ?: Updater.create(
                 context.applicationContext,
                 UpdaterConfig(
-                    owner = "yataypak",
-                    repository = "HayalOSLauncher",
+                    owner = GeminiRelease.OWNER,
+                    repository = GeminiRelease.REPO,
                     fileProviderAuthority = "${context.packageName}.updater",
                     scope = "hayalos-${context.packageName.replace('.', '-')}",
                     strings = UpdaterStrings(
@@ -241,7 +241,7 @@ internal object HayalUpdaterEngine {
                         // Updating SharedPreferences and notifications for every 64 KB chunk was
                         // adding thousands of unnecessary writes during a large APK transfer.
                         var lastPersistedPercent = -1
-                        HayalUpdateManager.downloadVerifiedApk(release, partialApk, meter::bytes) { percent ->
+                        HayalUpdateManager.downloadVerifiedApk(context, release, partialApk, meter::bytes) { percent ->
                             if (percent != lastPersistedPercent) {
                                 lastPersistedPercent = percent
                                 onProgress(percent)
