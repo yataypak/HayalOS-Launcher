@@ -866,8 +866,33 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var lastToggle by remember{mutableIntStateOf(toggle)}
     val updatePosition by rememberUpdatedState(onPosition)
     var audioError by remember(book.id){mutableStateOf("")}
-    DisposableEffect(player){val listener=object:androidx.media3.common.Player.Listener{override fun onPlayerError(error:androidx.media3.common.PlaybackException){audioError=error.errorCodeName;playing=false};override fun onPlaybackStateChanged(state:Int){if(state==androidx.media3.common.Player.STATE_ENDED)playing=false}};player.addListener(listener);onDispose{player.removeListener(listener);updatePosition(player.currentPosition.coerceAtLeast(0));player.release()}}
-    LaunchedEffect(foreground,playing){player.playWhenReady=foreground&&playing}
+    DisposableEffect(player){
+        val listener=object:androidx.media3.common.Player.Listener{
+            override fun onPlayerError(error:androidx.media3.common.PlaybackException){audioError=error.errorCodeName;playing=false;HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)}
+            override fun onPlaybackStateChanged(state:Int){if(state==androidx.media3.common.Player.STATE_ENDED){playing=false;HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)}}
+        }
+        player.addListener(listener)
+        onDispose{
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)
+            player.removeListener(listener)
+            updatePosition(player.currentPosition.coerceAtLeast(0))
+            player.release()
+        }
+    }
+    LaunchedEffect(foreground,playing){
+        if(foreground&&playing){
+            HayalAudioFocusCoordinator.request(
+                context=ctx,
+                owner=HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO,
+                onPause={playing=false},
+                onDuck={vol->player.volume=vol.coerceIn(0f,1f)}
+            )
+            player.playWhenReady=true
+        }else{
+            player.playWhenReady=false
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)
+        }
+    }
     LaunchedEffect(toggle){if(toggle!=lastToggle){lastToggle=toggle;playing=if(toggle<0)false else !playing}}
     LaunchedEffect(seek){if(seek>=0){player.seekTo(if(duration>0)seek.coerceAtMost(duration)else seek);onSeekHandled()}}
     LaunchedEffect(player){while(true){pos=player.currentPosition.coerceAtLeast(0);duration=player.duration.coerceAtLeast(0);updatePosition(pos);delay(1000)}}

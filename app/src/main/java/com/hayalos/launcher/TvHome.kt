@@ -4287,7 +4287,7 @@ private fun HayalTopNavItem(
     val advancedWidthScale = 0.85f + elementAppearance.width * 0.075f
     val advancedHeightScale = 0.85f + elementAppearance.height * 0.075f
     FocusBox(modifier.fillMaxWidth().height(if (ultraCompact) 34.dp else if (compact) 40.dp else 48.dp)
-        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, navShape, showFocusBorder = false, bareSurface = true, onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, onClick = onClick) { focused ->
+        .graphicsLayer { scaleX = advancedWidthScale; scaleY = advancedHeightScale }, navShape, showFocusBorder = false, bareSurface = true, onLongClick = { onLongClick?.invoke() ?: run { showIconAppearance = true } }, focusSection = "top_nav", focusKey = iconKey, onClick = onClick) { focused ->
         val active = selected || focused
         val glassTheme = LocalTheme.current.id == "glass-label"
         val oceanTheme = false
@@ -4797,11 +4797,12 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
         val tiny = maxWidth < 500.dp
         val compact = maxWidth < 900.dp
         val padH = if (tiny) 4.dp else if (compact) 8.dp else (scaleSpec.safeHorizontalPaddingDp / 2).coerceIn(8, 24).dp
+        val padV = if (tiny || compact) 4.dp else (scaleSpec.safeVerticalPaddingDp / 4).coerceIn(4, 12).dp
         val showArtSidebar = theme.isArtReferenceTheme() && maxWidth > maxHeight && maxWidth >= 640.dp
         if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) UnifiedHomeBackdrop(theme)
         Row(Modifier.fillMaxSize()) {
         if (showArtSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(if (theme.isParchmentTheme()) 112.dp else 42.dp).fillMaxHeight().padding(5.dp), active)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = padH, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = padH, vertical = padV), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (theme.isSignatureTheme()) SignatureHomeHeader(ui,theme,compact,tiny,onEdit={ui.go("settings")},active=active)
             else if (theme.isArtReferenceTheme()) ReferenceArtHeader(ui, theme, compact, compact, tiny, onEdit = { ui.go("settings") }, onNavigate = { ui.go("home") })
             else Row(Modifier.fillMaxWidth().height(if (tiny) 38.dp else 48.dp).clip(RoundedCornerShape(10.dp))
@@ -4817,7 +4818,11 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }
                 if (!tiny) CompactStatusStrip(ui, compact = compact, narrow = compact, ultraCompact = false)
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides active) {
+                    content()
+                }
+            }
         }
     }
     }

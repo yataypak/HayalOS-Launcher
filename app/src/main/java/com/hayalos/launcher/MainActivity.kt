@@ -1124,6 +1124,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         LocalDensity provides density, LocalTheme provides theme, LocalHues provides theme.hues,
         LocalGlass provides glass, LocalFocusGrow provides grow,
         LocalDisplayScale provides displayScale,
+        LocalFocusSection provides page,
         LocalRemoteLongPressKeys provides remoteLongOnlyKeys,
         LocalBrandName provides cfg.brandName.value, LocalBrandMark provides cfg.brandMark.value,
         LocalBrandTagline provides cfg.brandTagline.value, LocalUiCtx provides ui
@@ -1391,6 +1392,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             NotificationHeadsUp(ui, visible = page != "notif")
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
+            }
+            val anyModalOpen = sheet != null || appearanceTarget != null || renaming != null ||
+                quick || noteEdit || pendingCastConfirmation.isNotBlank() || (showSafeModeDialog && safeModeActive)
+            LaunchedEffect(anyModalOpen) {
+                if (anyModalOpen) HayalFocusHub.pushDialog()
+                else HayalFocusHub.popDialog()
             }
             if (showSafeModeDialog && safeModeActive) {
                 AlertDialog(

@@ -1,30 +1,30 @@
 # HayalOS Master Mimari Denetimi ve Harici Yapılandırma Rehberi
 
-Bu belge, `HayalOSLauncher` (paket: `com.hayalos.launcher`, sürüm: `4.4.0`, API 26+) üzerinde yapılan **3. ve 4. aşama merkezi mimari** iyileştirmelerinin gerçek durumunu ve bu ortamda harici yapılandırma gerektiren entegrasyonları dürüstçe özetler.
+Bu belge, `HayalOSLauncher` (paket: `com.hayalos.launcher`, sürüm: `4.4.0`, API 26+) üzerinde yapılan **3., 4. ve 5. aşama merkezi mimari** iyileştirmelerinin gerçek durumunu ve bu ortamda harici yapılandırma gerektiren entegrasyonları dürüstçe özetler.
 
 ## 1. Öncelikli 20 madde durum tablosu
 
 | # | Alan | Durum | Yapılan / Not |
 |---|---|---|---|
-| 1 | Merkezi kumanda odak motoru | Kodlandı + Sistem geneli kısmen bağlı | `HayalCoreRuntime.kt` (`HayalFocusHub`, `FocusRequester.safeRequest()`, genişletilmiş geliştirici odak HUD: önceki odak, yön, kaynak, tuş kodu, geçiş ms, engellenen tekrar) |
-| 2 | Bütün ekranlarda odak hafızası | Kodlandı + Kısmen bağlı | `FocusMemoryStore` + `ScrollAnchor` (`rememberScroll`/`restoreScroll`); `MainActivity`, `TvHome.HayalCenterShell` (`top_nav`) ve `HayBookPage` bağlı; tüm alt raflarda cihaz testi gerekli |
-| 3 | Akıllı yatay/dikey kaydırma | Kısmen doğrulandı | `ScrollAnchor` altyapısı eklendi; mevcut `BringIntoViewRequester` / `LazyListState` yapısı korundu; tüm listelerde canlı cihaz doğrulaması açık |
+| 1 | Merkezi kumanda odak motoru | Kodlandı + Ortak bileşenlere bağlandı | `FocusBox`, `GlassButton`, `HayalTopNavItem`, `HayalCenterShell`, `MainActivity` modal `pushDialog`/`popDialog`, kararlı `LocalFocusSection` + geliştirici HUD |
+| 2 | Bütün ekranlarda odak hafızası | Kodlandı + Genişletildi | `FocusBox` üzerinden tüm ortak yüzeyler `HayalFocusHub` kaydı üretiyor; tüm alt rafların geri dönüş odak testleri cihazda doğrulanacak |
+| 3 | Akıllı yatay/dikey kaydırma | Kodlandı + Kısmen bağlı | `rememberHayalLazyListState` / `rememberHayalLazyGridState` eklendi; `DockBar` ve `QuranPage` bağlı; kalan `LazyRow`/`LazyColumn` listelerinde cihaz doğrulaması açık |
 | 4 | Merkezi ekran gezinme sistemi | Derleme doğrulandı | `BackHandler` öncelik zinciri ve `Advanced.kt` içindeki `"widgets" -> "studio"` ölü rota hatası düzeltildi |
-| 5 | Geri, Menü ve Home çakışmaları | Kodlandı + Birim testi doğrulandı | `isDiscreteDeduplicatedAction` izin listesi ile hızlı yön/ses/kanal/ileri-geri/rakam tuşları artık engellenmez; yalnızca ayrık komutlar (`menu`, `home`, `back` vb.) dedup edilir |
+| 5 | Geri, Menü ve Home çakışmaları | Kodlandı + Birim testi doğrulandı | `isDiscreteDeduplicatedAction` izin listesi ile hızlı yön/ses/kanal/ileri-geri/rakam tuşları engellenmez; ayrık komutlar dedup edilir |
 | 6 | Gelişmiş Button Mapper ve profiller | Derleme + Birim testi doğrulandı | 4 gizli zamanlama satırı düzeltildi, tekrar hızı, giriş cihazları, JSON içe/dışa aktarım ve eylem denetimi tamamlandı |
-| 7 | TV'de kayıtlı Google hesabı | Harici yapılandırma gerekiyor | Depoda OAuth istemci kimliği ve `play-services-auth` yok; sahte giriş eklenmedi |
-| 8 | Doğrudan Google Drive yedekleme | REST istemcisi hazır / Harici OAuth gerekli | Mevcut AES-GCM/PBKDF2 + SAF (`HayalCloudBackup.kt`) korundu; sıfır-şişkinlik OkHttp Drive v3 `appDataFolder` istemcisi (`HayalDriveClient.kt`) eklendi; canlı kullanım için Google Cloud OAuth gerekli |
-| 9 | Merkezi ekran ölçeklendirme | Kodlandı + Kısmen bağlı | `DisplayScalePolicy` + `LocalDisplayScale` `MainActivity` ağacında sağlanır ve `HayalCenterShell` TV overscan boşluklarına bağlıdır |
+| 7 | TV'de kayıtlı Google hesabı | Harici yapılandırma gerekiyor | Depoda OAuth istemci kimliği ve `play-services-auth` yok; sahte giriş eklenmedi; Ayarlar sekme 13'te dürüst durum gösterilir |
+| 8 | Doğrudan Google Drive yedekleme | REST + kota hazır / Harici OAuth gerekli | `HayalDriveClient.kt` (liste/yükle/indir/sil/`readQuota`); mevcut AES-GCM/PBKDF2 + SAF (`HayalCloudBackup.kt`) korundu |
+| 9 | Merkezi ekran ölçeklendirme | Kodlandı + Kısmen bağlı | `DisplayScaleSpec` (`dialogMaxWidthDp`, `dockHeightDp`, `shelfHeaderSp`) eklendi; `HayalCenterShell` (yatay+dikey) ve `SettingsPage` bağlı |
 | 10 | Merkezi animasyon performans yönetimi | Kodlandı + Derleme doğrulandı | `HayalPerformancePolicy` + `allowPreview` ile `ThemeBackground`, `bootAnimation`, `animationScale` ve `SilentLiveCardPreview` profil/güvenli moda bağlı |
 | 11 | Merkezi RAM, CPU ve GPU optimizasyonu | Kodlandı + Derleme doğrulandı | `onTrimMemory` (UI_HIDDEN / RUNNING_MODERATE / RUNNING_CRITICAL) gerçek `HayalImageCache.clearMemory()` + `AppCache.clear()` bağlı |
-| 12 | Merkezi medya ve ses yönetimi | Kodlandı + Sistem geneli bağlı | `HayalAudioFocusCoordinator` (API 26+ `AudioFocusRequest`) artık `AdhanPlaybackService`, `HayTvPlayerPage` (`Owner.PLAYER`) ve `BookSpeech` (`Owner.HAYBOOK_TTS`) içinde aktif |
+| 12 | Merkezi medya ve ses yönetimi | Kodlandı + Tüm ana kaynaklara bağlı | `HayalAudioFocusCoordinator` artık `AdhanPlaybackService`, `HayTvPlayerPage`, `MULTIVIEW`, `BookSpeech`, `HayBookAudio`, `HayFeedMedia` ve `QuranAudio` içinde aktif |
 | 13 | Merkezi görsel önbellek | Kodlandı + Derleme doğrulandı | `HayalImageCache` (Coil bellek % ve disk MB sınırları performans moduna ve `isLowRamDevice`'a göre canlı güncellenir) |
-| 14 | Güvenli başlangıç ve kurtarma modu | Kodlandı + Birim testi doğrulandı | `CrashLoopPolicy` (120 sn içinde 3+ çökme -> veri silmeden Güvenli Mod + kurtarma penceresi), `isWidgetTempDisabled` ve 30 sn çökmesiz çalışma sonrası `markCleanStart` |
-| 15 | Google Cast ve Chromecast | Hazırlık kontrolü hazır / Harici yapılandırma gerekli | `HayalCastProtocol.readiness` gerçek durumu raporlar; resmi Cast SDK ve Receiver App ID gömülü değil; HayCast yerel/röle bağlantısı korunuyor |
+| 14 | Güvenli başlangıç ve kurtarma modu | Kodlandı + Birim testi doğrulandı | `CrashLoopPolicy.isRealCrashExitReason` + `canEnterSafeMode` (güvenli mod kendi döngüsünü açmaz), `isWidgetTempDisabled`, 30 sn temiz açılış sıfırlaması |
+| 15 | Google Cast ve Chromecast | Hazırlık katmanı / Harici yapılandırma gerekli | `HayalCastProtocol.readiness` + `supportedMediaMimeTypes`; resmi Cast SDK / Receiver App ID yok; HayCast yerel/röle bağlantısı korunuyor |
 | 16 | Türkçe sesli komut sistemi | Kısmen doğrulandı | Android `SpeechRecognizer` ve isteğe bağlı Vosk `:speechcomponent` gerçek durumu `readExternalIntegrations` ile gösterilir |
 | 17 | HayCast PWA işlev ve komut denetimi | Doğrulandı (statik + JS) | 62/62 statik `data-action` komutu Kotlin işleyicilerine eşleşiyor; 3 kopya eşit; pano, Wake Lock, RTT geçmişi, `haycast-shell:` kapsamlı önbellek temizleme |
-| 18 | Merkezi arka plan görev yönetimi | Kodlandı + Birim testi doğrulandı | `HayalBackgroundTasks` (15 dk bayat kilit süresi + `cancel`) `content_refresh`, `cloud_backup` (`HayalCloudBackup`) ve `update_check` (`HayalUpdateWorker`) işlerine bağlı |
-| 19 | Bölüm bazlı güncelleme altyapısı | Kodlandı + Birim testi doğrulandı | `HayalComponents` içinde `isAbiCompatible`, `verifySha256`, `isApiCompatible`, kurulum geçmişi ve `openUninstaller` eklendi |
+| 18 | Merkezi arka plan görev yönetimi | Kodlandı + Birim testi doğrulandı | `TaskKind` (`REFRESH`, `BACKUP`, `UPDATE`, `DOWNLOAD`, `RECORDING`, `CLEANUP`) ile aktif `RECORDING` görevleri bayat kilitten korunur; `cancel` geri çağrısı bağlı |
+| 19 | Bölüm bazlı güncelleme altyapısı | Kodlandı + Akışa bağlandı | `HayalComponents.download` ve `ComponentInstallActivity` içine `isApiCompatible`, isteğe bağlı `verifySha256`, `TaskKind.DOWNLOAD`, kurulum geçmişi ve kaldırma düğmesi bağlandı |
 | 20 | Güvenlik ve işlevsellik denetimi | Kısmen doğrulandı | `redactSensitiveDiagnostics` OAuth sırlarını ve `/data/user/`, `/storage/emulated/` yollarını maskeler; ABI/imza/SHA-256 doğrulaması eklendi; canlı ağ sızma testi yapılamadı |
 
 ## 2. Doğrudan Google Drive API v3 için gereken Google Cloud ayarları

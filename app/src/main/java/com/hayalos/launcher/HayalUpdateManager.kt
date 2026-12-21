@@ -960,7 +960,7 @@ class HayalUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
         val app = applicationContext
         val prefs = app.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("auto_check", true)) return Result.success()
-        if (!HayalBackgroundTasks.tryStart("update_check")) return Result.success()
+        if (!HayalBackgroundTasks.tryStart("update_check", TaskKind.UPDATE)) return Result.success()
         return try {
             val check = HayalUpdateManager.checkForUpdate(app)
             if (check.failed) return Result.retry()

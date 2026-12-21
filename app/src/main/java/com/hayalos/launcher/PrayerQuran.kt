@@ -349,20 +349,35 @@ object QuranRepository {
 
 object QuranAudio {
     private var player: MediaPlayer? = null
-    fun stop() { runCatching { player?.stop() }; player?.release(); player = null }
-    fun play(globalAyah: Int, completed: () -> Unit = {}, failed: () -> Unit = {}) {
+    fun stop() {
+        runCatching { player?.stop() }
+        player?.release()
+        player = null
+        HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.QURAN_AUDIO)
+    }
+    fun play(globalAyah: Int, context: Context? = null, completed: () -> Unit = {}, failed: () -> Unit = {}) {
         stop()
+        if (context != null) {
+            HayalAudioFocusCoordinator.request(
+                context = context,
+                owner = HayalAudioFocusCoordinator.Owner.QURAN_AUDIO,
+                onPause = { stop(); failed() },
+                onDuck = { vol -> runCatching { player?.setVolume(vol.coerceIn(0f, 1f), vol.coerceIn(0f, 1f)) } }
+            )
+        }
         runCatching {
             player = MediaPlayer().apply {
                 setDataSource("https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyah.mp3")
-                setOnPreparedListener { media -> runCatching { media.start() }.onFailure { failed() } }
-                setOnCompletionListener { completed() }
-                setOnErrorListener { _, _, _ -> failed(); true }
+                setOnPreparedListener { media -> runCatching { media.start() }.onFailure { stop(); failed() } }
+                setOnCompletionListener {
+                    HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.QURAN_AUDIO)
+                    completed()
+                }
+                setOnErrorListener { _, _, _ -> stop(); failed(); true }
                 prepareAsync()
             }
         }.onFailure {
-            player?.release()
-            player = null
+            stop()
             failed()
         }
     }
@@ -741,7 +756,8 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var autoNext by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
-    val listState = rememberLazyListState()
+    val listState = rememberHayalLazyListState("quran_verses")
+    val quranCtx = LocalContext.current
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
     LaunchedEffect(playing, index, selected, verses.size, autoNext, loading) {
         if (playing && !loading) {
@@ -749,6 +765,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
             if (current != null) {
                 QuranAudio.play(
                     globalAyah = current.globalNumber,
+                    context = quranCtx,
                     completed = {
                         if (autoNext && index + 1 < verses.size) index++
                         else if (autoNext && selected < 114) { loading = true; selected++ }

@@ -4953,8 +4953,20 @@ internal fun HayTvMultiViewDialog(
                                             }
                                         }
                                     }
-                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted) {
-                                        streamPlayer?.volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                    LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
+                                        val audible = appInForeground && !allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]
+                                        if (streamPlayer != null && audible) {
+                                            HayalAudioFocusCoordinator.request(
+                                                context = context,
+                                                owner = HayalAudioFocusCoordinator.Owner.MULTIVIEW,
+                                                onPause = { streamPlayer.volume = 0f },
+                                                onDuck = { scale -> streamPlayer.volume = (slotVolumes[slotIndex] * scale).coerceIn(0f, 1f) }
+                                            )
+                                            streamPlayer.volume = slotVolumes[slotIndex]
+                                        } else {
+                                            streamPlayer?.volume = 0f
+                                            if (slotIndex == focusedSlot) HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
+                                        }
                                     }
                                     LaunchedEffect(streamPlayer, appInForeground) {
                                         streamPlayer?.playWhenReady = appInForeground

@@ -220,10 +220,18 @@ fun FocusBox(
     bareSurface: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
+    focusSection: String = "",
+    focusKey: String = "",
+    focusIndex: Int = -1,
     onClick: () -> Unit,
     scaleOnFocus: Boolean = true,
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
+    val activeSection = focusSection.ifBlank { LocalFocusSection.current }
+    val compositeHash = androidx.compose.runtime.currentCompositeKeyHash
+    val stableFocusKey = remember(focusKey, compositeHash) {
+        focusKey.ifBlank { "fb_${Integer.toHexString(compositeHash)}" }
+    }
     var actualFocus by remember { mutableStateOf(false) }
     val focused = actualFocus && androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val television = LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION || LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
@@ -366,9 +374,11 @@ fun FocusBox(
             }
             .onFocusChanged {
                 actualFocus = it.isFocused
-                // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
-                // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
-                if (!it.isFocused) {
+                if (it.isFocused) {
+                    HayalFocusHub.rememberItem(activeSection, stableFocusKey, focusIndex)
+                } else {
+                    // Odak, tuş bırakılmadan başka öğeye geçerse eski basış durumu
+                    // taşınmasın; yeniden odaklanınca sahte OK/uzun basma oluşmasın.
                     pressed = false
                     lastRemoteClickAt = 0L
                     longFired = false
@@ -399,6 +409,7 @@ fun GlassButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, 
         showFocusBorder = true,
         bareSurface = customSurface,
         onLongClick = { showAppearance = true },
+        focusKey = "btn_${text.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").take(24)}",
         onClick = onClick
     ) { focused ->
         val base = if (appearance.background != 0x332A3548) Color(appearance.background) else Color(0xAA34465F)

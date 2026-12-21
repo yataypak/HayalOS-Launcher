@@ -2455,6 +2455,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Şimdi yedekle",cloudStatus,"Başlat"){if(HayalCloudBackup.enabled(ctx)){HayalCloudBackup.now(ctx);cloudStatus="Yedekleme sırada"}else cloudFolderPicker.launch(null)},
             SRow("Yedek geçmişi","Bu cihazın doğruladığı son 20 dosya","Göster"){cloudHistory=true},
             SRow("Otomatik yedeklemeyi kapat","Oluşturulan yedek dosyaları silinmez","Kapat"){HayalCloudBackup.disable(ctx);backupSettingsRevision++;cloudStatus=HayalCloudBackup.status(ctx)},
+            SRow("Doğrudan Google Drive API v3", DriveAuthState.NOT_CONFIGURED.label + " • Şimdilik şifreli SAF yedeklemesi etkin", "Pasif") {
+                Toast.makeText(ctx, "Google Cloud OAuth istemci kimliği tanımlı değil. Şifreli SAF yedekleme çalışmaya devam ediyor.", Toast.LENGTH_LONG).show()
+            },
             SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
@@ -2533,7 +2536,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
         val artSettingsSidebar = maxWidth >= 720.dp && !shortLandscape
-        val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else 26.dp
+        val scaleSpec = LocalDisplayScale.current
+        val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
         val filteredRows = remember(rows, settingQuery) {

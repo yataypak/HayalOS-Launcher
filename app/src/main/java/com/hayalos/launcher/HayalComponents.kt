@@ -133,8 +133,22 @@ internal object HayalComponents {
         true
     }.getOrDefault(false)
 
-    suspend fun download(context: Context, component: HayalComponent, progress: (Long, Long) -> Unit): File =
+    suspend fun download(
+        context: Context,
+        component: HayalComponent,
+        expectedSha256: String? = null,
+        minApi: Int = 26,
+        maxApi: Int = Int.MAX_VALUE,
+        progress: (Long, Long) -> Unit
+    ): File =
         withContext(Dispatchers.IO) {
+            check(isApiCompatible(minApi, maxApi)) {
+                "Bileşen Android ${Build.VERSION.SDK_INT} sürümüyle uyumlu değil (gerekli: $minApi–$maxApi)."
+            }
+            val taskId = "component_dl_${component.name}"
+            check(HayalBackgroundTasks.tryStart(taskId, TaskKind.DOWNLOAD)) {
+                "${component.title} indirmesi zaten sürüyor."
+            }
             val tag = "hayalos-components-v1"
             val dir = File(context.cacheDir, "components").apply { mkdirs() }
             val file = File(dir, component.asset)
@@ -163,6 +177,9 @@ internal object HayalComponents {
                     }
                     if (total > 0) check(bytes == total) { "Bileşen eksik indirildi." }
                 }
+                if (!expectedSha256.isNullOrBlank()) {
+                    check(verifySha256(partial, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
+                }
                 val verified = ApkVerifier.Builder(partial).build().verify()
                 val expected = signerFingerprints(context)
                 check(verified.isVerified && expected.isNotEmpty() &&
@@ -175,9 +192,14 @@ internal object HayalComponents {
                 check(isAbiCompatible(partial)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
                 file.delete()
                 check(partial.renameTo(file)) { "Bileşen kaydedilemedi." }
+                recordInstallHistory(context, component, "İndirildi ve doğrulandı")
                 file
+            } catch (e: Throwable) {
+                recordInstallHistory(context, component, "Başarısız: ${e.message.orEmpty().take(80)}")
+                throw e
             } finally {
                 partial.delete()
+                HayalBackgroundTasks.finish(taskId)
             }
         }
 }
@@ -189,6 +211,7 @@ class ComponentInstallActivity : ComponentActivity() {
     private lateinit var component: HayalComponent
     private lateinit var status: TextView
     private lateinit var install: Button
+    private lateinit var uninstall: Button
     private var downloading = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -209,8 +232,19 @@ class ComponentInstallActivity : ComponentActivity() {
         install = Button(this).apply {
             setOnClickListener { startInstall() }
         }
+        uninstall = Button(this).apply {
+            text = "Bileşeni kaldır"
+            setOnClickListener {
+                if (!HayalComponents.openUninstaller(this@ComponentInstallActivity, component)) {
+                    status.text = "Android uygulama kaldırma ekranı açılamadı."
+                } else {
+                    HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kaldırma istendi")
+                }
+            }
+        }
         layout.addView(status)
         layout.addView(install)
+        layout.addView(uninstall)
         layout.addView(Button(this).apply { text = "Kapat"; setOnClickListener { finish() } })
         setContentView(layout)
         refresh()
@@ -221,10 +255,17 @@ class ComponentInstallActivity : ComponentActivity() {
     }
     private fun refresh() {
         val installed = HayalComponents.isInstalled(this, component)
-        status.text = if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
-            else "${component.title} isteğe bağlıdır. İnternet üzerinden imzalı bileşen APK'sı indirilir ve Android kurulum onayı istenir."
+        val lastHistory = HayalComponents.installHistory(this).firstOrNull()?.substringAfterLast('|')
+        status.text = buildString {
+            append(
+                if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
+                else "${component.title} isteğe bağlıdır. İnternet üzerinden imzalı bileşen APK'sı indirilir ve Android kurulum onayı istenir."
+            )
+            if (!lastHistory.isNullOrBlank()) append("\nSon kayıt: $lastHistory")
+        }
         install.text = if (installed) "Tamam" else if (!packageManager.canRequestPackageInstalls()) "Kurulum izni ver" else "İndir ve kur"
         install.isEnabled = true
+        uninstall.visibility = if (installed) android.view.View.VISIBLE else android.view.View.GONE
     }
     private fun startInstall() {
         if (HayalComponents.isInstalled(this, component)) { finish(); return }
@@ -248,8 +289,10 @@ class ComponentInstallActivity : ComponentActivity() {
                 val uri = FileProvider.getUriForFile(this@ComponentInstallActivity, "$packageName.components", file)
                 startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kurulum onayına gönderildi")
                 status.text = "Android kurulum ekranında onayla."
             } catch (e: kotlinx.coroutines.CancellationException) {
+                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "İndirme iptal edildi")
                 throw e
             } catch (e: Throwable) {
                 status.text = e.message ?: "Bileşen kurulamadı."

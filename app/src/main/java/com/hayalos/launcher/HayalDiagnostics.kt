@@ -54,7 +54,8 @@ internal object HayalDiagnostics {
         val now = System.currentTimeMillis()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val timestamps = CrashLoopPolicy.appendTimestamp(prefs.getString("crash_timestamps", "").orEmpty(), now)
-        val enterSafeMode = CrashLoopPolicy.shouldEnterSafeMode(timestamps, now)
+        val alreadySafe = prefs.getBoolean("safe_mode_active", false)
+        val enterSafeMode = CrashLoopPolicy.canEnterSafeMode(timestamps, now, alreadySafe)
         prefs.edit()
             .putLong("last_crash_at", now)
             .putString("last_crash_type", error.javaClass.simpleName.take(120))
@@ -114,6 +115,10 @@ internal object HayalDiagnostics {
                 }
                 "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\nTür: $reason\nSüreç: ${entry.processName}\nAçıklama: ${entry.description.orEmpty().take(500)}"
             }
+            val realCrashCount = entries.count { CrashLoopPolicy.isRealCrashExitReason(it.reason) }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("last_exit_real_crash_count", realCrashCount)
+                .apply()
             File(context.filesDir, "hayalos-exit-history.txt").writeText(history.take(8000))
         }
     }

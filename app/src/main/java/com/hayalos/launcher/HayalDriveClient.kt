@@ -148,6 +148,33 @@ class HayalDriveClient(
             true
         }
     }
+
+    /** Drive depolama kotasını güvenli biçimde ayrıştırır. */
+    fun parseQuotaJson(rawJson: String): DriveStorageQuota? = runCatching {
+        val root = gson.fromJson(rawJson, JsonObject::class.java) ?: return null
+        val q = root.getAsJsonObject("storageQuota") ?: return null
+        DriveStorageQuota(
+            limitBytes = q.get("limit")?.asString?.toLongOrNull() ?: 0L,
+            usageBytes = q.get("usage")?.asString?.toLongOrNull() ?: 0L
+        )
+    }.getOrNull()
+
+    fun readQuota(accessToken: String?): Result<DriveStorageQuota> = runCatching {
+        check(authState(accessToken) == DriveAuthState.READY) { authState(accessToken).label }
+        val req = Request.Builder()
+            .url("https://www.googleapis.com/drive/v3/about?fields=storageQuota(limit,usage)")
+            .header("Authorization", "Bearer $accessToken")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (resp.code == 401) throw IOException(DriveAuthState.EXPIRED.label)
+            check(resp.isSuccessful) { "Google Drive kota bilgisi alınamadı (HTTP ${resp.code})." }
+            parseQuotaJson(resp.body?.string().orEmpty()) ?: error("Kota yanıtı ayrıştırılamadı.")
+        }
+    }
+}
+
+data class DriveStorageQuota(val limitBytes: Long, val usageBytes: Long) {
+    val freeBytes: Long get() = (limitBytes - usageBytes).coerceAtLeast(0L)
 }
 
 /**
@@ -163,6 +190,15 @@ data class CastReadiness(
 }
 
 object HayalCastProtocol {
+    val supportedMediaMimeTypes: Set<String> = setOf(
+        "video/mp4",
+        "application/x-mpegURL",
+        "application/vnd.apple.mpegurl",
+        "application/dash+xml",
+        "audio/mpeg",
+        "audio/mp4"
+    )
+
     fun readiness(receiverAppId: String = "", sdkBundled: Boolean = false): CastReadiness =
         if (receiverAppId.isNotBlank() && sdkBundled) {
             CastReadiness(true, true, "Google Cast hazır")

@@ -126,7 +126,7 @@ internal object HayalCloudBackup {
     }
     @Synchronized fun write(ctx:Context):Boolean {
         val p=prefs(ctx);if(!enabled(ctx))return true
-        if(!HayalBackgroundTasks.tryStart("cloud_backup"))return false
+        if(!HayalBackgroundTasks.tryStart("cloud_backup", TaskKind.BACKUP))return false
         var created:Uri?=null
         return try{
             val tree=Uri.parse(p.getString("tree","").orEmpty())

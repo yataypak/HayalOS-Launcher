@@ -10,10 +10,17 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -21,6 +28,8 @@ import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
@@ -198,7 +207,10 @@ data class DisplayScaleSpec(
     val scaleClass: ScreenScaleClass,
     val safeHorizontalPaddingDp: Int,
     val safeVerticalPaddingDp: Int,
-    val cardScale: Float
+    val cardScale: Float,
+    val dialogMaxWidthDp: Int = 560,
+    val dockHeightDp: Int = 64,
+    val shelfHeaderSp: Float = 16f
 )
 
 object DisplayScalePolicy {
@@ -207,17 +219,17 @@ object DisplayScalePolicy {
         val shortEdge = minOf(widthPx, heightPx)
         return when {
             isTvDevice && (longEdge >= 3800 || shortEdge >= 2100) ->
-                DisplayScaleSpec(ScreenScaleClass.TV_4K, 48, 28, 1.08f)
+                DisplayScaleSpec(ScreenScaleClass.TV_4K, 48, 28, 1.08f, dialogMaxWidthDp = 680, dockHeightDp = 76, shelfHeaderSp = 18f)
             isTvDevice && (longEdge >= 2500 || shortEdge >= 1400) ->
-                DisplayScaleSpec(ScreenScaleClass.TV_1440P, 40, 24, 1.04f)
+                DisplayScaleSpec(ScreenScaleClass.TV_1440P, 40, 24, 1.04f, dialogMaxWidthDp = 620, dockHeightDp = 70, shelfHeaderSp = 17f)
             isTvDevice && (longEdge >= 1900 || shortEdge >= 1000) ->
-                DisplayScaleSpec(ScreenScaleClass.TV_1080P, 32, 20, 1.0f)
+                DisplayScaleSpec(ScreenScaleClass.TV_1080P, 32, 20, 1.0f, dialogMaxWidthDp = 560, dockHeightDp = 64, shelfHeaderSp = 16f)
             isTvDevice ->
-                DisplayScaleSpec(ScreenScaleClass.TV_720P, 24, 16, 0.92f)
+                DisplayScaleSpec(ScreenScaleClass.TV_720P, 24, 16, 0.92f, dialogMaxWidthDp = 480, dockHeightDp = 56, shelfHeaderSp = 14f)
             shortEdge >= 1200 ->
-                DisplayScaleSpec(ScreenScaleClass.TABLET, 20, 14, 1.0f)
+                DisplayScaleSpec(ScreenScaleClass.TABLET, 20, 14, 1.0f, dialogMaxWidthDp = 560, dockHeightDp = 64, shelfHeaderSp = 16f)
             else ->
-                DisplayScaleSpec(ScreenScaleClass.PHONE_COMPACT, 12, 10, 0.94f)
+                DisplayScaleSpec(ScreenScaleClass.PHONE_COMPACT, 12, 10, 0.94f, dialogMaxWidthDp = 420, dockHeightDp = 54, shelfHeaderSp = 14f)
         }
     }
 }
@@ -225,6 +237,9 @@ object DisplayScalePolicy {
 internal val LocalDisplayScale = compositionLocalOf {
     DisplayScalePolicy.resolve(1920, 1080, isTvDevice = true)
 }
+
+/** Bulunulan ekran veya bölümün kararlı odak alanı kimliği. */
+internal val LocalFocusSection = compositionLocalOf { "app" }
 
 /** Liste kaydırma konumu (LazyRow / LazyColumn / LazyGrid). */
 data class ScrollAnchor(val index: Int = 0, val offset: Int = 0)
@@ -327,6 +342,30 @@ internal object HayalFocusHub {
     val revision = mutableIntStateOf(0)
     private var lastFocusChangedAt = 0L
     private val transitions = ArrayDeque<String>(32)
+    private var dialogDepth = 0
+    private var savedBeforeDialog: Pair<String, String>? = null
+
+    @Synchronized
+    fun pushDialog(): Pair<String, String>? {
+        if (dialogDepth == 0) {
+            val parts = lastFocusedLabel.value.split(':', limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                savedBeforeDialog = parts[0] to parts[1]
+            }
+        }
+        dialogDepth++
+        return savedBeforeDialog
+    }
+
+    @Synchronized
+    fun popDialog(): Pair<String, String>? {
+        if (dialogDepth > 0) dialogDepth--
+        return if (dialogDepth == 0) {
+            val target = savedBeforeDialog
+            savedBeforeDialog = null
+            target
+        } else savedBeforeDialog
+    }
 
     @Synchronized
     fun rememberItem(section: String, key: String, index: Int = -1) {
@@ -373,6 +412,38 @@ internal object HayalFocusHub {
     }
 }
 
+/** ScrollAnchor destekli LazyListState: son konumu hatırlar ve kaydırma durduğunda yazar. */
+@Composable
+internal fun rememberHayalLazyListState(section: String): LazyListState {
+    val anchor = HayalFocusHub.memory.restoreScroll(section)
+    val state = rememberLazyListState(anchor.index, anchor.offset)
+    LaunchedEffect(section, state) {
+        snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+            .filter { !it.first }
+            .distinctUntilChanged()
+            .collect { (_, pos) ->
+                HayalFocusHub.memory.rememberScroll(section, pos.first, pos.second)
+            }
+    }
+    return state
+}
+
+/** ScrollAnchor destekli LazyGridState: ızgara kaydırma konumunu korur. */
+@Composable
+internal fun rememberHayalLazyGridState(section: String): LazyGridState {
+    val anchor = HayalFocusHub.memory.restoreScroll(section)
+    val state = rememberLazyGridState(anchor.index, anchor.offset)
+    LaunchedEffect(section, state) {
+        snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+            .filter { !it.first }
+            .distinctUntilChanged()
+            .collect { (_, pos) ->
+                HayalFocusHub.memory.rememberScroll(section, pos.first, pos.second)
+            }
+    }
+    return state
+}
+
 /** FocusRequester bağlanmadan veya kaldırılan öğede çağrıldığında çökmez. */
 internal fun FocusRequester.safeRequest(): Boolean = runCatching {
     requestFocus()
@@ -388,7 +459,7 @@ internal fun Modifier.hayalRememberFocus(section: String, key: String, index: In
  * HayPlayer, HayBook TTS ve ezan/önizleme servislerinin aynı anda çakışmasını önler.
  */
 internal object HayalAudioFocusCoordinator {
-    enum class Owner { PLAYER, HAYBOOK_TTS, ADHAN, PREVIEW }
+    enum class Owner { PLAYER, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, HAYFEED_MEDIA, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
 
     private var activeOwner: Owner? = null
     private var activeRequest: AudioFocusRequest? = null
@@ -465,33 +536,61 @@ internal object HayalAudioFocusCoordinator {
     }
 }
 
+enum class TaskKind(val staleAfterMs: Long, val maxRetries: Int, val label: String) {
+    REFRESH(10L * 60_000L, 2, "Yenileme"),
+    BACKUP(20L * 60_000L, 3, "Yedekleme"),
+    UPDATE(15L * 60_000L, 2, "Güncelleme"),
+    DOWNLOAD(60L * 60_000L, 3, "İndirme"),
+    RECORDING(Long.MAX_VALUE / 4L, 0, "Kayıt"),
+    CLEANUP(5L * 60_000L, 1, "Temizlik")
+}
+
+data class ActiveTaskInfo(
+    val taskId: String,
+    val kind: TaskKind,
+    val startedAtMs: Long,
+    val cancelAction: (() -> Unit)? = null
+)
+
 /**
- * Merkezi arka plan görev koordinatörü: aynı işin eş zamanlı çift başlatılmasını önler.
+ * Merkezi arka plan görev koordinatörü: görev türüne göre eşzamanlılık ve bayat kilit süresi uygular.
+ * Aktif kayıt (RECORDING) görevleri 15 dakikalık bayat kilit nedeniyle asla düşürülmez.
  */
 object HayalBackgroundTasks {
     const val DEFAULT_STALE_AFTER_MS = 15L * 60_000L
-    private val running = ConcurrentHashMap<String, Long>()
+    private val running = ConcurrentHashMap<String, ActiveTaskInfo>()
     private val initialized = AtomicBoolean(false)
 
     fun tryStart(
         taskId: String,
         nowMs: Long = System.currentTimeMillis(),
         staleAfterMs: Long = DEFAULT_STALE_AFTER_MS
+    ): Boolean = tryStart(taskId, TaskKind.REFRESH, nowMs, staleAfterMs, null)
+
+    fun tryStart(
+        taskId: String,
+        kind: TaskKind,
+        nowMs: Long = System.currentTimeMillis(),
+        staleAfterMs: Long = kind.staleAfterMs,
+        onCancel: (() -> Unit)? = null
     ): Boolean {
         initialized.set(true)
         val existing = running[taskId]
-        if (existing != null && nowMs - existing >= staleAfterMs) {
+        val effectiveStale = if (existing?.kind == TaskKind.RECORDING) TaskKind.RECORDING.staleAfterMs else staleAfterMs
+        if (existing != null && nowMs - existing.startedAtMs >= effectiveStale) {
             running.remove(taskId, existing)
         }
-        return running.putIfAbsent(taskId, nowMs) == null
+        return running.putIfAbsent(taskId, ActiveTaskInfo(taskId, kind, nowMs, onCancel)) == null
     }
 
     fun finish(taskId: String) {
         running.remove(taskId)
     }
 
-    fun cancel(taskId: String) {
-        running.remove(taskId)
+    fun cancel(taskId: String): Boolean {
+        val removed = running.remove(taskId) ?: return false
+        runCatching { removed.cancelAction?.invoke() }
+        return true
     }
 
     fun isRunning(taskId: String): Boolean = running.containsKey(taskId)
@@ -501,11 +600,15 @@ object HayalBackgroundTasks {
         nowMs: Long = System.currentTimeMillis(),
         staleAfterMs: Long = DEFAULT_STALE_AFTER_MS
     ): Boolean {
-        val started = running[taskId] ?: return false
-        return nowMs - started >= staleAfterMs
+        val entry = running[taskId] ?: return false
+        if (entry.kind == TaskKind.RECORDING) return false
+        val limit = if (staleAfterMs == DEFAULT_STALE_AFTER_MS) entry.kind.staleAfterMs else staleAfterMs
+        return nowMs - entry.startedAtMs >= limit
     }
 
     fun activeTasks(): List<String> = running.keys.toList().sorted()
+
+    fun activeTaskInfos(): List<ActiveTaskInfo> = running.values.sortedBy { it.taskId }
 
     fun clearAll() {
         running.clear()
@@ -518,6 +621,13 @@ object HayalBackgroundTasks {
 object CrashLoopPolicy {
     const val MAX_CRASHES_IN_WINDOW = 3
     const val WINDOW_MS = 120_000L
+
+    /** Android ApplicationExitInfo neden kodlarında yalnızca gerçek çökmeleri ayırır. */
+    fun isRealCrashExitReason(reason: Int): Boolean = reason in setOf(4, 5, 6, 7)
+
+    /** Güvenli modun kendi içinde tekrar çökme döngüsü açmasını engeller. */
+    fun canEnterSafeMode(timestampsMs: List<Long>, nowMs: Long, alreadyInSafeMode: Boolean): Boolean =
+        !alreadyInSafeMode && shouldEnterSafeMode(timestampsMs, nowMs)
 
     fun shouldEnterSafeMode(timestampsMs: List<Long>, nowMs: Long): Boolean {
         val recent = timestampsMs.filter { nowMs - it in 0L..WINDOW_MS }
