@@ -1,0 +1,6 @@
+{
+  "name": "HayalOS Launcher",
+  "description": "HayalOS TV-first Android launcher with HayCast, IPTV, and advanced background app manager",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

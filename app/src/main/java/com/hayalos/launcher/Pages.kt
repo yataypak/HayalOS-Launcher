@@ -2,6 +2,7 @@
 package com.hayalos.launcher
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.graphics.BitmapFactory
 import android.content.Context
 import android.content.Intent
@@ -946,46 +947,79 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             access=result.first;usage=result.second;usageDuration=result.third
         }
     }
-    // Usage history survives force-stop. Refresh the real package stopped flag on resume and while visible.
-    LaunchedEffect(revision,store.guestMode,packageKeys){
-        if(store.guestMode){stoppedPackages=emptySet();protectedPackages=emptySet();return@LaunchedEffect}
-        protectedPackages=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-            packageKeys.filterTo(mutableSetOf()){pkg->isProtectedSystemApp(ctx,pkg)}
+    var runningPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeTab by rememberSaveable { mutableStateOf("running") } // "running" or "recent"
+    var closeAllDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(revision, store.guestMode, packageKeys) {
+        if (store.guestMode) {
+            stoppedPackages = emptySet()
+            protectedPackages = emptySet()
+            runningPackages = emptySet()
+            return@LaunchedEffect
         }
-        while(true){
-            stoppedPackages=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
-                packageKeys.filterTo(mutableSetOf()){pkg->
-                    runCatching{ctx.packageManager.getApplicationInfo(pkg,0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0}.getOrDefault(true)
+        protectedPackages = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            packageKeys.filterTo(mutableSetOf()) { pkg -> isProtectedSystemApp(ctx, pkg) }
+        }
+        while (true) {
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val stopped = packageKeys.filterTo(mutableSetOf()) { pkg ->
+                    runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
                 }
+                val running = mutableSetOf<String>()
+                runCatching {
+                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    am?.runningAppProcesses?.forEach { p ->
+                        p.pkgList?.forEach { running.add(it) }
+                        running.add(p.processName.substringBefore(':'))
+                    }
+                }
+                Pair(stopped, running)
             }
+            stoppedPackages = res.first
+            runningPackages = res.second
             kotlinx.coroutines.delay(1800)
         }
     }
-    val recent=if(store.guestMode||stoppedPackages==null)emptyList()else ui.apps.distinctBy{it.pkg}.filter{it.pkg!=ctx.packageName&&it.pkg !in hidden&&it.pkg !in stoppedPackages.orEmpty()&&maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)>0L}.sortedByDescending{maxOf(store.last[it.pkg]?:0L,usage[it.pkg]?:0L)}
-    LaunchedEffect(recent) {
-        val visibleSet = recent.map { it.pkg }.toSet()
+
+    val runningApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
+        it.pkg != ctx.packageName && it.pkg !in hidden && (it.pkg in runningPackages || it.pkg !in stoppedPackages.orEmpty())
+    }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
+
+    val recentApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
+        it.pkg != ctx.packageName && it.pkg !in hidden && it.pkg !in stoppedPackages.orEmpty() && maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) > 0L
+    }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
+
+    val displayList = if (activeTab == "running") runningApps else recentApps
+
+    LaunchedEffect(displayList) {
+        val visibleSet = displayList.map { it.pkg }.toSet()
         selectedPackages = selectedPackages.intersect(visibleSet)
     }
-    val date=remember{SimpleDateFormat("dd MMM • HH:mm",TrLocale)}
-    fun openPermissionSettings(accessibility:Boolean){
-        val action=if(accessibility) Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_USAGE_ACCESS_SETTINGS
-        val help=if(accessibility)"Android Ayarları > Erişilebilirlik > HayalOS hizmetini etkinleştir." else "Android Ayarları > Uygulamalar > Özel uygulama erişimi > Kullanım erişimi > HayalOS."
-        val opened=openSystemSettingsSafe(
+
+    val date = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
+
+    fun openPermissionSettings(accessibility: Boolean) {
+        val action = if (accessibility) Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_USAGE_ACCESS_SETTINGS
+        val help = if (accessibility) "Android Ayarları > Erişilebilirlik > HayalOS hizmetini etkinleştir." else "Android Ayarları > Uygulamalar > Özel uygulama erişimi > Kullanım erişimi > HayalOS."
+        val opened = openSystemSettingsSafe(
             ctx,
-            primaryAction=action,
-            extraActions=if(accessibility) listOf("com.amazon.device.settings.action.ACCESSIBILITY_SETTINGS") else emptyList(),
-            helpOnFailure="Bu cihaz izin ekranını sunmuyor. "+help
+            primaryAction = action,
+            extraActions = if (accessibility) listOf("com.amazon.device.settings.action.ACCESSIBILITY_SETTINGS") else emptyList(),
+            helpOnFailure = "Bu cihaz izin ekranını sunmuyor. " + help
         )
-        if(opened) Toast.makeText(ctx,help,Toast.LENGTH_LONG).show()
+        if (opened) Toast.makeText(ctx, help, Toast.LENGTH_LONG).show()
     }
-    fun systemRecents(){
-        if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected){
+
+    fun systemRecents() {
+        if (com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected) {
             ctx.sendBroadcast(Intent(com.hayalos.launcher.service.HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
-        }else{
-            Toast.makeText(ctx,"Gerçek pencere listesi için HayalOS erişilebilirlik hizmetini etkinleştir.",Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(ctx, "Gerçek pencere listesi için HayalOS erişilebilirlik hizmetini etkinleştir.", Toast.LENGTH_LONG).show()
             openPermissionSettings(true)
         }
     }
+
     fun openAppInfo(pkg: String) {
         val opened = safeStartIntentCandidates(
             ctx,
@@ -993,105 +1027,129 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         )
         if (!opened) Toast.makeText(ctx, "Uygulama ayarları açılamadı.", Toast.LENGTH_SHORT).show()
     }
-    fun appDetails(app:TvApp){
-        if(app.pkg in protectedPackages){
-            Toast.makeText(ctx,"Bu korumalı sistem uygulaması yanlışlıkla durdurulamaz.",Toast.LENGTH_LONG).show()
+
+    fun appDetails(app: TvApp) {
+        if (app.pkg in protectedPackages || app.pkg == ctx.packageName) {
+            Toast.makeText(ctx, "Bu korumalı sistem uygulaması yanlışlıkla durdurulamaz.", Toast.LENGTH_LONG).show()
             return
         }
-        if(com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg))return
-        openAppInfo(app.pkg)
+        val stoppedViaAccessibility = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)
+        if (!stoppedViaAccessibility) {
+            openAppInfo(app.pkg)
+        }
     }
+
     CompositionLocalProvider(LocalFocusSection provides "recent") {
-    Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        PageHeader("Açık Uygulamalar",if(store.guestMode)"Misafir oturumu" else "${recent.size} son kullanılan uygulama${if(selectedPackages.isNotEmpty())" • ${selectedPackages.size} seçili" else ""}",onBack)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            GlassButton("Sistem pencereleri",Icons.Rounded.Dashboard,Modifier.weight(1.4f)){systemRecents()}
-            if(!store.guestMode){
-                GlassButton(if(grid)"Liste" else "Izgara",Icons.Rounded.Apps,Modifier.weight(.8f)){grid=!grid}
-                GlassButton(if(multiSelect)"Seçimi bitir" else "Çoklu seçim",Icons.Rounded.Check,Modifier.weight(1f),selected=multiSelect){
-                    multiSelect=!multiSelect
-                    if(!multiSelect)selectedPackages=emptySet()
-                }
-                GlassButton("Yenile",Icons.Rounded.Refresh,Modifier.weight(.8f)){hidden=emptySet();revision++}
-                if(!access)GlassButton("Kullanım izni",Icons.Rounded.Settings,Modifier.weight(1f)){
-                    openPermissionSettings(false)
+        Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageHeader("Arka Plan ve Uygulama Yönetimi", if (store.guestMode) "Misafir oturumu" else "${runningApps.size} çalışan • ${recentApps.size} son kullanılan", onBack)
+            
+            // Tabs row: Running vs Recent
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Arka Planda Çalışanlar (${runningApps.size})", Icons.Rounded.Dashboard, Modifier.weight(1f), selected = activeTab == "running") { activeTab = "running" }
+                GlassButton("Son Kullanılanlar (${recentApps.size})", Icons.Rounded.Apps, Modifier.weight(1f), selected = activeTab == "recent") { activeTab = "recent" }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassButton("Sistem pencereleri", Icons.Rounded.Dashboard, Modifier.weight(1.2f)) { systemRecents() }
+                if (!store.guestMode) {
+                    GlassButton(if (grid) "Liste" else "Izgara", Icons.Rounded.Apps, Modifier.weight(0.8f)) { grid = !grid }
+                    GlassButton("Tümünü Kapat", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
+                    GlassButton("Yenile", Icons.Rounded.Refresh, Modifier.weight(0.8f)) { hidden = emptySet(); revision++ }
                 }
             }
-        }
-        if(!store.guestMode&&multiSelect&&selectedPackages.isNotEmpty()){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                GlassButton("Seçilenleri gizle (${selectedPackages.size})",Icons.Rounded.VisibilityOff,Modifier.weight(1f)){
-                    hidden=hidden+selectedPackages;selectedPackages=emptySet();multiSelect=false
+
+            Text("Arka plandaki çalışan uygulamalar ve son kullanılanlar ayrı gösterilir. HayalOS ve kritik sistem servisleri korumalıdır. Kapatma desteklenmiyorsa Zorla Durdur ekranı açılır.", color = homeMuted(theme), fontSize = 11.sp)
+
+            if (displayList.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(if (store.guestMode) "Misafir oturumunda kişisel geçmiş gizlidir." else if (stoppedPackages == null) "Uygulama durumları kontrol ediliyor…" else "Bu kategoride gösterilecek uygulama yok.", color = homeMuted(theme))
                 }
-                GlassButton("İlk seçileni durdur",Icons.Rounded.Close,Modifier.weight(1f)){
-                    val target=recent.firstOrNull{it.pkg in selectedPackages&&it.pkg !in protectedPackages}
-                    if(target==null)Toast.makeText(ctx,"Seçili uygulamalar korumalı sistem uygulaması.",Toast.LENGTH_LONG).show()
-                    else{
-                        selectedPackages=selectedPackages-target.pkg
-                        appDetails(target)
-                    }
-                }
-            }
-        }
-        GlassButton(if(longBackHome)"Geri kurtarma: Açık" else "Geri kurtarma: Kapalı",Icons.Rounded.Home,Modifier.fillMaxWidth()){
-            longBackHome=!longBackHome;escapePrefs.edit().putBoolean("longBackHome",longBackHome).apply()
-            if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)openPermissionSettings(true)
-        }
-        if(longBackHome&&!com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected)GlassButton("Kumanda erişilebilirlik iznini aç",Icons.Rounded.Settings,Modifier.fillMaxWidth()){openPermissionSettings(true)}
-        Text("Takılan dış uygulamada geri tuşuna üç kez art arda bas veya ayarlanan süre boyunca basılı tut. HayalOS erişilebilirlik izni gerekir; normal geri basışı korunur.",color=homeMuted(theme),fontSize=10.sp)
-        Text("Kartlar durdurulmamış son kullanılan uygulamalardır; kesin çalışan işlem listesi değildir. Durdurulamayan uygulamalar kapalı gösterilmez. Korumalı sistem uygulamaları (ana ekran, klavye, erişilebilirlik) engellenir.",color=homeMuted(theme),fontSize=11.sp)
-        if(recent.isEmpty()){
-            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-                Text(if(store.guestMode)"Misafir oturumunda kişisel geçmiş gizlidir." else if(stoppedPackages==null)"Uygulama durumları kontrol ediliyor…" else "Gösterilecek uygulama yok.",color=homeMuted(theme))
-            }
-        }else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
-            val columns=if(!grid)1 else if(maxWidth>=850.dp)4 else if(maxWidth>=540.dp)3 else 2
-            val recentGridState = rememberHayalLazyGridState("recent_grid_$grid", recent.size, recent.map { it.pkg })
-            LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier=Modifier.fillMaxSize().focusRestorer(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(4.dp)){
-                items(recent.size,key={recent[it].pkg}){idx->
-                    val app=recent[idx]
-                    val isProtected=app.pkg in protectedPackages
-                    val isSelected=app.pkg in selectedPackages
-                    val durationMs=usageDuration[app.pkg]?:0L
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(if(isSelected)2.dp else 1.dp,if(isSelected)LocalTheme.current.hues.a else hayalOutline(theme),RoundedCornerShape(12.dp)).padding(7.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        FocusBox(Modifier.fillMaxWidth().height(if(grid)86.dp else 62.dp),RoundedCornerShape(8.dp),bareSurface=true,scaleOnFocus=false,focusKey="recent_app",contentId=app.pkg,focusIndex=idx,onClick={
-                            if(multiSelect){
-                                if(isProtected)Toast.makeText(ctx,"Korumalı sistem uygulaması seçilemez.",Toast.LENGTH_SHORT).show()
-                                else selectedPackages=if(isSelected)selectedPackages-app.pkg else selectedPackages+app.pkg
-                            } else ui.open(app)
-                        }){
-                            Row(Modifier.fillMaxSize().padding(6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                Image(app.icon,app.label,Modifier.size(44.dp))
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                                    Text((if(isSelected)"✓ " else "")+app.label,color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    Text(date.format(Date(maxOf(store.last[app.pkg]?:0L,usage[app.pkg]?:0L))),color=homeMuted(theme),fontSize=10.sp,maxLines=1)
-                                    Text(
-                                        when {
-                                            isProtected -> "Korumalı sistem uygulaması"
-                                            durationMs > 0L -> "7 gün: ${formatUsageDurationTurkish(durationMs)}"
-                                            else -> "Son kullanım"
-                                        },
-                                        color=if(isProtected)LocalTheme.current.hues.a else homeMuted(theme),fontSize=9.sp,maxLines=1
-                                    )
+            } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val columns = if (!grid) 1 else if (maxWidth >= 850.dp) 4 else if (maxWidth >= 540.dp) 3 else 2
+                val recentGridState = rememberHayalLazyGridState("recent_grid_${grid}_$activeTab", displayList.size, displayList.map { it.pkg })
+                LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
+                    items(displayList.size, key = { displayList[it].pkg }) { idx ->
+                        val app = displayList[idx]
+                        val isProtected = app.pkg in protectedPackages || app.pkg == ctx.packageName
+                        val isRunning = app.pkg in runningPackages
+                        val durationMs = usageDuration[app.pkg] ?: 0L
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
+                                ui.open(app)
+                            }) {
+                                Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Image(app.icon, app.label, Modifier.size(44.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            when {
+                                                isProtected -> "Korumalı sistem servisi"
+                                                isRunning -> "Arka planda çalışıyor"
+                                                else -> "Son kullanım: " + date.format(Date(maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L)))
+                                            },
+                                            color = if (isRunning) LocalTheme.current.hues.a else homeMuted(theme), fontSize = 10.sp, maxLines = 1
+                                        )
+                                        if (durationMs > 0L) {
+                                            Text("7 gün: ${formatUsageDurationTurkish(durationMs)}", color = homeMuted(theme), fontSize = 9.sp, maxLines = 1)
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            GlassButton("Aç",Icons.Rounded.PlayArrow,Modifier.weight(1f),focusKey="recent_open",contentId="${app.pkg}_open",focusIndex=idx){ui.open(app)}
-                            GlassButton("Bilgi",Icons.Rounded.Info,Modifier.weight(.9f),focusKey="recent_info",contentId="${app.pkg}_info",focusIndex=idx){openAppInfo(app.pkg)}
-                            if(!isProtected)GlassButton("Kapat",Icons.Rounded.Close,Modifier.weight(1f),focusKey="recent_close",contentId="${app.pkg}_close",focusIndex=idx){closeTarget=app}
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx) { ui.open(app) }
+                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { openAppInfo(app.pkg) }
+                                if (!isProtected) GlassButton("Kapat", Icons.Rounded.Close, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { closeTarget = app }
+                            }
                         }
                     }
                 }
             }
         }
-    }
-    closeTarget?.let{app->
-        HayalDialogFocusGuard("recent_close_${app.pkg}")
-        AlertDialog(onDismissRequest={closeTarget=null},title={Text(app.label)},text={Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş işler kapanabilir. Erişilebilirlik açıksa sistemin Zorla durdur düğmesi otomatik çalıştırılır. Durdurulduğu doğrulanınca kart kaldırılır; kullanım geçmişi korunur.")},
-            confirmButton={TextButton(onClick={closeTarget=null;appDetails(app)}){Text("Zorla durdur")}},
-            dismissButton={Row{TextButton(onClick={hidden=hidden+app.pkg;closeTarget=null}){Text("Kartı gizle")};TextButton(onClick={closeTarget=null}){Text("Vazgeç")}}})
-    }
+        closeTarget?.let { app ->
+            HayalDialogFocusGuard("recent_close_${app.pkg}")
+            AlertDialog(
+                onDismissRequest = { closeTarget = null },
+                title = { Text(app.label) },
+                text = { Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş veriler kaybolabilir. Başarısız olursa Android uygulama bilgi ekranından Zorla Durdur seçeneği açılır.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val target = app
+                        closeTarget = null
+                        appDetails(target)
+                        revision++
+                    }) { Text("Zorla durdur") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { hidden = hidden + app.pkg; closeTarget = null }) { Text("Listeden gizle") }
+                        TextButton(onClick = { closeTarget = null }) { Text("Vazgeç") }
+                    }
+                }
+            )
+        }
+        if (closeAllDialog) {
+            HayalDialogFocusGuard("close_all_dialog")
+            AlertDialog(
+                onDismissRequest = { closeAllDialog = false },
+                title = { Text("Tüm Arka Plan Uygulamalarını Kapat") },
+                text = { Text("Korumalı sistem servisleri haricindeki tüm çalışan uygulamalar durdurulacaktır. Devam edilsin mi?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        closeAllDialog = false
+                        runningApps.forEach { app ->
+                            if (app.pkg !in protectedPackages && app.pkg != ctx.packageName) {
+                                com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)
+                            }
+                        }
+                        revision++
+                        Toast.makeText(ctx, "Çalışan uygulamalar kapatıldı/kontrol edildi.", Toast.LENGTH_SHORT).show()
+                    }) { Text("Tümünü Kapat") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { closeAllDialog = false }) { Text("Vazgeç") }
+                }
+            )
+        }
     }
 }
 
