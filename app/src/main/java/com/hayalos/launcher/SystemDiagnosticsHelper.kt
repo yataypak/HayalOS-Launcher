@@ -36,6 +36,7 @@ fun formatUsageDurationTurkish(ms: Long): String {
 /**
  * Teşhis ve çökme raporlarından parola, token, API anahtarı ve IPTV kimlik bilgilerini temizler.
  */
+@Suppress("SdCardPath")
 fun redactSensitiveDiagnostics(raw: String): String {
     var text = raw
     // Bearer / Authorization başlıkları

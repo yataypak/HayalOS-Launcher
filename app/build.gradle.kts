@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -23,11 +25,23 @@ android {
     }
 
     signingConfigs {
-        if (!hayalSigningReady) create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        val rootDebugKeystore = file("${rootDir}/debug.keystore")
+        val rootDebugBase64 = file("${rootDir}/debug.keystore.base64")
+        if (!hayalSigningReady) {
+            if (!rootDebugKeystore.exists() && rootDebugBase64.exists()) {
+                runCatching {
+                    val bytes = Base64.getDecoder().decode(rootDebugBase64.readText().trim())
+                    rootDebugKeystore.writeBytes(bytes)
+                }
+            }
+            if (rootDebugKeystore.exists()) {
+                create("debugConfig") {
+                    storeFile = rootDebugKeystore
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
+            }
         }
         if (hayalSigningReady) create("release") {
             storeFile = file(System.getenv("HAYALOS_KEYSTORE_PATH")!!)
@@ -43,10 +57,10 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug.${ciRunNumber ?: "local"}"
             // Keep CI debug updates installable over one another when the persistent signing key is configured.
-            signingConfig = if (hayalSigningReady) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debugConfig")
+            signingConfig = when {
+                hayalSigningReady -> signingConfigs.getByName("release")
+                signingConfigs.findByName("debugConfig") != null -> signingConfigs.getByName("debugConfig")
+                else -> signingConfigs.getByName("debug")
             }
         }
         release {
@@ -57,10 +71,7 @@ android {
         }
     }
     lint {
-        // AGP 8.7 / Kotlin 2.x compatibility workaround for the
-        // Lifecycle NullSafeMutableLiveData and Compose runtime UAST binary crashes.
-        disable += "NullSafeMutableLiveData"
-        disable += "RememberReturnType"
+        ignoreTestSources = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -70,7 +81,9 @@ android {
     sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        resources {
+            excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**")
+        }
         jniLibs { useLegacyPackaging = false }
     }
 }

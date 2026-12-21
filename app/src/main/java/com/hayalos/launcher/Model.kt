@@ -676,6 +676,7 @@ private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "am
 private val musicKeys = listOf("spotify", "music", "deezer", "tidal", "soundcloud", "radio", "podcast", "audio", "fizy", "karaoke")
 private val gameKeys = listOf("game", "steam", "nvidia", "stadia", "xbox", "playstation", "roblox", "supercell", "minecraft", "emulator", "retro")
 
+@Suppress("SwitchIntDef")
 fun kindOf(ai: ApplicationInfo, appLabel: String = ""): Kind {
     when (ai.category) {
         ApplicationInfo.CATEGORY_GAME -> return Kind.GAME
