@@ -76,3 +76,7 @@ No commercial game ROMs or proprietary BIOS files are bundled.
 ## Optional speech engine
 
 The separate, user-installed speech component uses Apache-2.0 Vosk Android and its official Turkish model: https://github.com/alphacep/vosk-api and https://alphacephei.com/vosk/models. It also uses JNA under its upstream license: https://github.com/java-native-access/jna. These engines are no longer bundled in the base launcher APK.
+
+## JP2ForAndroid / OpenJPEG
+
+- JPEG2000 PDF desteği için `io.github.michaldvorak-gemalto:jp2-android:1.0.5` kullanılır. Kaynak: https://github.com/ThalesGroup/JP2ForAndroid (BSD-2-Clause). OpenJPEG kaynak ve lisans: https://github.com/uclouvain/openjpeg . Dağıtımda ilgili telif ve lisans bildirimleri korunmalıdır.

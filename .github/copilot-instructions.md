@@ -1,7 +1,7 @@
 # HayalOS Launcher — Copilot Coding Agent Instructions
 
 ## Repository rules
-- Repository: yataypak/HayalOSLauncher.
+- Repository: yataypak/HayalOS-Launcher.
 - The production branch is `main`. Never push directly to `main`; work on a dedicated branch and open a Pull Request.
 - Read `PROJECT_STATUS.md`, `docs/ROADMAP_MASTER.md`, and relevant sections of `docs/TECHNICAL_AUDIT.md` before choosing work.
 - Work on one small, independently verifiable roadmap item per PR. Do not start unrelated refactors.

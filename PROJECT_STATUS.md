@@ -489,3 +489,10 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - 1552131: kullanıcı seçili SAF klasörüne AES-GCM/PBKDF2 ile şifreli günlük/haftalık yedek, WorkManager, geçmiş ve parolalı geri yükleme, işlem öncesi yerel güvenlik yedeği; bulut eşitlemesi belge sağlayıcısına bağlıdır. TMDB yetkili metadata ile film serisi ve kayıtlı film sayısı. Yeni derleme/gerçek cihaz doğrulaması açık.
 - Radyo rafı boşken radyo moduna yönlendirme/onay, ilk dört rafın sıralaması ve düzenleyici uyumu eklendi. Kullanıcının özel raf görünüm ayarları korunur.
 - Açık: son APK derlemesi, gerçek TV/telefon odak, poster/fragman ve izin testi; bulut sağlayıcısında yazma ve geri yükleme testi; yerli yayıncıların üçüncü taraf oynatma izinleriyle katalog; kalıcı arka plan kayıt zamanlayıcısı (mevcut 2 GB sınırı), bölüm bazlı güncelleme, HayBook katalog/ses ve HayCast fiziksel cihaz doğrulaması. Başarılı kod derlemesi gerçek cihaz testi değildir.
+
+## Resmi depo birleştirme ve R8 düzeltmesi
+
+- Resmi depo: https://github.com/yataypak/HayalOS-Launcher (main). Eski depo arşivdir.
+- PR #3 ABI paketleri, katalogdan kitap indirme, OCR/çeviri bileşenleri ve R8 optimizasyonu; PR #4 kalıcı zamanlı kayıt motoruyla birleştirildi. JP2ForAndroid 1.0.5 bağımlılığı ve hedefli JNI keep kuralı eklendi. R8 kapatılmadı.
+- Herkese açık GitHub yayınları için anahtarsız metadata ve güvenli sürümlü dosya indirme; isteğe bağlı şifreli token, SHA-256 ve APK imza kontrolleri korunur.
+- Yeni kaynak kodu CI testlerini bekliyor; gerçek APK boyutu, R8 çalışma zamanı, cihazda güncelleme ve arka plan kayıt davranışı henüz doğrulanmadı. Antigravity'nin yerel 01099bc commit'i erişilebilir olmadığından düzeltmeler rapor üzerinden yeniden uygulanmıştır.

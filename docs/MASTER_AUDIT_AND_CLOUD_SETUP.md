@@ -1,6 +1,6 @@
 # HayalOS Master Mimari Denetimi ve Harici Yapılandırma Rehberi
 
-Bu belge, `HayalOSLauncher` (paket: `com.hayalos.launcher`, sürüm: `4.4.0`, API 26+) üzerinde yapılan **3., 4. ve 5. aşama merkezi mimari** iyileştirmelerinin gerçek durumunu ve bu ortamda harici yapılandırma gerektiren entegrasyonları dürüstçe özetler.
+Bu belge, `HayalOS-Launcher` (paket: `com.hayalos.launcher`, sürüm: `4.4.0`, API 26+) üzerinde yapılan **3., 4. ve 5. aşama merkezi mimari** iyileştirmelerinin gerçek durumunu ve bu ortamda harici yapılandırma gerektiren entegrasyonları dürüstçe özetler.
 
 ## 1. Öncelikli 20 madde durum tablosu
 
