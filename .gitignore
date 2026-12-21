@@ -1,0 +1,15 @@
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+*.jks
+*.keystore
+secrets.properties
+
+# Gemini CLI local settings, context, and telemetry
+.gemini/
+
+# GitHub App credentials
+gha-creds-*.json
