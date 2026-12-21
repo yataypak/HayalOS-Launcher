@@ -554,6 +554,17 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("R.drawable.ic_hayalos", setup)
         self.assertIn("HayalBrandMark", source("TvHome.kt"))
 
+    def test_setup_permission_cards_and_component_cache(self):
+        setup = source("HayalSetup.kt")
+        for marker in ("SetupSection(", "Gizlilik ve güvenlik", "Modifier.fillMaxWidth(), primary = !granted", "HayalSetupMascot(", "shouldReduceSetupMotion", "remoteComponents", "queueJob?.cancel()"):
+            self.assertIn(marker, setup)
+        self.assertEqual(setup.count("    SetupChapter("), 10)
+        components = source("HayalComponents.kt")
+        self.assertIn("verifyComponentArchive(context, component, file, digest, expectedSha256)", components)
+        self.assertIn("verifyComponentArchive(context, component, partial, digest, expectedSha256)", components)
+        self.assertLess(components.index("if (code == 206 && !resuming)"), components.index("check(code == 200 || resuming)"))
+        self.assertIn("components/${component.asset}", source("HayalComponentMetadata.kt"))
+
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")
         worker = source("HayTvScheduledRecording.kt")

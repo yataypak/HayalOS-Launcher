@@ -253,9 +253,17 @@ private fun SetupHero(
 }
 
 @Composable
+private fun SetupSection(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = SetupGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(subtitle, color = Color(0xFFC1D1E2), fontSize = 11.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
 private fun SetupAction(text: String, icon: ImageVector, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    FocusBox(modifier.heightIn(min = 38.dp), shape, onClick = onClick) { focused ->
+    FocusBox(modifier.heightIn(min = 44.dp), shape, onClick = onClick) { focused ->
         Row(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(
             if (primary) listOf(Color(0xFFFFE5AC), SetupGold, Color(0xFFB78642))
             else listOf(Color(0xFF35475A), Color(0xFF14202D))))
@@ -263,7 +271,7 @@ private fun SetupAction(text: String, icon: ImageVector, modifier: Modifier = Mo
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
             val ink = if (primary) Color(0xFF18150F) else Color.White
             Icon(icon, null, tint = if (primary) ink else SetupGold, modifier = Modifier.size(19.dp))
-            Text(text, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -283,31 +291,36 @@ private fun SetupStatus(
     onLater: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
     val granted = status in listOf("Açık", SystemAccessState.GRANTED.label, "Etkin", "HayalOS seçili")
-    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(Color(0xDB263749), Color(0xC914202D))))
-        .border(1.dp, Color(0xFF46596E), shape).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, null, tint = SetupGold, modifier = Modifier.size(25.dp))
-            Column(Modifier.weight(1f)) {
+    var deferred by rememberSaveable(title, status) { mutableStateOf(false) }
+    val statusColor = if (granted) Color(0xFF9FD9AC) else SetupGold
+    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(Color(0xE6293B4E), Color(0xEB152334))))
+        .border(1.dp, statusColor.copy(alpha = .35f), shape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(statusColor.copy(alpha = .11f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = statusColor, modifier = Modifier.size(24.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "$status • ${if (required) "Zorunlu" else "İsteğe bağlı"} • $feature",
-                    color = if (granted) Color(0xFF9FD9AC) else SetupGold,
-                    fontSize = 11.sp
-                )
+                Text(feature, color = Color(0xFFB5C7D8), fontSize = 11.sp)
+                Text(status + " • " + if (required) "Zorunlu" else "İsteğe bağlı", color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Text(description, color = Color(0xFFDAE3ED), fontSize = 12.sp, lineHeight = 17.sp)
-        Text("Gizlilik: $privacy", color = Color(0xFFB5C7D8), fontSize = 10.sp, lineHeight = 15.sp)
-        Text("Nasıl açılır? $directions", color = SetupGold, fontSize = 11.sp, lineHeight = 16.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SetupAction(action, icon, Modifier.weight(1.3f), primary = !granted, onClick = onClick)
-            if (onOpenSettings != null) {
-                SetupAction("Ayarları aç", Icons.Rounded.Settings, Modifier.weight(1f), onClick = onOpenSettings)
-            }
-            if (onLater != null && !granted) {
-                SetupAction("Daha sonra", Icons.Rounded.Schedule, Modifier.weight(0.9f), onClick = onLater)
+        Text(description, color = Color(0xFFE2EAF3), fontSize = 12.sp, lineHeight = 18.sp)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .18f)).padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Gizlilik ve güvenlik", color = SetupGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(privacy, color = Color(0xFFCAD7E5), fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Nasıl açılır? $directions", color = Color(0xFFD7E2EE), fontSize = 11.sp, lineHeight = 16.sp)
+        }
+        if (deferred && !granted) Text("Daha sonra Ayarlar’dan yönetebilirsiniz.", color = Color(0xFFC1D1E2), fontSize = 11.sp)
+        // Full-width primary action and a separate secondary row prevent narrow-screen clipping.
+        SetupAction(action, icon, Modifier.fillMaxWidth(), primary = !granted, onClick = onClick)
+        if (onOpenSettings != null || (onLater != null && !granted)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (onOpenSettings != null) SetupAction("Ayarları aç", Icons.Rounded.Settings, Modifier.weight(1f), onClick = onOpenSettings)
+                if (onLater != null && !granted) SetupAction("Daha sonra", Icons.Rounded.Schedule, Modifier.weight(1f)) { deferred = true; onLater() }
             }
         }
     }
@@ -489,11 +502,14 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                             }
                             4 -> {
                                 val deferredLater: () -> Unit = { Toast.makeText(ctx, "İzin ertelendi. Ayarlar > İzinler ve Sistem Erişimleri bölümünden istediğiniz zaman açabilirsiniz.", Toast.LENGTH_SHORT).show() }
+                                SetupSection("Kişisel içerik ve konum", "Yalnızca kullanmak istediğiniz özelliklere erişim verin.")
                                 SetupStatus("Fotoğraf, video ve ses","Kendi dosyalarını açmak için. Android 14+ seçili görsellerle sınırlı (kısmi) erişime izin verebilir.",stateText(report.mediaState),"İzin ver veya yalnızca istediğiniz dosyaları seçin. Reddedildiyse uygulama ayarlarından değiştirin.",Icons.Rounded.FolderOpen,"Medya izni", feature = "HayPlayer / HayBook / Galeri", privacy = "Dosyalar cihazdan izinsiz yüklenmez; SAF dosya seçiciyle tekil seçim de yapılabilir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){if(report.mediaGrantedCount>0)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(mediaPermissions())}
                                 SetupStatus("Konum","Hava durumu ve namaz vakitleri için şehir seçimi. Arka plan konumu istenmez.",stateText(report.locationState),"Uygulamayı kullanırken izin ver veya şehri manuel seç.",Icons.Rounded.LocationOn,"Konum izni", feature = "Hava Durumu / Namaz Vakitleri", privacy = "Yalnızca ön plan konumu en yakın şehri bulmak için okunur; saklanmaz veya paylaşılmaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){if(report.locationState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))}
                                 SetupStatus("Mikrofon","HayPlayer canlı altyazı ve sesli özellikler. İzin verilmesi tek başına kayıt başlatmaz.",stateText(report.micState),"Android izin ekranında onayla; istediğin zaman kapat.",Icons.Rounded.Mic,"Mikrofon izni", feature = "HayPlayer / HayBook / HayCast", privacy = "Yalnızca kullanıcı sesli özelliği başlattığında açılır; arka planda gizli kayıt yapılmaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){if(report.micState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else if(report.micSupported)ask(Manifest.permission.RECORD_AUDIO) else Toast.makeText(ctx,"Bu cihazda mikrofon donanımı tespit edilemedi.",Toast.LENGTH_SHORT).show()}
+                                SetupSection("Bağlantı ve kontrol", "Yerel bağlantı ve kumanda erişimleri.")
                                 if(Build.VERSION.SDK_INT>=31)SetupStatus("Yakındaki cihazlar / Bluetooth","HayCast Bluetooth bağlantısı için.",stateText(report.bluetoothState),"Yakındaki cihazlar iznini onayla.",Icons.Rounded.Bluetooth,"Bluetooth izni", feature = "HayCast BLE / Kumanda", privacy = "Yalnızca eşleşme ve yerel bağlantı içindir; tarama izni (BLUETOOTH_SCAN) talep edilmez.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_BLUETOOTH_SETTINGS) }, onLater = deferredLater){if(report.bluetoothState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else if(report.bluetoothSupported)askMany(arrayOf(Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE)) else Toast.makeText(ctx,"Bu cihazda Bluetooth donanımı tespit edilemedi.",Toast.LENGTH_SHORT).show()}
                                 SetupStatus("Kumanda köprüsü / erişilebilirlik","Gelişmiş kumanda ve uygulama değiştirme için özel erişim; normal launcher için zorunlu değil.",stateText(report.remoteAccessibilityState),"Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici > etkinleştir. Android 13+ kısıtlarsa Uygulama Bilgileri > Kısıtlanmış ayarlara izin ver.",Icons.Rounded.SettingsRemote,"Erişilebilirlik", feature = "HayCast / Uygulama Değiştirici", privacy = "Parola ve hassas giriş alanları okunmaz ve ekran önizlemesi gizlenir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                                SetupSection("Güncellemeler ve zamanlama", "İndirme ve planlı görevler için Android sistem erişimleri.")
                                 if(Build.VERSION.SDK_INT>=31)SetupStatus("Kesin alarm","Namaz vakitleri ve zamanlı hatırlatmalar için. Kapalıysa kesin zaman garanti edilmez.",stateText(report.exactAlarmState),"Özel uygulama erişimi > Alarmlar ve hatırlatıcılar > HayalOS.",Icons.Rounded.Notifications,"Alarm erişimi", feature = "Namaz Vakitleri / Kayıt Planı", privacy = "Yalnızca kullanıcının ayarladığı vakit ve kayıt hatırlatmaları için kullanılır.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true)}
                                 SetupStatus("APK yükleme","Güncellemeler ve imzalı bileşenler. Her APK ayrı kullanıcı onayı ister.",stateText(report.installState),"Bilinmeyen uygulamaları yükle > HayalOS > bu kaynaktan izin ver.",Icons.Rounded.Extension,"Yükleme izni", feature = "Güncelleme Merkezi", privacy = "Her paket için SHA-256 sertifika doğrulaması ve Android sistem yükleyici onayı gerekir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true)}
                                 SetupStatus("Pil ve arka plan","Bağlantı ve bildirim gecikmelerini azaltabilir. Zorunlu değil.",stateText(report.batteryState),"Pil optimizasyonu > HayalOS. Üreticiye göre menü değişebilir.",Icons.Rounded.Settings,"Pil ayarları", feature = "HayCast / Zamanlı Görevler", privacy = "Yalnızca pil tasarrufu kısıtlamasını gevşetir; veri erişimi sağlamaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
@@ -630,13 +646,9 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                         if (queueRunning) {
                                             SetupAction("Duraklat", Icons.Rounded.Close, Modifier.weight(1f)) {
                                                 queueJob?.cancel()
-                                                queueRunning = false
-                                                queueActiveComponent = null
                                             }
                                             SetupAction("İptal et", Icons.Rounded.Refresh, Modifier.weight(1f)) {
                                                 queueJob?.cancel()
-                                                queueRunning = false
-                                                queueActiveComponent = null
                                                 queueError = "Kuyruk durduruldu. Kısmi dosyalar SHA-256 doğrulamasıyla korunur."
                                             }
                                         } else if (pendingQueue.isNotEmpty()) {
@@ -657,7 +669,8 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                                             refresh++
                                                         }
                                                     } catch (e: kotlinx.coroutines.CancellationException) {
-                                                        queueError = "İndirme duraklatıldı. Kalan yerden güvenle devam edebilirsiniz."
+                                                        if (queueError.isBlank()) queueError = "İndirme duraklatıldı. Kalan yerden güvenle devam edebilirsiniz."
+                                                        throw e
                                                     } catch (e: Throwable) {
                                                         queueError = e.message ?: "Bileşen indirilemedi. Bağlantıyı kontrol edip tekrar deneyin."
                                                     } finally {

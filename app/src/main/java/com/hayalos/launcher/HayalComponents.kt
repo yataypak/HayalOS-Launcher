@@ -130,6 +130,23 @@ internal object HayalComponents {
         true
     }.getOrDefault(false)
 
+    private fun verifyComponentArchive(context: Context, component: HayalComponent, archive: File, digest: String, expectedSha256: String?) {
+        check(verifySha256(archive, digest)) { "GitHub bileşen özeti eşleşmiyor." }
+        if (!expectedSha256.isNullOrBlank()) {
+            check(verifySha256(archive, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
+        }
+        val verified = ApkVerifier.Builder(archive).build().verify()
+        val expected = signerFingerprints(context)
+        check(verified.isVerified && expected.isNotEmpty() &&
+            verified.signerCertificates.map { fingerprint(it.encoded) }.toSet() == expected) {
+            "Bileşen HayalOS imzasıyla eşleşmiyor."
+        }
+        val info = context.packageManager.getPackageArchiveInfo(archive.absolutePath, 0)
+            ?: error("Geçersiz bileşen APK'sı.")
+        check(info.packageName == component.pkg && version(info) == ABI_VERSION) { "Bileşen paketi veya sürümü uyumsuz." }
+        check(isAbiCompatible(archive)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
+    }
+
     suspend fun download(
         context: Context,
         component: HayalComponent,
@@ -166,6 +183,17 @@ internal object HayalComponents {
                 check(GeminiRelease.isAssetApi(url) && digest.matches(Regex("[a-f0-9]{64}")))
                 check(total in 1L..160L * 1024 * 1024)
                 val partialDigestFile = File(dir, component.asset + ".part.sha256")
+                if (file.isFile && file.length() == total && runCatching {
+                        verifyComponentArchive(context, component, file, digest, expectedSha256)
+                    }.isSuccess) {
+                    coroutineContext.ensureActive()
+                    HayalComponentCatalog.markCompleted(context, component)
+                    progress(total, total)
+                    onTelemetry?.invoke(ComponentDownloadProgress(total, total, 0L, 0L))
+                    recordInstallHistory(context, component, "Önbellekteki APK yeniden doğrulandı")
+                    return@withContext file
+                }
+                if (file.exists()) file.delete()
                 val freeBytes = HayalComponentCatalog.freeStorageBytes(dir)
                 check(freeBytes <= 0L || freeBytes > total + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES) {
                     "Yetersiz depolama alanı. Gerekli: ${HayalComponentCatalog.formatBytesTr(total)}, boş: ${HayalComponentCatalog.formatBytesTr(freeBytes)}."
@@ -192,7 +220,6 @@ internal object HayalComponents {
                     }
                     val contentRange = connection.getHeaderField("Content-Range")
                     val resuming = HayalComponentCatalog.validateResumeResponse(code, contentRange, existingBytes, total)
-                    check(code == 200 || resuming) { "Bileşen indirilemedi (HTTP $code)." }
                     if (code == 206 && !resuming) {
                         // Server returned an unexpected Content-Range; restart safely from byte 0.
                         connection.disconnect()
@@ -202,6 +229,7 @@ internal object HayalComponents {
                         code = connection.responseCode
                         check(code == 200) { "Bileşen yeniden başlatılamadı (HTTP $code)." }
                     }
+                    check(code == 200 || resuming) { "Bileşen indirilemedi (HTTP $code)." }
                     var bytes = if (resuming) existingBytes else 0L
                     if (!resuming) {
                         partial.delete()
@@ -237,20 +265,7 @@ internal object HayalComponents {
                 } finally {
                     connection.disconnect()
                 }
-                check(verifySha256(partial, digest)) { "GitHub bileşen özeti eşleşmiyor." }
-                if (!expectedSha256.isNullOrBlank()) {
-                    check(verifySha256(partial, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
-                }
-                val verified = ApkVerifier.Builder(partial).build().verify()
-                val expected = signerFingerprints(context)
-                check(verified.isVerified && expected.isNotEmpty() &&
-                    verified.signerCertificates.map { fingerprint(it.encoded) }.toSet() == expected) {
-                    "Bileşen HayalOS imzasıyla eşleşmiyor."
-                }
-                val info = context.packageManager.getPackageArchiveInfo(partial.absolutePath, 0)
-                    ?: error("Geçersiz bileşen APK'sı.")
-                check(info.packageName == component.pkg && version(info) == ABI_VERSION) { "Bileşen paketi veya sürümü uyumsuz." }
-                check(isAbiCompatible(partial)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
+                verifyComponentArchive(context, component, partial, digest, expectedSha256)
                 file.delete()
                 check(partial.renameTo(file)) { "Bileşen kaydedilemedi." }
                 partialDigestFile.delete()
@@ -341,17 +356,20 @@ class ComponentInstallActivity : ComponentActivity() {
             ?.substringAfterLast('|')
         val partial = File(File(cacheDir, "components"), component.asset + ".part.apk")
         val hasPartial = !installed && partial.isFile && partial.length() > 0L
+        val cached = !installed && component.name in HayalComponentCatalog.completedSet(this)
         status.text = buildString {
             append(
                 if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
                 else "${component.title} isteğe bağlıdır. İnternet üzerinden imzalı bileşen APK'sı indirilir ve Android kurulum onayı istenir."
             )
+            if (cached) append("\nİndirilen APK bulundu. Kurulumdan önce güncel sürüm, SHA-256 ve imza tekrar doğrulanır.")
             if (hasPartial) append("\nYarım kalan indirme bulundu (${HayalComponentCatalog.formatBytesTr(partial.length())}).")
             if (!lastHistory.isNullOrBlank()) append("\nSon kayıt: $lastHistory")
         }
         install.text = when {
             installed -> "Tamam"
             !packageManager.canRequestPackageInstalls() -> "Kurulum izni ver"
+            cached -> "Doğrula ve kur"
             hasPartial -> "Devam et ve kur"
             else -> "İndir ve kur"
         }

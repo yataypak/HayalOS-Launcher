@@ -506,3 +506,16 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - PR #3 ABI paketleri, katalogdan kitap indirme, OCR/çeviri bileşenleri ve R8 optimizasyonu; PR #4 kalıcı zamanlı kayıt motoruyla birleştirildi. JP2ForAndroid 1.0.5 bağımlılığı ve hedefli JNI keep kuralı eklendi. R8 kapatılmadı.
 - Herkese açık GitHub yayınları için anahtarsız metadata ve güvenli sürümlü dosya indirme; isteğe bağlı şifreli token, SHA-256 ve APK imza kontrolleri korunur.
 - Yeni kaynak kodu CI testlerini bekliyor; gerçek APK boyutu, R8 çalışma zamanı, cihazda güncelleme ve arka plan kayıt davranışı henüz doğrulanmadı. Antigravity'nin yerel 01099bc commit'i erişilebilir olmadığından düzeltmeler rapor üzerinden yeniden uygulanmıştır.
+
+
+## PR #6 — 10 aşamalı kurulum ile birleştirme ve bileşen kuyruğu düzeltmesi
+
+- Main 87ca834 üzerindeki 10 adım, maskot, modüler indirme ve azaltılmış hareket korundu. PR #6 izin kartları, ayrı işlem satırları, 44 dp işlem yüksekliği ve gruplandırma aktarıldı.
+- Önbellekteki tam APK güncel Release SHA-256, imza, paket, ABI ve sürüm doğrulamasından tekrar geçerse yeniden indirilmez. Silinmiş önbellek artık tamamlandı sayılmaz; geçersiz HTTP 206 yanıtı temiz indirmeye döner. İptal edilen kuyruk işinin sonlanması beklenir.
+- Kaynak regresyon kontrolü eklendi. Bu commit için Android CI ve gerçek cihaz doğrulaması bekleniyor; Play Protect ve YouTube oynatma doğrulanmadı.
+
+## Google Studio ve PR #6 ortak birleştirmesi
+
+- Google Studio f6cd378: bağımsız bileşen yükleyicide duraklatma/iptal ve devam, sessiz kart fragmanında video kimliği ve hata yönetimi, YouTube origin yardımcı fonksiyonu korundu.
+- PR #6: mevcut 10 aşamalı kurulumda izin kartları ve grupları, imza/SHA-256/ABI doğrulamalı önbellek, geçersiz HTTP 206 dönüşü ve kuyruk iptal düzeltmeleri korundu. Önbellek durumu kurulu durumundan ayrı gösterilir.
+- İki dalın birleştirilmiş hali için CI ve fiziksel cihaz doğrulaması gereklidir. Paket adı, anahtarlar, imza ve manifest değiştirilmedi.

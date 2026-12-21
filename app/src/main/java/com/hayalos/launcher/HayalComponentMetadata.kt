@@ -214,7 +214,10 @@ internal object HayalComponentCatalog {
 
     fun completedSet(context: Context): Set<String> =
         context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE)
-            .getStringSet("completed", emptySet()).orEmpty()
+            .getStringSet("completed", emptySet()).orEmpty().filter { name ->
+                val component = HayalComponent.entries.firstOrNull { it.name == name }
+                component != null && File(context.cacheDir, "components/${component.asset}").let { it.isFile && it.length() > 0L }
+            }.toSet()
 
     fun clearQueueState(context: Context) {
         context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE).edit()
