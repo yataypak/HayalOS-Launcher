@@ -4624,25 +4624,25 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         }
         }
         if (showHomeIconAppearance) TopIconAppearanceDialog("nav_ana", "Ana sayfa", onDismiss = { showHomeIconAppearance = false })
-                if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
-                if (showTopMenuActions) TopNavButtonSettingsDialog(
-                    context = homeContext,
-                    selectedIcon = topNavSelectedIcon,
-                    onDismiss = { showTopMenuActions = false },
-                    onFrame = { showTopMenuActions = false; showTopMenuAppearance = true },
-                    onHomeIcon = { showTopMenuActions = false; showHomeIconAppearance = true },
-                    onIcon = { key -> showTopMenuActions = false; if (key == "search") showSearchAppearance = true else if (key == "nav_ana") showHomeIconAppearance = true else editingTopNavIcon = key }
-                )
-                editingTopNavIcon?.let { key -> TopIconAppearanceDialog(key, when (key) {
-                    "nav_hayplayer" -> "HayPlayer"
-                    "nav_haylife" -> "HayBook"
-                    "nav_haycast" -> "HayCast"
-                    else -> key
-                }, onDismiss = { editingTopNavIcon = null }) }
-                if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
-                    onDismiss = { showTopMenuAppearance = false },
-                    onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
-                )
+        if (showSearchAppearance) TopIconAppearanceDialog("search", "Arama", onDismiss = { showSearchAppearance = false })
+        if (showTopMenuActions) TopNavButtonSettingsDialog(
+            context = homeContext,
+            selectedIcon = topNavSelectedIcon,
+            onDismiss = { showTopMenuActions = false },
+            onFrame = { showTopMenuActions = false; showTopMenuAppearance = true },
+            onHomeIcon = { showTopMenuActions = false; showHomeIconAppearance = true },
+            onIcon = { key -> showTopMenuActions = false; if (key == "search") showSearchAppearance = true else if (key == "nav_ana") showHomeIconAppearance = true else editingTopNavIcon = key }
+        )
+        editingTopNavIcon?.let { key -> TopIconAppearanceDialog(key, when (key) {
+            "nav_hayplayer" -> "HayPlayer"
+            "nav_haylife" -> "HayBook"
+            "nav_haycast" -> "HayCast"
+            else -> key
+        }, onDismiss = { editingTopNavIcon = null }) }
+        if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
+            onDismiss = { showTopMenuAppearance = false },
+            onPickImage = { topMenuImagePicker.launch(arrayOf("image/*")) }
+        )
 
         if (editHome) UnifiedHomeEditor(ui, theme, sections) { editHome = false }
         if (showBackgroundAppearance) ThemeElementAppearanceDialog(

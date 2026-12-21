@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
         handledMenuKeys.add(id)
         return true
     }
+    // The Activity superclass dispatch path is required to preserve Android's standard key handling.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if(keyDiagnosticsActive)return super.dispatchKeyEvent(event)
         if(routeLauncherMenu(event))return true

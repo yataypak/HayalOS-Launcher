@@ -270,12 +270,9 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply { addAction(ACTION_OPEN_RECENTS); addAction(ACTION_DEVICE_HOME); addAction(ACTION_INSERT_TEXT); addAction(ACTION_REMOTE_KEY) }
-            if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(commandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                registerReceiver(commandReceiver, filter)
-            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, commandReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
             receiverRegistered = true
         }
     }
