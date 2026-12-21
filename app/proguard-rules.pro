@@ -7,3 +7,6 @@
 -keep class * extends com.google.gson.reflect.TypeToken
 -keep class com.google.gson.reflect.TypeToken
 -keep class com.hayalos.launcher.**RemoteProfile** { *; }
+
+# JPEG2000 JNI callbacks and PDFBox JPX decoder.
+-keep class com.gemalto.jp2.** { *; }

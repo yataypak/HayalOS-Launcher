@@ -235,7 +235,7 @@ internal object HayBookLibrary{
             require(url.protocol=="https"&&url.userInfo==null){"Yalnız güvenli HTTPS kitap bağlantıları kabul edilir."}
             val conn=url.openConnection() as HttpURLConnection
             conn.connectTimeout=15000;conn.readTimeout=45000;conn.instanceFollowRedirects=false
-            conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOSLauncher)")
+            conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0 (https://github.com/yataypak/HayalOS-Launcher)")
             val status=conn.responseCode
             if(status in setOf(301,302,303,307,308)){
                 val loc=conn.getHeaderField("Location");conn.disconnect();require(!loc.isNullOrBlank()){"Geçersiz yönlendirme"};url=URL(url,loc)
@@ -282,7 +282,7 @@ internal object HayBookLibrary{
         val edition = c.assets.open("haybook/editions.json").bufferedReader().use {
             JSONObject(it.readText()).optJSONObject(b.id.toString())
         } ?: return null
-        val token = runCatching { GeminiReleaseAccess(c).token() }.getOrNull() ?: return null
+        val token = runCatching { GeminiReleaseAccess(c).optionalToken() }.getOrDefault("")
         val tag = "haybook-editions-v1"
         val release = runCatching { HayalUpdateManager.fetchReleaseJson(tag, token) }.getOrNull() ?: return null
         require(!release.optBoolean("draft", true) && release.getString("tag_name") == tag)
@@ -293,7 +293,8 @@ internal object HayBookLibrary{
         val url = asset.getString("url")
         val size = asset.getLong("size")
         require(GeminiRelease.isAssetApi(url) && size in 1L..40_000_000L)
-        val conn = HayalUpdateManager.openApkConnection(token, url)
+        val downloadUrl = if (token.isBlank()) GeminiRelease.publicAssetUrl(tag, name) else url
+        val conn = HayalUpdateManager.openApkConnection(token, downloadUrl)
         val bytes = try {
             require(conn.responseCode == 200) { "Kitap indirilemedi." }
             read(conn.inputStream, size.toInt())

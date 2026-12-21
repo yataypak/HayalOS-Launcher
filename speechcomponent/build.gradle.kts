@@ -20,6 +20,8 @@ android {
             storePassword = System.getenv("HAYALOS_STORE_PASSWORD")!!
             keyAlias = System.getenv("HAYALOS_KEY_ALIAS")!!
             keyPassword = System.getenv("HAYALOS_KEY_PASSWORD")!!
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
     buildTypes {
