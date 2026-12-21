@@ -52,7 +52,7 @@ jobs:
       - name: Gerçek HayalOS debug APK artefaktını indir
         uses: actions/download-artifact@v4
         with:
-          name: HayalOS-debug-APK
+          name: HayalOS-debug-APK-${{ steps.source.outputs.run_number }}
           path: downloaded-apk
           run-id: ${{ steps.source.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -74,10 +74,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradle 8.9 ortamını hazırla
+      - name: Gradle 8.11.1 ortamını hazırla
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Android emülatörü için disk alanını ve KVM hızlandırmasını hazırla
         run: |
@@ -197,7 +197,7 @@ jobs:
       - name: Gerçek HayalOS APK dosyasını indir
         uses: actions/download-artifact@v4
         with:
-          name: HayalOS-debug-APK
+          name: HayalOS-debug-APK-${{ steps.source.outputs.run_number }}
           path: downloaded-apk
           run-id: ${{ steps.source.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -215,10 +215,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradle 8.9 ortamını hazırla
+      - name: Gradle 8.11.1 ortamını hazırla
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Android telefon emülatörü için disk alanını ve KVM hızlandırmasını hazırla
         run: |
