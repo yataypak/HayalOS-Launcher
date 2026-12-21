@@ -86,18 +86,15 @@ internal object HayalUpdaterEngine {
                     meter.phase("Doğrulanıyor")
                     HayalUpdateManager.verifyApk(context, apk)
                     if (outputUri == null) {
+                        require(Build.VERSION.SDK_INT >= 29) { "Bu Android sürümünde dosya konumu seçilmelidir." }
                         val values = android.content.ContentValues().apply {
                             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "HayalOS-$tag.apk")
                             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
                             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
                             put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
                         }
-                        outputUri = if (Build.VERSION.SDK_INT >= 29) {
-                            context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                                ?: error("İndirilenler klasöründe dosya oluşturulamadı.")
-                        } else {
-                            error("Bu Android sürümünde dosya konumu seçilmelidir.")
-                        }
+                        outputUri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: error("İndirilenler klasöründe dosya oluşturulamadı.")
                         ownsMediaStoreRow = true
                     }
                     val uri = requireNotNull(outputUri)

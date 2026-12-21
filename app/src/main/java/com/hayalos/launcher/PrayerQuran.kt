@@ -214,30 +214,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_TIME_CHANGED || intent?.action == Intent.ACTION_TIMEZONE_CHANGED || intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) { PrayerReminderScheduler.scheduleNext(context); return }
         if (!PrayerPrefs.enabled(context)) return
         val play = Intent(context, AdhanPlaybackService::class.java)
-        val started = runCatching {
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(play) else context.startService(play)
-            true
-        }.getOrDefault(false)
-        if (!started) {
-            runCatching {
-                val nm = context.getSystemService(NotificationManager::class.java)
-                if (Build.VERSION.SDK_INT >= 26) {
-                    nm?.createNotificationChannel(NotificationChannel("hayalos_adhan", "Ezan bildirimi", NotificationManager.IMPORTANCE_HIGH))
-                }
-                val canNotify = Build.VERSION.SDK_INT < 33 ||
-                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (canNotify) {
-                    val notice = NotificationCompat.Builder(context, "hayalos_adhan")
-                        .setSmallIcon(R.drawable.ic_hayalos)
-                        .setContentTitle("HayalOS • Ezan vakti")
-                        .setContentText("Namaz vakti geldi")
-                        .setAutoCancel(true)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH)
-                        .build()
-                    nm?.notify(74323, notice)
-                }
-            }
-        }
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(play) else context.startService(play)
         PrayerReminderScheduler.scheduleNext(context)
     }
 }
@@ -270,20 +247,7 @@ class AdhanPlaybackService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, "hayalos_adhan")
             .setSmallIcon(R.drawable.ic_hayalos).setContentTitle("HayalOS • Ezan vakti")
             .setContentText("Namaz vakti geldi").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
-        val startedFg = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(74322, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            } else {
-                startForeground(74322, notification)
-            }
-            true
-        }.getOrDefault(false)
-        if (!startedFg) {
-            PrayerPrefs.setTestPlaying(this, false)
-            PrayerPrefs.setAdhanPlaying(this, false)
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
+        startForeground(74322, notification)
         HayalAudioFocusCoordinator.request(
             context = this,
             owner = HayalAudioFocusCoordinator.Owner.ADHAN,
@@ -689,7 +653,7 @@ fun PrayerSettingsContent(onClose: () -> Unit = {}) {
         }
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms()) GlassButton("Tam zamanlı alarm iznini ver", Icons.Rounded.VolumeUp, Modifier.fillMaxWidth()) {
-            openSystemSettingsSafe(context, android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri = true)
+            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         var testingAdhan by remember { mutableStateOf(PrayerPrefs.testPlaying(context)) }
         LaunchedEffect(Unit) {

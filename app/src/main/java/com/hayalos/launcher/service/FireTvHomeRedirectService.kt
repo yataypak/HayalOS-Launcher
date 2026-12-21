@@ -41,20 +41,5 @@ class FireTvHomeRedirectService : AccessibilityService() {
             name == "com.amazon.tv.leanbacklauncher"
     }
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        connected = true
-    }
-
-    override fun onDestroy() {
-        connected = false
-        super.onDestroy()
-    }
-
     override fun onInterrupt() = Unit
-
-    companion object {
-        @Volatile var connected: Boolean = false
-            private set
-    }
 }

@@ -158,29 +158,8 @@ data class DisplayCapabilitiesSnapshot(
     val supportedModeCount: Int
 )
 
-enum class AppRuntimeEvidence(val label: String) {
-    PROTECTED("Korumalı sistem servisi"),
-    PROCESS_ACTIVE("Aktif süreç tespit edildi"),
-    NOTIFICATION_OR_MEDIA("Aktif bildirim/medya oturumu"),
-    NOT_STOPPED_UNCONFIRMED("Durdurulmamış (süreç listesi gizli)"),
-    STOPPED("Durdurulmuş")
-}
-
-internal fun classifyAppRuntimeEvidence(
-    isProtected: Boolean,
-    inRunningProcesses: Boolean,
-    hasActiveNotificationOrMedia: Boolean,
-    isFlagStopped: Boolean
-): AppRuntimeEvidence = when {
-    isProtected -> AppRuntimeEvidence.PROTECTED
-    inRunningProcesses -> AppRuntimeEvidence.PROCESS_ACTIVE
-    hasActiveNotificationOrMedia -> AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
-    !isFlagStopped -> AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED
-    else -> AppRuntimeEvidence.STOPPED
-}
-
 internal fun isProtectedSystemApp(context: Context, pkg: String): Boolean {
-    if (pkg.isBlank() || pkg == context.packageName || pkg == "android" || pkg == "com.android.systemui" || pkg == "com.android.settings") return true
+    if (pkg.isBlank() || pkg == context.packageName || pkg == "android" || pkg == "com.android.systemui") return true
     val home = runCatching {
         context.packageManager.resolveActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),

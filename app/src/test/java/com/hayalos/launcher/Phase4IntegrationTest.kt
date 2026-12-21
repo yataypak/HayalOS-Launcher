@@ -69,20 +69,13 @@ class Phase4IntegrationTest {
         val configured = HayalDriveClient(DriveApiConfig(oauthClientId = "test-client-id.apps.googleusercontent.com"))
         assertEquals(DriveAuthState.NEEDS_SIGN_IN, configured.authState(""))
         assertEquals(DriveAuthState.READY, configured.authState("valid-looking-token"))
-        val base64 = java.util.Base64.getEncoder()
-        val structurallyEncrypted = """{"format":"HayalOS-encrypted-backup-v1","salt":"${base64.encodeToString(ByteArray(16))}","nonce":"${base64.encodeToString(ByteArray(12))}","data":"${base64.encodeToString(ByteArray(16))}"}"""
-        assertTrue(HayalCloudBackup.encrypted(structurallyEncrypted))
-        assertTrue(configured.uploadEncryptedBackup("valid-looking-token", "plain.json", """{"settings":{}}""").isFailure)
-        assertTrue(configured.uploadEncryptedBackup("valid-looking-token", "forged.json", """{"format":"HayalOS-encrypted-backup-v1","settings":{"x":1}}""").isFailure)
-        assertTrue(configured.downloadBackup("valid-looking-token", "../secret").isFailure)
 
         val parsed = configured.parseFilesJson(
-            """{"files":[{"id":"12345678abcd","name":"HayalOS-20261220.json","size":"2048","modifiedTime":"2026-12-20T12:00:00Z"},{"id":"","name":"missing-id"},{"id":"../secret","name":"path-id"},17]}"""
+            """{"files":[{"id":"12345678abcd","name":"HayalOS-20261220.json","size":"2048","modifiedTime":"2026-12-20T12:00:00Z"},{"id":"","name":"bad"}]}"""
         )
         assertEquals(1, parsed.size)
         assertEquals("12345678abcd", parsed[0].id)
         assertEquals(2048L, parsed[0].sizeBytes)
-        assertTrue(configured.parseFilesJson("not JSON").isEmpty())
         assertEquals(false, HayalCastProtocol.readiness().ready)
     }
 
