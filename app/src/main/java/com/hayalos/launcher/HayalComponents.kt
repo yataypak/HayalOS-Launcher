@@ -130,12 +130,30 @@ internal object HayalComponents {
         true
     }.getOrDefault(false)
 
+    private fun verifyComponentArchive(context: Context, component: HayalComponent, archive: File, digest: String, expectedSha256: String?) {
+        check(verifySha256(archive, digest)) { "GitHub bileşen özeti eşleşmiyor." }
+        if (!expectedSha256.isNullOrBlank()) {
+            check(verifySha256(archive, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
+        }
+        val verified = ApkVerifier.Builder(archive).build().verify()
+        val expected = signerFingerprints(context)
+        check(verified.isVerified && expected.isNotEmpty() &&
+            verified.signerCertificates.map { fingerprint(it.encoded) }.toSet() == expected) {
+            "Bileşen HayalOS imzasıyla eşleşmiyor."
+        }
+        val info = context.packageManager.getPackageArchiveInfo(archive.absolutePath, 0)
+            ?: error("Geçersiz bileşen APK'sı.")
+        check(info.packageName == component.pkg && version(info) == ABI_VERSION) { "Bileşen paketi veya sürümü uyumsuz." }
+        check(isAbiCompatible(archive)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
+    }
+
     suspend fun download(
         context: Context,
         component: HayalComponent,
         expectedSha256: String? = null,
         minApi: Int = 26,
         maxApi: Int = Int.MAX_VALUE,
+        onTelemetry: ((ComponentDownloadProgress) -> Unit)? = null,
         progress: (Long, Long) -> Unit
     ): File =
         withContext(Dispatchers.IO) {
@@ -150,7 +168,7 @@ internal object HayalComponents {
             val dir = File(context.cacheDir, "components").apply { mkdirs() }
             val file = File(dir, component.asset)
             val partial = File(dir, component.asset + ".part.apk")
-            partial.delete()
+            var keepPartialOnCancel = false
             try {
                 val token = GeminiReleaseAccess(context).optionalToken()
                 val release = HayalUpdateManager.fetchReleaseJson(tag, token)
@@ -164,22 +182,82 @@ internal object HayalComponents {
                 val total = asset.getLong("size")
                 check(GeminiRelease.isAssetApi(url) && digest.matches(Regex("[a-f0-9]{64}")))
                 check(total in 1L..160L * 1024 * 1024)
+                val partialDigestFile = File(dir, component.asset + ".part.sha256")
+                if (file.isFile && file.length() == total && runCatching {
+                        verifyComponentArchive(context, component, file, digest, expectedSha256)
+                    }.isSuccess) {
+                    coroutineContext.ensureActive()
+                    HayalComponentCatalog.markCompleted(context, component)
+                    progress(total, total)
+                    onTelemetry?.invoke(ComponentDownloadProgress(total, total, 0L, 0L))
+                    recordInstallHistory(context, component, "Önbellekteki APK yeniden doğrulandı")
+                    return@withContext file
+                }
+                if (file.exists()) file.delete()
+                val freeBytes = HayalComponentCatalog.freeStorageBytes(dir)
+                check(freeBytes <= 0L || freeBytes > total + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES) {
+                    "Yetersiz depolama alanı. Gerekli: ${HayalComponentCatalog.formatBytesTr(total)}, boş: ${HayalComponentCatalog.formatBytesTr(freeBytes)}."
+                }
+                val savedDigest = runCatching { if (partialDigestFile.isFile) partialDigestFile.readText().trim() else "" }.getOrDefault("")
+                val canTryResume = partial.isFile && partial.length() in 1L until total && savedDigest == digest
+                if (!canTryResume) {
+                    partial.delete()
+                    partialDigestFile.delete()
+                }
+                val existingBytes = if (canTryResume) partial.length() else 0L
                 val downloadUrl = if (token.isBlank()) GeminiRelease.publicAssetUrl(tag, component.asset) else url
-                val connection = HayalUpdateManager.openApkConnection(token, downloadUrl)
+                val rangeHeader = if (existingBytes > 0L) "bytes=$existingBytes-" else null
+                var connection = HayalUpdateManager.openApkConnection(token, downloadUrl, rangeHeader)
                 try {
-                    check(connection.responseCode == 200) { "Bileşen indirilemedi (HTTP ${connection.responseCode})." }
-                    var bytes = 0L
+                    var code = connection.responseCode
+                    if (code == 416 && existingBytes > 0L) {
+                        // Stale partial range: discard and restart cleanly from byte 0.
+                        connection.disconnect()
+                        partial.delete()
+                        partialDigestFile.delete()
+                        connection = HayalUpdateManager.openApkConnection(token, downloadUrl, null)
+                        code = connection.responseCode
+                    }
+                    val contentRange = connection.getHeaderField("Content-Range")
+                    val resuming = HayalComponentCatalog.validateResumeResponse(code, contentRange, existingBytes, total)
+                    if (code == 206 && !resuming) {
+                        // Server returned an unexpected Content-Range; restart safely from byte 0.
+                        connection.disconnect()
+                        partial.delete()
+                        partialDigestFile.delete()
+                        connection = HayalUpdateManager.openApkConnection(token, downloadUrl, null)
+                        code = connection.responseCode
+                        check(code == 200) { "Bileşen yeniden başlatılamadı (HTTP $code)." }
+                    }
+                    check(code == 200 || resuming) { "Bileşen indirilemedi (HTTP $code)." }
+                    var bytes = if (resuming) existingBytes else 0L
+                    if (!resuming) {
+                        partial.delete()
+                        runCatching { partialDigestFile.writeText(digest) }
+                    }
+                    val startedAt = System.currentTimeMillis()
+                    var sessionBytes = 0L
                     connection.inputStream.use { input ->
-                        partial.outputStream().use { output ->
+                        java.io.FileOutputStream(partial, resuming).use { output ->
                             val buffer = ByteArray(65536)
+                            var lastTelemetryAt = 0L
                             while (true) {
                                 coroutineContext.ensureActive()
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 bytes += count
+                                sessionBytes += count
                                 check(bytes <= 160L * 1024 * 1024) { "Bileşen boyutu sınırı aşıldı." }
                                 output.write(buffer, 0, count)
                                 progress(bytes, total)
+                                val now = System.currentTimeMillis()
+                                if (onTelemetry != null && (now - lastTelemetryAt >= 200L || bytes == total)) {
+                                    lastTelemetryAt = now
+                                    val elapsedMs = (now - startedAt).coerceAtLeast(1L)
+                                    val speed = (sessionBytes * 1000L) / elapsedMs
+                                    val eta = HayalComponentCatalog.computeEtaSeconds((total - bytes).coerceAtLeast(0L), speed)
+                                    onTelemetry(ComponentDownloadProgress(bytes, total, speed, eta))
+                                }
                             }
                         }
                     }
@@ -187,29 +265,25 @@ internal object HayalComponents {
                 } finally {
                     connection.disconnect()
                 }
-                check(verifySha256(partial, digest)) { "GitHub bileşen özeti eşleşmiyor." }
-                if (!expectedSha256.isNullOrBlank()) {
-                    check(verifySha256(partial, expectedSha256)) { "Bileşen SHA-256 doğrulaması başarısız." }
-                }
-                val verified = ApkVerifier.Builder(partial).build().verify()
-                val expected = signerFingerprints(context)
-                check(verified.isVerified && expected.isNotEmpty() &&
-                    verified.signerCertificates.map { fingerprint(it.encoded) }.toSet() == expected) {
-                    "Bileşen HayalOS imzasıyla eşleşmiyor."
-                }
-                val info = context.packageManager.getPackageArchiveInfo(partial.absolutePath, 0)
-                    ?: error("Geçersiz bileşen APK'sı.")
-                check(info.packageName == component.pkg && version(info) == ABI_VERSION) { "Bileşen paketi veya sürümü uyumsuz." }
-                check(isAbiCompatible(partial)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
+                verifyComponentArchive(context, component, partial, digest, expectedSha256)
                 file.delete()
                 check(partial.renameTo(file)) { "Bileşen kaydedilemedi." }
+                partialDigestFile.delete()
+                HayalComponentCatalog.markCompleted(context, component)
                 recordInstallHistory(context, component, "İndirildi ve doğrulandı")
                 file
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                keepPartialOnCancel = true
+                recordInstallHistory(context, component, "İndirme duraklatıldı / iptal edildi")
+                throw e
             } catch (e: Throwable) {
                 recordInstallHistory(context, component, "Başarısız: ${e.message.orEmpty().take(80)}")
                 throw e
             } finally {
-                partial.delete()
+                if (!keepPartialOnCancel) {
+                    partial.delete()
+                    File(dir, component.asset + ".part.sha256").delete()
+                }
                 HayalBackgroundTasks.finish(taskId)
             }
         }
@@ -266,7 +340,9 @@ class ComponentInstallActivity : ComponentActivity() {
     }
     private fun refresh() {
         val installed = HayalComponents.isInstalled(this, component)
-        val lastHistory = HayalComponents.installHistory(this).firstOrNull()?.substringAfterLast('|')
+        val lastHistory = HayalComponents.installHistory(this)
+            .firstOrNull { it.split('|').getOrNull(1) == component.name }
+            ?.substringAfterLast('|')
         status.text = buildString {
             append(
                 if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
@@ -298,10 +374,14 @@ class ComponentInstallActivity : ComponentActivity() {
                     }
                 }
                 val uri = FileProvider.getUriForFile(this@ComponentInstallActivity, "$packageName.components", file)
-                startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kurulum onayına gönderildi")
-                status.text = "Android kurulum ekranında onayla."
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "Kurulum onayına gönderildi")
+                    status.text = "Android kurulum ekranında onayla."
+                }.onFailure {
+                    status.text = "Bu cihazda APK kurulum ekranı açılamadı."
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "İndirme iptal edildi")
                 throw e

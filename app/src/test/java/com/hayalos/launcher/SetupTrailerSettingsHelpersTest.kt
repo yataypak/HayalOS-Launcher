@@ -1,0 +1,181 @@
+package com.hayalos.launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SetupTrailerSettingsHelpersTest {
+
+    @Test
+    fun trailerVideoIdValidationAndWatchUrl() {
+        assertTrue(HayalTrailerSupport.isValidVideoId("dQw4w9WgXcQ"))
+        assertTrue(HayalTrailerSupport.isValidVideoId("AbC_123-xyZ"))
+        assertFalse(HayalTrailerSupport.isValidVideoId(""))
+        assertFalse(HayalTrailerSupport.isValidVideoId("short"))
+        assertFalse(HayalTrailerSupport.isValidVideoId("too_long_video_id_123"))
+        assertFalse(HayalTrailerSupport.isValidVideoId("bad!chars??"))
+        assertEquals(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            HayalTrailerSupport.watchUrl(" dQw4w9WgXcQ ")
+        )
+        assertNull(HayalTrailerSupport.watchUrl("invalid"))
+    }
+
+    @Test
+    fun trailerErrorMappingAndRetryEligibility() {
+        assertFalse(HayalTrailerSupport.canRetryInline("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"))
+        assertFalse(HayalTrailerSupport.canRetryInline("VIDEO_NOT_FOUND"))
+        assertFalse(HayalTrailerSupport.canRetryInline("INVALID_VIDEO_ID"))
+        assertTrue(HayalTrailerSupport.canRetryInline("TIMEOUT"))
+        assertTrue(HayalTrailerSupport.canRetryInline("HTML_5_PLAYER"))
+
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER").contains("gömülü oynatmaya kapalı"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("TIMEOUT").contains("zaman aşımı"))
+        assertEquals("Türkçe", HayalTrailerSupport.languageDisplayTurkish("tr-TR"))
+        assertEquals("İngilizce", HayalTrailerSupport.languageDisplayTurkish("en"))
+        assertEquals("Dil doğrulanmadı", HayalTrailerSupport.languageDisplayTurkish(""))
+    }
+
+    @Test
+    fun trailerTimeoutBoundary() {
+        assertFalse(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 5_000L))
+        assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))
+        assertTrue(HayalTrailerSupport.shouldTimeout(ready = true, playing = false, elapsedMs = 12_500L))
+        assertFalse(HayalTrailerSupport.shouldTimeout(ready = true, playing = true, elapsedMs = 20_000L))
+    }
+
+    @Test
+    fun componentQueueFiltersCompletedAndFormatsTelemetry() {
+        val selected = listOf(HayalComponent.SPEECH, HayalComponent.OCR, HayalComponent.SPEECH, HayalComponent.TRANSLATION)
+        val pending = HayalComponentCatalog.filterPendingForQueue(selected, setOf(HayalComponent.SPEECH.name))
+        assertEquals(listOf(HayalComponent.OCR, HayalComponent.TRANSLATION), pending)
+
+        assertEquals(0L, HayalComponentCatalog.computeEtaSeconds(0L, 100_000L))
+        assertNull(HayalComponentCatalog.computeEtaSeconds(10_000L, 500L))
+        assertEquals(10L, HayalComponentCatalog.computeEtaSeconds(1_000_000L, 100_000L))
+
+        assertEquals("500 B", HayalComponentCatalog.formatBytesTr(500L))
+        assertEquals("2 KB", HayalComponentCatalog.formatBytesTr(2048L))
+        assertEquals("10 sn", HayalComponentCatalog.formatEtaTr(10L))
+        assertEquals("1 dk 5 sn", HayalComponentCatalog.formatEtaTr(65L))
+        assertEquals(3, HayalComponentCatalog.all().size)
+    }
+
+    @Test
+    fun settingsCenterRecentListSearchAndUndoStack() {
+        val recents = SettingsCenterStore.pushRecentList(listOf(2, 3, 4), 3, limit = 3)
+        assertEquals(listOf(3, 2, 4), recents)
+
+        val rows = listOf(
+            IndexedSettingRow(1, "Görünüm", "Tema galerisi", "Renk seç", "Koyu") {},
+            IndexedSettingRow(14, "Sistem", "Geliştirici seçenekleri", "Android araçları", "Aç") {},
+            IndexedSettingRow(14, "Sistem", "Modüler bileşen: Ses tanıma", "Vosk motoru", "Kur") {}
+        )
+        val basicRows = SettingsCenterStore.filterRows(rows, "", SettingsViewMode.BASIC)
+        assertEquals(2, basicRows.size)
+
+        val searchRows = SettingsCenterStore.filterRows(rows, "vosk", SettingsViewMode.BASIC)
+        assertEquals(1, searchRows.size)
+        assertEquals("Modüler bileşen: Ses tanıma", searchRows.first().title)
+
+        var value = 10
+        val undo = SettingsUndoStack(maxEntries = 2)
+        undo.push("A") { value = 1 }
+        undo.push("B") { value = 2 }
+        undo.push("C") { value = 3 }
+        assertEquals(2, undo.size)
+        assertEquals("C", undo.popAndUndo())
+        assertEquals(3, value)
+        assertEquals("B", undo.popAndUndo())
+        assertEquals(2, value)
+        assertNull(undo.popAndUndo())
+    }
+
+    @Test
+    fun trailerNumericErrorCodesAndReferrerOrigin() {
+        assertEquals("https://com.hayalos.launcher", HayalTrailerSupport.referrerOrigin("com.hayalos.launcher"))
+        assertEquals("https://com.hayalos.launcher.debug", HayalTrailerSupport.referrerOrigin(" https://com.hayalos.launcher.debug/ "))
+
+        assertFalse(HayalTrailerSupport.canRetryInline("153"))
+        assertFalse(HayalTrailerSupport.canRetryInline("101"))
+        assertFalse(HayalTrailerSupport.canRetryInline("150"))
+        assertFalse(HayalTrailerSupport.canRetryInline("100"))
+        assertTrue(HayalTrailerSupport.canRetryInline("2"))
+        assertTrue(HayalTrailerSupport.canRetryInline("5"))
+
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("153").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("101").contains("gömülü oynatmaya kapalı"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("150").contains("gömülü oynatmaya kapalı"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("100").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("2").isNotBlank())
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("5").isNotBlank())
+    }
+
+    @Test
+    fun componentContentRangeAndResumeValidation() {
+        val parsed = HayalComponentCatalog.parseContentRange("bytes 100-999/2000")
+        assertEquals(ParsedContentRange(100L, 999L, 2000L), parsed)
+        assertNull(HayalComponentCatalog.parseContentRange("bytes 500-100/2000"))
+        assertNull(HayalComponentCatalog.parseContentRange("bytes 0-2000/2000"))
+        assertNull(HayalComponentCatalog.parseContentRange("invalid"))
+
+        assertTrue(HayalComponentCatalog.validateResumeResponse(206, "bytes 100-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(206, "bytes 0-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(206, "bytes 100-999/3000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(200, "bytes 100-999/2000", 100L, 2000L))
+        assertFalse(HayalComponentCatalog.validateResumeResponse(416, "bytes */2000", 100L, 2000L))
+
+        val remote = mapOf(
+            HayalComponent.SPEECH to RemoteComponentInfo(
+                component = HayalComponent.SPEECH,
+                tag = HayalComponentCatalog.COMPONENTS_RELEASE_TAG,
+                sizeBytes = 10_000_000L,
+                sha256 = "abc123",
+                assetUrl = "https://example.invalid/speech.apk",
+                updatedAt = "2026-12-21T00:00:00Z"
+            ),
+            HayalComponent.OCR to RemoteComponentInfo(
+                component = HayalComponent.OCR,
+                tag = HayalComponentCatalog.COMPONENTS_RELEASE_TAG,
+                sizeBytes = 5_000_000L,
+                sha256 = "def456",
+                assetUrl = "https://example.invalid/ocr.apk",
+                updatedAt = "2026-12-21T00:00:00Z"
+            )
+        )
+        assertEquals(
+            15_000_000L,
+            HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = false)
+        )
+        assertEquals(
+            15_000_000L + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES,
+            HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = true)
+        )
+        assertEquals(0L, HayalComponentCatalog.totalRequiredBytes(emptySet(), remote, includeMargin = true))
+    }
+
+    @Test
+    fun setupMascotHasTenStagesAndEditorHasFourteenCategories() {
+        assertEquals(10, HayalMascotMood.entries.size)
+        assertEquals(14, editorAllTabs.size)
+        assertEquals(12, editorComponentTargets.size)
+        assertTrue(editorComponentTargets.all { it.supportedTabs.isNotEmpty() })
+        assertTrue(editorComponentTargets.all { target -> target.supportedTabs.all { id -> id in 0..13 } })
+    }
+
+    @Test
+    fun settingsGroupsContainAllVisibleCategoriesIncludingNineteenTwentyTwentyOne() {
+        val categoryIds = HAYALOS_SETTINGS_GROUPS.flatMap { it.second }
+        assertEquals(categoryIds.size, categoryIds.toSet().size)
+        assertEquals(
+            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19, 20, 21),
+            categoryIds.sorted()
+        )
+        val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }
+        assertEquals(groupNames.size, groupNames.toSet().size)
+        assertEquals("Almanca", HayalTrailerSupport.languageDisplayTurkish("de"))
+    }
+}
+

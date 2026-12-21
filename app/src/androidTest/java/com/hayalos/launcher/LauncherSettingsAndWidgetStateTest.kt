@@ -32,7 +32,7 @@ class LauncherSettingsAndWidgetStateTest {
         val categoryIds = HAYALOS_SETTINGS_GROUPS.flatMap { it.second }
         assertEquals(categoryIds.size, categoryIds.toSet().size)
         assertEquals(
-            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18),
+            listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19, 20, 21),
             categoryIds.sorted()
         )
         val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }

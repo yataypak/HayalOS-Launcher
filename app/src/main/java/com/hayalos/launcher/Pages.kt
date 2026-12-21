@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -2154,9 +2155,9 @@ private fun SettingsCategoryItem(
 }
 
 internal val HAYALOS_SETTINGS_GROUPS = listOf(
-    "Görünüm ve kişiselleştirme" to listOf(1, 2, 3, 5, 6),
+    "Görünüm ve kişiselleştirme" to listOf(1, 2, 19, 20, 3, 5, 6),
     "Uygulama yönetimi" to listOf(4),
-    "Kumanda ve medya" to listOf(8, 9),
+    "Kumanda ve medya" to listOf(8, 9, 21),
     "Güvenlik ve gizlilik" to listOf(7, 10),
     "Bağlantı ve aksesuarlar" to listOf(16),
     "Sistem ve bakım" to listOf(12, 13, 14),
@@ -2174,9 +2175,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val scope = rememberCoroutineScope()
     // Kimlikler eski ayar kayıtlarıyla uyumlu tutulur; kaldırılan kategoriler listelenmez.
     val visibleTabs = listOf(
-        1 to "Görünüm", 2 to "Ana ekran", 3 to "Widget'ler", 4 to "Uygulamalar",
+        1 to "Görünüm", 2 to "Ana ekran", 19 to "Üst menü ve ikonlar", 20 to "Raflar ve kartlar",
+        3 to "Widget'ler", 4 to "Uygulamalar",
         5 to "Dock", 6 to "Akıllı sahneler", 7 to "Profiller ve güvenlik",
-        8 to "Kumanda", 9 to "Ses ve medya", 10 to "Bildirim ve izin merkezi",
+        8 to "Kumanda", 9 to "Ses ve medya", 21 to "HayPlayer ve oynatma",
+        10 to "Bildirim ve izin merkezi",
         12 to "Güncellemeler", 13 to "Yedekleme", 14 to "Sistem", 16 to "Aksesuarlar",
         18 to "HayCast • Sistem Bağlantıları"
     )
@@ -2206,9 +2209,17 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var appearanceEditorTarget by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var settingsViewMode by remember { mutableStateOf(SettingsCenterStore.viewMode(ctx)) }
+    var favoriteSettingTabs by remember { mutableStateOf(SettingsCenterStore.favoriteTabs(ctx)) }
+    var recentSettingTabs by remember { mutableStateOf(SettingsCenterStore.recentTabs(ctx)) }
+    var settingsQuickFilter by rememberSaveable { mutableStateOf("all") }
+    val undoStack = remember { SettingsUndoStack() }
+    var undoRevision by remember { mutableIntStateOf(0) }
+    var catalogRevision by remember { mutableIntStateOf(0) }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
+        recentSettingTabs = SettingsCenterStore.recordRecentTab(ctx, tab)
         val matchingGroup = settingsGroups.indexOfFirst { tab in it.second }
         if (matchingGroup >= 0) {
             if (mainGroup != matchingGroup) mainGroup = matchingGroup
@@ -2436,17 +2447,52 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> "Akıllı öneriler"
     }
     // Android'in resmi Settings intent'leri: üretici/Android sürümünde bulunmayanlar güvenli uyarı verir.
-    val rows = when (tab) {
+    val tabCatalog19 = remember(catalogRevision) {
+        HayalSettingsCatalog.topMenuAndIconRows(ctx) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    val tabCatalog20 = remember(catalogRevision, activeTheme.id) {
+        HayalSettingsCatalog.shelvesAndCardRows(ctx, activeTheme.id) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    val tabCatalog21 = remember(catalogRevision) {
+        HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
+            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+        }
+    }
+    fun rowsForTab(targetTab: Int): List<SRow> = when (targetTab) {
         0 -> emptyList()
         1 -> listOf(
             SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
-            SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) { c.cycle("glass", c.glass, 3) },
-            SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) { c.cycle("interfaceScale", c.interfaceScale, 3) },
+            SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) {
+                val prev = c.glass.intValue
+                undoStack.push("Panel şeffaflığı") { c.setInt("glass", c.glass, prev) }; undoRevision++
+                c.cycle("glass", c.glass, 3)
+            },
+            SRow("Arayüz yoğunluğu", "Menü, kart ve boşlukların genel boyutunu kompakt veya geniş yapar", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)]) {
+                val prev = c.interfaceScale.intValue
+                undoStack.push("Arayüz yoğunluğu") { c.setInt("interfaceScale", c.interfaceScale, prev) }; undoRevision++
+                c.cycle("interfaceScale", c.interfaceScale, 3)
+            },
             SRow("Kompakt ayar kartları", "Ayar satırlarının yüksekliğini ve aralıklarını azaltır", onOff(compactSettingCards)) { toggleSettingsUi("compact_cards", compactSettingCards) },
             SRow("Ayar açıklamalarını göster", "Ayar satırlarının altındaki açıklamaları gösterir veya gizler", onOff(showSettingDescriptions)) { toggleSettingsUi("show_descriptions", showSettingDescriptions) },
-            SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) { c.cycle("motionSpeed", c.motionSpeed, 3) },
-            SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") { c.flip("bigText", c.bigText) },
-            SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) { c.flip("anim", c.anim) },
+            SRow("Arka plan hareket hızı", "Canlı tema ışıklarının hareket temposunu ayarlar", listOf("Yavaş", "Dengeli", "Canlı")[c.motionSpeed.intValue.coerceIn(0, 2)]) {
+                val prev = c.motionSpeed.intValue
+                undoStack.push("Hareket hızı") { c.setInt("motionSpeed", c.motionSpeed, prev) }; undoRevision++
+                c.cycle("motionSpeed", c.motionSpeed, 3)
+            },
+            SRow("Yazı boyutu", "Arayüz metin ölçeği", if (c.bigText.value) "Büyük" else "Standart") {
+                val prev = c.bigText.value
+                undoStack.push("Yazı boyutu") { c.setBool("bigText", c.bigText, prev) }; undoRevision++
+                c.flip("bigText", c.bigText)
+            },
+            SRow("Animasyonlar", "Arka plan ve ekran geçişleri", onOff(c.anim.value)) {
+                val prev = c.anim.value
+                undoStack.push("Animasyonlar") { c.setBool("anim", c.anim, prev) }; undoRevision++
+                c.flip("anim", c.anim)
+            },
             SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
             SRow("Ana ekran arka planı • Gelişmiş görünüm", "Arka planın renk, çerçeve, boyut ve efekt ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "background.main" to "Ana sayfa arka planı" },
             SRow("Dock menüsü • Genel görünüm", "Dock çerçevesi, zemin, boyut ve efektlerini seçili temaya özel düzenle", "Düzenle") { appearanceEditorTarget = "dock.container" to "Dock menüsü" },
@@ -2842,6 +2888,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     Toast.makeText(ctx, "Önce uygulamayı yeniden aç; kapanma kaydı burada oluşacak.", Toast.LENGTH_LONG).show()
                 }
             },
+            SRow("İlk kurulum sihirbazı", "10 adımlı animasyonlu kurulum, donanım tanıma, izinler ve bileşen yöneticisini yeniden aç", "Başlat") { ui.go("setup") },
+            SRow("İzinler ve sistem erişimleri", "Tüm Android izinlerini, destek durumlarını ve gizlilik açıklamalarını denetle", "Yönet") { ui.go("permissions") },
+            SRow("Modüler bileşen: Ses tanıma", "İsteğe bağlı çevrimdışı Vosk ses tanıma modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.SPEECH) },
+            SRow("Modüler bileşen: Çeviri motoru", "İsteğe bağlı çevrimdışı ML Kit çeviri modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.TRANSLATION)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.TRANSLATION) },
+            SRow("Modüler bileşen: Metin tanıma (OCR)", "İsteğe bağlı PDF/görsel metin okuma modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.OCR) },
             SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
@@ -2853,8 +2904,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("HayCast • Telefon bağlantısı", "QR kodla telefonu HayCast'a bağla; kumanda, TV ekranı, uygulamalar, Player ve medya aktarımı izinlerini yönet.", "Bağlan") { ui.go("phone_edit") },
             SRow("HayCast • Bağlantı güvenliği", "Eşleştirme isteğini TV'de onayla, izinleri ayrı ayrı seç, QR anahtarını yenile veya aktif oturumu kapat.", "Güvenlik") { ui.go("phone_edit") }
         )
+        19 -> tabCatalog19.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
+        20 -> tabCatalog20.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
+        21 -> tabCatalog21.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
         else -> emptyList()
     }
+    val rows = rowsForTab(tab)
+    val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
+        mapOf(
+            1 to 13, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
+            3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
+            5 to 18, 6 to 15, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
+            10 to 12, 12 to 6, 13 to 18 + driveFiles.size, 14 to 32, 16 to 0, 18 to 2
+        )
+    }
+    val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
 
     CompositionLocalProvider(LocalFocusSection provides "settings_$tab") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
@@ -2866,14 +2930,30 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
             .mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }
-        val filteredRows = remember(rows, settingQuery) {
-            val query = settingQuery.trim()
-            if (query.isEmpty()) rows else rows.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.desc.contains(query, ignoreCase = true) ||
-                    it.value.contains(query, ignoreCase = true)
+        val query = settingQuery.trim()
+        androidx.activity.compose.BackHandler(enabled = query.isNotEmpty()) { settingQuery = "" }
+        val filteredRows = if (query.isNotEmpty()) {
+            val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
+                rowsForTab(tabId).map { row ->
+                    IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
+                        row.onClick()
+                        catalogRevision++
+                    }
+                }
+            }
+            SettingsCenterStore.filterRows(globalIndex, query, settingsViewMode).map { r ->
+                val prefix = if (r.tabId != tab) "[${r.tabLabel}] " else ""
+                SRow(prefix + r.title, r.desc, r.value, r.onClick)
+            }
+        } else {
+            if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
+                !SettingsCenterStore.isAdvancedOnlyRow(it.title)
             }
         }
+        val activeTabTitle = if (settingQuery.trim().isNotEmpty()) "Tüm ayarlarda ara: \"${settingQuery.trim()}\""
+            else visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar"
+        val isTabFavorite = tab in favoriteSettingTabs
+        val lastUndoLabel = remember(undoRevision) { undoStack.peekLabel() }
 
         Column(
             Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = if (shortLandscape) 3.dp else 14.dp),
@@ -2887,8 +2967,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     Text(if (activeTheme.isArtReferenceTheme()) "Ayarlar" else "HAYALOS  /  AYARLAR MERKEZİ", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
                         fontSize = if (shortLandscape) 13.sp else 19.sp,
                         fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!shortLandscape) Text("Cihazını ve ana ekranını kolayca kişiselleştir",
-                        color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1)
+                    if (!shortLandscape) Text("$totalIndexedCount gerçek ayar • Tema: ${activeTheme.title} • ${if (c.bigText.value) "Büyük yazı" else "Standart yazı"}",
+                        color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
@@ -2896,7 +2976,80 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     singleLine=true,placeholder={Text("Ayar ara",color=homeMuted(activeTheme),fontSize=11.sp)},
                     textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=homeInk(activeTheme),unfocusedTextColor=homeInk(activeTheme),focusedBorderColor=LocalTheme.current.hues.a,unfocusedBorderColor=hayalOutline(activeTheme)))
-                if(settingQuery.isNotBlank())FocusBox(Modifier.size(30.dp),RoundedCornerShape(7.dp),onClick={settingQuery=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=homeInk(activeTheme),modifier=Modifier.size(16.dp))}
+                if(settingQuery.isNotBlank())FocusBox(Modifier.minimumInteractiveComponentSize().size(34.dp),RoundedCornerShape(7.dp),onClick={settingQuery=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=homeInk(activeTheme),modifier=Modifier.size(16.dp))}
+            }
+
+            if (!shortLandscape) LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().height(34.dp)
+            ) {
+                item {
+                    FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                        val next = if (settingsViewMode == SettingsViewMode.ADVANCED) SettingsViewMode.BASIC else SettingsViewMode.ADVANCED
+                        settingsViewMode = next
+                        SettingsCenterStore.setViewMode(ctx, next)
+                    }) { focused ->
+                        Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused)).border(1.dp, hayalOutline(activeTheme, focused), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Tune, null, tint = activeTheme.hues.a, modifier = Modifier.size(14.dp))
+                            Text("Görünüm: ${settingsViewMode.label}", color = homeInk(activeTheme), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                item {
+                    FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                        favoriteSettingTabs = SettingsCenterStore.toggleFavoriteTab(ctx, tab)
+                    }) { focused ->
+                        Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || isTabFavorite)).border(1.dp, hayalOutline(activeTheme, focused || isTabFavorite), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(if (isTabFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, tint = if (isTabFavorite) Color(0xFFFFD166) else homeMuted(activeTheme), modifier = Modifier.size(14.dp))
+                            Text(if (isTabFavorite) "Favoride" else "Favoriye ekle", color = homeInk(activeTheme), fontSize = 10.sp)
+                        }
+                    }
+                }
+                if (favoriteSettingTabs.isNotEmpty()) {
+                    item {
+                        FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                            settingsQuickFilter = if (settingsQuickFilter == "fav") "all" else "fav"
+                        }) { focused ->
+                            Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || settingsQuickFilter == "fav")).border(1.dp, hayalOutline(activeTheme, focused || settingsQuickFilter == "fav"), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Favoriler (${favoriteSettingTabs.size})", color = homeInk(activeTheme), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (recentSettingTabs.isNotEmpty()) {
+                    item {
+                        FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                            settingsQuickFilter = if (settingsQuickFilter == "recent") "all" else "recent"
+                        }) { focused ->
+                            Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || settingsQuickFilter == "recent")).border(1.dp, hayalOutline(activeTheme, focused || settingsQuickFilter == "recent"), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Son kullanılanlar", color = homeInk(activeTheme), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (lastUndoLabel != null) {
+                    item {
+                        FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                            val undone = undoStack.popAndUndo()
+                            undoRevision++
+                            if (undone != null) Toast.makeText(ctx, "Geri alındı: $undone", Toast.LENGTH_SHORT).show()
+                        }) { focused ->
+                            Row(Modifier.fillMaxHeight().background(activeTheme.hues.a.copy(alpha = if (focused) .34f else .18f)).border(1.dp, activeTheme.hues.a, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Refresh, null, tint = homeInk(activeTheme), modifier = Modifier.size(14.dp))
+                                Text("Geri al: $lastUndoLabel", color = homeInk(activeTheme), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                item {
+                    FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = { ui.go("guide") }) { focused ->
+                        Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused)).border(1.dp, hayalOutline(activeTheme, focused), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Info, null, tint = activeTheme.hues.a, modifier = Modifier.size(14.dp))
+                            Text("Yardım", color = homeInk(activeTheme), fontSize = 10.sp)
+                        }
+                    }
+                }
             }
 
             if (!artSettingsSidebar) LazyRow(
@@ -2906,9 +3059,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     .focusRestorer().focusGroup()
             ) {
                 items(settingsGroups.size) { index ->
-                    SettingsCategoryItem(settingsGroups[index].first, mainGroup == index,
+                    val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
+                    SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index,
                         Modifier.width(if (compact) 176.dp else 218.dp)
                             .height(if (shortLandscape) 29.dp else if (compact) 44.dp else 52.dp)) {
+                        settingsQuickFilter = "all"
                         openSettingsGroup(index)
                     }
                 }
@@ -2924,22 +3079,32 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
                     LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
-                            SettingsCategoryItem(settingsGroups[index].first, mainGroup == index, Modifier.fillMaxWidth().height(43.dp)) { openSettingsGroup(index) }
+                            val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
+                            SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index, Modifier.fillMaxWidth().height(43.dp)) {
+                                settingsQuickFilter = "all"
+                                openSettingsGroup(index)
+                            }
                         }
                     }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            val displayedSubcategories = when (settingsQuickFilter) {
+                "fav" -> favoriteSettingTabs.mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }.ifEmpty { activeSubcategories }
+                "recent" -> recentSettingTabs.mapNotNull { id -> visibleTabs.firstOrNull { it.first == id } }.ifEmpty { activeSubcategories }
+                else -> activeSubcategories
+            }
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp)
                     .focusRestorer().focusGroup()
             ) {
-                items(activeSubcategories.size) { index ->
-                    val (targetTab, title) = activeSubcategories[index]
-                    SettingsCategoryItem(title, tab == targetTab,
-                        Modifier.focusProperties{down=firstSettingsFocus}.width(if (compact) 142.dp else 174.dp)
+                items(displayedSubcategories.size) { index ->
+                    val (targetTab, title) = displayedSubcategories[index]
+                    val tCount = tabCountMap[targetTab] ?: 0
+                    SettingsCategoryItem("$title ($tCount)", tab == targetTab,
+                        Modifier.focusProperties{down=firstSettingsFocus}.width(if (compact) 152.dp else 188.dp)
                             .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
                         tab = targetTab
                     }
@@ -2956,9 +3121,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 Row(Modifier.fillMaxWidth().height(if (shortLandscape) 22.dp else 34.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text(visibleTabs.firstOrNull { it.first == tab }?.second ?: "Ayarlar", color = homeInk(activeTheme),
+                        Text(activeTabTitle, color = homeInk(activeTheme),
                             fontSize = if (shortLandscape) 12.sp else 16.sp, fontFamily = artTitleFont(activeTheme), fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği", color = homeMuted(activeTheme), fontSize = 9.sp)
+                        if (!shortLandscape) Text("${filteredRows.size} ayar seçeneği • ${settingsViewMode.label} görünüm", color = homeMuted(activeTheme), fontSize = 9.sp)
                     }
                     if (!shortLandscape) {
                         val hues = LocalTheme.current.hues
@@ -2974,7 +3139,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.key(tab){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                    androidx.compose.runtime.key(tab, settingsViewMode){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
                 }
@@ -3295,21 +3460,46 @@ private fun GuideScreenshotCard(
             }
         }.getOrNull()
     }
+    var zoomed by remember(assetName) { mutableStateOf(false) }
     Panel(modifier, title) {
         if (screenshot != null) {
-            Image(
-                bitmap = screenshot,
-                contentDescription = caption,
-                modifier = Modifier.fillMaxWidth()
-                    .height(imageHeight)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(themeColor(Color(0xFF0C1420), LocalTheme.current)),
-                contentScale = ContentScale.Fit
-            )
+            FocusBox(Modifier.fillMaxWidth().height(imageHeight), RoundedCornerShape(10.dp), onClick = { zoomed = true }) { focused ->
+                Image(
+                    bitmap = screenshot,
+                    contentDescription = "$caption (büyütmek için seçin)",
+                    modifier = Modifier.fillMaxSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(themeColor(Color(0xFF0C1420), LocalTheme.current))
+                        .border(if (focused) 2.dp else 0.dp, LocalTheme.current.hues.a, RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Fit
+                )
+            }
         } else {
             Text("Ekran görüntüsü henüz yüklenemedi.", color = Ink.muted, fontSize = 10.sp)
         }
-        Text(caption, color = Ink.muted, fontSize = 10.sp)
+        Text("$caption • Büyütmek için OK veya dokunun.", color = Ink.muted, fontSize = 10.sp)
+    }
+    if (zoomed && screenshot != null) {
+        Dialog(onDismissRequest = { zoomed = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            HayalDialogFocusGuard("guide_zoom_$assetName")
+            Column(
+                Modifier.fillMaxSize(.96f).clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xF50B1421)).border(1.dp, LocalTheme.current.hues.a, RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    GlassButton("Kapat", Icons.Rounded.Close) { zoomed = false }
+                }
+                Image(
+                    bitmap = screenshot,
+                    contentDescription = caption,
+                    modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black),
+                    contentScale = ContentScale.Fit
+                )
+                Text(caption, color = Ink.muted, fontSize = 11.sp)
+            }
+        }
     }
 }
 
@@ -3428,8 +3618,67 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Sorun devam ederse İletişim ve Geri Bildirim bölümünden cihaz modelini, Android sürümünü, izlediğin adımları ve hata ekranını ilet."
         )
     )
+    var guideQuery by rememberSaveable { mutableStateOf("") }
+    var guideCategory by rememberSaveable { mutableStateOf("Tümü") }
+    val guideCategories = listOf("Tümü", "Başlangıç", "Ana ekran", "Ayarlar", "Kumanda", "Medya", "İzinler", "Sorun giderme")
+    val filteredSections = remember(guideQuery, guideCategory) {
+        val q = guideQuery.trim()
+        sections.filter { (title, items) ->
+            val catOk = when (guideCategory) {
+                "Tümü" -> true
+                "Başlangıç" -> title.contains("kurulum", true)
+                "Ana ekran" -> title.contains("ana ekran", true) || title.contains("Tema", true) || title.contains("Widget", true)
+                "Ayarlar" -> title.contains("Ayarlar", true) || title.contains("Yedekleme", true) || title.contains("Güncelleme", true)
+                "Kumanda" -> title.contains("Kumanda", true)
+                "Medya" -> title.contains("TV", true) || title.contains("Ses", true) || title.contains("Haber", true) || title.contains("Namaz", true)
+                "İzinler" -> title.contains("Çocuk", true) || title.contains("Performans", true) || title.contains("kurulum", true)
+                "Sorun giderme" -> title.contains("Sorun", true)
+                else -> true
+            }
+            val qOk = q.isEmpty() || title.contains(q, true) || items.any { it.contains(q, true) }
+            catOk && qOk
+        }
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Özellikler, ayarlar, gizlilik ve kumanda kullanımı", onBack)
+        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Çevrimdışı arama, resimli anlatım ve doğrudan ayar bağlantıları", onBack)
+        Panel(Modifier.fillMaxWidth(), "Rehberde ara ve hızlı git") {
+            val (guideSearchEditing, guideKeyboardGate) = rememberTvKeyboardGate()
+            OutlinedTextField(
+                value = guideQuery,
+                onValueChange = { guideQuery = it },
+                readOnly = !guideSearchEditing,
+                modifier = Modifier.fillMaxWidth().then(guideKeyboardGate),
+                singleLine = true,
+                placeholder = { Text("Konu, tuş, izin veya ayar ara (çevrimdışı çalışır)…", color = Ink.muted, fontSize = 11.sp) }
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(guideCategories.size) { i ->
+                    val cat = guideCategories[i]
+                    val selected = guideCategory == cat
+                    FocusBox(Modifier.height(34.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { guideCategory = cat }) { focused ->
+                        Box(
+                            Modifier.fillMaxHeight().clip(RoundedCornerShape(9.dp))
+                                .background(LocalTheme.current.hues.a.copy(alpha = if (focused) .34f else if (selected) .22f else .08f))
+                                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selected || focused) .9f else .35f), RoundedCornerShape(9.dp))
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(cat, color = Ink.text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item { GlassButton("Kurulum sihirbazı", Icons.Rounded.PlayArrow) { ui.go("setup") } }
+                item { GlassButton("Ayarlar Merkezi", Icons.Rounded.Settings) { ui.go("settings") } }
+                item { GlassButton("İzin merkezi", Icons.Rounded.Info) { ui.go("permissions") } }
+                item { GlassButton("Modüller", Icons.Rounded.Apps) { ui.go("modules") } }
+                item { GlassButton("Kumanda testi", Icons.Rounded.Tune) { ui.go("keytest") } }
+                item { GlassButton("Güncellemeler", Icons.Rounded.Refresh) { ui.go("update") } }
+                item { GlassButton("Performans", Icons.Rounded.Settings) { ui.go("perf") } }
+                item { GlassButton("Hakkımızda", Icons.Rounded.Info) { ui.go("about") } }
+            }
+        }
         Panel(Modifier.fillMaxWidth(), "HayalOS'u keşfet") {
             Text("HayalOS; ana ekran raflarını, uygulama merkezini, medya ve Canlı TV alanlarını, widget kartlarını ve cihaz araçlarını tek bir kumanda odaklı arayüzde birleştirir. Bu rehberde gerçek uygulama ekranlarını inceleyebilir ve her özelliğin nereden açıldığını öğrenebilirsin.", color = Ink.text, fontSize = 12.sp)
             Text("HIZLI BAŞLANGIÇ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -3521,7 +3770,12 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
-        sections.forEachIndexed { index, section ->
+        if (filteredSections.isEmpty()) {
+            Panel(Modifier.fillMaxWidth(), "Sonuç bulunamadı") {
+                Text("Aramanızla eşleşen rehber bölümü bulunamadı. Farklı bir kelime deneyin veya filtreyi 'Tümü' yapın.", color = Ink.muted, fontSize = 11.sp)
+            }
+        }
+        filteredSections.forEachIndexed { index, section ->
             Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
                 section.second.forEachIndexed { itemIndex, instruction ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
@@ -3580,39 +3834,66 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
 
 @Composable
 fun HayalAboutPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val primaryAbi = remember { Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "Bilinmiyor" } }
+    val hayBookCount = remember(context) { HayalComponentCatalog.hayBookEditionCount(context) }
+    val activityManager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
+    val ramSummary = remember(activityManager) {
+        val mb = activityManager?.memoryClass ?: 0
+        val low = activityManager?.isLowRamDevice == true
+        if (low) "Düşük RAM modu ($mb MB sınıfı)" else "Standart ($mb MB sınıfı)"
+    }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PageHeader("HAKKIMIZDA", "HayalOS Launcher • Proje bilgileri", onBack)
+        PageHeader("HAKKIMIZDA", "HayalOS Launcher • Sürüm, bileşenler ve lisans bilgileri", onBack)
 
         Panel(Modifier.fillMaxWidth(), "HAYALOS LAUNCHER") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HLogo(76.dp)
                 Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Sürüm ${BuildConfig.VERSION_NAME}", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Android TV ve Google TV için", color = Ink.muted, fontSize = 11.sp)
+                    Text("Sürüm ${BuildConfig.VERSION_NAME} (kod ${BuildConfig.VERSION_CODE})", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${BuildConfig.APPLICATION_ID} • Android TV / Google TV / Box / Telefon", color = Ink.muted, fontSize = 11.sp)
                 }
             }
             Text(
-                "HayalOS, televizyon kullanımını kumandayla daha kolay ve düzenli hâle getirmek için geliştirilen bir Android başlatıcı uygulamasıdır. Uygulamalarına, favorilerine ve temel sistem kontrollerine tek bir ana ekrandan ulaşmanı sağlar.",
+                "HayalOS, televizyon kullanımını kumandayla daha kolay ve düzenli hâle getirmek için geliştirilen açık kaynaklı bir Android başlatıcı uygulamasıdır. Uygulamalarına, medya akışlarına, HayBook kütüphanesine, HayCast bağlantısına ve sistem kontrollerine tek bir ana ekrandan ulaşmanı sağlar.",
                 color = Ink.text,
                 fontSize = 12.sp
             )
         }
 
+        Panel(Modifier.fillMaxWidth(), "CİHAZ VE MODÜLER BİLEŞEN DURUMU") {
+            listOf(
+                "Cihaz" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                "Android sürümü" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                "İşlemci mimarisi (ABI)" to primaryAbi,
+                "Bellek profili" to ramSummary,
+                "Ses tanıma bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.SPEECH)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
+            ).forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(k, color = Ink.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    Text(v, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
         Panel(Modifier.fillMaxWidth(), "UYGULAMADA NELER VAR?") {
             listOf(
-                "TV kumandasıyla gezinmeye uygun ana ekran ve odak yönetimi",
-                "Yüklü uygulamaları görüntüleme ve uygulama merkezinden başlatma",
-                "Favori uygulamalara hızlı erişim",
-                "Kontrol Merkezi ve düzenlenebilir temel görünüm ayarları",
-                "Renkli, Monokrom, Okyanus Mavisi, Kraliyet Moru, Zümrüt Yeşili, Bordo ve Turkuaz olmak üzere yedi renk teması",
-                "Desteklenen cihazlarda widget ve ana ekran kişiselleştirme seçenekleri"
+                "TV kumandası, gamepad, fare ve dokunmatik uyumlu ana ekran ve odak yönetimi",
+                "10 adımlı modüler ve animasyonlu ilk kurulum sihirbazı",
+                "HayPlayer canlı TV / IPTV / film / dizi ve fragman detay merkezi",
+                "HayBook kitaplık, sesli anlatım ve isteğe bağlı OCR / çeviri / ses modülleri",
+                "HayCast QR bağlantılı yerel telefon kumandası ve medya paylaşımı",
+                "Gelişmiş İzin ve Sistem Erişimleri Merkezi ile gizlilik odaklı erişim kontrolü"
             ).forEach { item ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Text("•", color = LocalTheme.current.hues.a, fontSize = 15.sp, modifier = Modifier.padding(end = 9.dp))
@@ -3644,6 +3925,14 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 color = Ink.muted,
                 fontSize = 11.sp
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }
+                }
+                GlassButton("Hata bildir", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) }
+                }
+            }
         }
     }
 }

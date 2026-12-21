@@ -554,13 +554,16 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("R.drawable.ic_hayalos", setup)
         self.assertIn("HayalBrandMark", source("TvHome.kt"))
 
-    def test_setup_progress_and_accessible_permission_actions(self):
+    def test_setup_permission_cards_and_component_cache(self):
         setup = source("HayalSetup.kt")
-        for marker in ("SetupProgress(", "animateFloatAsState", "ValueAnimator.areAnimatorsEnabled()", "SetupSection(", "Gizlilik ve güvenlik", "rememberSaveable(title)", "Daha sonra Ayarlar", "Modifier.fillMaxWidth(), primary = !granted", "HayalComponents.openInstaller", "ON_RESUME"):
+        for marker in ("SetupSection(", "Gizlilik ve güvenlik", "Modifier.fillMaxWidth(), primary = !granted", "HayalSetupMascot(", "shouldReduceSetupMotion", "remoteComponents", "queueJob?.cancel()"):
             self.assertIn(marker, setup)
-        self.assertNotIn("rememberInfiniteTransition", setup)
-        self.assertIn("HAYAL_SETUP_VERSION = 4", setup)
-        self.assertIn(">= 3", setup)
+        self.assertEqual(setup.count("    SetupChapter("), 10)
+        components = source("HayalComponents.kt")
+        self.assertIn("verifyComponentArchive(context, component, file, digest, expectedSha256)", components)
+        self.assertIn("verifyComponentArchive(context, component, partial, digest, expectedSha256)", components)
+        self.assertLess(components.index("if (code == 206 && !resuming)"), components.index("check(code == 200 || resuming)"))
+        self.assertIn("components/${component.asset}", source("HayalComponentMetadata.kt"))
 
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")
