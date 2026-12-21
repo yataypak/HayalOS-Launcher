@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -295,7 +296,7 @@ fun FocusBox(
     val isTvOs = focusTheme.id == "tvos26"
     val surfaceShape = shape
     val context = LocalContext.current
-    remember(context) { FocusAppearanceState.initialize(context) }
+    SideEffect { FocusAppearanceState.initialize(context) }
     val focusStyle = FocusAppearanceState.style
     val focusIntensity = FocusAppearanceState.intensity
     val grow = listOf(1.00f, 1.015f, 1.03f)[FocusAppearanceState.scale]

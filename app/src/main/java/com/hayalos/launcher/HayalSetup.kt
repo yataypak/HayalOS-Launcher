@@ -234,7 +234,7 @@ private fun SetupStatus(title: String, description: String, status: String, dire
             Icon(icon, null, tint = SetupGold, modifier = Modifier.size(25.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(status, color = if (status in listOf("Açık","Verildi","Etkin","HayalOS seçili")) Color(0xFF9FD9AC) else SetupGold, fontSize = 11.sp)
+                Text(status, color = if (status in listOf("Açık", SystemAccessState.GRANTED.label, "Etkin", "HayalOS seçili")) Color(0xFF9FD9AC) else SetupGold, fontSize = 11.sp)
             }
         }
         Text(description, color = Color(0xFFDAE3ED), fontSize = 12.sp, lineHeight = 17.sp)
@@ -256,9 +256,21 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val fire = Build.MANUFACTURER.equals("Amazon",true) || Build.BRAND.equals("Amazon",true) || Build.DEVICE.startsWith("aft",true)
     val device = when { fire -> "Fire TV"; tv -> "Android TV / Google TV / TV Box"; ctx.resources.configuration.smallestScreenWidthDp >= 600 -> "Tablet"; else -> "Telefon" }
     var control by rememberSaveable { mutableStateOf(if (tv || fire) "Kumanda" else "Dokunmatik") }
+    var showRestrictedHelp by remember { mutableStateOf(false) }
+    var returningFromNotificationSettings by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refresh++
+                if (returningFromNotificationSettings) {
+                    returningFromNotificationSettings = false
+                    if (Build.VERSION.SDK_INT >= 33 && !notificationListenerGranted(ctx)) {
+                        showRestrictedHelp = true
+                    }
+                }
+            }
+        }
         owner.lifecycle.addObserver(observer); onDispose { owner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(step) { if (!completedInitially) prefs.edit().putInt("setup_step_v4",step).apply() }
@@ -276,30 +288,17 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     }
     fun ask(permission: String) { runCatching { single.launch(permission) }.onFailure { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) } }
     fun askMany(permissions: Array<String>) { runCatching { multiple.launch(permissions) }.onFailure { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) } }
-    fun status(value: Boolean) = if(value) "Açık" else "Kapalı · isteğe bağlı"
+    fun stateText(state: SystemAccessState) = state.label
     val nextFocus = remember { FocusRequester() }
     LaunchedEffect(step) {
         val epoch = HayalFocusHub.userNavigationEpoch()
         delay(120)
-        if (!skipDialog && HayalFocusHub.dialogStack.depth() == 0 && HayalFocusHub.userNavigationEpoch() == epoch) {
+        if (!skipDialog && !showRestrictedHelp && HayalFocusHub.dialogStack.depth() == 0 && HayalFocusHub.userNavigationEpoch() == epoch) {
             nextFocus.safeRequest()
         }
     }
     BackHandler { if(step>0) step-- else if(completedInitially) onExit() else skipDialog=true }
-    val checks = remember(refresh) {
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val pm = ctx.packageManager
-        val files = mediaPermissions()
-        val loc = granted(ctx,Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx,Manifest.permission.ACCESS_FINE_LOCATION)
-        val media = files.count { granted(ctx,it) }
-        val battery = runCatching { (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false)
-        val home = runCatching { pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName }.getOrDefault(false)
-        val alarm = Build.VERSION.SDK_INT < 31 || runCatching { (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() }.getOrDefault(false)
-        val nearby = Build.VERSION.SDK_INT < 31 || (granted(ctx,Manifest.permission.BLUETOOTH_CONNECT) && granted(ctx,Manifest.permission.BLUETOOTH_ADVERTISE))
-        val requested = runCatching { pm.getPackageInfo(ctx.packageName,PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet() }.getOrDefault(emptySet())
-        SetupChecks(loc,media,files.size,nm.areNotificationsEnabled(),notificationListenerGranted(ctx),accessibilityServiceEnabled(ctx,HayalRemoteAccessibilityService::class.java),
-            accessibilityServiceEnabled(ctx,com.hayalos.launcher.service.FireTvHomeRedirectService::class.java),home,alarm,nearby,battery,pm.canRequestPackageInstalls(),granted(ctx,Manifest.permission.RECORD_AUDIO),requested)
-    }
+    val report = remember(refresh) { evaluateSystemPermissions(ctx) }
     val theme = LocalTheme.current
     CompositionLocalProvider(LocalFocusSection provides "hayal_setup_step_$step") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
@@ -347,33 +346,35 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 Text("Yön tuşları ile gezin, OK ile seç, Geri ile dön. Dokunmatik ve fare desteği korunur.",color=Color.White,fontSize=12.sp)
                             }
                             1 -> {
-                                SetupStatus("Fotoğraf, video ve ses","Kendi dosyalarını açmak için. Android 14+ seçili görsellerle sınırlı erişime izin verebilir.",if(checks.media==checks.mediaTotal)"Verildi" else if(checks.media>0)"Kısmi erişim" else "İsteğe bağlı","İzin ver veya yalnızca istediğiniz dosyaları seçin. Reddedildiyse uygulama ayarlarından değiştirin.",Icons.Rounded.FolderOpen,"Medya iznini yönet"){if(checks.media>0)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(mediaPermissions())}
-                                SetupStatus("Konum","Hava durumu ve namaz vakitleri için şehir seçimi. Arka plan konumu istenmez.",status(checks.location),"Uygulamayı kullanırken izin ver veya şehri manuel seç.",Icons.Rounded.LocationOn,"Konum izni"){if(checks.location)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))}
-                                SetupStatus("Mikrofon","HayPlayer canlı altyazı ve sesli özellikler. İzin verilmesi tek başına kayıt başlatmaz.",status(checks.mic),"Android izin ekranında onayla; istediğin zaman kapat.",Icons.Rounded.Mic,"Mikrofon izni"){if(checks.mic)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else ask(Manifest.permission.RECORD_AUDIO)}
-                                if(Build.VERSION.SDK_INT>=31)SetupStatus("Yakındaki cihazlar / Bluetooth","HayCast Bluetooth bağlantısı için.",status(checks.nearby),"Yakındaki cihazlar iznini onayla.",Icons.Rounded.Bluetooth,"Bluetooth izni"){if(checks.nearby)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(arrayOf(Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE))}
-                                SetupStatus("Kumanda köprüsü / erişilebilirlik","Gelişmiş kumanda ve uygulama değiştirme için özel erişim; normal launcher için zorunlu değil.",status(checks.remote),"Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici > etkinleştir. Android kısıtlarsa uygulama bilgisi ekranındaki izin açıklamasını incele.",Icons.Rounded.SettingsRemote,"Erişilebilirlik ayarları"){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
-                                if(Build.VERSION.SDK_INT>=31)SetupStatus("Kesin alarm","Namaz vakitleri ve zamanlı hatırlatmalar için.",status(checks.alarm),"Özel uygulama erişimi > Alarmlar ve hatırlatıcılar > HayalOS.",Icons.Rounded.Notifications,"Alarm erişimi"){setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true)}
-                                SetupStatus("APK yükleme","Güncellemeler ve imzalı bileşenler. Her APK ayrı kullanıcı onayı ister.",status(checks.install),"Bilinmeyen uygulamaları yükle > HayalOS > bu kaynaktan izin ver.",Icons.Rounded.Extension,"Yükleme izni"){setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true)}
-                                SetupStatus("Pil ve arka plan","Bağlantı ve bildirim gecikmelerini azaltabilir. Zorunlu değil.",if(checks.battery)"Etkin" else "Standart pil yönetimi","Pil optimizasyonu > HayalOS. Üreticiye göre menü değişebilir.",Icons.Rounded.Settings,"Pil ayarları"){setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
-                                if("android.permission.SYSTEM_ALERT_WINDOW" in checks.requested)SetupStatus("Ekran üstünde gösterme","Desteklenen yüzen kontroller için.",status(Settings.canDrawOverlays(ctx)),"Özel erişim > Diğer uygulamaların üzerinde göster.",Icons.Rounded.Settings,"Ekran üstü izni"){setupSystem(ctx,Settings.ACTION_MANAGE_OVERLAY_PERMISSION,true)}
-                                if("android.permission.WRITE_SETTINGS" in checks.requested)SetupStatus("Sistem ayarları","Desteklenen cihaz ayarları için.",status(Settings.System.canWrite(ctx)),"Özel erişim > Sistem ayarlarını değiştirme.",Icons.Rounded.Settings,"Sistem ayarları izni"){setupSystem(ctx,Settings.ACTION_MANAGE_WRITE_SETTINGS,true)}
-                                Text("Ekran paylaşımı her oturumda Android'in ekran yakalama onayını ister. İnternet ve ağ erişimi normal izinlerdir; ayrı onay ekranı yoktur.",color=Color(0xFFD2DEEA),fontSize=11.sp)
-                                SetupAction("Diğer özel erişimler ve dosya seçimi",Icons.Rounded.Security,Modifier.fillMaxWidth()){ui.go("permissions")}
+                                SetupStatus("Fotoğraf, video ve ses","Kendi dosyalarını açmak için. Android 14+ seçili görsellerle sınırlı (kısmi) erişime izin verebilir.",stateText(report.mediaState),"İzin ver veya yalnızca istediğiniz dosyaları seçin. Reddedildiyse uygulama ayarlarından değiştirin.",Icons.Rounded.FolderOpen,"Medya iznini yönet"){if(report.mediaGrantedCount>0)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(mediaPermissions())}
+                                SetupStatus("Konum","Hava durumu ve namaz vakitleri için şehir seçimi. Arka plan konumu istenmez.",stateText(report.locationState),"Uygulamayı kullanırken izin ver veya şehri manuel seç.",Icons.Rounded.LocationOn,"Konum izni"){if(report.locationState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))}
+                                SetupStatus("Mikrofon","HayPlayer canlı altyazı ve sesli özellikler. İzin verilmesi tek başına kayıt başlatmaz.",stateText(report.micState),"Android izin ekranında onayla; istediğin zaman kapat.",Icons.Rounded.Mic,"Mikrofon izni"){if(report.micState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else if(report.micSupported)ask(Manifest.permission.RECORD_AUDIO) else Toast.makeText(ctx,"Bu cihazda mikrofon donanımı tespit edilemedi.",Toast.LENGTH_SHORT).show()}
+                                if(Build.VERSION.SDK_INT>=31)SetupStatus("Yakındaki cihazlar / Bluetooth","HayCast Bluetooth bağlantısı için.",stateText(report.bluetoothState),"Yakındaki cihazlar iznini onayla.",Icons.Rounded.Bluetooth,"Bluetooth izni"){if(report.bluetoothState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else if(report.bluetoothSupported)askMany(arrayOf(Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE)) else Toast.makeText(ctx,"Bu cihazda Bluetooth donanımı tespit edilemedi.",Toast.LENGTH_SHORT).show()}
+                                SetupStatus("Kumanda köprüsü / erişilebilirlik","Gelişmiş kumanda ve uygulama değiştirme için özel erişim; normal launcher için zorunlu değil.",stateText(report.remoteAccessibilityState),"Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici > etkinleştir. Android 13+ kısıtlarsa Uygulama Bilgileri > Kısıtlanmış ayarlara izin ver.",Icons.Rounded.SettingsRemote,"Erişilebilirlik ayarları"){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                                if(Build.VERSION.SDK_INT>=31)SetupStatus("Kesin alarm","Namaz vakitleri ve zamanlı hatırlatmalar için. Kapalıysa kesin zaman garanti edilmez.",stateText(report.exactAlarmState),"Özel uygulama erişimi > Alarmlar ve hatırlatıcılar > HayalOS.",Icons.Rounded.Notifications,"Alarm erişimi"){setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true)}
+                                SetupStatus("APK yükleme","Güncellemeler ve imzalı bileşenler. Her APK ayrı kullanıcı onayı ister.",stateText(report.installState),"Bilinmeyen uygulamaları yükle > HayalOS > bu kaynaktan izin ver.",Icons.Rounded.Extension,"Yükleme izni"){setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true)}
+                                SetupStatus("Pil ve arka plan","Bağlantı ve bildirim gecikmelerini azaltabilir. Zorunlu değil.",stateText(report.batteryState),"Pil optimizasyonu > HayalOS. Üreticiye göre menü değişebilir.",Icons.Rounded.Settings,"Pil ayarları"){setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
+                                Text("Ekran paylaşımı: ${report.mediaProjectionState.label}. Bulut Drive API: ${report.driveState.label}. Ekran üstünde gösterme / sistem ayarları / kamera: ${SystemAccessState.NOT_REQUIRED.label}.",color=Color(0xFFD2DEEA),fontSize=11.sp)
+                                SetupAction("Diğer özel erişimler, uyumluluk matrisi ve dosya seçimi",Icons.Rounded.Security,Modifier.fillMaxWidth()){ui.go("permissions")}
                                 SetupAction("Ses tanıma bileşeni (isteğe bağlı)",Icons.Rounded.Mic,Modifier.fillMaxWidth()){HayalComponents.openInstaller(ctx,HayalComponent.SPEECH)}
                             }
                             2 -> {
-                                SetupStatus("HayalOS bildirimleri","Güncelleme, indirme, vakit ve bağlantı uyarıları.",status(checks.notifications),"Android 13+ izin penceresini onayla; eski sürümlerde uygulama bildirim ayarını aç.",Icons.Rounded.Notifications,"Bildirimleri yönet"){
-                                    if(Build.VERSION.SDK_INT>=33 && !granted(ctx,Manifest.permission.POST_NOTIFICATIONS))ask(Manifest.permission.POST_NOTIFICATIONS)
+                                SetupStatus("HayalOS bildirimleri","Güncelleme, indirme, vakit ve bağlantı uyarıları.",stateText(report.notificationState),"Android 13+ izin penceresini onayla; eski sürümlerde uygulama bildirim ayarını aç.",Icons.Rounded.Notifications,"Bildirimleri yönet"){
+                                    if(Build.VERSION.SDK_INT>=33 && !report.postNotifGranted)ask(Manifest.permission.POST_NOTIFICATIONS)
                                     else if(runCatching {ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))}.isFailure)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)
                                 }
-                                SetupStatus("Diğer uygulamaların bildirimleri","HayalOS bildirim merkezi için ayrı, hassas erişim; bildirim içeriklerini okuyabilir.",status(checks.listener),"Ayarlar > Bildirim erişimi > HayalOS. Dışarıdan yüklenen APK'da kısıtlı ayar uyarısı varsa Android'in uygulama bilgisi ve güvenlik açıklamasını inceleyin.",Icons.Rounded.Security,"Bildirim erişimini yönet"){setupSystem(ctx,Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)}
-                                SetupAction("Kısıtlı ayar yardımı ve bildirim kategorileri",Icons.Rounded.Settings,Modifier.fillMaxWidth()){ui.go("permissions")}
+                                SetupStatus("Diğer uygulamaların bildirimleri","HayalOS bildirim merkezi için ayrı, hassas erişim; bildirim içeriklerini okuyabilir.",stateText(report.listenerState),"Ayarlar > Bildirim erişimi > HayalOS. Dışarıdan yüklenen APK'da kısıtlı ayar uyarısı varsa Uygulama Bilgileri > Kısıtlanmış ayarlara izin ver.",Icons.Rounded.Security,"Bildirim erişimini yönet"){
+                                    returningFromNotificationSettings = Build.VERSION.SDK_INT >= 33 && !notificationListenerGranted(ctx)
+                                    setupSystem(ctx,Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                }
+                                if(Build.VERSION.SDK_INT>=33 && !notificationListenerGranted(ctx))SetupAction("Kısıtlı ayar yardımı",Icons.Rounded.Settings,Modifier.fillMaxWidth()){showRestrictedHelp=true}
+                                SetupAction("Bildirim kategorileri ve İzin Merkezi",Icons.Rounded.Settings,Modifier.fillMaxWidth()){ui.go("permissions")}
                                 Text("Örnek bildirimler",color=SetupGold,fontWeight=FontWeight.Bold)
                                 Text("↻ Güncelleme hazır — yeni sürüm indirilebilir.\n✓ İndirme tamamlandı — dosya hazır.",color=Color.White,fontSize=12.sp,lineHeight=20.sp)
                             }
                             3 -> {
-                                SetupStatus("Varsayılan ana ekran","Home tuşunun HayalOS'u açması için Android ana ekran rolünü seç.",if(checks.home)"HayalOS seçili" else "Henüz seçilmedi","1. Ana ekran ayarını aç. 2. HayalOS'u seç. 3. Varsa her zaman kullan seçeneğini onayla.",Icons.Rounded.Home,"Launcher olarak ayarla"){requestHayalOsHomeRole(ctx)}
-                                if(fire)SetupStatus("Fire TV Home yönlendirmesi","Fire OS bazı sürümlerde varsayılan launcher değişimine izin vermez. Desteklenen cihazlarda isteğe bağlı erişilebilirlik hizmeti kullanılabilir.",status(checks.fire),"Erişilebilirlik > HayalOS Fire TV Ana Ekran Yönlendirme. Cihaz desteklemiyorsa HayalOS'u uygulamalar listesinden aç.",Icons.Rounded.SettingsRemote,"Fire TV erişimini yönet"){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                                SetupStatus("Varsayılan ana ekran","Home tuşunun HayalOS'u açması için Android ana ekran rolünü seç.",stateText(report.homeState),"1. Ana ekran ayarını aç. 2. HayalOS'u seç. 3. Varsa her zaman kullan seçeneğini onayla.",Icons.Rounded.Home,"Launcher olarak ayarla"){requestHayalOsHomeRole(ctx)}
+                                if(fire)SetupStatus("Fire TV Home yönlendirmesi","Fire OS bazı sürümlerde varsayılan launcher değişimine izin vermez. Desteklenen cihazlarda isteğe bağlı erişilebilirlik hizmeti kullanılabilir.",stateText(report.fireTvAccessibilityState),"Erişilebilirlik > HayalOS Fire TV Ana Ekran Yönlendirme. Cihaz desteklemiyorsa HayalOS'u uygulamalar listesinden aç.",Icons.Rounded.SettingsRemote,"Fire TV erişimini yönet"){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
                                 Text("Kumanda testi",color=SetupGold,fontWeight=FontWeight.Bold)
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                     listOf("TV","Film","Dizi").forEachIndexed { i,label ->
@@ -383,7 +384,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 if(practice>=0)Text("Seçim başarılı.",color=SetupGold,fontSize=12.sp)
                             }
                             else -> {
-                                listOf("Cihaz" to device,"Kontrol" to control,"Tema" to Themes.getOrNull(ui.cfg.theme.intValue)?.title.orEmpty(),"Bildirimler" to status(checks.notifications),"Bildirim erişimi" to status(checks.listener),"Ana ekran" to if(checks.home)"HayalOS seçili" else "Seçilmedi","Medya" to if(checks.media>0)"Erişim var" else "Verilmedi","Konum" to status(checks.location),"Kumanda köprüsü" to status(checks.remote)).forEach { (name,value) ->
+                                listOf("Cihaz" to device,"Kontrol" to control,"Tema" to Themes.getOrNull(ui.cfg.theme.intValue)?.title.orEmpty(),"Bildirimler" to stateText(report.notificationState),"Bildirim erişimi" to stateText(report.listenerState),"Ana ekran" to stateText(report.homeState),"Medya" to stateText(report.mediaState),"Konum" to stateText(report.locationState),"Kumanda köprüsü" to stateText(report.remoteAccessibilityState),"Bulut Drive" to stateText(report.driveState)).forEach { (name,value) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.06f)).padding(8.dp)){
                                         Text(name,color=Color.White,fontSize=12.sp,modifier=Modifier.weight(1f));Text(value,color=SetupGold,fontSize=11.sp)
                                     }
@@ -423,5 +424,18 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
         confirmButton={TextButton(onClick={skipDialog=false;finishSetup()}){Text("HayalOS'u aç")}},
         dismissButton={TextButton(onClick={skipDialog=false}){Text("Kuruluma dön")}}
     )
+    if(showRestrictedHelp)AlertDialog(
+        onDismissRequest={showRestrictedHelp=false},
+        title={
+            HayalDialogFocusGuard("hayal_setup_restricted_dialog")
+            Text("Android kısıtlanmış ayarı")
+        },
+        text={
+            CompositionLocalProvider(LocalFocusSection provides "hayal_setup_restricted_dialog"){
+                Text("Bu güvenlik uyarısı Android tarafından gösterilir.\n\n1. ‘Uygulama bilgilerini aç’ düğmesine bas.\n2. Sağ üstteki ⋮ menüsünden (veya sayfanın en altından) ‘Kısıtlanmış ayarlara izin ver’ seçeneğini seç.\n3. PIN veya parmak iziyle onayla.\n4. HayalOS'a dönüp ‘Bildirim erişimini yönet’ ile erişimi aç.")
+            }
+        },
+        confirmButton={TextButton(onClick={showRestrictedHelp=false;setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)}){Text("Uygulama bilgilerini aç")}},
+        dismissButton={TextButton(onClick={showRestrictedHelp=false}){Text("Kapat")}}
+    )
 }
-private data class SetupChecks(val location:Boolean,val media:Int,val mediaTotal:Int,val notifications:Boolean,val listener:Boolean,val remote:Boolean,val fire:Boolean,val home:Boolean,val alarm:Boolean,val nearby:Boolean,val battery:Boolean,val install:Boolean,val mic:Boolean,val requested:Set<String>)

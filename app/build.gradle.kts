@@ -9,6 +9,8 @@ plugins {
 
 val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
 val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
+val googleDriveAndroidClientId = System.getenv("HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID")
+    ?: providers.gradleProperty("HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID").orNull.orEmpty()
 
 android {
     namespace = "com.hayalos.launcher"
@@ -20,6 +22,7 @@ android {
         targetSdk = 34
         versionCode = 9 + (ciRunNumber?.toIntOrNull() ?: 0)
         versionName = "4.4.0"
+        buildConfigField("String", "GOOGLE_DRIVE_OAUTH_CLIENT_ID", "\"${googleDriveAndroidClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -79,7 +82,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; aidl = true }
     packaging {
         resources {
             excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**")
@@ -112,6 +115,9 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
     implementation("com.android.tools.build:apksig:8.7.3")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.
     implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
     implementation("com.google.code.gson:gson:2.10.1")

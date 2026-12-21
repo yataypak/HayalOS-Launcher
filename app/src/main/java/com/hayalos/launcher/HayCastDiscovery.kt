@@ -3,6 +3,7 @@ package com.hayalos.launcher
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import java.net.Inet4Address
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,23 @@ internal object HayCastDiscovery {
     private val pending=ArrayDeque<NsdServiceInfo>()
     private val seen=mutableSetOf<String>()
     private var resolving=false
+    private var multicastLock:WifiManager.MulticastLock?=null
+
+    private fun acquireMulticastLock(context:Context){
+        if(multicastLock?.isHeld==true)return
+        if(context.checkSelfPermission(android.Manifest.permission.CHANGE_WIFI_MULTICAST_STATE)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        runCatching{
+            val wifi=context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+            val lock=wifi.createMulticastLock("haycast_nsd").apply{setReferenceCounted(false)}
+            lock.acquire()
+            multicastLock=lock
+        }
+    }
+
+    private fun releaseMulticastLock(){
+        runCatching{multicastLock?.takeIf{it.isHeld}?.release()}
+        multicastLock=null
+    }
 
     @Synchronized fun advertise(context:Context,port:Int){
         stopAdvertising()
@@ -57,6 +75,7 @@ internal object HayCastDiscovery {
     @Synchronized fun scan(context:Context){
         stopScan()
         val service=context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?:run{mutableStatus.value="Ağ keşfi desteklenmiyor.";return}
+        acquireMulticastLock(context)
         manager=service
         val epoch=++generation
         val listener=object:NsdManager.DiscoveryListener{
@@ -101,5 +120,6 @@ internal object HayCastDiscovery {
         ++generation
         discovery?.let{listener->runCatching{manager?.stopServiceDiscovery(listener)}}
         discovery=null;pending.clear();seen.clear();resolving=false;mutablePeers.value=emptyList();mutableStatus.value="Keşif kapalı."
+        releaseMulticastLock()
     }
 }

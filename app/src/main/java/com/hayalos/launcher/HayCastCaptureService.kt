@@ -57,11 +57,27 @@ internal class HayCastCaptureService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                val wantsMic = intent.getBooleanExtra(EXTRA_MICROPHONE, false) &&
+                    checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 val notification = buildNotification()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
+                val fgStarted = runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                            if (wantsMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+                        startForeground(NOTIFICATION_ID, notification, types)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    true
+                }.getOrElse { error ->
+                    android.util.Log.e(TAG, "HayCast startForeground failed", error)
+                    false
+                }
+                if (!fgStarted) {
+                    stopCapture()
+                    return START_NOT_STICKY
                 }
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
                 val resultData = intent.intentExtra(EXTRA_RESULT_DATA)
@@ -75,7 +91,7 @@ internal class HayCastCaptureService : Service() {
                     stopCapture()
                     return START_NOT_STICKY
                 }
-                startRecording(intent.getBooleanExtra(EXTRA_MICROPHONE, false), intent.getBooleanExtra(EXTRA_SYSTEM_AUDIO, false))
+                startRecording(wantsMic, intent.getBooleanExtra(EXTRA_SYSTEM_AUDIO, false))
             }
         }
         return START_NOT_STICKY

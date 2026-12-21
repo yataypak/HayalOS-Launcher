@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "dev.veneranative.updater"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
