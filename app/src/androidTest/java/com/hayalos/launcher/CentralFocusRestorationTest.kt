@@ -20,7 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -125,13 +131,15 @@ class CentralFocusRestorationTest {
             )
         }
 
-        composeTestRule.onNodeWithTag("hidden_box").assertIsNotFocused()
-        composeTestRule.onNodeWithTag("disabled_box").assertIsNotFocused()
+        // Disabled combinedClickable nodes have no focus target, hence no Focused property.
         composeTestRule.onNodeWithTag("active_box").assertIsFocused()
-
-        composeTestRule.onNodeWithTag("hidden_box").performClick()
-        composeTestRule.onNodeWithTag("disabled_box").performClick()
-        composeTestRule.onNodeWithTag("active_box").performKeyInput { pressKey(Key.DirectionCenter) }
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        for (tag in listOf("hidden_box", "disabled_box")) {
+            composeTestRule.onNodeWithTag(tag)
+                .assertIsNotEnabled()
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Focused))
+                .performTouchInput { click() }
+        }
         composeTestRule.waitForIdle()
 
         assertEquals(0, hiddenClicks)

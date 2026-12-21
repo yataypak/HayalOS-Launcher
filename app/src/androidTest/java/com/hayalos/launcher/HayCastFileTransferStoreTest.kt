@@ -3,6 +3,7 @@ package com.hayalos.launcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.Properties
 import org.junit.Assert.assertEquals
@@ -15,6 +16,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HayCastFileTransferStoreTest {
 
+    private fun digest(vararg bytes: Byte) = MessageDigest.getInstance("SHA-256")
+        .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
     private fun temporaryRoot(): File {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         return File(context.cacheDir, "haycast-transfer-test-${UUID.randomUUID()}").apply { mkdirs() }
@@ -25,14 +29,17 @@ class HayCastFileTransferStoreTest {
         val root = temporaryRoot()
         try {
             val firstStore = HayCastFileTransferStore(root)
-            val transfer = firstStore.begin("film.mp4", "video/mp4", 6)
+            val hash = digest(1, 2, 3, 4, 5, 6)
+            val transfer = firstStore.begin("film.mp4", "video/mp4", 6, sha256 = hash)
             val afterFirstChunk = firstStore.append(transfer.id, 0, byteArrayOf(1, 2, 3))
             assertEquals(3L, afterFirstChunk.receivedBytes)
 
             val restartedStore = HayCastFileTransferStore(root)
             assertEquals(3L, restartedStore.resumeOffset(transfer.id))
-            assertEquals(transfer.id, restartedStore.findResumable("film.mp4", 6)?.id)
-            assertEquals(null, restartedStore.findResumable("film.mp4", 7))
+            assertEquals(transfer.id, restartedStore.findResumable("film.mp4", 6, sha256 = hash)?.id)
+            assertEquals(null, restartedStore.findResumable("film.mp4", 7, sha256 = hash))
+            assertEquals(null, restartedStore.findResumable("film.mp4", 6))
+            assertEquals(null, restartedStore.findResumable("film.mp4", 6, sha256 = digest(6, 5, 4, 3, 2, 1)))
             val completed = restartedStore.append(transfer.id, 3, byteArrayOf(4, 5, 6))
             assertTrue(completed.isComplete)
 
@@ -51,12 +58,13 @@ class HayCastFileTransferStoreTest {
         val root = temporaryRoot()
         try {
             val firstStore = HayCastFileTransferStore(root)
-            val transfer = firstStore.begin("last-chunk.mp4", "video/mp4", 3)
+            val hash = digest(1, 2, 3)
+            val transfer = firstStore.begin("last-chunk.mp4", "video/mp4", 3, sha256 = hash)
             firstStore.append(transfer.id, 0, byteArrayOf(1, 2, 3))
 
             // The browser may pause after the final chunk but before /complete.
             val restartedStore = HayCastFileTransferStore(root)
-            val resumable = restartedStore.findResumable("last-chunk.mp4", 3)
+            val resumable = restartedStore.findResumable("last-chunk.mp4", 3, sha256 = hash)
             assertEquals(transfer.id, resumable?.id)
             assertEquals(3L, restartedStore.resumeOffset(transfer.id))
 
@@ -309,10 +317,11 @@ class HayCastFileTransferStoreTest {
         val root = temporaryRoot()
         try {
             val store = HayCastFileTransferStore(root)
-            val original = store.begin("clip.mp4", " Video/MP4 ; codecs=avc1 ", 4)
+            val hash = digest(1, 2, 3, 4)
+            val original = store.begin("clip.mp4", " Video/MP4 ; codecs=avc1 ", 4, sha256 = hash)
             assertEquals("video/mp4", original.mimeType)
-            assertEquals(original.id, store.findResumable("clip.mp4", 4, "video/mp4")?.id)
-            assertEquals(original.id, store.findResumable("clip.mp4", 4, "VIDEO/MP4; codecs=avc1")?.id)
+            assertEquals(original.id, store.findResumable("clip.mp4", 4, "video/mp4", sha256 = hash)?.id)
+            assertEquals(original.id, store.findResumable("clip.mp4", 4, "VIDEO/MP4; codecs=avc1", sha256 = hash)?.id)
         } finally {
             root.deleteRecursively()
         }
@@ -323,12 +332,13 @@ class HayCastFileTransferStoreTest {
         val root = temporaryRoot()
         try {
             val store = HayCastFileTransferStore(root)
-            val original = store.begin("shared-name.mp4", "video/mp4", 6)
+            val hash = digest(1, 2, 3, 4, 5, 6)
+            val original = store.begin("shared-name.mp4", "video/mp4", 6, sha256 = hash)
             store.append(original.id, 0, byteArrayOf(1, 2, 3))
 
-            assertEquals(null, store.findResumable("shared-name.mp4", 6, "audio/mp4"))
-            assertEquals(original.id, store.findResumable("shared-name.mp4", 6, "video/mp4")?.id)
-            assertEquals(original.id, store.findResumable("shared-name.mp4", 6)?.id)
+            assertEquals(null, store.findResumable("shared-name.mp4", 6, "audio/mp4", sha256 = hash))
+            assertEquals(original.id, store.findResumable("shared-name.mp4", 6, "video/mp4", sha256 = hash)?.id)
+            assertEquals(original.id, store.findResumable("shared-name.mp4", 6, sha256 = hash)?.id)
         } finally {
             root.deleteRecursively()
         }
