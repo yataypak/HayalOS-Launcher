@@ -10,16 +10,20 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,12 +32,15 @@ import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 /**
@@ -244,19 +251,62 @@ internal val LocalFocusSection = compositionLocalOf { "app" }
 /** Liste kaydırma konumu (LazyRow / LazyColumn / LazyGrid). */
 data class ScrollAnchor(val index: Int = 0, val offset: Int = 0)
 
+/** İçerik sayısına göre kaydırma konumunu güvenli biçimde sınırlar. */
+fun clampScrollAnchor(anchor: ScrollAnchor, itemCount: Int): ScrollAnchor = when {
+    itemCount <= 0 -> ScrollAnchor(0, 0)
+    anchor.index >= itemCount -> ScrollAnchor(itemCount - 1, 0)
+    anchor.index < 0 -> ScrollAnchor(0, 0)
+    else -> ScrollAnchor(anchor.index, anchor.offset.coerceAtLeast(0))
+}
+
+/** Gerçek veri/içerik kimliklerinden kararlı, bölümden ayrılmış odak anahtarı üretir. */
+fun buildStableFocusKey(prefix: String, id: String, contentId: String = ""): String {
+    val cleanPrefix = prefix.trim().lowercase().replace(Regex("[^a-z0-9_]+"), "_").ifBlank { "item" }
+    val cleanId = id.trim().replace(Regex("[^A-Za-z0-9._-]+"), "_")
+    val cleanContent = contentId.trim().replace(Regex("[^A-Za-z0-9._-]+"), "_")
+    return when {
+        cleanContent.isNotBlank() && cleanId.isNotBlank() && cleanId != cleanContent -> "$cleanPrefix:$cleanId:$cleanContent"
+        cleanId.isNotBlank() -> "$cleanPrefix:$cleanId"
+        cleanContent.isNotBlank() -> "$cleanPrefix:$cleanContent"
+        else -> cleanPrefix
+    }
+}
+
+/** Geri yükleme işlemi sonucu (geliştirici HUD ve test doğrulaması için). */
+enum class FocusRestoreResult(val label: String) {
+    OK("Geri yüklendi"),
+    FALLBACK_NEAREST("En yakın öğeye dönüldü"),
+    CANCELED_BY_USER("Kullanıcı hareketi nedeniyle iptal"),
+    MISSING_REQUESTER("Hedef ağaçta yok"),
+    HIDDEN("Hedef görünür değil"),
+    DISABLED("Hedef devre dışı"),
+    EMPTY_LIST("Liste boş")
+}
+
+/** İç içe açılan dialogların ayrı ayrı odak dönüş çerçevesi. */
+data class FocusRestoreFrame(
+    val dialogId: String,
+    val openerSection: String,
+    val openerKey: String,
+    val openerContentId: String = ""
+)
+
 /**
  * Saf Kotlin odak hafızası ve kaydırma konumu deposu:
- * kaldırılan öğe için en yakın geçerli öğeye döner.
+ * içerik kimliğini ve son indeksi ayrı takip eder; kaldırılan veya yeniden sıralanan
+ * listede gerçek içerik kimliğine veya en yakın geçerli öğeye döner.
  */
 class FocusMemoryStore {
     private val lastBySection = LinkedHashMap<String, String>()
+    private val lastContentBySection = LinkedHashMap<String, String>()
     private val lastIndexBySection = LinkedHashMap<String, Int>()
     private val scrollBySection = LinkedHashMap<String, ScrollAnchor>()
 
     @Synchronized
-    fun remember(section: String, key: String, index: Int = -1) {
+    fun remember(section: String, key: String, index: Int = -1, contentId: String = "") {
         if (section.isBlank() || key.isBlank()) return
         lastBySection[section] = key
+        if (contentId.isNotBlank()) lastContentBySection[section] = contentId
         if (index >= 0) lastIndexBySection[section] = index
     }
 
@@ -264,10 +314,21 @@ class FocusMemoryStore {
     fun lastKey(section: String): String? = lastBySection[section]
 
     @Synchronized
+    fun lastContentId(section: String): String? = lastContentBySection[section]
+
+    @Synchronized
+    fun lastIndex(section: String): Int = lastIndexBySection[section] ?: -1
+
+    @Synchronized
     fun resolveRestoreKey(section: String, validKeys: List<String>): String? {
         if (validKeys.isEmpty()) return null
         val savedKey = lastBySection[section]
         if (savedKey != null && savedKey in validKeys) return savedKey
+        val savedContent = lastContentBySection[section]
+        if (!savedContent.isNullOrBlank()) {
+            val contentMatch = validKeys.firstOrNull { it == savedContent || it.endsWith(":$savedContent") }
+            if (contentMatch != null) return contentMatch
+        }
         val savedIdx = lastIndexBySection[section] ?: 0
         return validKeys[savedIdx.coerceIn(0, validKeys.lastIndex)]
     }
@@ -279,17 +340,137 @@ class FocusMemoryStore {
     }
 
     @Synchronized
-    fun restoreScroll(section: String): ScrollAnchor = scrollBySection[section] ?: ScrollAnchor()
+    fun restoreScroll(section: String, itemCount: Int = -1): ScrollAnchor {
+        val raw = scrollBySection[section] ?: ScrollAnchor()
+        return if (itemCount >= 0) clampScrollAnchor(raw, itemCount) else raw
+    }
 
     @Synchronized
     fun clearSection(section: String) {
         lastBySection.remove(section)
+        lastContentBySection.remove(section)
         lastIndexBySection.remove(section)
         scrollBySection.remove(section)
     }
 
     @Synchronized
     fun snapshot(): Map<String, String> = lastBySection.toMap()
+}
+
+/**
+ * İç içe dialog odak yığını (saf Kotlin, birim test edilebilir).
+ * Her dialog yalnızca kendi çerçevesini çıkarır; alttaki dialogun odağı korunur.
+ */
+class DialogFocusStack {
+    private val stack = ArrayDeque<FocusRestoreFrame>()
+
+    @Synchronized
+    fun push(dialogId: String, openerSection: String, openerKey: String, openerContentId: String = ""): FocusRestoreFrame {
+        val frame = FocusRestoreFrame(dialogId, openerSection, openerKey, openerContentId)
+        stack.removeAll { it.dialogId == dialogId }
+        stack.addLast(frame)
+        return frame
+    }
+
+    @Synchronized
+    fun pop(dialogId: String): FocusRestoreFrame? {
+        if (stack.isEmpty()) return null
+        val target = stack.lastOrNull { it.dialogId == dialogId } ?: return null
+        stack.remove(target)
+        return target
+    }
+
+    @Synchronized
+    fun top(): FocusRestoreFrame? = stack.peekLast()
+
+    @Synchronized
+    fun depth(): Int = stack.size
+
+    @Synchronized
+    fun clear() = stack.clear()
+}
+
+/**
+ * Bellek sızıntısız FocusRequester kayıt defteri (WeakReference + maxEntries + onDispose temizliği).
+ */
+class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
+    class Entry<T : Any>(
+        val section: String,
+        val key: String,
+        val contentId: String,
+        val index: Int,
+        val visible: Boolean,
+        val enabled: Boolean,
+        val ref: WeakReference<T>
+    )
+
+    private val entries = LinkedHashMap<String, Entry<T>>()
+
+    private fun composite(section: String, key: String) = "$section::$key"
+
+    @Synchronized
+    fun register(
+        section: String,
+        key: String,
+        requester: T,
+        contentId: String = "",
+        index: Int = -1,
+        visible: Boolean = true,
+        enabled: Boolean = true
+    ) {
+        if (section.isBlank() || key.isBlank()) return
+        pruneDeadLocked()
+        val id = composite(section, key)
+        entries.remove(id)
+        entries[id] = Entry(section, key, contentId, index, visible, enabled, WeakReference(requester))
+        while (entries.size > maxEntries) {
+            val firstKey = entries.entries.firstOrNull()?.key ?: break
+            entries.remove(firstKey)
+        }
+    }
+
+    @Synchronized
+    fun unregister(section: String, key: String, requester: T? = null) {
+        val id = composite(section, key)
+        val existing = entries[id] ?: return
+        val alive = existing.ref.get()
+        if (requester == null || alive == null || alive === requester) {
+            entries.remove(id)
+        }
+    }
+
+    @Synchronized
+    fun lookup(section: String, key: String): Entry<T>? {
+        val id = composite(section, key)
+        val entry = entries[id] ?: return null
+        if (entry.ref.get() == null) {
+            entries.remove(id)
+            return null
+        }
+        return entry
+    }
+
+    @Synchronized
+    fun sectionEntries(section: String): List<Entry<T>> {
+        pruneDeadLocked()
+        return entries.values.filter { it.section == section }
+    }
+
+    @Synchronized
+    fun size(): Int {
+        pruneDeadLocked()
+        return entries.size
+    }
+
+    private fun pruneDeadLocked() {
+        val it = entries.entries.iterator()
+        while (it.hasNext()) {
+            if (it.next().value.ref.get() == null) it.remove()
+        }
+    }
+
+    @Synchronized
+    fun clear() = entries.clear()
 }
 
 /**
@@ -330,6 +511,8 @@ class FocusKeyDeduplicator(private val defaultWindowMs: Long = 80L) {
  */
 internal object HayalFocusHub {
     val memory = FocusMemoryStore()
+    val dialogStack = DialogFocusStack()
+    val requesters = FocusRequesterRegistry<FocusRequester>(maxEntries = 512)
     val keyDeduplicator = FocusKeyDeduplicator(defaultWindowMs = 80L)
     val debugOverlayEnabled = mutableStateOf(false)
     val lastFocusedLabel = mutableStateOf("Yok")
@@ -339,39 +522,110 @@ internal object HayalFocusHub {
     val lastKeyCode = mutableIntStateOf(0)
     val lastTransitionMs = mutableLongStateOf(0L)
     val blockedDuplicateCount = mutableIntStateOf(0)
+    val dialogDepth = mutableIntStateOf(0)
+    val lastRestoreTarget = mutableStateOf("-")
+    val lastRestoreResult = mutableStateOf("-")
+    val lastScrollSummary = mutableStateOf("-")
+    val lastVisibleState = mutableStateOf(true)
     val revision = mutableIntStateOf(0)
+    private val navEpoch = AtomicLong(0L)
     private var lastFocusChangedAt = 0L
     private val transitions = ArrayDeque<String>(32)
-    private var dialogDepth = 0
-    private var savedBeforeDialog: Pair<String, String>? = null
+
+    fun userNavigationEpoch(): Long = navEpoch.get()
+
+    fun markUserNavigation() {
+        navEpoch.incrementAndGet()
+    }
+
+    fun currentFocusPair(): Pair<String, String>? {
+        val parts = lastFocusedLabel.value.split(':', limit = 2)
+        return if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank() && lastFocusedLabel.value != "Yok") {
+            parts[0] to parts[1]
+        } else null
+    }
 
     @Synchronized
-    fun pushDialog(): Pair<String, String>? {
-        if (dialogDepth == 0) {
-            val parts = lastFocusedLabel.value.split(':', limit = 2)
-            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
-                savedBeforeDialog = parts[0] to parts[1]
+    fun pushDialog(dialogId: String = "modal"): FocusRestoreFrame {
+        val pair = currentFocusPair() ?: ("" to "")
+        val contentId = if (pair.first.isNotBlank()) memory.lastContentId(pair.first).orEmpty() else ""
+        val frame = dialogStack.push(dialogId, pair.first, pair.second, contentId)
+        dialogDepth.intValue = dialogStack.depth()
+        return frame
+    }
+
+    @Synchronized
+    fun popDialog(dialogId: String = "modal"): FocusRestoreFrame? {
+        val frame = dialogStack.pop(dialogId)
+        dialogDepth.intValue = dialogStack.depth()
+        return frame
+    }
+
+    fun registerRequester(
+        section: String,
+        key: String,
+        requester: FocusRequester,
+        contentId: String = "",
+        index: Int = -1,
+        visible: Boolean = true,
+        enabled: Boolean = true
+    ) {
+        requesters.register(section, key, requester, contentId, index, visible, enabled)
+    }
+
+    fun unregisterRequester(section: String, key: String, requester: FocusRequester? = null) {
+        requesters.unregister(section, key, requester)
+    }
+
+    /**
+     * Gerçek FocusRequester kullanarak odak geri yükler.
+     * Kullanıcı yön tuşuyla hareket etmeye başladıysa (epoch değiştiyse) isteği iptal eder.
+     */
+    fun requestRestore(
+        section: String,
+        key: String,
+        expectedEpoch: Long = userNavigationEpoch(),
+        fallbackToNearest: Boolean = true
+    ): FocusRestoreResult {
+        if (section.isBlank() || key.isBlank()) return FocusRestoreResult.EMPTY_LIST
+        if (userNavigationEpoch() != expectedEpoch) {
+            return recordRestore("$section:$key", FocusRestoreResult.CANCELED_BY_USER)
+        }
+        val direct = requesters.lookup(section, key)
+        if (direct != null) {
+            if (!direct.visible) return recordRestore("$section:$key", FocusRestoreResult.HIDDEN)
+            if (!direct.enabled) return recordRestore("$section:$key", FocusRestoreResult.DISABLED)
+            val req = direct.ref.get()
+            if (req != null && req.safeRequest()) {
+                return recordRestore("$section:$key", FocusRestoreResult.OK)
             }
         }
-        dialogDepth++
-        return savedBeforeDialog
+        if (!fallbackToNearest) return recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
+        val candidates = requesters.sectionEntries(section).filter { it.visible && it.enabled }
+        if (candidates.isEmpty()) return recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
+        val bestKey = memory.resolveRestoreKey(section, candidates.map { it.key })
+        val fallback = candidates.firstOrNull { it.key == bestKey } ?: candidates.first()
+        val req = fallback.ref.get()
+        return if (req != null && req.safeRequest()) {
+            recordRestore("$section:${fallback.key}", FocusRestoreResult.FALLBACK_NEAREST)
+        } else {
+            recordRestore("$section:$key", FocusRestoreResult.MISSING_REQUESTER)
+        }
+    }
+
+    private fun recordRestore(target: String, result: FocusRestoreResult): FocusRestoreResult {
+        if (debugOverlayEnabled.value) {
+            lastRestoreTarget.value = target
+            lastRestoreResult.value = result.label
+        }
+        return result
     }
 
     @Synchronized
-    fun popDialog(): Pair<String, String>? {
-        if (dialogDepth > 0) dialogDepth--
-        return if (dialogDepth == 0) {
-            val target = savedBeforeDialog
-            savedBeforeDialog = null
-            target
-        } else savedBeforeDialog
-    }
-
-    @Synchronized
-    fun rememberItem(section: String, key: String, index: Int = -1) {
+    fun rememberItem(section: String, key: String, index: Int = -1, contentId: String = "", visible: Boolean = true) {
         val prev = memory.lastKey(section)
         val prevLabel = lastFocusedLabel.value
-        memory.remember(section, key, index)
+        memory.remember(section, key, index, contentId)
         val entry = "$section:$key"
         val now = SystemClock.elapsedRealtime()
         if (entry != prevLabel) {
@@ -380,6 +634,7 @@ internal object HayalFocusHub {
             lastFocusChangedAt = now
         }
         lastFocusedLabel.value = entry
+        if (debugOverlayEnabled.value) lastVisibleState.value = visible
         if (prev != key) {
             val max = HayalImageCache.currentBudget.maxFocusTransitions
             while (transitions.size >= max) transitions.removeFirst()
@@ -389,10 +644,24 @@ internal object HayalFocusHub {
     }
 
     fun recordKeyEvent(source: String, keyCode: Int, directionLabel: String? = null) {
+        if (directionLabel != null && (directionLabel.contains("Yukarı") || directionLabel.contains("Aşağı") ||
+                directionLabel.contains("Sağ") || directionLabel.contains("Sol") ||
+                directionLabel.startsWith("dpad_") || directionLabel == "up" || directionLabel == "down" ||
+                directionLabel == "left" || directionLabel == "right")
+        ) {
+            markUserNavigation()
+        }
         if (!debugOverlayEnabled.value) return
         lastCommandSource.value = source
         lastKeyCode.intValue = keyCode
         if (!directionLabel.isNullOrBlank()) lastDirectionKey.value = directionLabel
+    }
+
+    fun recordScroll(section: String, index: Int, offset: Int) {
+        memory.rememberScroll(section, index, offset)
+        if (debugOverlayEnabled.value) {
+            lastScrollSummary.value = "$section #$index (${offset}px)"
+        }
     }
 
     fun recordBlockedDuplicate() {
@@ -412,33 +681,107 @@ internal object HayalFocusHub {
     }
 }
 
-/** ScrollAnchor destekli LazyListState: son konumu hatırlar ve kaydırma durduğunda yazar. */
+/** Kayıtlı ve kaldırıldığında otomatik temizlenen FocusRequester oluşturur. */
 @Composable
-internal fun rememberHayalLazyListState(section: String): LazyListState {
-    val anchor = HayalFocusHub.memory.restoreScroll(section)
+internal fun rememberHayalFocusRequester(
+    section: String,
+    key: String,
+    contentId: String = "",
+    index: Int = -1,
+    visible: Boolean = true,
+    enabled: Boolean = true
+): FocusRequester {
+    val requester = remember(section, key) { FocusRequester() }
+    DisposableEffect(section, key, contentId, index, visible, enabled, requester) {
+        HayalFocusHub.registerRequester(section, key, requester, contentId, index, visible, enabled)
+        onDispose { HayalFocusHub.unregisterRequester(section, key, requester) }
+    }
+    return requester
+}
+
+/**
+ * Her dialog için bağımsız LIFO odak yığını ve gerçek geri yükleme koruması.
+ * Açılışta opsiyonel ilk öğeye odaklanır, kapanışta açan bileşene geri döner.
+ */
+@Composable
+internal fun HayalDialogFocusGuard(
+    dialogId: String,
+    firstFocusRequester: FocusRequester? = null
+) {
+    DisposableEffect(dialogId) {
+        val frame = HayalFocusHub.pushDialog(dialogId)
+        onDispose {
+            val popped = HayalFocusHub.popDialog(dialogId) ?: frame
+            if (popped.openerSection.isNotBlank() && popped.openerKey.isNotBlank()) {
+                val closeEpoch = HayalFocusHub.userNavigationEpoch()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    // Kullanıcı dialog kapandıktan hemen sonra yön tuşuna bastıysa odağı çalma.
+                    if (HayalFocusHub.userNavigationEpoch() == closeEpoch) {
+                        HayalFocusHub.requestRestore(
+                            section = popped.openerSection,
+                            key = popped.openerKey,
+                            expectedEpoch = closeEpoch,
+                            fallbackToNearest = true
+                        )
+                    }
+                }, 48L)
+            }
+        }
+    }
+    if (firstFocusRequester != null) {
+        LaunchedEffect(dialogId, firstFocusRequester) {
+            val epoch = HayalFocusHub.userNavigationEpoch()
+            delay(80L)
+            if (HayalFocusHub.userNavigationEpoch() == epoch) {
+                firstFocusRequester.safeRequest()
+            }
+        }
+    }
+}
+
+/** ScrollAnchor destekli LazyListState: indeks sınırlandırmalı geri yükleme ve yerleşim sonrası kayıt. */
+@Composable
+internal fun rememberHayalLazyListState(section: String, itemCount: Int = -1): LazyListState {
+    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, itemCount) }
     val state = rememberLazyListState(anchor.index, anchor.offset)
     LaunchedEffect(section, state) {
         snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
             .filter { !it.first }
             .distinctUntilChanged()
             .collect { (_, pos) ->
-                HayalFocusHub.memory.rememberScroll(section, pos.first, pos.second)
+                HayalFocusHub.recordScroll(section, pos.first, pos.second)
             }
     }
     return state
 }
 
-/** ScrollAnchor destekli LazyGridState: ızgara kaydırma konumunu korur. */
+/** ScrollAnchor destekli LazyGridState: indeks sınırlandırmalı ızgara kaydırma konumu. */
 @Composable
-internal fun rememberHayalLazyGridState(section: String): LazyGridState {
-    val anchor = HayalFocusHub.memory.restoreScroll(section)
+internal fun rememberHayalLazyGridState(section: String, itemCount: Int = -1): LazyGridState {
+    val anchor = remember(section) { HayalFocusHub.memory.restoreScroll(section, itemCount) }
     val state = rememberLazyGridState(anchor.index, anchor.offset)
     LaunchedEffect(section, state) {
         snapshotFlow { state.isScrollInProgress to (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
             .filter { !it.first }
             .distinctUntilChanged()
             .collect { (_, pos) ->
-                HayalFocusHub.memory.rememberScroll(section, pos.first, pos.second)
+                HayalFocusHub.recordScroll(section, pos.first, pos.second)
+            }
+    }
+    return state
+}
+
+/** ScrollAnchor destekli klasik ScrollState (dikey/yatay kaydırılabilir alanlar). */
+@Composable
+internal fun rememberHayalScrollState(section: String): ScrollState {
+    val savedOffset = remember(section) { HayalFocusHub.memory.restoreScroll(section).offset }
+    val state = rememberScrollState(savedOffset)
+    LaunchedEffect(section, state) {
+        snapshotFlow { state.isScrollInProgress to state.value }
+            .filter { !it.first }
+            .distinctUntilChanged()
+            .collect { (_, pos) ->
+                HayalFocusHub.recordScroll(section, 0, pos)
             }
     }
     return state
@@ -451,8 +794,14 @@ internal fun FocusRequester.safeRequest(): Boolean = runCatching {
 }.getOrDefault(false)
 
 /** Merkezi odak hafızasına kayıt bırakan yardımcı Modifier. */
-internal fun Modifier.hayalRememberFocus(section: String, key: String, index: Int = -1): Modifier =
-    onFocusChanged { if (it.isFocused) HayalFocusHub.rememberItem(section, key, index) }
+internal fun Modifier.hayalRememberFocus(
+    section: String,
+    key: String,
+    index: Int = -1,
+    contentId: String = ""
+): Modifier = onFocusChanged {
+    if (it.isFocused) HayalFocusHub.rememberItem(section, key, index, contentId)
+}
 
 /**
  * Merkezi ses odağı koordinatörü (API 26+ AudioFocusRequest).

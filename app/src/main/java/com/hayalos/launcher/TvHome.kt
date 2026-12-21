@@ -3694,11 +3694,16 @@ private fun MosaicContentShelf(
         if (selectedCategory == "Tümü") entries
         else entries.filter { mediaShelfMatches(it, filterType, selectedCategory) }
     }
-    val posterRowState = rememberLazyListState()
+    val shelfSection = "shelf_${categoryType}_${selectedCategory}"
+    val posterRowState = rememberHayalLazyListState(shelfSection, itemCount = filteredEntries.size)
     var focusedPosterIndex by remember(categoryType) { mutableIntStateOf(-1) }
+    var lastScrolledCategory by remember(categoryType) { mutableStateOf(selectedCategory) }
     LaunchedEffect(selectedCategory) {
-        focusedPosterIndex = -1
-        posterRowState.scrollToItem(0)
+        if (lastScrolledCategory != selectedCategory) {
+            lastScrolledCategory = selectedCategory
+            focusedPosterIndex = -1
+            posterRowState.scrollToItem(0)
+        }
     }
     LaunchedEffect(filteredEntries.size, focusedPosterIndex, categoryType) {
         if (filteredEntries.size > 1 && focusedPosterIndex < 0) {
@@ -3992,6 +3997,7 @@ private fun MosaicContentShelf(
                     Modifier.padding(horizontal = 12.dp), color = themeColor(Color(0xFF8F9DB0), LocalTheme.current), fontSize = 8.sp, maxLines = 2)
             }
         } else {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides shelfSection) {
             LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().focusRestorer(),
                 horizontalArrangement = Arrangement.spacedBy(cardGap)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
@@ -4023,6 +4029,10 @@ private fun MosaicContentShelf(
                             cardAppearancePreviewModel = item.artwork.takeIf { it.isNotBlank() }
                             cardAppearanceTarget = itemAppearanceKey to item.title
                         },
+                        focusSection = shelfSection,
+                        focusKey = "shelf_${shelfId}",
+                        contentId = if (item.sourceId.isNotBlank()) "${item.sourceId}|${item.id}" else item.id,
+                        focusIndex = index,
                         onClick = {
                             touchPreviewItemId = null
                             lastTouchTapAt = 0L
@@ -4209,6 +4219,7 @@ private fun MosaicContentShelf(
                     }
                     }
                 }
+            }
             }
         }
         }

@@ -756,7 +756,7 @@ fun QuranPage(ui: UiCtx, onBack: () -> Unit) {
     var autoNext by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     var showTranslation by remember { mutableStateOf(true) }
-    val listState = rememberHayalLazyListState("quran_verses")
+    val listState = rememberHayalLazyListState("quran_verses", itemCount = verses.size)
     val quranCtx = LocalContext.current
     LaunchedEffect(Unit) { surahs = withContext(Dispatchers.IO) { runCatching { QuranRepository.surahs() }.getOrDefault(emptyList()) } }
     LaunchedEffect(playing, index, selected, verses.size, autoNext, loading) {

@@ -328,7 +328,7 @@ fun AppSheet(
     onInfo: () -> Unit, onRemove: () -> Unit, onAppearance: () -> Unit
 ) {
     val fr = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); try { fr.requestFocus() } catch (_: Exception) {} }
+    HayalDialogFocusGuard("app_sheet_${app.pkg}", firstFocusRequester = fr)
     var folderDialog by rememberSaveable { mutableStateOf(false) }
     var folderName by rememberSaveable(app.pkg) { mutableStateOf(store.appFolders[app.pkg].orEmpty()) }
     var editingWholeFolder by rememberSaveable { mutableStateOf(false) }
@@ -453,6 +453,7 @@ fun AppSheet(
 fun RenameDialog(app: TvApp, store: Store, original: String, onDismiss: () -> Unit) {
     val h = LocalTheme.current.hues
     var text by remember { mutableStateOf(store.names[app.pkg] ?: original) }
+    HayalDialogFocusGuard("rename_dialog_${app.pkg}")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.92f).widthIn(max = 360.dp).clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xF2101828), LocalTheme.current)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Uygulama adı", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -555,9 +556,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
     val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
     val h = LocalTheme.current.hues
-    // Kategori seçildiğinde odağı zorla karta taşıma; kumandada yatay gezinme kesilmesin.
-    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(tab, list.isNotEmpty()) { if (list.isNotEmpty()) gridState.scrollToItem(0) }
+    // Kategori seçildiğinde kaydırma konumu kendi bölüm anahtarıyla hatırlanır ve geçerli öğe sayısına göre sınırlanır.
+    val gridState = rememberHayalLazyGridState("apps_grid_${tab}", itemCount = list.size)
     Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = 4.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = 3.dp)

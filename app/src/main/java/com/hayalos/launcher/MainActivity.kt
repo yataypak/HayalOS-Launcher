@@ -1371,6 +1371,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 )
             }
             if (pendingCastConfirmation.isNotBlank()) {
+                HayalDialogFocusGuard("cast_confirmation_dialog")
                 AlertDialog(
                     onDismissRequest = { pendingCastConfirmation = "" },
                     title = { Text("HayCast • Player'a yansıt") },
@@ -1393,13 +1394,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             renaming?.let { app ->
                 RenameDialog(app, store, rawApps.firstOrNull { it.pkg == app.pkg }?.label ?: app.label) { renaming = null }
             }
-            val anyModalOpen = sheet != null || appearanceTarget != null || renaming != null ||
-                quick || noteEdit || pendingCastConfirmation.isNotBlank() || (showSafeModeDialog && safeModeActive)
-            LaunchedEffect(anyModalOpen) {
-                if (anyModalOpen) HayalFocusHub.pushDialog()
-                else HayalFocusHub.popDialog()
-            }
             if (showSafeModeDialog && safeModeActive) {
+                HayalDialogFocusGuard("safe_mode_dialog")
                 AlertDialog(
                     onDismissRequest = { showSafeModeDialog = false },
                     title = { Text("Güvenli Başlangıç Modu") },
@@ -1441,6 +1437,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     Text(
                         "Odak: ${HayalFocusHub.lastFocusedLabel.value} ← ${HayalFocusHub.previousFocusedLabel.value}\n" +
                             "Yön: ${HayalFocusHub.lastDirectionKey.value} • Tuş: ${HayalFocusHub.lastKeyCode.intValue} (${HayalFocusHub.lastCommandSource.value}) • ${HayalFocusHub.lastTransitionMs.longValue} ms\n" +
+                            "Geri yükleme: ${HayalFocusHub.lastRestoreTarget.value} (${HayalFocusHub.lastRestoreResult.value})\n" +
+                            "Kaydırma: ${HayalFocusHub.lastScrollSummary.value} • Dialog: ${HayalFocusHub.dialogDepth.intValue} • Görünür: ${if (HayalFocusHub.lastVisibleState.value) "evet" else "hayır"}\n" +
                             "Engellenen çift: ${HayalFocusHub.blockedDuplicateCount.intValue} • Mod: ${HayalImageCache.currentBudget.profile.label} • ${displayScale.scaleClass.label}",
                         color = Color(0xFF9DE6FF),
                         fontSize = 9.sp,
