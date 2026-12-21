@@ -249,7 +249,7 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertIn(marker, main)
         self.assertIn('if (isRemoteConfirmKey(key)) listOf("long")', advanced)
         self.assertIn("!isRemoteConfirmKey(it.first)", advanced)
-        self.assertIn("horizontalScroll(rememberScrollState()).focusGroup()", book)
+        self.assertIn('horizontalScroll(rememberHayalScrollState("haybook_row_$rowKey")).focusGroup()', book)
 
     def test_joined_category_ribbons_and_actual_focus(self):
         home = source("TvHome.kt")
