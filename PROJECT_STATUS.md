@@ -496,3 +496,9 @@ Doğru temel: `9ee8d127cdfab82848ac524809a8aa83d99382b4` (son başarılı doğru
 - PR #3 ABI paketleri, katalogdan kitap indirme, OCR/çeviri bileşenleri ve R8 optimizasyonu; PR #4 kalıcı zamanlı kayıt motoruyla birleştirildi. JP2ForAndroid 1.0.5 bağımlılığı ve hedefli JNI keep kuralı eklendi. R8 kapatılmadı.
 - Herkese açık GitHub yayınları için anahtarsız metadata ve güvenli sürümlü dosya indirme; isteğe bağlı şifreli token, SHA-256 ve APK imza kontrolleri korunur.
 - Yeni kaynak kodu CI testlerini bekliyor; gerçek APK boyutu, R8 çalışma zamanı, cihazda güncelleme ve arka plan kayıt davranışı henüz doğrulanmadı. Antigravity'nin yerel 01099bc commit'i erişilebilir olmadığından düzeltmeler rapor üzerinden yeniden uygulanmıştır.
+
+## Kurulum sihirbazı — görsel ve erişilebilirlik iyileştirmesi
+
+- Beş mevcut adım korunarak animasyonlu ilerleme çubuğu, aşamaya özel simgeler, kısa sonlu giriş animasyonları, daha okunaklı alt bölümler ve küçük ekranlarda ayrı işlem satırı eklendi. Android animasyon tercihi kapalıysa geçişler ve görsel hareket kapatılır.
+- Tema ve kontrol seçimi, gerçek izin durumları, gizlilik açıklamaları, isteğe bağlı bileşenler, Home rolü, izin merkezi bağlantısı ve kurulumun kaldığı adım korunur. Mevcut kullanıcıya kurulum zorlanmaz. İzin ertelenmesi bir izin onayı değildir.
+- Yeni kaynak regresyonu eklendi. CI, fiziksel TV/telefon görsel testi ve Google Play Protect kurulum testi bekleniyor. APK imza ve manifest yapılandırması bu değişiklikte değiştirilmedi.

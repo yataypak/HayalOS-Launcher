@@ -554,6 +554,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("R.drawable.ic_hayalos", setup)
         self.assertIn("HayalBrandMark", source("TvHome.kt"))
 
+    def test_setup_progress_and_accessible_permission_actions(self):
+        setup = source("HayalSetup.kt")
+        for marker in ("SetupProgress(", "animateFloatAsState", "ValueAnimator.areAnimatorsEnabled()", "SetupSection(", "Gizlilik ve güvenlik", "rememberSaveable(title)", "Daha sonra Ayarlar", "Modifier.fillMaxWidth(), primary = !granted", "HayalComponents.openInstaller", "ON_RESUME"):
+            self.assertIn(marker, setup)
+        self.assertNotIn("rememberInfiniteTransition", setup)
+        self.assertIn("HAYAL_SETUP_VERSION = 4", setup)
+        self.assertIn(">= 3", setup)
+
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")
         worker = source("HayTvScheduledRecording.kt")
