@@ -330,7 +330,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('startSecond=initialSecond', detail)
         self.assertNotIn('DetailButton("Duraklat"', detail)
         self.assertNotIn('DetailButton("Devam et"', detail)
-        self.assertIn('.origin("https://"+viewContext.packageName)', iptv)
+        self.assertIn('.origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))', iptv)
         self.assertIn("FOCUS_BLOCK_DESCENDANTS", iptv)
         self.assertIn("haswbstatement:P345=", metadata)
         self.assertIn('claims(actor,"P18")', metadata)

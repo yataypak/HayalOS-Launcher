@@ -281,8 +281,10 @@ class ComponentInstallActivity : ComponentActivity() {
     private lateinit var component: HayalComponent
     private lateinit var status: TextView
     private lateinit var install: Button
+    private lateinit var pauseCancel: Button
     private lateinit var uninstall: Button
     private var downloading = false
+    private var downloadJob: kotlinx.coroutines.Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         component = runCatching { HayalComponent.valueOf(intent.getStringExtra("component").orEmpty()) }
@@ -302,6 +304,14 @@ class ComponentInstallActivity : ComponentActivity() {
         install = Button(this).apply {
             setOnClickListener { startInstall() }
         }
+        pauseCancel = Button(this).apply {
+            text = "Duraklat / İptal"
+            visibility = android.view.View.GONE
+            setOnClickListener {
+                downloadJob?.cancel()
+                status.text = "İndirme duraklatıldı. Tekrar dokunarak kaldığı yerden devam edebilirsin."
+            }
+        }
         uninstall = Button(this).apply {
             text = "Bileşeni kaldır"
             setOnClickListener {
@@ -314,6 +324,7 @@ class ComponentInstallActivity : ComponentActivity() {
         }
         layout.addView(status)
         layout.addView(install)
+        layout.addView(pauseCancel)
         layout.addView(uninstall)
         layout.addView(Button(this).apply { text = "Kapat"; setOnClickListener { finish() } })
         setContentView(layout)
@@ -328,15 +339,24 @@ class ComponentInstallActivity : ComponentActivity() {
         val lastHistory = HayalComponents.installHistory(this)
             .firstOrNull { it.split('|').getOrNull(1) == component.name }
             ?.substringAfterLast('|')
+        val partial = File(File(cacheDir, "components"), component.asset + ".part.apk")
+        val hasPartial = !installed && partial.isFile && partial.length() > 0L
         status.text = buildString {
             append(
                 if (installed) "${component.title} kurulu. Özelliğe geri dönebilirsin."
                 else "${component.title} isteğe bağlıdır. İnternet üzerinden imzalı bileşen APK'sı indirilir ve Android kurulum onayı istenir."
             )
+            if (hasPartial) append("\nYarım kalan indirme bulundu (${HayalComponentCatalog.formatBytesTr(partial.length())}).")
             if (!lastHistory.isNullOrBlank()) append("\nSon kayıt: $lastHistory")
         }
-        install.text = if (installed) "Tamam" else if (!packageManager.canRequestPackageInstalls()) "Kurulum izni ver" else "İndir ve kur"
+        install.text = when {
+            installed -> "Tamam"
+            !packageManager.canRequestPackageInstalls() -> "Kurulum izni ver"
+            hasPartial -> "Devam et ve kur"
+            else -> "İndir ve kur"
+        }
         install.isEnabled = true
+        pauseCancel.visibility = if (downloading) android.view.View.VISIBLE else android.view.View.GONE
         uninstall.visibility = if (installed) android.view.View.VISIBLE else android.view.View.GONE
     }
     private fun startInstall() {
@@ -348,7 +368,8 @@ class ComponentInstallActivity : ComponentActivity() {
         }
         downloading = true
         install.isEnabled = false
-        lifecycleScope.launch {
+        pauseCancel.visibility = android.view.View.VISIBLE
+        downloadJob = lifecycleScope.launch {
             try {
                 var last = -1L
                 val file = HayalComponents.download(this@ComponentInstallActivity, component) { bytes, total ->
@@ -368,13 +389,19 @@ class ComponentInstallActivity : ComponentActivity() {
                     status.text = "Bu cihazda APK kurulum ekranı açılamadı."
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "İndirme iptal edildi")
+                HayalComponents.recordInstallHistory(this@ComponentInstallActivity, component, "İndirme duraklatıldı / iptal edildi")
                 throw e
             } catch (e: Throwable) {
                 status.text = e.message ?: "Bileşen kurulamadı."
             } finally {
                 downloading = false
+                downloadJob = null
                 install.isEnabled = true
+                pauseCancel.visibility = android.view.View.GONE
+                val partial = File(File(cacheDir, "components"), component.asset + ".part.apk")
+                if (!HayalComponents.isInstalled(this@ComponentInstallActivity, component) && partial.isFile && partial.length() > 0L) {
+                    install.text = "Devam et ve kur"
+                }
             }
         }
     }

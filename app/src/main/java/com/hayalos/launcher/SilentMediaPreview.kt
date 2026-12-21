@@ -75,14 +75,16 @@ internal object HayalTrailerRepository {
 /** Yalnızca kart odaktayken/üzerindeyken sessiz fragman oynatır; ayrılınca view serbest bırakılır. */
 @Composable
 internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = Modifier) {
-    val token = remember(videoId) { Any() }
+    val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) } ?: return
+    val token = remember(cleanId) { Any() }
     androidx.compose.runtime.LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
     DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }
-    if (CardPreviewCoordinator.isActive(token)) {
+    val failed = remember(cleanId) { mutableStateOf(false) }
+    if (CardPreviewCoordinator.isActive(token) && !failed.value) {
         val lifecycleOwner = LocalLifecycleOwner.current
-        val playerViewState = remember(videoId) { mutableStateOf<YouTubePlayerView?>(null) }
-        val playerState = remember(videoId) { mutableStateOf<YouTubePlayer?>(null) }
-    
+        val playerViewState = remember(cleanId) { mutableStateOf<YouTubePlayerView?>(null) }
+        val playerState = remember(cleanId) { mutableStateOf<YouTubePlayer?>(null) }
+
         AndroidView(
             modifier = modifier,
             factory = { viewContext ->
@@ -95,13 +97,21 @@ internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = M
                     val options = IFramePlayerOptions.Builder(viewContext)
                         .controls(0)
                         .fullscreen(0)
+                        .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
+                        .rel(0)
+                        .ivLoadPolicy(3)
                         .autoplay(0)
                         .build()
                     initialize(object : AbstractYouTubePlayerListener() {
                         override fun onReady(youTubePlayer: YouTubePlayer) {
                             playerState.value = youTubePlayer
                             youTubePlayer.mute()
-                            youTubePlayer.loadVideo(videoId, 0f)
+                            youTubePlayer.loadVideo(cleanId, 0f)
+                        }
+
+                        override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                            failed.value = true
+                            runCatching { youTubePlayer.pause() }
                         }
 
                         override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
@@ -119,7 +129,7 @@ internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = M
                 view.isFocusableInTouchMode = false
             }
         )
-    
+
         DisposableEffect(playerViewState.value, lifecycleOwner) {
             val view = playerViewState.value
             onDispose {
