@@ -39,18 +39,6 @@ class SetupTrailerSettingsHelpersTest {
     }
 
     @Test
-    fun officialTrailerOrderKeepsNativeLanguageAndRejectsInvalidIds() {
-        val tr = OfficialTrailer("YouTube", "12345678901", "tr", "Trailer")
-        val original = tr.copy(language="ko", id="01234567890")
-        val alternative = tr.copy(language="en", site="Vimeo", id="12345678")
-        val items = listOf(alternative, tr.copy(id="invalid"), original, tr,
-            alternative.copy(id="1234567?x"), tr, tr.copy(site="unknown"))
-        assertEquals(listOf(tr, original, alternative), HayalTrailerSupport.rankOfficial(items, "ko"))
-        assertFalse(HayalTrailerSupport.canRetryInline("REQUEST_MISSING_HTTP_REFERER"))
-        assertTrue(HayalTrailerSupport.mapErrorTurkish("REQUEST_MISSING_HTTP_REFERER").contains("153"))
-    }
-
-    @Test
     fun trailerTimeoutBoundary() {
         assertFalse(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 5_000L))
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))

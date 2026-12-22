@@ -11,9 +11,21 @@
 # JPEG2000 JNI callbacks and PDFBox JPX decoder.
 -keep class com.gemalto.jp2.** { *; }
 
-# Target R8 optimization exceptions for HayTvPlayer / player classes to prevent register verification errors (VerifyError)
+# Target R8 optimization exceptions for HayTvPlayer / HayCast / detail classes to prevent ART VerifyError (Long register pair corruption on Android 13)
 -keep class com.hayalos.launcher.HayTvPlayerKt { *; }
+-keep class com.hayalos.launcher.HayTvPlayerKt$** { *; }
+-keep class com.hayalos.launcher.ComposableSingletons$HayTvPlayerKt** { *; }
 -keepclassmembers class com.hayalos.launcher.HayTvPlayerKt { *; }
+-keepclassmembers class com.hayalos.launcher.HayTvPlayerKt$** { *; }
 -keep class com.hayalos.launcher.HayTv** { *; }
+-keep class com.hayalos.launcher.HayTv**$** { *; }
 -keepclassmembers class com.hayalos.launcher.HayTv** { *; }
+-keep class com.hayalos.launcher.HayCast** { *; }
+-keep class com.hayalos.launcher.HayCast**$** { *; }
+-keep class com.hayalos.launcher.PhoneEditCenterKt { *; }
+-keep class com.hayalos.launcher.PhoneEditCenterKt$** { *; }
+-keep class com.hayalos.launcher.ComposableSingletons$PhoneEditCenterKt** { *; }
+-keep class com.hayalos.launcher.HayalMediaDetail** { *; }
+-keep class com.hayalos.launcher.HayalMediaDetail**$** { *; }
+-keep class com.hayalos.launcher.ComposableSingletons$HayalMediaDetail** { *; }
 -keepattributes SourceFile,LineNumberTable,LocalVariableTable

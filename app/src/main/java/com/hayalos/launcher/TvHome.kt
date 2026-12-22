@@ -120,9 +120,6 @@ import kotlinx.coroutines.awaitAll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
@@ -4063,9 +4060,7 @@ private fun MosaicContentShelf(
                     val itemWidthScale = if (widthCustomized) 0.70f + itemAppearance.width * 0.15f else 1f
                     val itemHeightScale = if (heightCustomized) 0.70f + itemAppearance.height * 0.15f else 1f
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-                    FocusBox(Modifier.semantics { testTagsAsResourceId = true }.testTag("hayal-card-${item.kind}")
-                        .width((if (homeTheme.id == "watercolor" && categoryType == "live") shelfCardHeight else referenceCardWidth) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
+                    FocusBox(Modifier.width((if (homeTheme.id == "watercolor" && categoryType == "live") shelfCardHeight else referenceCardWidth) * dimensionScale[shelfAppearance.cardWidth] * itemWidthScale).height(shelfCardHeight * itemHeightScale),
                         elementShape, onLongClick = {
                             cardAppearancePreviewModel = item.artwork.takeIf { it.isNotBlank() }
                             cardAppearanceTarget = itemAppearanceKey to item.title
@@ -4688,71 +4683,21 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
 @Composable
 private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, tiny: Boolean, onEdit: (String) -> Unit, active: String = "home", onHomeEdit: (() -> Unit)? = null) {
     val context=LocalContext.current
-    val frame = TopMenuFramePrefs.get(context)
-    val defaults = TopMenuFrameAppearance()
-    val radius = listOf(8, 12, 16, 20, 24)[frame.radius].dp
-    val shape = when (frame.shape) {
-        1 -> RoundedCornerShape(radius + 4.dp)
-        2 -> RoundedCornerShape(0.dp)
-        3 -> androidx.compose.foundation.shape.CutCornerShape(radius)
-        4 -> RoundedCornerShape(4.dp)
-        5 -> androidx.compose.foundation.shape.CircleShape
-        else -> RoundedCornerShape(radius)
-    }
-    val frameColor = TopIconAppearancePrefs.palette.getOrNull(frame.backgroundColor - 1) ?: homePanel(theme)
-    val edge = if(frame.glow) homeFocus(theme) else TopIconAppearancePrefs.palette.getOrNull(frame.outlineColor - 1) ?: hayalOutline(theme)
-    val base = frameColor.copy(alpha = listOf(.12f,.25f,.48f,.75f,1f)[frame.opacity])
-    val colors = listOf(base, androidx.compose.ui.graphics.lerp(base,theme.hues.a,.20f))
-    val fill = when {
-        !frame.background -> Brush.horizontalGradient(listOf(Color.Transparent,Color.Transparent))
-        frame == defaults -> hayalSurfaceBrush(theme)
-        frame.gradientStyle == 0 -> Brush.horizontalGradient(listOf(base,base))
-        frame.gradientStyle == 1 -> Brush.horizontalGradient(colors + base)
-        frame.gradientStyle == 2 -> Brush.linearGradient(colors)
-        frame.gradientStyle == 3 -> Brush.horizontalGradient(colors)
-        else -> Brush.verticalGradient(colors)
-    }
-    val height = (if(tiny) 38.dp else 48.dp) * listOf(.9f,.95f,1f,1.1f,1.2f)[frame.heightScale]
-    val width = listOf(.80f,.85f,.90f,.95f,1f)[frame.widthScale]
-    Row(Modifier.fillMaxWidth(width).height(height).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.weight(1f).fillMaxHeight()
-            .then(if (frame.shadow && frame != defaults) Modifier.shadow(6.dp,shape) else Modifier)
-            .clip(shape).background(fill)
-            .border(if(frame.outline) (frame.outlineWidth+1).dp else .7.dp,
-                if(frame.outline || frame.glow) edge else hayalOutline(theme),shape).padding(2.dp)){
-            if(frame.imageUri.isNotBlank()){
-                AsyncImage(frame.imageUri,null,Modifier.matchParentSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=frame.imageOverlay*.20f)))
-            }
-            Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+    val shape=RoundedCornerShape(8.dp)
+    Row(Modifier.fillMaxWidth().height(if(tiny) 38.dp else 48.dp).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("haybook","HAYBOOK",Icons.Rounded.MenuBook),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
                 if(HayalSections.pageEnabled(context,key)&&(key=="recent" || TopNavButtonPrefs.visible(context,key))) {
-                    val appearanceKey = if(key=="recent")"nav_a_klar" else HayalSettingsCatalog.appearanceKeyForTopIcon(key)
-                    val appearance = TopIconAppearancePrefs.get(context,appearanceKey)
-                    val itemShape = if (appearance.shape == 2) RoundedCornerShape(7.dp) else TopIconAppearancePrefs.shape(context,appearanceKey)
-                    FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,
-                        onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(appearanceKey)},
-                        onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
-                        val tint = TopIconAppearancePrefs.tint(context,appearanceKey,homeInk(theme))
-                        val borderColor = TopIconAppearancePrefs.outlineColor(context,appearanceKey,tint)
-                        val surface = if(focused) {
-                            if(theme.id=="midnight") Color(0xFF34576B) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.22f)
-                        } else TopIconAppearancePrefs.background(context,appearanceKey,tint)
-                        Row(Modifier.fillMaxSize().then(if(appearance.shadow) Modifier.shadow(3.dp,itemShape) else Modifier)
-                            .clip(itemShape).background(surface)
-                            .border(if(focused)1.5.dp else appearance.outlineWidth.dp, if(focused)homeFocus(theme) else if(appearance.outline)borderColor else Color.Transparent,itemShape)
-                            .padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)) {
-                            val size = (if(tiny)14.dp else 18.dp) * TopIconAppearancePrefs.scale(context,appearanceKey)
-                            val iconModifier = Modifier.size(size).rotate(appearance.rotation.toFloat())
-                                .then(if(appearance.ring) Modifier.border(1.dp,tint,androidx.compose.foundation.shape.CircleShape) else Modifier)
-                            if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph,color=tint,fontSize=size.value.sp)
-                            else Icon(icon,label,tint=if(focused) homeFocus(theme) else tint,modifier=iconModifier)
-                            if(!tiny && appearance.labelVisible && !appearance.iconOnly) Text(appearance.customLabel.ifBlank{label},color=homeInk(theme),fontSize=if(compact) 10.sp else 14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    val selected=active==key || (key=="tv" && active=="haytv")
+                    val itemShape=RoundedCornerShape(7.dp)
+                    FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(when(key){"home"->"nav_ana";"tv"->"nav_hayplayer";"search"->"search";"apps"->"nav_ana";else->"nav_"+key})},onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
+                        Row(Modifier.fillMaxSize().clip(itemShape).background(if(focused) { if(theme.id == "midnight") Color(0xFF34576B) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.22f) } else Color.Transparent).border(if(focused) 1.5.dp else 0.dp,if(focused) homeFocus(theme) else Color.Transparent,itemShape).padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)) {
+                            Icon(icon,label,tint=if(focused) homeFocus(theme) else homeInk(theme),modifier=Modifier.size(if(tiny) 14.dp else 18.dp))
+                            if(!tiny) Text(label,color=homeInk(theme),fontSize=if(compact) 10.sp else 14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                     }
                 }
-            }
             }
         }
         CompactStatusStrip(ui,compact=compact,narrow=compact,ultraCompact=tiny)

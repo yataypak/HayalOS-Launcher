@@ -19,7 +19,7 @@ internal data class DetailMetadata(
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
     val cast:List<DetailActor> = emptyList(),val trailer:String="",val episodes:List<DetailEpisode> = emptyList(),
     val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String="",val collectionName:String="",val collectionFilms:List<String> = emptyList(),
-    val officialTrailers:List<OfficialTrailer> = emptyList(), val similar:List<Pair<String,String>> = emptyList()
+    val trailers:List<TrailerCandidate> = emptyList()
 )
 internal object HayalMediaDetailMetadata {
     private val cache=ConcurrentHashMap<String,Pair<Long,DetailMetadata>>()
@@ -160,33 +160,40 @@ internal object HayalMediaDetailMetadata {
         }
         if(id.isBlank())return@withContext null
         val meta=runCatching{json("https://v3-cinemeta.strem.io/meta/"+kind+"/"+id+".json").getJSONObject("meta")}.getOrNull()
-        val trailer=meta?.optJSONArray("trailers").objects().firstNotNullOfOrNull{it.field("source").takeIf{s->s.matches(Regex("[A-Za-z0-9_-]{11}"))}}.orEmpty()
+        val cinemetaTrailers=meta?.optJSONArray("trailers").objects().mapNotNull{row->
+            HayalTrailerSupport.cleanVideoId(row.field("source"))?.let{vid->
+                TrailerCandidate(videoId=vid,language="",title=row.field("type").ifBlank{"Fragman"},official=true,source="Cinemeta",isTeaser=row.field("type").equals("Teaser",true))
+            }
+        }.distinctBy{it.videoId}
+        val trailer=cinemetaTrailers.firstOrNull()?.videoId.orEmpty()
         val episodes=meta?.optJSONArray("videos").objects().mapNotNull{v->
             val season=v.optInt("season",-1);val number=v.optInt("episode",-1)
             if(season<0||number<1)null else DetailEpisode(season,number,v.field("title").ifBlank{v.field("name")},picture(v.field("thumbnail")),v.field("overview"))
         }.sortedWith(compareBy({it.season},{it.number})).distinctBy{it.season to it.number}
-        var result=DetailMetadata(id,picture(meta?.field("poster").orEmpty()),picture(meta?.field("background").orEmpty()),meta?.field("description").orEmpty(),meta?.field("releaseInfo").orEmpty(),meta?.field("runtime").orEmpty(),meta?.field("imdbRating").orEmpty(),meta?.optJSONArray("genres").strings(),meta?.optJSONArray("cast").strings().map{DetailActor(it)},trailer,episodes,if(meta!=null)"Cinemeta / IMDb" else "",originalTitle=meta?.field("name").orEmpty(),synopsisLanguage=if(meta?.field("description").orEmpty().isNotBlank())"en" else "")
+        var result=DetailMetadata(id,picture(meta?.field("poster").orEmpty()),picture(meta?.field("background").orEmpty()),meta?.field("description").orEmpty(),meta?.field("releaseInfo").orEmpty(),meta?.field("runtime").orEmpty(),meta?.field("imdbRating").orEmpty(),meta?.optJSONArray("genres").strings(),meta?.optJSONArray("cast").strings().map{DetailActor(it)},trailer,episodes,if(meta!=null)"Cinemeta / IMDb" else "",originalTitle=meta?.field("name").orEmpty(),synopsisLanguage=if(meta?.field("description").orEmpty().isNotBlank())"en" else "",trailers=cinemetaTrailers)
         if(token.isNotBlank()){
             val enriched=runCatching{
                 val type=if(kind=="series")"tv" else "movie"
                 val found=json("https://api.themoviedb.org/3/find/"+id+"?external_source=imdb_id&language=tr-TR",token).optJSONArray(type+"_results").objects().singleOrNull()?:error("Eşleşme yok")
                 val tmdbId=found.optInt("id");require(tmdbId>0)
-                val original = found.field("original_language").takeIf { it.matches(Regex("[a-z]{2}")) } ?: "en"
-                val extraLanguage = if (original in setOf("tr","en")) "" else ",$original"
-                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos,similar&include_video_language=tr,en,null"+extraLanguage,token)
+                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos&include_video_language=tr,en,null",token)
                 val actors=detail.optJSONObject("credits")?.optJSONArray("cast").objects().map{DetailActor(it.field("name"),it.field("character"),tmdbPicture(it.field("profile_path"),"w185"))}.filter{it.name.isNotBlank()}.take(50)
-                val options = HayalTrailerSupport.rankOfficial(
-                    detail.optJSONObject("videos")?.optJSONArray("results").objects()
-                        .filter { it.optBoolean("official") }
-                        .map { OfficialTrailer(it.field("site"), it.field("key").trim(), it.field("iso_639_1"), it.field("type")) },
-                    original
-                )
-                val trailerRow = options.firstOrNull { it.site == "YouTube" }
-                val tmdbTrailer = trailerRow?.id.orEmpty()
-                val similar = detail.optJSONObject("similar")?.optJSONArray("results").objects()
-                    .filter { it.optInt("id") > 0 }
-                    .map { it.field("title").ifBlank { it.field("name") } to "https://www.themoviedb.org/$type/${it.optInt("id")}" }
-                    .filter { it.first.isNotBlank() }.take(12)
+                val tmdbTrailers=detail.optJSONObject("videos")?.optJSONArray("results").objects().mapNotNull{v->
+                    val type=v.field("type")
+                    val key=HayalTrailerSupport.cleanVideoId(v.field("key"))
+                    if(v.field("site")=="YouTube"&&(type=="Trailer"||type=="Teaser")&&key!=null){
+                        TrailerCandidate(
+                            videoId=key,
+                            language=v.field("iso_639_1"),
+                            title=v.field("name").ifBlank{if(type=="Teaser")"Tanıtım" else "Fragman"},
+                            official=v.optBoolean("official"),
+                            source="TMDB",
+                            isTeaser=type=="Teaser"
+                        )
+                    } else null
+                }
+                val rankedTrailers=HayalTrailerSupport.rankCandidates(tmdbTrailers+result.trailers)
+                val primaryTrailer=rankedTrailers.firstOrNull()
                 val availability=runCatching{json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"/watch/providers",token).optJSONObject("results")?.optJSONObject("TR")}.getOrNull()
                 val providers=listOf("flatrate" to "Abonelik","free" to "Ücretsiz","ads" to "Reklamlı","rent" to "Kiralama","buy" to "Satın alma").flatMap{(key,label)->
                     availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"),regionVerified=true)}.filter{it.name.isNotBlank()}
@@ -201,8 +208,10 @@ internal object HayalMediaDetailMetadata {
                     backdrop=tmdbPicture(detail.field("backdrop_path"),"w1280").ifBlank{result.backdrop},
                     description=detail.field("overview").ifBlank{result.description},
                     genres=detail.optJSONArray("genres").objects().map{it.field("name")}.filter{it.isNotBlank()}.ifEmpty{result.genres},
-                    cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},trailerLanguage=trailerRow?.language.orEmpty(),
-                    officialTrailers=options, similar=similar,
+                    cast=actors.ifEmpty{result.cast},
+                    trailer=primaryTrailer?.videoId.orEmpty().ifBlank{result.trailer},
+                    trailerLanguage=primaryTrailer?.language.orEmpty(),
+                    trailers=rankedTrailers,
                     synopsisLanguage=if(detail.field("overview").isNotBlank())"tr" else result.synopsisLanguage,
                     turkishTitle=detail.field("title").ifBlank{detail.field("name")},originalTitle=detail.field("original_title").ifBlank{detail.field("original_name")}.ifBlank{result.originalTitle},
                     attribution=if(meta!=null)"Cinemeta / IMDb • TMDB" else "TMDB"

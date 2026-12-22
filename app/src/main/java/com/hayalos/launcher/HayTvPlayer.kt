@@ -97,6 +97,7 @@ import java.util.Locale
 import java.io.File
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 
+
 // UI-only theme colors; video surface and playback state are independent.
 private val HayPurple: Color
     @Composable get() = homeFocus(LocalTheme.current)
@@ -243,225 +244,65 @@ object HayTvRemoteActionBus {
     }
 }
 
-// One state holder per player composition. Keyed entry state stays in the
-// composition so changing channels still resets recording, archive and subtitle state.
-private class HayTvPlayerSession(
-    val context: android.content.Context,
-    initialCatalog: List<IptvEntry>?,
-    initialSources: List<IptvSource>?
-) {
-    val playerRootFocusRequester = FocusRequester()
-
-    val topSourceFocusRequester = FocusRequester()
-    val epgCloseFocusRequester = FocusRequester()
-    var remoteNavigationPulse by mutableIntStateOf(0)
-    val consumedPlaybackKeys = mutableSetOf<Int>()
-    val channelEntryFocusRequester = FocusRequester()
-    val adaptiveBrowseFocus = FocusRequester()
-    val adaptiveTrayHeaderFocus = FocusRequester()
-    val adaptiveToolsFocus = FocusRequester()
-    val toolsFirstFocusRequester = FocusRequester()
-    val libraryFirstFocusRequester = FocusRequester()
-    val sourceListFocusRequester = FocusRequester()
-    val sourceFormFocusRequester = FocusRequester()
-    val prefs = context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE)
-    var bufferProfile by mutableStateOf(IptvPreferences.bufferProfile(context))
-    val initialBufferProfile = bufferProfile
-    var autoRecover by mutableStateOf(IptvPreferences.autoReconnect(context))
-
-    var allEntries by mutableStateOf(initialCatalog.orEmpty())
-    var channels by mutableStateOf<List<IptvEntry>>(emptyList())
-    var channelIndex by mutableIntStateOf(0)
-    var remotePendingEntry by mutableStateOf<IptvEntry?>(null)
-    var remotePendingEntryKey by mutableStateOf("")
-    var mediaMode by mutableStateOf("live")
-    var selectedSeries by mutableStateOf<IptvEntry?>(null)
-    var category by mutableStateOf("Tümü")
-    var favorites by mutableStateOf(IptvVault.favorites(context))
-    var favoriteOrderKeys by mutableStateOf(prefs.getString("favorite_order", "").orEmpty().split("\n").filter { it.isNotBlank() })
-    var hiddenCategories by mutableStateOf(prefs.getStringSet("hidden_categories", emptySet()).orEmpty().toSet())
-    var startWithFavorites by mutableStateOf(prefs.getBoolean("start_with_favorites", false))
-    var sleepTimerMinutes by mutableIntStateOf(0)
-    var radioScreenOff by mutableStateOf(prefs.getBoolean("radio_screen_off", false))
-    var sources by mutableStateOf(initialSources ?: (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + IptvVault.load(context)))
-
-    var activeSourceId by mutableStateOf("")
-    var epgSnapshot by mutableStateOf<Pair<IptvSource, List<IptvProgram>>?>(null)
-    val epgCache = linkedMapOf<IptvSource, Pair<Long, List<IptvProgram>>>()
-    var epgRefreshSignal by mutableIntStateOf(0)
-    var epgLoading by mutableStateOf(false)
-    var epgError by mutableStateOf("")
-    var loading by mutableStateOf(false)
-    var startupRemaining by mutableIntStateOf(0)
-    var controlsHideSeconds by mutableIntStateOf(prefs.getInt("controls_hide_seconds", 8).coerceIn(0, 60))
-    var manualSelectionGeneration by mutableIntStateOf(0)
-    var browseFocusSignal by mutableIntStateOf(0)
-    var categoryDialog by mutableStateOf(false)
-    var sourceError by mutableStateOf("")
-    var playbackError by mutableStateOf("")
-
-    var playbackStatsDialog by mutableStateOf(false)
-    var recordingsDialog by mutableStateOf(false)
-    var recordVodDialog by mutableStateOf(false)
-    var recordExportIds by mutableStateOf<Set<String>>(emptySet())
-    var recordExportStatus by mutableStateOf("")
-    var recordPlanDialog by mutableStateOf(false)
-    var backgroundRecordPlan by mutableStateOf(true)
-    var scheduleRights by mutableStateOf(false)
-    var scheduleStatus by mutableStateOf(HayTvScheduledRecording.status(context))
-    var recordDuration by mutableIntStateOf(30)
-    var recordDelay by mutableIntStateOf(0)
-    var recordPlanMode by mutableStateOf("Saat")
-    var recordStartText by mutableStateOf("")
-    var recordEndText by mutableStateOf("")
-    var recordTomorrow by mutableStateOf(false)
-    var recordPlanProgram by mutableStateOf<IptvProgram?>(null)
-    var recordPlanError by mutableStateOf("")
-    val recordOverlayFocus = FocusRequester()
-    val recordListFocus = FocusRequester()
-    val recordDeleteFocus = FocusRequester()
-    var recordFocusPulse by mutableIntStateOf(0)
-    var recordings by mutableStateOf<List<HayTvRecording>>(emptyList())
-    var recordingDelete by mutableStateOf<HayTvRecording?>(null)
-    var recordingRevision by mutableIntStateOf(0)
-
-    var playbackStats by mutableStateOf("")
-    var playbackErrorCode by mutableStateOf("")
-    var seekSeconds by mutableIntStateOf(prefs.getInt("seek_seconds", 10).coerceIn(5, 60))
-    var trackDialogType by mutableIntStateOf(C.TRACK_TYPE_UNKNOWN)
-    var trackDialogTitle by mutableStateOf("")
-    var trackChoices by mutableStateOf<List<HayTvTrackChoice>>(emptyList())
-    var reconnectAttempts by mutableIntStateOf(0)
-    var reconnectJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
-    var playbackRequested by mutableStateOf(true)
-
-    var sourceDialog by mutableStateOf(false)
-    var sourceCenterVisible by mutableStateOf(false)
-
-    var sourceCenterLoading by mutableStateOf(false)
-    var sourceCenterError by mutableStateOf("")
-    var editingSourceId by mutableStateOf("")
-    var sourceName by mutableStateOf("HayTv Kaynağı")
-    var deleteSourceId by mutableStateOf("")
-    var sourceListDialog by mutableStateOf(false)
-    var searchDialog by mutableStateOf(false)
-    var epgDialog by mutableStateOf(false)
-    var fullGuideDialog by mutableStateOf(false)
-    var fullGuideSearch by mutableStateOf("")
-    var guideDayOffset by mutableIntStateOf(0)
-    var guideSearch by mutableStateOf("")
-    var settingsDialog by mutableStateOf(false)
-    var backupDialog by mutableStateOf(false)
-    var multiViewDialog by mutableStateOf(false)
-    var keyCaptureAction by mutableStateOf<String?>(null)
-    var remotePressMode by mutableStateOf("short")
-
-    var remoteProfile by mutableStateOf(prefs.getString("remote_active_profile", "tv").orEmpty().takeIf { it in listOf("tv", "box", "universal", "gamepad") } ?: "tv")
-    var remoteLongMs by mutableStateOf(prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200))
-    var remoteDoubleMs by mutableStateOf(prefs.getInt("remote_double_ms", 300).coerceIn(200, 600))
-    var remoteAutoDetect by mutableStateOf(prefs.getBoolean("remote_auto_detect", false))
-    var remoteJoystickEnabled by mutableStateOf(prefs.getBoolean("remote_joystick_enabled", true))
-    var remoteJoystickThreshold by mutableStateOf(prefs.getFloat("remote_joystick_threshold", .60f).coerceIn(.40f, .85f))
-    var remoteBackupStatus by mutableStateOf("")
-    var remoteResetConfirm by mutableStateOf(false)
-    var remoteTestMode by mutableStateOf(false)
-    var remoteTestResult by mutableStateOf("Henüz tuşa basılmadı.")
-    val remotePendingTaps = mutableMapOf<Int, kotlinx.coroutines.Job>()
-    val remoteHandledLong = mutableSetOf<Int>()
-    val remoteActiveKeys = mutableSetOf<Int>()
-    var capturedRemoteKeyCode by mutableIntStateOf(-1)
-    var remoteKeyMappings by mutableStateOf<Map<String, Int>>(runCatching {
-        prefs.getString("remote_key_mappings", "").orEmpty().split(";")
-            .mapNotNull { part ->
-                val pair = part.split(":", limit = 2)
-                val action = pair.getOrNull(0)?.takeIf { it.isNotBlank() }
-                val code = pair.getOrNull(1)?.toIntOrNull()
-                if (action != null && code != null && code > 0) action to code else null
-            }
-            .distinctBy { (key, code) -> key.substringBefore("/", "short") to code }
-            .toMap()
-    }.getOrDefault(emptyMap()))
-
-    var captionDialog by mutableStateOf(false)
-    var captionEnabled by mutableStateOf(false)
-    var captionPermissionGranted by mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-    var captionTarget by mutableStateOf("en")
-    var captionStatus by mutableStateOf("")
-    var captionPartial by mutableStateOf("")
-    var captionOriginal by mutableStateOf("")
-    var captionTranslated by mutableStateOf("")
-    var resumeAfterMultiView by mutableStateOf(false)
-    var backupPassphrase by mutableStateOf("")
-    var backupStatus by mutableStateOf("")
-    var infoDialog by mutableStateOf(false)
-    var historyDialog by mutableStateOf(false)
-    var libraryDialog by mutableStateOf(false)
-
-    var receivedMediaFiles by mutableStateOf<List<File>>(emptyList())
-    var receivedMediaFilter by mutableStateOf("Tümü")
-    var receivedPreviewImage by mutableStateOf<File?>(null)
-    var receivedDeleteCandidate by mutableStateOf<File?>(null)
-    var toolsDrawer by mutableStateOf(false)
-    var pinDialog by mutableStateOf(false)
-    var pinSetupDialog by mutableStateOf(false)
-    var pinInput by mutableStateOf("")
-    var pinError by mutableStateOf("")
-    var pendingLockedEntry by mutableStateOf<IptvEntry?>(null)
-    var pendingUnlockKey by mutableStateOf("")
-    var authorizedUnlockKey by mutableStateOf("")
-    var lockedChannelKeys by mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet())
-    var recentEntryKeys by mutableStateOf(prefs.getString("recent_entries_ordered", "").orEmpty().split("\n").filter { it.isNotBlank() })
-    var sourceType by mutableStateOf("m3u")
-    var sourcePortalProfile by mutableStateOf(HayTvPortalProfile())
-    var portalTestReport by mutableStateOf<String?>(null)
-    var sourceUrl by mutableStateOf("")
-    var sourceUsername by mutableStateOf("")
-    var sourcePassword by mutableStateOf("")
-    var epgAddress by mutableStateOf("")
-    var searchText by mutableStateOf("")
-
-    var volume by mutableFloatStateOf(1f)
-    var aspect by mutableIntStateOf(prefs.getInt("player_aspect_mode", 0).coerceIn(0, 2))
-    var muted by mutableStateOf(false)
-    var playbackSpeed by mutableFloatStateOf(1f)
-    var subtitleTextSize by mutableFloatStateOf(prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f))
-    var subtitleTextColor by mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE))
-    var infoPanelPosition by mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left")
-    var infoPanelScale by mutableFloatStateOf(prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f))
-    var playerControlsLocked by mutableStateOf(false)
-
-    var controlsVisible by mutableStateOf(false)
-    var adaptiveTray by mutableStateOf("none")
-    var adaptiveToolsTab by mutableIntStateOf(0)
-    var adaptiveSettingsSection by mutableStateOf("general")
-
-    var browseChannelIndex by mutableIntStateOf(0)
-    var isPlaying by mutableStateOf(false)
-    var youtubePlayer by mutableStateOf<YouTubePlayer?>(null)
-    var youtubeIsPlaying by mutableStateOf(false)
-    var youtubeCurrentSecond by mutableFloatStateOf(0f)
-    var youtubePlaybackError by mutableStateOf("")
-
-    var position by mutableLongStateOf(0L)
-    var duration by mutableLongStateOf(0L)
-    var radioNowPlaying by mutableStateOf("")
-    var clock by mutableStateOf("--:--")
-    var lastResumeSavedBucket by mutableLongStateOf(-1L)
-    var detailRecordHandled by mutableStateOf(false)
-    var subtitlePickKey by mutableStateOf("")
-    var unlockedPlaybackKey by mutableStateOf("")
-    var selectedRadioSource by mutableStateOf<String?>(null)
-    var radioReloadSignal by mutableIntStateOf(0)
-
-    var remoteChannelDigits by mutableStateOf("")
-    var remoteChannelNotice by mutableStateOf("")
-    var playerClockText by mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
-}
-
 @Composable
-private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
+internal fun HayTvPlayerPage(
+    onBack: () -> Unit,
+    initialStreamUrl: String = "",
+    onOpenApps: (() -> Unit)? = null,
+    onOpenHayCast: (() -> Unit)? = null,
+    initialEntry: IptvEntry? = null,
+    initialCatalog: List<IptvEntry>? = null,
+    initialSources: List<IptvSource>? = null,
+    initialPrograms: List<IptvProgram>? = null
+) {
+    val context = LocalContext.current
+    val detailPlayback=remember{HayalDetailDiscovery.consumePlayback()}
+    val effectiveStreamUrl=detailPlayback?.first?:initialStreamUrl
+    DisposableEffect(Unit) {
+        onDispose { HayTvRemoteActionBus.capturingKey = false }
+    }
     val playerActivity = context as? Activity
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val playerRootFocusRequester = remember { FocusRequester() }
+    val topSourceFocusRequester = remember { FocusRequester() }
+    val epgCloseFocusRequester = remember { FocusRequester() }
+    var remoteNavigationPulse by remember { mutableIntStateOf(0) }
+    val consumedPlaybackKeys = remember { mutableSetOf<Int>() }
+    val channelEntryFocusRequester = remember { FocusRequester() }
+    val adaptiveBrowseFocus = remember { FocusRequester() }
+    val adaptiveTrayHeaderFocus = remember { FocusRequester() }
+    val adaptiveToolsFocus = remember { FocusRequester() }
+    val toolsFirstFocusRequester = remember { FocusRequester() }
+    val libraryFirstFocusRequester = remember { FocusRequester() }
+    val sourceListFocusRequester = remember { FocusRequester() }
+    val sourceFormFocusRequester = remember { FocusRequester() }
+    val prefs = remember { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val httpDataSourceFactory = remember(context) {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("HayalOS/4.4.0 (Android TV)")
+            .setAllowCrossProtocolRedirects(true)
+    }
+    var bufferProfile by remember { mutableStateOf(IptvPreferences.bufferProfile(context)) }
+    val initialBufferProfile = remember { bufferProfile }
+    var autoRecover by remember { mutableStateOf(IptvPreferences.autoReconnect(context)) }
+    val player = remember(context) {
+        val buffer = when (initialBufferProfile) {
+            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
+            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+        }
+        ExoPlayer.Builder(context)
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+    }
     val playerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(playerLifecycleOwner, player) {
         HayalAudioFocusCoordinator.request(
@@ -492,11 +333,188 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
             }
         }
     }
-}
 
-@Composable
-private fun HayTvPlayerSession.CaptionLifecycle() {
+    var allEntries by remember { mutableStateOf(initialCatalog.orEmpty()) }
+    var channels by remember { mutableStateOf<List<IptvEntry>>(emptyList()) }
+    var channelIndex by remember { mutableIntStateOf(0) }
+    var remotePendingEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var remotePendingEntryKey by remember { mutableStateOf("") }
+    var mediaMode by remember { mutableStateOf("live") }
+    var selectedSeries by remember { mutableStateOf<IptvEntry?>(null) }
+    var category by remember { mutableStateOf("Tümü") }
+    var favorites by remember { mutableStateOf(IptvVault.favorites(context)) }
+    var favoriteOrderKeys by remember { mutableStateOf(prefs.getString("favorite_order", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    var hiddenCategories by remember { mutableStateOf(prefs.getStringSet("hidden_categories", emptySet()).orEmpty().toSet()) }
+    var startWithFavorites by remember { mutableStateOf(prefs.getBoolean("start_with_favorites", false)) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var radioScreenOff by remember { mutableStateOf(prefs.getBoolean("radio_screen_off", false)) }
+    var sources by remember { mutableStateOf(initialSources ?: (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + IptvVault.load(context))) }
+    var activeSourceId by remember { mutableStateOf("") }
+    var epgSnapshot by remember { mutableStateOf<Pair<IptvSource, List<IptvProgram>>?>(null) }
+    val epgCache = remember { linkedMapOf<IptvSource, Pair<Long, List<IptvProgram>>>() }
+    var epgRefreshSignal by remember { mutableIntStateOf(0) }
+    var epgLoading by remember { mutableStateOf(false) }
+    var epgError by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var startupRemaining by remember { mutableIntStateOf(0) }
+    var controlsHideSeconds by remember { mutableIntStateOf(prefs.getInt("controls_hide_seconds", 8).coerceIn(0, 60)) }
+    var manualSelectionGeneration by remember { mutableIntStateOf(0) }
+    var browseFocusSignal by remember { mutableIntStateOf(0) }
+    var categoryDialog by remember { mutableStateOf(false) }
+    var sourceError by remember { mutableStateOf("") }
+    var playbackError by remember { mutableStateOf("") }
+    var playbackStatsDialog by remember { mutableStateOf(false) }
+    var recordingsDialog by remember { mutableStateOf(false) }
+    var recordVodDialog by remember{mutableStateOf(false)}
+    var recordExportIds by remember{mutableStateOf<Set<String>>(emptySet())}
+    var recordExportStatus by remember{mutableStateOf("")}
+    var recordPlanDialog by remember { mutableStateOf(false) }
+    var backgroundRecordPlan by remember { mutableStateOf(true) }
+    var scheduleRights by remember { mutableStateOf(false) }
+    var scheduleStatus by remember { mutableStateOf(HayTvScheduledRecording.status(context)) }
+    var recordDuration by remember { mutableIntStateOf(30) }
+    var recordDelay by remember { mutableIntStateOf(0) }
+    var recordPlanMode by remember{mutableStateOf("Saat")}
+    var recordStartText by remember{mutableStateOf("")}
+    var recordEndText by remember{mutableStateOf("")}
+    var recordTomorrow by remember{mutableStateOf(false)}
+    var recordPlanProgram by remember{mutableStateOf<IptvProgram?>(null)}
+    var recordPlanError by remember{mutableStateOf("")}
+    val recordOverlayFocus = remember { FocusRequester() }
+    val recordListFocus = remember { FocusRequester() }
+    val recordDeleteFocus = remember { FocusRequester() }
+    var recordFocusPulse by remember { mutableIntStateOf(0) }
+    var recordings by remember { mutableStateOf<List<HayTvRecording>>(emptyList()) }
+    var recordingDelete by remember { mutableStateOf<HayTvRecording?>(null) }
+    var recordingRevision by remember { mutableIntStateOf(0) }
+    val recordExportFile=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+        if(uri!=null)scope.launch{
+            recordExportStatus="Yedekleniyor…"
+            val result=runCatching{HayTvRecordings.export(context,uri,recordExportIds)}
+            recordExportStatus=result.fold({"$it kayıt yedeklendi."},{"Yedekleme başarısız: "+it.message.orEmpty()})
+            android.widget.Toast.makeText(context,recordExportStatus,android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(recordingsDialog, recordingRevision) {
+        if (recordingsDialog) recordings = withContext(Dispatchers.IO) { HayTvRecordings.list(context).sortedWith(compareBy<HayTvRecording>({it.meta.kind},{it.meta.series},{it.meta.season.toIntOrNull()?:Int.MAX_VALUE},{it.meta.episode},{-it.created})) }
+    }
+    var playbackStats by remember { mutableStateOf("") }
+    var playbackErrorCode by remember { mutableStateOf("") }
+    var seekSeconds by remember { mutableIntStateOf(prefs.getInt("seek_seconds", 10).coerceIn(5, 60)) }
+    var trackDialogType by remember { mutableIntStateOf(C.TRACK_TYPE_UNKNOWN) }
+    var trackDialogTitle by remember { mutableStateOf("") }
+    var trackChoices by remember { mutableStateOf<List<HayTvTrackChoice>>(emptyList()) }
+    var reconnectAttempts by remember { mutableIntStateOf(0) }
+    var reconnectJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var playbackRequested by remember { mutableStateOf(true) }
+    val latestPlaybackRequested = rememberUpdatedState(playbackRequested)
+    var sourceDialog by remember { mutableStateOf(false) }
+    var sourceCenterVisible by remember { mutableStateOf(false) }
+    var sourceCenterLoading by remember { mutableStateOf(false) }
+    var sourceCenterError by remember { mutableStateOf("") }
+    var editingSourceId by remember { mutableStateOf("") }
+    var sourceName by remember { mutableStateOf("HayTv Kaynağı") }
+    var deleteSourceId by remember { mutableStateOf("") }
+    var sourceListDialog by remember { mutableStateOf(false) }
+    var searchDialog by remember { mutableStateOf(false) }
+    var epgDialog by remember { mutableStateOf(false) }
+    var fullGuideDialog by remember { mutableStateOf(false) }
+    var fullGuideSearch by remember { mutableStateOf("") }
+    var guideDayOffset by remember { mutableIntStateOf(0) }
+    var guideSearch by remember { mutableStateOf("") }
+    var settingsDialog by remember { mutableStateOf(false) }
+    var backupDialog by remember { mutableStateOf(false) }
+    var multiViewDialog by remember { mutableStateOf(false) }
+    val remoteLongOnlyKeys = LocalRemoteLongPressKeys.current
+    var keyCaptureAction by remember { mutableStateOf<String?>(null) }
+    var remotePressMode by remember { mutableStateOf("short") }
+    var remoteProfile by remember { mutableStateOf(prefs.getString("remote_active_profile", "tv").orEmpty().takeIf { it in listOf("tv", "box", "universal", "gamepad") } ?: "tv") }
+    var remoteLongMs by remember { mutableStateOf(prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200)) }
+    var remoteDoubleMs by remember { mutableStateOf(prefs.getInt("remote_double_ms", 300).coerceIn(200, 600)) }
+    var remoteAutoDetect by remember { mutableStateOf(prefs.getBoolean("remote_auto_detect", false)) }
+    var remoteJoystickEnabled by remember { mutableStateOf(prefs.getBoolean("remote_joystick_enabled", true)) }
+    var remoteJoystickThreshold by remember { mutableStateOf(prefs.getFloat("remote_joystick_threshold", .60f).coerceIn(.40f, .85f)) }
+    var remoteBackupStatus by remember { mutableStateOf("") }
+    var remoteResetConfirm by remember { mutableStateOf(false) }
+    var remoteTestMode by remember { mutableStateOf(false) }
+    var remoteTestResult by remember { mutableStateOf("Henüz tuşa basılmadı.") }
+    val remotePendingTaps = remember { mutableMapOf<Int, kotlinx.coroutines.Job>() }
+    val remoteHandledLong = remember { mutableSetOf<Int>() }
+    val remoteActiveKeys = remember { mutableSetOf<Int>() }
+    var capturedRemoteKeyCode by remember { mutableIntStateOf(-1) }
+    var remoteKeyMappings by remember { mutableStateOf<Map<String, Int>>(runCatching {
+        prefs.getString("remote_key_mappings", "").orEmpty().split(";")
+            .mapNotNull { part ->
+                val pair = part.split(":", limit = 2)
+                val action = pair.getOrNull(0)?.takeIf { it.isNotBlank() }
+                val code = pair.getOrNull(1)?.toIntOrNull()
+                if (action != null && code != null && code > 0) action to code else null
+            }
+            .distinctBy { (key, code) -> key.substringBefore("/", "short") to code }
+            .toMap()
+    }.getOrDefault(emptyMap())) }
+    var captionDialog by remember { mutableStateOf(false) }
+    var captionEnabled by remember { mutableStateOf(false) }
+    var captionPermissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var captionTarget by remember { mutableStateOf("en") }
+    var captionStatus by remember { mutableStateOf("") }
+    var captionPartial by remember { mutableStateOf("") }
+    var captionOriginal by remember { mutableStateOf("") }
+    var captionTranslated by remember { mutableStateOf("") }
     val captionEngine = remember(context) { HayTvLiveCaptionEngine(context) }
+    var resumeAfterMultiView by remember { mutableStateOf(false) }
+    var backupPassphrase by remember { mutableStateOf("") }
+    var backupStatus by remember { mutableStateOf("") }
+    var infoDialog by remember { mutableStateOf(false) }
+    var historyDialog by remember { mutableStateOf(false) }
+    var libraryDialog by remember { mutableStateOf(false) }
+    var receivedMediaFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var receivedMediaFilter by remember { mutableStateOf("Tümü") }
+    var receivedPreviewImage by remember { mutableStateOf<File?>(null) }
+    var receivedDeleteCandidate by remember { mutableStateOf<File?>(null) }
+    val receivedMediaBytes = remember(receivedMediaFiles) { receivedMediaFiles.sumOf { it.length() } }
+    val filteredReceivedMediaFiles = remember(receivedMediaFiles, receivedMediaFilter) {
+        receivedMediaFiles.filter { file ->
+            val ext = file.extension.lowercase(Locale.ROOT)
+            when (receivedMediaFilter) {
+                "Video" -> ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "mpeg", "mpg")
+                "Ses" -> ext in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+                "Görsel" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+                else -> true
+            }
+        }
+    }
+    var toolsDrawer by remember { mutableStateOf(false) }
+    var pinDialog by remember { mutableStateOf(false) }
+    var pinSetupDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf("") }
+    var pendingLockedEntry by remember { mutableStateOf<IptvEntry?>(null) }
+    var pendingUnlockKey by remember { mutableStateOf("") }
+    var authorizedUnlockKey by remember { mutableStateOf("") }
+    var lockedChannelKeys by remember { mutableStateOf(prefs.getStringSet("locked_channels", emptySet()).orEmpty().toSet()) }
+    var recentEntryKeys by remember { mutableStateOf(prefs.getString("recent_entries_ordered", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    var sourceType by remember { mutableStateOf("m3u") }
+    var sourcePortalProfile by remember { mutableStateOf(HayTvPortalProfile()) }
+    var portalTestReport by remember { mutableStateOf<String?>(null) }
+    fun testPortal(source: IptvSource) {
+        scope.launch {
+            portalTestReport = "Portal bağlantısı kontrol ediliyor…"
+            portalTestReport = try { withContext(Dispatchers.IO) { IptvRepository.portalDiagnostics(source) } }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { "Portal bağlantısı başarısız. Adresi, yetkili MAC/cihaz bilgilerini ve ağ bağlantısını kontrol edin." }
+        }
+    }
+    var sourceUrl by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { prefs.edit().remove("source_url").apply() }
+    var sourceUsername by remember { mutableStateOf("") }
+    var sourcePassword by remember { mutableStateOf("") }
+    var epgAddress by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
+    val captionPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        captionPermissionGranted = granted
+        if (granted) captionEnabled = true else captionStatus = "Canlı altyazı için mikrofon izni gerekli."
+    }
     LaunchedEffect(captionEnabled, captionPermissionGranted, captionTarget) {
         if (captionEnabled && captionPermissionGranted) {
             captionEngine.start(
@@ -513,201 +531,6 @@ private fun HayTvPlayerSession.CaptionLifecycle() {
         }
     }
     DisposableEffect(captionEngine) { onDispose { captionEngine.stop() } }
-}
-
-@Composable
-private fun HayTvPlayerSession.PlayerSleepTimer(player: ExoPlayer) {
-    LaunchedEffect(sleepTimerMinutes) {
-        val minutes = sleepTimerMinutes
-        if (minutes > 0) {
-            delay(minutes * 60_000L)
-            playbackRequested = false
-            reconnectJob?.cancel(); reconnectJob = null
-            player.pause()
-            sleepTimerMinutes = 0
-        }
-    }
-}
-
-@Composable
-private fun HayTvPlayerSession.PlayerClock() {
-    LaunchedEffect(Unit) {
-        while (true) {
-            playerClockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            delay(30_000L)
-        }
-    }
-}
-
-@Composable
-private fun HayTvPlayerSession.PlayerVisibility(playerPanelOpen: Boolean) {
-    LaunchedEffect(controlsVisible) {
-        if (!controlsVisible) { toolsDrawer = false; libraryDialog = false; adaptiveTray = "none" }
-    }
-    LaunchedEffect(controlsVisible, browseChannelIndex, remoteNavigationPulse, playerPanelOpen, controlsHideSeconds) {
-        if (controlsVisible && !playerPanelOpen && controlsHideSeconds > 0) {
-            delay(controlsHideSeconds * 1000L)
-            controlsVisible = false
-        }
-    }
-}
-
-@Composable
-private fun HayTvPlayerSession.PlayerFocusEffects(
-    playerPanelOpen: Boolean,
-    playerModalOpen: Boolean,
-    shownChannels: List<IptvEntry>,
-    selectedChannelPosition: Int,
-    channelRailState: androidx.compose.foundation.lazy.LazyListState,
-    recordingActive: Boolean,
-    recordScheduledAt: Long
-) {
-    // Drawer and modal changes are the only automatic focus resets. Ordinary D-pad
-    // movement must not be overridden by recomposition or the channel index changing.
-    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, shownChannels.isEmpty()) {
-        if (libraryDialog) receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
-        if (!playerModalOpen) {
-            withFrameNanos { }
-            when {
-                epgDialog -> runCatching { epgCloseFocusRequester.requestFocus() }
-                toolsDrawer -> runCatching { toolsFirstFocusRequester.requestFocus() }
-                libraryDialog -> runCatching { libraryFirstFocusRequester.requestFocus() }
-                !controlsVisible -> runCatching { playerRootFocusRequester.requestFocus() }
-                adaptiveTray == "channels" && shownChannels.isNotEmpty() -> {
-                    val index = browseChannelIndex.coerceIn(0, shownChannels.lastIndex)
-                    if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
-                    withFrameNanos { }
-                    runCatching { channelEntryFocusRequester.requestFocus() }
-                }
-                adaptiveTray != "none" -> runCatching { adaptiveTrayHeaderFocus.requestFocus() }
-                playerControlsLocked -> runCatching { adaptiveToolsFocus.requestFocus() }
-                else -> {
-                    if (shownChannels.isNotEmpty()) {
-                        val index = selectedChannelPosition.coerceIn(0, shownChannels.lastIndex)
-                        if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
-                    }
-                    runCatching { adaptiveBrowseFocus.requestFocus() }
-                }
-            }
-        }
-    }
-    LaunchedEffect(recordFocusPulse) {
-        if(recordFocusPulse>0 && (recordingActive||recordScheduledAt>0L)){withFrameNanos{};delay(50L);runCatching{recordOverlayFocus.requestFocus()}}
-    }
-    LaunchedEffect(controlsVisible, browseFocusSignal, adaptiveTray, toolsDrawer, libraryDialog, epgDialog, playerModalOpen) {
-        if (controlsVisible && adaptiveTray == "channels" && !toolsDrawer && !libraryDialog && !epgDialog && !playerModalOpen && shownChannels.isNotEmpty() && browseFocusSignal > 0) {
-            val index = browseChannelIndex.coerceIn(0, shownChannels.lastIndex)
-            if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
-            withFrameNanos { }
-            runCatching { channelEntryFocusRequester.requestFocus() }
-        }
-    }
-
-}
-
-@Composable
-private fun HayTvPlayerSession.RecordingListEffect() {
-    LaunchedEffect(recordingsDialog, recordingRevision) {
-        if (recordingsDialog) recordings = withContext(Dispatchers.IO) { HayTvRecordings.list(context).sortedWith(compareBy<HayTvRecording>({it.meta.kind},{it.meta.series},{it.meta.season.toIntOrNull()?:Int.MAX_VALUE},{it.meta.episode},{-it.created})) }
-    }
-}
-
-@Composable
-internal fun HayTvPlayerPage(
-    onBack: () -> Unit,
-    initialStreamUrl: String = "",
-    onOpenApps: (() -> Unit)? = null,
-    onOpenHayCast: (() -> Unit)? = null,
-    initialEntry: IptvEntry? = null,
-    initialCatalog: List<IptvEntry>? = null,
-    initialSources: List<IptvSource>? = null,
-    initialPrograms: List<IptvProgram>? = null
-) {
-    val context = LocalContext.current
-    val session = remember(context) { HayTvPlayerSession(context, initialCatalog, initialSources) }
-    session.PlayerContent(onBack, initialStreamUrl, onOpenApps, onOpenHayCast, initialEntry,
-        initialCatalog, initialSources, initialPrograms)
-}
-
-@Composable
-private fun HayTvPlayerSession.PlayerContent(
-    onBack: () -> Unit,
-    initialStreamUrl: String,
-    onOpenApps: (() -> Unit)?,
-    onOpenHayCast: (() -> Unit)?,
-    initialEntry: IptvEntry?,
-    initialCatalog: List<IptvEntry>?,
-    initialSources: List<IptvSource>?,
-    initialPrograms: List<IptvProgram>?
-) {
-    val detailPlayback=remember{HayalDetailDiscovery.consumePlayback()}
-    val effectiveStreamUrl=detailPlayback?.first?:initialStreamUrl
-    DisposableEffect(Unit) {
-        onDispose { HayTvRemoteActionBus.capturingKey = false }
-    }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
-    val scope = rememberCoroutineScope()
-    val httpDataSourceFactory = remember(context) {
-        DefaultHttpDataSource.Factory()
-            .setUserAgent("HayalOS/4.4.0 (Android TV)")
-            .setAllowCrossProtocolRedirects(true)
-    }
-    val player = remember(context) {
-        val buffer = when (initialBufferProfile) {
-            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
-            "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
-        }
-        ExoPlayer.Builder(context)
-            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
-            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-    }
-    val playerLifecycleOwner = LocalLifecycleOwner.current
-    PlayerAudioLifecycle(player)
-
-    val recordExportFile=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
-        if(uri!=null)scope.launch{
-            recordExportStatus="Yedekleniyor…"
-            val result=runCatching{HayTvRecordings.export(context,uri,recordExportIds)}
-            recordExportStatus=result.fold({"$it kayıt yedeklendi."},{"Yedekleme başarısız: "+it.message.orEmpty()})
-            android.widget.Toast.makeText(context,recordExportStatus,android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
-    RecordingListEffect()
-    val latestPlaybackRequested = rememberUpdatedState(playbackRequested)
-    val remoteLongOnlyKeys = LocalRemoteLongPressKeys.current
-    val receivedMediaBytes = remember(receivedMediaFiles) { receivedMediaFiles.sumOf { it.length() } }
-    val filteredReceivedMediaFiles = remember(receivedMediaFiles, receivedMediaFilter) {
-        receivedMediaFiles.filter { file ->
-            val ext = file.extension.lowercase(Locale.ROOT)
-            when (receivedMediaFilter) {
-                "Video" -> ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "mpeg", "mpg")
-                "Ses" -> ext in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
-                "Görsel" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
-                else -> true
-            }
-        }
-    }
-    fun testPortal(source: IptvSource) {
-        scope.launch {
-            portalTestReport = "Portal bağlantısı kontrol ediliyor…"
-            portalTestReport = try { withContext(Dispatchers.IO) { IptvRepository.portalDiagnostics(source) } }
-            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { "Portal bağlantısı başarısız. Adresi, yetkili MAC/cihaz bilgilerini ve ağ bağlantısını kontrol edin." }
-        }
-    }
-    LaunchedEffect(Unit) { prefs.edit().remove("source_url").apply() }
-    val captionPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        captionPermissionGranted = granted
-        if (granted) captionEnabled = true else captionStatus = "Canlı altyazı için mikrofon izni gerekli."
-    }
-    CaptionLifecycle()
 
     val exportBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -740,12 +563,44 @@ private fun HayTvPlayerSession.PlayerContent(
             sourceError = ""
         }
     }
+    var volume by remember { mutableFloatStateOf(1f) }
+    var aspect by remember { mutableIntStateOf(prefs.getInt("player_aspect_mode", 0).coerceIn(0, 2)) }
+    var muted by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var subtitleTextSize by remember { mutableFloatStateOf(prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f)) }
+    var subtitleTextColor by remember { mutableIntStateOf(prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)) }
+    var infoPanelPosition by remember { mutableStateOf(prefs.getString("info_panel_position", "left") ?: "left") }
+    var infoPanelScale by remember { mutableFloatStateOf(prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f)) }
+    var playerControlsLocked by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(false) }
+    var adaptiveTray by remember { mutableStateOf("none") }
+    var adaptiveToolsTab by remember { mutableIntStateOf(0) }
+    var adaptiveSettingsSection by remember { mutableStateOf("general") }
     LaunchedEffect(settingsDialog) { if (!settingsDialog) adaptiveSettingsSection = "general" }
     val playerModalOpen = sourceCenterVisible || sourceListDialog || sourceDialog || searchDialog || settingsDialog ||
         pinDialog || pinSetupDialog || multiViewDialog || fullGuideDialog || recordingsDialog || recordVodDialog || recordPlanDialog || infoDialog || historyDialog || categoryDialog || backupDialog || captionDialog || playbackStatsDialog ||
         trackDialogType != C.TRACK_TYPE_UNKNOWN || recordingDelete != null || receivedPreviewImage != null || receivedDeleteCandidate != null || remotePendingEntry != null || deleteSourceId.isNotBlank() || portalTestReport != null || remoteResetConfirm
     val playerPanelOpen = toolsDrawer || libraryDialog || epgDialog || playerModalOpen || adaptiveTray != "none"
-    PlayerVisibility(playerPanelOpen)
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) { toolsDrawer = false; libraryDialog = false; adaptiveTray = "none" }
+    }
+    var browseChannelIndex by remember { mutableIntStateOf(0) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var youtubePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
+    var youtubeIsPlaying by remember { mutableStateOf(false) }
+    var youtubeCurrentSecond by remember { mutableFloatStateOf(0f) }
+    var youtubePlaybackError by remember { mutableStateOf("") }
+    LaunchedEffect(controlsVisible, browseChannelIndex, remoteNavigationPulse, playerPanelOpen, controlsHideSeconds) {
+        if (controlsVisible && !playerPanelOpen && controlsHideSeconds > 0) {
+            delay(controlsHideSeconds * 1000L)
+            controlsVisible = false
+        }
+    }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var radioNowPlaying by remember { mutableStateOf("") }
+    var clock by remember { mutableStateOf("--:--") }
+    var lastResumeSavedBucket by remember { mutableLongStateOf(-1L) }
     val pendingHomeOpen = remember(context) { IptvHomeContentRepository.consumePendingOpen(context) }
     val detailRecordRequest=remember(context,pendingHomeOpen){
         val request=context.getSharedPreferences("hayal_detail_record",android.content.Context.MODE_PRIVATE)
@@ -754,12 +609,14 @@ private fun HayTvPlayerSession.PlayerContent(
         request.edit().clear().apply()
         (source to item).takeIf{age in 0L..120000L&&it==pendingHomeOpen}
     }
+    var detailRecordHandled by remember{mutableStateOf(false)}
 
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
     var externalSubtitle by remember(entryPlaybackKey) { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
     var subtitleResumePosition by remember(entryPlaybackKey) { mutableStateOf<Long?>(null) }
     val latestSubtitleKey = rememberUpdatedState(entryPlaybackKey)
+    var subtitlePickKey by remember { mutableStateOf("") }
     val externalSubtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && subtitlePickKey == latestSubtitleKey.value) {
             val name = runCatching { context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } }.getOrNull().orEmpty()
@@ -784,6 +641,7 @@ private fun HayTvPlayerSession.PlayerContent(
     var portalResolutionAttempt by remember(entryPlaybackKey) { mutableIntStateOf(0) }
     var portalAutoRefreshed by remember(entryPlaybackKey) { mutableStateOf(false) }
     var portalResolving by remember(entryPlaybackKey) { mutableStateOf(false) }
+    var unlockedPlaybackKey by remember { mutableStateOf("") }
     val mayPlaySelectedEntry = entryPlaybackKey !in lockedChannelKeys || unlockedPlaybackKey == entryPlaybackKey
     LaunchedEffect(entryPlaybackKey, selectedPortalSource, portalResolutionAttempt, mayPlaySelectedEntry) {
         val item = currentChannel ?: return@LaunchedEffect
@@ -1159,6 +1017,8 @@ private fun HayTvPlayerSession.PlayerContent(
     val channelRailSection = "hayplayer_rail_${mediaMode}_${category}"
     val channelRailState = rememberHayalLazyListState(channelRailSection, itemCount = visibleChannels.size, itemIds = channelRailItemIds)
 
+    var selectedRadioSource by remember { mutableStateOf<String?>(null) }
+    var radioReloadSignal by remember { mutableIntStateOf(0) }
     fun setMediaMode(mode: String, sourceId: String? = null) {
         manualSelectionGeneration += 1
         playbackRequested = true
@@ -1534,9 +1394,6 @@ private fun HayTvPlayerSession.PlayerContent(
         }
     }
 
-    if (effectiveStreamUrl.startsWith("content://")) {
-        LocalPlaybackDiagnostics(player, effectiveStreamUrl)
-    }
     LaunchedEffect(Unit) {
         clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         while (true) {
@@ -1810,6 +1667,9 @@ private fun HayTvPlayerSession.PlayerContent(
         if (currentChannel?.kind == "episode") stepChannel(1)
     }
 
+
+    var remoteChannelDigits by remember { mutableStateOf("") }
+    var remoteChannelNotice by remember { mutableStateOf("") }
     val latestNumberSelection = rememberUpdatedState<(String) -> Unit> { digits ->
         val index = (digits.toIntOrNull() ?: 0) - 1
         if (mediaMode == "live" || mediaMode == "radio") {
@@ -2193,6 +2053,7 @@ private fun HayTvPlayerSession.PlayerContent(
         }
     }
 
+
     val latestRecoveryEnabled = rememberUpdatedState(autoRecover)
     fun recoverPlayback() {
         val itemKey = currentChannelIdForRetry.value ?: return
@@ -2331,11 +2192,66 @@ private fun HayTvPlayerSession.PlayerContent(
         player.addListener(listener)
         onDispose { reconnectJob?.cancel(); player.removeListener(listener); player.release() }
     }
-    PlayerSleepTimer(player)
-    PlayerFocusEffects(playerPanelOpen, playerModalOpen, shownChannels, selectedChannelPosition, channelRailState, recordingActive, recordScheduledAt)
+    LaunchedEffect(sleepTimerMinutes) {
+        val minutes = sleepTimerMinutes
+        if (minutes > 0) {
+            delay(minutes * 60_000L)
+            playbackRequested = false
+            reconnectJob?.cancel(); reconnectJob = null
+            player.pause()
+            sleepTimerMinutes = 0
+        }
+    }
+    // Drawer and modal changes are the only automatic focus resets. Ordinary D-pad
+    // movement must not be overridden by recomposition or the channel index changing.
+    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, shownChannels.isEmpty()) {
+        if (libraryDialog) receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
+        if (!playerModalOpen) {
+            withFrameNanos { }
+            when {
+                epgDialog -> runCatching { epgCloseFocusRequester.requestFocus() }
+                toolsDrawer -> runCatching { toolsFirstFocusRequester.requestFocus() }
+                libraryDialog -> runCatching { libraryFirstFocusRequester.requestFocus() }
+                !controlsVisible -> runCatching { playerRootFocusRequester.requestFocus() }
+                adaptiveTray == "channels" && shownChannels.isNotEmpty() -> {
+                    val index = browseChannelIndex.coerceIn(0, shownChannels.lastIndex)
+                    if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
+                    withFrameNanos { }
+                    runCatching { channelEntryFocusRequester.requestFocus() }
+                }
+                adaptiveTray != "none" -> runCatching { adaptiveTrayHeaderFocus.requestFocus() }
+                playerControlsLocked -> runCatching { adaptiveToolsFocus.requestFocus() }
+                else -> {
+                    if (shownChannels.isNotEmpty()) {
+                        val index = selectedChannelPosition.coerceIn(0, shownChannels.lastIndex)
+                        if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
+                    }
+                    runCatching { adaptiveBrowseFocus.requestFocus() }
+                }
+            }
+        }
+    }
+    LaunchedEffect(recordFocusPulse) {
+        if(recordFocusPulse>0 && (recordingActive||recordScheduledAt>0L)){withFrameNanos{};delay(50L);runCatching{recordOverlayFocus.requestFocus()}}
+    }
+    LaunchedEffect(controlsVisible, browseFocusSignal, adaptiveTray, toolsDrawer, libraryDialog, epgDialog, playerModalOpen) {
+        if (controlsVisible && adaptiveTray == "channels" && !toolsDrawer && !libraryDialog && !epgDialog && !playerModalOpen && shownChannels.isNotEmpty() && browseFocusSignal > 0) {
+            val index = browseChannelIndex.coerceIn(0, shownChannels.lastIndex)
+            if (channelRailState.layoutInfo.visibleItemsInfo.none { it.index == index }) channelRailState.scrollToItem(index)
+            withFrameNanos { }
+            runCatching { channelEntryFocusRequester.requestFocus() }
+        }
+    }
+
     BackHandler(onBack = ::handlePlayerBack)
 
-    PlayerClock()
+    var playerClockText by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            playerClockText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            delay(30_000L)
+        }
+    }
 
     val latestTouchStep = rememberUpdatedState<(Int) -> Unit> { stepChannel(it) }
     val latestTouchSeek = rememberUpdatedState<(Long) -> Unit> { seekBy(it) }
@@ -2739,30 +2655,37 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val compactControls = maxWidth < 760.dp
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
+            val topShape = RoundedCornerShape(9.dp)
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
-            val bottomInfo = infoPanelPosition == "bottom" && adaptiveTray == "none"
-            val rightInfo = infoPanelPosition == "right"
-            val infoTitle = (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
-            val infoSubtitle = if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik"
-            val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
-            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = horizontal, top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (!bottomInfo && !rightInfo) {
-                    PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
+                var infoFocused by remember { mutableStateOf(false) }
+                Row(Modifier.width(infoCardWidth).height(infoCardHeight)
+                    .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
+                    .background(hayPlayerGlassBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0x887E94A8), topShape)
+                    .clickable { infoDialog = true }.padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(if (wide) 48.dp * infoPanelScale else 34.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
+                        val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
+                        if (logo.isNotBlank()) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
+                        else Icon(Icons.Rounded.LiveTv, null, tint = HayPlayerGold, modifier = Modifier.size(19.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        Text((currentChannel?.name ?: "HayPlayer") + " · " + modeLabel, color = Color.White, fontSize = (if (wide) 12.sp else 10.sp) * infoPanelScale, lineHeight = (if (wide) 14.sp else 12.sp) * infoPanelScale,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik",
+                            color = Color(0xFFE1E9F2), fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, lineHeight = 11.sp * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                if (!rightInfo) Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
-                if (rightInfo) {
-                    Spacer(Modifier.weight(1f))
-                    PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
-                }
             }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
-                color = Color.White, fontSize = 9.sp, modifier = Modifier.align(if (rightInfo) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(start = horizontal, end = horizontal, top = if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
+                color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart)
+                    .padding(start = horizontal, top = 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // One real channel rail, compact by default; the expanded chooser replaces it.
             val slimHeight = if (wide) 39.dp else 36.dp
@@ -2827,9 +2750,6 @@ private fun HayTvPlayerSession.PlayerContent(
             if (adaptiveTray == "none") {
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (bottomInfo) {
-                        PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
-                    }
                     if (!playerControlsLocked && visibleChannels.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hayPlayerGlassBrush())
                             .border(1.dp, Color(0x557E94A8), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp, vertical = 2.dp)) {
@@ -4455,6 +4375,7 @@ private fun HayTvPlayerSession.PlayerContent(
         )
         }
 
+
     }
 }
 
@@ -5458,54 +5379,6 @@ internal fun HayTvMultiViewDialog(
                     }
                 }
             }
-        }
-    }
-}
-
-// Only two startup samples per local item. No title, URI or other user data.
-@Composable
-private fun LocalPlaybackDiagnostics(player: androidx.media3.exoplayer.ExoPlayer, uri: String) {
-    LaunchedEffect(player, uri) {
-        var firstPosition = -1L
-        repeat(60) {
-            delay(500)
-            if (player.currentMediaItem?.localConfiguration?.uri.toString() != uri || !player.isPlaying) return@repeat
-            val position = player.currentPosition
-            if (position < 500 || (firstPosition >= 0 && position - firstPosition < 2000)) return@repeat
-            val kind = when {
-                player.videoSize.width > 0 && player.videoSize.height > 0 -> "video"
-                player.audioFormat != null && player.videoFormat == null -> "audio"
-                else -> return@repeat
-            }
-            android.util.Log.i("HayPlayer", "local=$kind playing positionMs=$position")
-            if (firstPosition >= 0) return@LaunchedEffect
-            firstPosition = position
-        }
-    }
-}
-
-@Composable
-private fun PlayerInfoCard(
-    title: String, subtitle: String, logo: String, wide: Boolean, infoPanelScale: Float,
-    infoCardWidth: androidx.compose.ui.unit.Dp, infoCardHeight: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit
-) {
-    val topShape = RoundedCornerShape(9.dp)
-    var infoFocused by remember { mutableStateOf(false) }
-    Row(Modifier.width(infoCardWidth).height(infoCardHeight)
-        .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
-        .background(hayPlayerGlassBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0x887E94A8), topShape)
-        .clickable { onClick() }.padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.width(if (wide) 48.dp * infoPanelScale else 34.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
-            if (logo.isNotBlank()) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
-            else Icon(Icons.Rounded.LiveTv, null, tint = HayPlayerGold, modifier = Modifier.size(19.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(title, color = Color.White, fontSize = (if (wide) 12.sp else 10.sp) * infoPanelScale, lineHeight = (if (wide) 14.sp else 12.sp) * infoPanelScale,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle,
-                color = Color(0xFFE1E9F2), fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, lineHeight = 11.sp * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

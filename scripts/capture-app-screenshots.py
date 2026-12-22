@@ -1,137 +1,314 @@
 #!/usr/bin/env python3
-"""Capture a signed release on a fresh emulator. Never clear an existing installation."""
-import hashlib
-import io
-import json
-import os
-import re
-import subprocess
-import tempfile
-import time
-import zipfile
+"""Capture actual HayalOS UI screens from the installed APK on an Android TV emulator."""
+import json, os, re, subprocess, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
+from io import BytesIO
+import xml.etree.ElementTree as ET
+from PIL import Image
 
-from PIL import Image, ImageStat
-import release_ui as ui
-
-APK = Path(os.environ["APK_PATH"])
-PROFILE = os.environ["PROFILE"]
-OUT = Path("captures") / PROFILE
-OUT.mkdir(parents=True, exist_ok=False)
+OUT = Path("docs/screenshots/tv-emulator")
+OUT.mkdir(parents=True, exist_ok=True)
+for stale in OUT.iterdir():
+    if stale.is_file():
+        stale.unlink()
+PKG = "com.hayalos.launcher.debug"
+ACTIVITY = "com.hayalos.launcher.MainActivity"
+COMPONENT = PKG + "/" + ACTIVITY
 records = []
-metadata = {}
 
+def adb(args, capture=False, check=True, timeout=20):
+    proc = subprocess.run(["adb", *args], stdout=subprocess.PIPE if capture else None,
+                          stderr=subprocess.PIPE if capture else None, timeout=timeout)
+    if check and proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, proc.args, proc.stdout, proc.stderr)
+    return proc.stdout if capture else b""
 
-def record(name, note, raw):
-    image = Image.open(io.BytesIO(raw)).convert("RGB")
-    if min(image.size) < 320 or max(ImageStat.Stat(image).stddev) < 5:
-        raise RuntimeError(f"Boş veya küçük ekran: {name}")
-    image.thumbnail((1440, 1440))
-    path = OUT / (name + ".webp")
-    image.save(path, quality=88, method=6)
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if any(r["sha256"] == digest for r in records):
-        raise RuntimeError(f"Yinelenen ekran: {name}")
-    records.append(dict(metadata, file=path.name, note=note, sha256=digest,
-                        captured_at=datetime.now(timezone.utc).isoformat(),
-                        width=image.width, height=image.height))
-    (OUT / "screenshots.json").write_text(json.dumps(records, indent=2, ensure_ascii=False))
-    print("Kaydedildi", name, flush=True)
+def screen_size():
+    raw = adb(["shell", "wm", "size"], capture=True, check=False).decode("utf-8", "replace")
+    match = re.search(r"(?:Physical|Override) size:\s*(\d+)x(\d+)", raw)
+    return tuple(map(int, match.groups())) if match else (1920, 1080)
 
+WIDTH, HEIGHT = screen_size()
+
+def ui_tree():
+    try:
+        adb(["shell", "uiautomator", "dump", "/sdcard/hayalos-window.xml"], timeout=18)
+        raw = adb(["shell", "cat", "/sdcard/hayalos-window.xml"], capture=True, timeout=8)
+        root = ET.fromstring(raw.decode("utf-8", "replace"))
+        parents = {child: parent for parent in root.iter() for child in list(parent)}
+        return root, parents
+    except Exception as exc:
+        print("WARN UI tree:", str(exc)[:180])
+        return None, {}
+
+def center(bounds):
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds or "")
+    if not match:
+        return None
+    x1, y1, x2, y2 = map(int, match.groups())
+    return ((x1+x2)//2, (y1+y2)//2) if x2 > x1 and y2 > y1 else None
+
+def scroll_column(attempt):
+    # Settings uses a left category rail and a separate scrollable content pane.
+    x = int(WIDTH * (0.12 if attempt % 2 == 0 else 0.68))
+    adb(["shell", "input", "swipe", str(x), str(int(HEIGHT*.82)),
+         str(x), str(int(HEIGHT*.33)), "300"], check=False, timeout=8)
+
+def tap(label, timeout=7):
+    deadline = time.monotonic() + timeout
+    attempt = 0
+    while time.monotonic() < deadline:
+        root, parents = ui_tree()
+        if root is not None:
+            exact, partial = [], []
+            for node in root.iter("node"):
+                value = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
+                if value.casefold() == label.casefold():
+                    exact.append(node)
+                elif label.casefold() in value.casefold():
+                    partial.append(node)
+            for node in exact or partial:
+                current, chosen = node, node
+                while current is not None:
+                    if current.attrib.get("clickable") == "true" and center(current.attrib.get("bounds")):
+                        chosen = current
+                        break
+                    current = parents.get(current)
+                point = center(chosen.attrib.get("bounds"))
+                if point:
+                    adb(["shell", "input", "tap", str(point[0]), str(point[1])], timeout=8)
+                    time.sleep(1.1)
+                    print("TAPPED", label)
+                    return True
+        scroll_column(attempt)
+        attempt += 1
+        time.sleep(0.25)
+    print("WARN label not found:", label)
+    return False
+
+def back():
+    adb(["shell", "input", "keyevent", "4"], check=False, timeout=8)
+    time.sleep(1.0)
+
+def menu():
+    adb(["shell", "input", "keyevent", "82"], check=False, timeout=8)
+    time.sleep(1.3)
+
+def foreground_component():
+    # Read the actual focused/resumed component, not a package mention elsewhere.
+    checks = [
+        (["shell", "dumpsys", "window"], r"mCurrentFocus=.*?\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)"),
+        (["shell", "dumpsys", "activity", "activities"], r"(?:mResumedActivity|topResumedActivity).*?([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)")
+    ]
+    for command, pattern in checks:
+        try:
+            output = adb(command, capture=True, check=False, timeout=30).decode("utf-8", "replace")
+            match = re.search(pattern, output)
+            if match:
+                return match.group(1)
+        except Exception as exc:
+            print("WARN foreground check:", str(exc)[:160])
+    return ""
+
+def launch():
+    # Android TV HOME role + package HOME assignment, as in proven TV launcher CI.
+    component = COMPONENT
+    adb(["shell", "cmd", "role", "add-role-holder", "--user", "0",
+         "android.app.role.HOME", PKG], check=False, timeout=30)
+    adb(["shell", "cmd", "package", "set-home-activity", component],
+        check=False, timeout=30)
+    adb(["shell", "am", "force-stop", PKG], check=False, timeout=15)
+    adb(["shell", "input", "keyevent", "KEYCODE_HOME"], check=False, timeout=15)
+
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        current = foreground_component()
+        if current.startswith(PKG + "/"):
+            print("VERIFIED_FOREGROUND", current)
+            return
+        time.sleep(2)
+
+    print("WARN HOME did not foreground HayalOS; trying explicit activity.")
+    adb(["shell", "am", "start", "-W", "-n", component], check=False, timeout=45)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        current = foreground_component()
+        if current.startswith(PKG + "/"):
+            print("VERIFIED_FOREGROUND", current)
+            return
+        time.sleep(2)
+
+    current = foreground_component()
+    print("ERROR HayalOS is not foreground:", current or "unknown")
+    raise RuntimeError("HayalOS ön planda doğrulanamadı; sahte ekran görüntüsü kaydedilmeyecek.")
 
 def shot(name, note):
-    time.sleep(1)
-    focus = ui.shell("dumpsys", "window")
-    if not re.search(r"mCurrentFocus=.*?\scom\.hayalos\.launcher/", focus):
-        raise RuntimeError(f"HayalOS ön planda değil: {name}")
-    record(name, note, subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30))
+    try:
+        current = foreground_component()
+        if not current.startswith(PKG + "/"):
+            raise RuntimeError("Önde HayalOS yok: " + (current or "unknown"))
+        raw = adb(["exec-out", "screencap", "-p"], capture=True, timeout=30)
+        image = Image.open(BytesIO(raw)).convert("RGB")
+        if image.width < 640 or image.height < 360:
+            raise RuntimeError(f"Beklenmeyen ekran boyutu: {image.width}x{image.height}")
+        if image.width > 1440:
+            image = image.resize((1440, round(image.height * 1440 / image.width)), Image.Resampling.LANCZOS)
+        path = OUT / (name + ".webp")
+        image.save(path, "WEBP", quality=86, method=6)
+        records.append({
+            "file": path.name,
+            "capture": f"Android emulator {WIDTH}x{HEIGHT} landscape / real HayalOS APK / TV layout",
+            "resolution": f"{image.width}x{image.height}",
+            "version": VERSION_NAME,
+            "commit": COMMIT_SHA,
+            "captured_at": CAPTURED_AT,
+            "note": note,
+        })
+        print("CAPTURED", path.name, f"{image.width}x{image.height}")
+        return True
+    except Exception as exc:
+        print("WARN screenshot", name, str(exc)[:180])
+        return False
 
+def enter_settings():
+    return tap("Ayarlar", 10)
 
-def page(name, note, labels, expected):
-    ui.home()
-    ui.wait(*labels, tap=True)
-    ui.wait(*expected)
-    shot(name, note)
+def capture_setting(label, name, note):
+    if tap(label, 7):
+        shot(name, note)
 
+def capture_subpage(category, row, name, note):
+    if not tap(category, 7):
+        return
+    if tap(row, 7):
+        shot(name, note)
+        back()
 
-def details(kind, title):
-    ui.open_detail(kind, title)
-    time.sleep(5)
-    shot(kind, title + " • İçerik ayrıntıları")
+def read_version_name():
+    gradle = Path("app/build.gradle.kts")
+    if gradle.is_file():
+        match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle.read_text(encoding="utf-8", errors="replace"))
+        if match:
+            return match.group(1)
+    return "unknown"
 
+def getprop(name):
+    raw = adb(["shell", "getprop", name], capture=True, check=False, timeout=8).decode("utf-8", "replace").strip()
+    return raw or "unknown"
 
-def pwa():
-    # The unpaired remote comes from the installed release's assets. No simulated TV.
-    from functools import partial
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-    from threading import Thread
-    from playwright.sync_api import sync_playwright
-    with tempfile.TemporaryDirectory() as d, zipfile.ZipFile(APK) as archive, sync_playwright() as pw:
-        for file in ("index.html", "sw.js", "manifest.webmanifest", "icon.svg"):
-            (Path(d) / file).write_bytes(archive.read("assets/haycast/" + file))
-        version = re.search(r'PREFIX \+ "(v\d+)"', (Path(d) / "sw.js").read_text())[1]
-        with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=d)) as http:
-            Thread(target=http.serve_forever, daemon=True).start()
-            browser = pw.chromium.launch()
-            try:
-                tab = browser.new_page(viewport={"width": 390, "height": 844})
-                tab.goto(f"http://127.0.0.1:{http.server_port}/index.html")
-                tab.locator("#numbers button").first.wait_for()
-                tab.locator("[data-action=home]").first.wait_for()
-                if tab.locator("#haycastInstallNotice").is_visible():
-                    tab.locator("#haycastInstallLater").click()
-                record("pwa", f"HayCast {version} • Chromium, eşleştirme öncesi", tab.screenshot())
-                tab.locator("#inputToggle").click()
-                tab.locator("#row1 button").first.wait_for()
-                tab.locator("#inputFold").scroll_into_view_if_needed()
-                record("pwa-keyboard", f"HayCast {version} • Klavye, Chromium", tab.screenshot())
-            finally:
-                browser.close()
-                http.shutdown()
+def device_info():
+    return {
+        "model": getprop("ro.product.model"),
+        "manufacturer": getprop("ro.product.manufacturer"),
+        "android_release": getprop("ro.build.version.release"),
+        "sdk_int": getprop("ro.build.version.sdk"),
+        "abi": getprop("ro.product.cpu.abi"),
+        "resolution": f"{WIDTH}x{HEIGHT}",
+    }
 
+def read_commit_sha():
+    env_sha = os.environ.get("BUILD_COMMIT_SHA", "").strip()
+    if env_sha:
+        return env_sha[:12]
+    try:
+        out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL, timeout=5)
+        sha = out.decode("utf-8", "replace").strip()
+        if sha:
+            return sha
+    except Exception:
+        pass
+    return "unknown"
 
-def main():
-    if "1" not in (ui.shell("getprop", "ro.kernel.qemu"), ui.shell("getprop", "ro.boot.qemu")) or ui.shell("pm", "path", ui.PACKAGE, check=False):
-        raise RuntimeError("Boş bir emülatör gerekli")
-    subprocess.run(["adb", "install", str(APK)], check=True, timeout=180)
-    package = ui.shell("dumpsys", "package", ui.PACKAGE)
-    version = re.search(r"versionName=(\S+)", package)[1]
-    if version != os.environ["APK_VERSION"]:
-        raise RuntimeError(f"Sürüm uyuşmazlığı: {version}")
-    metadata.update(version=version, package=ui.PACKAGE, commit=os.environ["APK_SHA"],
-                    apk_sha256=hashlib.sha256(APK.read_bytes()).hexdigest(),
-                    device=PROFILE, android=ui.shell("getprop", "ro.build.version.release"))
-    ui.launch()
-    ui.setup(shot)
-    shot("home", "Ana ekran")
-    page("hayplayer", "HayPlayer", ["HayPlayer"], ["HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat"])
-    page("haybook", "HayBook", ["HayBook"], ["Kütüphanem", "Kitap veya yazar ara", "Dijital Kütüphane"])
-    page("haycast", "HayCast", ["HayCast"], ["Video / müzik aç"])
-    page("search", "Arama", ["Ara"], ["Uygulama adını yaz"])
-    page("recent", "Açık uygulamalar", ["AÇIKLAR"], ["Arka Plan ve Uygulama Yönetimi"])
-    if PROFILE == "phone":
-        pwa()
-    ui.home()
-    ui.shell("input", "keyevent", "KEYCODE_MENU")
-    ui.wait("Uygulama ara", "Tüm uygulamalar", "Tümü")
-    shot("apps", "Uygulama merkezi")
-    # In the applications header a long press opens Settings.
-    point = ui.locate(ui.tree(), ["HayPlayer"])
-    if not point:
-        raise RuntimeError("Uygulama üst menüsü görünmüyor")
-    ui.shell("input", "swipe", *point, *point, 900)
-    ui.wait("Ayar ara", "Tema galerisi")
-    shot("settings", "Ayarlar")
-    ui.wait("Yardım", tap=True)
-    ui.wait("HAYALOS • KULLANIM KILAVUZU")
-    shot("guide", "Çevrimdışı kullanım kılavuzu")
-    ui.scroll_to("İzin merkezi", tap=True)
-    ui.wait("İzin ve erişim merkezi")
-    shot("permissions", "İzin ve erişim merkezi")
-    details("movie", "FİLM")
-    details("series", "DİZİ")
+VERSION_NAME = read_version_name()
+COMMIT_SHA = read_commit_sha()
+CAPTURED_AT = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+DEVICE_INFO = device_info()
 
+# Only capture screens reached by the verified TV navigation path.
+# Avoid guessed category names: duplicate labels can otherwise capture the wrong page.
+launch()
+menu()
+shot("02-kontrol-merkezi", "Gerçek Kontrol Merkezi; ana ekrandan kumandanın MENU tuşuyla açıldı.")
+menu()
 
-if __name__ == "__main__":
-    main()
+if not enter_settings():
+    back()
+    if not enter_settings():
+        raise RuntimeError("Ayarlar ekranına ulaşılamadı.")
+
+shot("03-ayarlar-genel", "HayalOS Ayarlar ana ekranı ve kategori gezinme alanı.")
+
+# Optional expanded Settings & Guide screens (captured only if actually opened).
+capture_setting("Üst menü ve ikonlar", "40-ayarlar-ust-menu-ikonlar", "Ayarlar: Üst menü ve ikonlar kataloğu.")
+capture_setting("Raflar ve kartlar", "41-ayarlar-raflar-kartlar", "Ayarlar: Raflar ve kartlar kataloğu.")
+capture_setting("HayPlayer ve oynatma", "42-ayarlar-hayplayer", "Ayarlar: HayPlayer ve oynatma tercihleri.")
+capture_setting("Bildirim ve izin merkezi", "43-izin-merkezi", "Bildirim ve izin merkezi.")
+capture_subpage("Sistem", "İlk kurulum sihirbazı", "01-kurulum-sihirbazi", "10 aşamalı animasyonlu HayalOS kurulum sihirbazı.")
+
+# The left navigation item returns to the actual home page.
+if tap("Ana ekran", 8):
+    shot("05-ana-ekran", "Gerçek HayalOS ana ekranı; sol ana gezinme alanı ve uygulama rafları.")
+else:
+    print("WARN Ana ekrana dönülemedi; ana ekran görüntüsü atlandı.")
+
+if tap("Uygulamalar", 8):
+    shot("35-uygulama-merkezi", "Ana gezinmeden açılan gerçek Uygulama Merkezi; temiz test cihazındaki kurulu uygulamalar.")
+else:
+    print("WARN Uygulama Merkezi açılamadı; bu görüntü atlandı.")
+
+if tap("Favoriler", 8):
+    shot("36-favoriler", "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür.")
+else:
+    print("WARN Favoriler ekranı açılamadı; bu görüntü atlandı.")
+
+# Additional first-level TV pages. These are real app screens; empty states are retained as-is.
+if tap("Ana ekran", 8):
+    if tap("HayBook", 8):
+        shot("37-haybook", "HayBook kitaplık ve yaşam merkezi.")
+    else:
+        print("WARN HayBook açılamadı; bu görüntü atlandı.")
+
+if tap("Ana ekran", 8):
+    if tap("HayPlayer", 8):
+        shot("38-canli-tv", "Canlı TV / IPTV ekranı; test ortamında kişisel yayın kaynağı eklenmemiştir.")
+    else:
+        print("WARN Canlı TV açılamadı; bu görüntü atlandı.")
+
+if tap("Ana ekran", 8):
+    if tap("HayCast", 8):
+        shot("39-haycast", "HayCast bağlantı ve dosya merkezi.")
+    else:
+        print("WARN HayCast açılamadı; bu görüntü atlandı.")
+
+# Optional media detail capture when a catalog card is visible on the home screen.
+if tap("Ana ekran", 8):
+    opened_detail = False
+    for label in ("Detay", "Film", "Dizi"):
+        if tap(label, 3):
+            time.sleep(1.0)
+            if shot("44-icerik-detay", "Yenilenmiş film/dizi detay ekranı."):
+                opened_detail = True
+            back()
+            if opened_detail:
+                break
+    if not opened_detail:
+        print("WARN İçerik detay ekranı açılamadı; bu görüntü atlandı.")
+
+manifest = {
+    "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
+    "version": VERSION_NAME,
+    "commit": COMMIT_SHA,
+    "captured_at": CAPTURED_AT,
+    "run_number": os.environ.get("GITHUB_RUN_NUMBER", ""),
+    "app_package": PKG,
+    "resolution": f"{WIDTH}x{HEIGHT}",
+    "device": DEVICE_INFO,
+    "screenshots": records
+}
+(OUT / "screenshots.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+print(f"VERSION={VERSION_NAME} COMMIT={COMMIT_SHA} CAPTURED_AT={CAPTURED_AT} DEVICE={DEVICE_INFO['model']} API={DEVICE_INFO['sdk_int']} ABI={DEVICE_INFO['abi']}")
+print("TOTAL_SCREENSHOTS=" + str(len(records)))
+if len(records) < 5:
+    sys.exit("Beşten az doğrulanmış TV ekranı yakalandı; iş akışı başarısız sayılacak.")
+

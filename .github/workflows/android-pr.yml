@@ -2,13 +2,14 @@ name: HayalOS PR Validation
 
 on:
   pull_request:
-    branches: [ "4.2.0" ]
+    branches: [ "main" ]
     paths:
       - "app/**"
       - "updater/**"
       - "component-api/**"
       - "speechcomponent/**"
-      - "gamecomponent/**"
+      - "ocrcomponent/**"
+      - "translationcomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"

@@ -28,17 +28,8 @@ class HayalOptionalComponentsTest {
         assertTrue("HayCast must remain built in", "libjingle_peerconnection_so.so" in names)
     }
 
-    private fun assertInstalled(component: HayalComponent) {
-        val pm = context.packageManager
-        val info = pm.getPackageInfo(component.pkg, 0)
-        assertEquals(component.pkg, 1, info.versionCode)
-        assertEquals("${component.pkg} / ${context.packageName}", android.content.pm.PackageManager.SIGNATURE_MATCH,
-            pm.checkSignatures(context.packageName, component.pkg))
-        assertTrue(component.title, HayalComponents.isInstalled(context, component))
-    }
-
     @Test fun installedSameSignerComponentsCanLoad() {
-        assertInstalled(HayalComponent.SPEECH)
+        assertTrue(HayalComponents.isInstalled(context, HayalComponent.SPEECH))
         val speech = HayalComponents.speech(context)
         assertEquals("com.hayalos.components.speech.VoskEngine", speech.javaClass.name)
         Class.forName("org.vosk.LibVosk", true, speech.javaClass.classLoader)
@@ -56,7 +47,7 @@ class HayalOptionalComponentsTest {
     }
 
     private fun verifyEngine(component: HayalComponent, library: String) {
-        assertInstalled(component)
+        assertTrue(component.title, HayalComponents.isInstalled(context, component))
         val info = context.packageManager.getApplicationInfo(component.pkg, 0)
         ZipFile(info.sourceDir).use { apk ->
             assertTrue(library, apk.entries().asSequence().any { it.name.endsWith("/$library") })

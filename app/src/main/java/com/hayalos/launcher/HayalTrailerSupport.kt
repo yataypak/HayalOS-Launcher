@@ -2,31 +2,34 @@ package com.hayalos.launcher
 
 import java.util.Locale
 
-internal data class OfficialTrailer(val site: String, val id: String, val language: String, val type: String)
+internal data class TrailerCandidate(
+    val videoId: String,
+    val language: String = "",
+    val title: String = "",
+    val official: Boolean = false,
+    val source: String = "",
+    val isTeaser: Boolean = false
+)
 
 internal object HayalTrailerSupport {
-    fun rankOfficial(items: List<OfficialTrailer>, original: String): List<OfficialTrailer> =
-        items.filter { item ->
-            item.type in setOf("Trailer", "Teaser") && when (item.site) {
-                "YouTube" -> isValidVideoId(item.id)
-                "Vimeo" -> item.id.matches(Regex("[0-9]{5,12}"))
-                else -> false
-            }
-        }.sortedWith(compareBy<OfficialTrailer> { it.type != "Trailer" }.thenBy {
-            when (it.language) {
-                "tr" -> 0
-                original -> 1
-                "en" -> 2
-                else -> 3
-            }
-        }).distinctBy { it.site to it.id }
-
     const val DEFAULT_TIMEOUT_MS = 12_000L
     private val STRICT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    private val URL_ID_PATTERNS = listOf(
+        Regex("""(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:embed|shorts|live|v)/)([A-Za-z0-9_-]{11})"""),
+        Regex("""[?&]v=([A-Za-z0-9_-]{11})""")
+    )
 
     fun isValidVideoId(id: String): Boolean = STRICT_VIDEO_ID.matches(id.trim())
 
-    fun cleanVideoId(raw: String): String? = raw.trim().takeIf { STRICT_VIDEO_ID.matches(it) }
+    fun cleanVideoId(raw: String): String? {
+        val trimmed = raw.trim()
+        if (STRICT_VIDEO_ID.matches(trimmed)) return trimmed
+        for (pattern in URL_ID_PATTERNS) {
+            val match = pattern.find(trimmed)?.groupValues?.getOrNull(1)
+            if (match != null && STRICT_VIDEO_ID.matches(match)) return match
+        }
+        return null
+    }
 
     fun watchUrl(videoId: String): String? =
         cleanVideoId(videoId)?.let { "https://www.youtube.com/watch?v=$it" }
@@ -40,13 +43,48 @@ internal object HayalTrailerSupport {
         return "https://$clean"
     }
 
+    fun rankCandidates(candidates: List<TrailerCandidate>): List<TrailerCandidate> =
+        candidates
+            .mapNotNull { candidate ->
+                val clean = cleanVideoId(candidate.videoId) ?: return@mapNotNull null
+                candidate.copy(videoId = clean)
+            }
+            .distinctBy { it.videoId }
+            .sortedWith(
+                compareByDescending<TrailerCandidate> { it.language.startsWith("tr", ignoreCase = true) }
+                    .thenByDescending { it.official }
+                    .thenByDescending { !it.isTeaser }
+                    .thenByDescending { it.language.startsWith("en", ignoreCase = true) }
+                    .thenByDescending { it.source.equals("TMDB", ignoreCase = true) }
+            )
+
+    fun nextFallbackCandidate(
+        currentId: String,
+        triedIds: Set<String>,
+        candidates: List<TrailerCandidate>
+    ): TrailerCandidate? {
+        val cleanCurrent = cleanVideoId(currentId).orEmpty()
+        val blocked = triedIds + setOfNotNull(cleanCurrent.takeIf { it.isNotBlank() })
+        return rankCandidates(candidates).firstOrNull { it.videoId !in blocked }
+    }
+
     fun normalizeErrorCode(raw: String): String = when (raw.trim().uppercase(Locale.ROOT)) {
         "2" -> "INVALID_PARAMETER_IN_REQUEST"
         "5" -> "HTML_5_PLAYER"
         "100" -> "VIDEO_NOT_FOUND"
         "101", "150" -> "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"
-        "153", "REQUEST_MISSING_HTTP_REFERER" -> "PLAYER_CONFIGURATION_153"
+        "153" -> "PLAYER_CONFIGURATION_153"
         else -> raw.trim().uppercase(Locale.ROOT)
+    }
+
+    fun shouldTryNextCandidate(errorCode: String): Boolean = when (normalizeErrorCode(errorCode)) {
+        "INVALID_VIDEO_ID",
+        "INVALID_PARAMETER_IN_REQUEST",
+        "VIDEO_NOT_FOUND",
+        "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "PLAYER_CONFIGURATION_153",
+        "TIMEOUT" -> true
+        else -> false
     }
 
     fun mapErrorTurkish(errorCode: String): String = when (normalizeErrorCode(errorCode)) {
@@ -91,5 +129,12 @@ internal object HayalTrailerSupport {
                     .replaceFirstChar { it.titlecase(tr) }
             }.getOrDefault(clean.uppercase(Locale.ROOT))
         }
+    }
+
+    fun formatSeconds(seconds: Float): String {
+        val total = seconds.toInt().coerceAtLeast(0)
+        val mins = total / 60
+        val secs = total % 60
+        return String.format(Locale.ROOT, "%d:%02d", mins, secs)
     }
 }
