@@ -71,7 +71,7 @@ object HayalShizukuAccess {
     private fun safeTarget(context:Context,pkg:String):Boolean{
         if(!ShizukuCommandPolicy.acceptsPackageName(pkg)||pkg==context.packageName||pkg=="moe.shizuku.privileged.api")return false
         val target=runCatching{context.packageManager.getApplicationInfo(pkg,0)}.getOrNull()?:return false
-        return target.flags and ApplicationInfo.FLAG_SYSTEM==0&&!isProtectedSystemApp(context,pkg)
+        return (target.flags and ApplicationInfo.FLAG_SYSTEM)==0&&!isProtectedSystemApp(context,pkg)
     }
     private fun stopped(context:Context,pkg:String)=runCatching{
         context.packageManager.getApplicationInfo(pkg,0).flags and ApplicationInfo.FLAG_STOPPED!=0

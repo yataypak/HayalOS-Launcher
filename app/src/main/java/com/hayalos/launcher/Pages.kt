@@ -1272,7 +1272,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             val files=remember(app.pkg,revision){runCatching{HayalAppTools.apkFiles(ctx,app.pkg)}.getOrDefault(emptyList())}
             AlertDialog(onDismissRequest={toolsTarget=null},title={Text(app.label)},text={
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text(app.pkg)
+                    Text(app.pkg,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text("Sürüm: "+packageInfo?.versionName.orEmpty())
                     Text("APK boyutu: "+android.text.format.Formatter.formatFileSize(ctx,files.sumOf{it.length()}))
                     Text("Uygulama bilgileri ekranından izinleri, önbelleği ve depolamayı Android'in izin verdiği ölçüde yönetebilirsin.",fontSize=12.sp)
