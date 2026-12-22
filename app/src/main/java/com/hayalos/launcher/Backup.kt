@@ -88,7 +88,6 @@ object HayalBackup {
         "hayalos_notifications",
         "hayalos_settings_ui",
         "hayalos_network_privacy",
-        "hayalos_control_room_profile",
         "hayal_physical_keys",
         "haybook_appearance",
         "haytv_player",

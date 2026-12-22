@@ -12,8 +12,39 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 import java.io.FileInputStream
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class PdfTextService : Service() {
+    private companion object {
+        const val MAX_PDF_BYTES = 120L * 1024 * 1024
+        const val MAX_OPEN_SESSIONS = 2
+        const val SESSION_IDLE_MS = 10 * 60 * 1000L
+    }
+
+    private class PdfSession(
+        val id: String,
+        val callerUid: Int,
+        val doc: PDDocument,
+        val tempFile: File,
+        @Volatile var lastUsedAt: Long = System.currentTimeMillis()
+    ) {
+        val lock = Any()
+        @Volatile
+        var closed = false
+
+        fun close() {
+            synchronized(lock) {
+                if (closed) return
+                closed = true
+                runCatching { doc.close() }
+                runCatching { tempFile.delete() }
+            }
+        }
+    }
+
+    private val sessions = ConcurrentHashMap<String, PdfSession>()
+
     @Volatile
     private var initialized = false
 
@@ -28,19 +59,43 @@ class PdfTextService : Service() {
         }
     }
 
-    private fun verifyCaller() {
+    private fun verifyCaller(): Int {
+        val uid = Binder.getCallingUid()
         check(
             packageManager.checkSignatures(
-                Binder.getCallingUid(),
+                uid,
                 applicationInfo.uid
             ) == PackageManager.SIGNATURE_MATCH
         ) { "İmza doğrulaması başarısız." }
+        return uid
     }
 
-    private fun <T> withTempPdf(pdf: ParcelFileDescriptor, block: (PDDocument) -> T): T {
-        verifyCaller()
+    private fun pruneSessionsLocked() {
+        val now = System.currentTimeMillis()
+        val expired = sessions.values.filter { now - it.lastUsedAt > SESSION_IDLE_MS }
+        expired.forEach { session ->
+            sessions.remove(session.id)?.close()
+        }
+        while (sessions.size >= MAX_OPEN_SESSIONS) {
+            val oldest = sessions.values.minByOrNull { it.lastUsedAt } ?: break
+            sessions.remove(oldest.id)?.close()
+        }
+    }
+
+    private fun requireSession(sessionId: String, callerUid: Int): PdfSession {
+        require(sessionId.isNotBlank()) { "Geçersiz PDF oturum kimliği." }
+        val session = sessions[sessionId] ?: error("PDF oturumu bulunamadı veya kapatıldı.")
+        check(session.callerUid == callerUid) { "PDF oturum yetkisi geçersiz." }
+        check(!session.closed) { "PDF oturumu kapatılmış." }
+        session.lastUsedAt = System.currentTimeMillis()
+        return session
+    }
+
+    private fun openSession(pdf: ParcelFileDescriptor, callerUid: Int): String {
         ensureInitialized()
+        synchronized(sessions) { pruneSessionsLocked() }
         val tempFile = File.createTempFile("hayal-pdf-", ".pdf", cacheDir)
+        var doc: PDDocument? = null
         return try {
             pdf.use { pfd ->
                 FileInputStream(pfd.fileDescriptor).use { input ->
@@ -51,33 +106,72 @@ class PdfTextService : Service() {
                             val n = input.read(buf)
                             if (n < 0) break
                             total += n
-                            require(total <= 120L * 1024 * 1024) { "PDF boyutu sınırı aşıldı." }
+                            require(total <= MAX_PDF_BYTES) { "PDF boyutu sınırı aşıldı." }
                             output.write(buf, 0, n)
                         }
                     }
                 }
             }
-            PDDocument.load(tempFile, MemoryUsageSetting.setupTempFileOnly()).use(block)
-        } finally {
-            tempFile.delete()
+            doc = PDDocument.load(tempFile, MemoryUsageSetting.setupTempFileOnly())
+            val sessionId = UUID.randomUUID().toString()
+            val session = PdfSession(sessionId, callerUid, doc!!, tempFile)
+            sessions[sessionId] = session
+            sessionId
+        } catch (t: Throwable) {
+            runCatching { doc?.close() }
+            runCatching { tempFile.delete() }
+            throw t
         }
     }
 
     private val api = object : IPdfText.Stub() {
-        override fun pageCount(pdf: ParcelFileDescriptor): Int =
-            withTempPdf(pdf) { it.numberOfPages }
+        override fun openDocument(pdf: ParcelFileDescriptor): String {
+            val uid = verifyCaller()
+            return openSession(pdf, uid)
+        }
 
-        override fun extractPage(pdf: ParcelFileDescriptor, pageIndex: Int): String =
-            withTempPdf(pdf) { doc ->
-                require(pageIndex in 0 until doc.numberOfPages) { "Geçersiz sayfa numarası." }
+        override fun pageCount(sessionId: String): Int {
+            val uid = verifyCaller()
+            val session = requireSession(sessionId, uid)
+            return synchronized(session.lock) {
+                check(!session.closed) { "PDF oturumu kapatılmış." }
+                session.doc.numberOfPages
+            }
+        }
+
+        override fun extractPage(sessionId: String, pageIndex: Int): String {
+            val uid = verifyCaller()
+            val session = requireSession(sessionId, uid)
+            return synchronized(session.lock) {
+                check(!session.closed) { "PDF oturumu kapatılmış." }
+                val totalPages = session.doc.numberOfPages
+                require(pageIndex in 0 until totalPages) { "Geçersiz sayfa numarası." }
                 val stripper = PDFTextStripper().apply {
                     sortByPosition = true
                     startPage = pageIndex + 1
                     endPage = pageIndex + 1
                 }
-                stripper.getText(doc).orEmpty().take(200_000)
+                stripper.getText(session.doc).orEmpty().take(200_000)
             }
+        }
+
+        override fun closeDocument(sessionId: String) {
+            val uid = verifyCaller()
+            val session = sessions[sessionId] ?: return
+            check(session.callerUid == uid) { "PDF oturum yetkisi geçersiz." }
+            sessions.remove(sessionId)?.close()
+        }
     }
 
     override fun onBind(intent: Intent) = api
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        sessions.keys.toList().forEach { key -> sessions.remove(key)?.close() }
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        sessions.keys.toList().forEach { key -> sessions.remove(key)?.close() }
+        super.onDestroy()
+    }
 }

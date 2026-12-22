@@ -25,6 +25,7 @@ class HayalOptionalComponentsTest {
         }
         assertFalse("libtranslate_jni.so" in names)
         assertFalse("libmlkit_google_ocr_pipeline.so" in names)
+        assertFalse("libquickjs.so" in names)
         assertTrue("HayCast must remain built in", "libjingle_peerconnection_so.so" in names)
     }
 
@@ -86,5 +87,16 @@ class HayalOptionalComponentsTest {
         } finally {
             page.recycle()
         }
+    }
+
+    @Test fun quickJsEngineRunsAcrossProcesses() {
+        verifyEngine(HayalComponent.QUICKJS, "libquickjs.so")
+        HayalBinding.quickJs(context).use {
+            assertTrue(it.api.engineVersion().contains("quickjs", ignoreCase = true))
+        }
+    }
+
+    @Test fun pdfComponentInstalledAndMatchesSignature() {
+        assertInstalled(HayalComponent.PDF)
     }
 }

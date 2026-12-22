@@ -10,7 +10,6 @@ class HayalBackupTest {
         val included = HayalBackup.appearancePreferenceFiles.toSet()
         assertTrue(
             listOf(
-                "hayalos_control_room_profile",
                 "hayal_physical_keys",
                 "haybook_appearance",
                 "hayalos_clock_appearance",

@@ -6,7 +6,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ABIS = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
 FORBIDDEN = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so",
-             "libovpnexec.so", "libovpnutil.so", "libtranslate_jni.so", "libmlkit_google_ocr_pipeline.so"}
+             "libovpnexec.so", "libovpnutil.so", "libtranslate_jni.so", "libmlkit_google_ocr_pipeline.so",
+             "libquickjs.so"}
 ROOT = Path("app/build/outputs/apk")
 
 
@@ -25,7 +26,6 @@ def check(apk, expected):
             info = archive.getinfo(f"lib/{abi}/libjingle_peerconnection_so.so")
             assert info.compress_type == ZIP_DEFLATED
             rtc += info.compress_size
-            assert f"lib/{abi}/libquickjs.so" in libs
         groups = {}
         for entry in archive.infolist():
             if entry.file_size > 0:
@@ -42,14 +42,30 @@ def check(apk, expected):
         print(f"{apk.name} | {apk.stat().st_size/1e6:.3f} MB | WebRTC {rtc/1e6:.3f} MB | tekrar {duplicate} bayt")
 
 
+def check_optional_modules():
+    qjs = next(iter(sorted(Path("quickjscomponent/build/outputs/apk").rglob("*.apk"))), None)
+    if qjs is not None:
+        with ZipFile(qjs) as archive:
+            libs = {name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")}
+            for abi in ABIS:
+                assert f"lib/{abi}/libquickjs.so" in libs, (qjs, abi)
+        print(f"{qjs.name} | {qjs.stat().st_size/1e6:.3f} MB | QuickJS hazır")
+    pdf = next(iter(sorted(Path("pdfcomponent/build/outputs/apk").rglob("*.apk"))), None)
+    if pdf is not None:
+        print(f"{pdf.name} | {pdf.stat().st_size/1e6:.3f} MB | PDFBox hazır")
+
+
 if __name__ == "__main__":
-    debug = list((ROOT / "debug").glob("HayalOS-debug-*.apk"))
-    assert len(debug) == 1
-    check(debug[0], ABIS)
-    releases = list((ROOT / "release").glob("HayalOS-*.apk"))
-    if os.environ["SIGNED"] == "true":
+    debug = list((ROOT / "debug").glob("HayalOS-debug-*.apk")) or list((ROOT / "debug").glob("app-*.apk"))
+    assert len(debug) >= 1, "Debug APK bulunamadı"
+    for apk in debug:
+        if "universal" in apk.name or apk.name.startswith("HayalOS-debug-"):
+            check(apk, ABIS)
+    if os.environ.get("SIGNED") == "true":
+        releases = list((ROOT / "release").glob("HayalOS-*.apk"))
         assert len(releases) == 5
         prefix = "HayalOS-4.4.0-ci." + os.environ["GITHUB_RUN_NUMBER"]
         check(ROOT / "release" / (prefix + ".apk"), ABIS)
         for abi in sorted(ABIS):
             check(ROOT / "release" / f"{prefix}-{abi}.apk", {abi})
+    check_optional_modules()

@@ -114,6 +114,8 @@ internal fun LiveTvExperience(
     var pluginRepoBusy by remember { mutableStateOf(false) }
     var savedPluginRepositories by remember { mutableStateOf(LiveTvPluginRepositories.read(context)) }
     var discoveredPluginRepositories by remember { mutableStateOf(emptyList<LiveTvPluginRepository>()) }
+    var quickJsInstalled by remember { mutableStateOf(HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) }
+    var activeNuvioRepo by remember { mutableStateOf<LiveTvPluginRepository?>(null) }
     val pluginRepoScope = rememberCoroutineScope()
     fun verifyPluginRepository(value: String) {
         val address = value.trim()
@@ -129,10 +131,17 @@ internal fun LiveTvExperience(
                 val inspection = LiveTvPluginRepositories.inspect(address)
                 LiveTvPluginRepositories.save(context, inspection.repository)
                 savedPluginRepositories = LiveTvPluginRepositories.read(context)
+                quickJsInstalled = HayalComponents.isInstalled(context, HayalComponent.QUICKJS)
                 if (inspection.repository.format == "JSON listesi") {
                     discoveredPluginRepositories = inspection.discoveredRepositories
                 }
-                pluginRepoMessage = "Doğrulandı: ${inspection.repository.name} • ${inspection.repository.platform} • ${inspection.repository.providerCount} kayıt. Depo kaydedildi; sağlayıcı çalıştırma motoru henüz etkin değil."
+                val engineStatus = if (inspection.repository.platform.contains("NUVIO", true)) {
+                    if (quickJsInstalled) "QuickJS motoru hazır; kayıtlı depodan akış çözümlenebilir."
+                    else "Çalıştırmak için isteğe bağlı Nuvio JS motorunu (QuickJS) kurabilirsin."
+                } else {
+                    "Depo kaydedildi."
+                }
+                pluginRepoMessage = "Doğrulandı: ${inspection.repository.name} • ${inspection.repository.platform} • ${inspection.repository.providerCount} kayıt. $engineStatus"
             } catch (error: Exception) {
                 pluginRepoMessage = error.message ?: "Depo doğrulanamadı."
             } finally {
@@ -879,18 +888,27 @@ internal fun LiveTvExperience(
                                     color = mutedText, fontSize = 8.sp, lineHeight = 12.sp
                                 )
                                 Text(
-                                    if (readyCategory == "Eklenti depoları") "Adresler doğrulanır ve kaydedilir; sağlayıcı motoru henüz etkin değil."
-                                    else "Seçilen kaynak doğrudan uygulama kütüphanene eklenir.",
+                                    if (readyCategory == "Eklenti depoları") {
+                                        if (quickJsInstalled) "QuickJS motoru kurulu. Kayıtlı Nuvio JS depolarında kullanıcı onayıyla akış çözümlenebilir."
+                                        else "Nuvio JS motoru (QuickJS) kurulu değil. Kurulduğunda kayıtlı JS depoları çalıştırılabilir."
+                                    } else "Seçilen kaynak doğrudan uygulama kütüphanene eklenir.",
                                     color = mutedText, fontSize = 7.sp, lineHeight = 11.sp
                                 )
                             }
 
                             if (readyCategory == "Eklenti depoları") {
                                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(Modifier.weight(1f)) {
                                             Text("CLOUDSTREAM + NUVIO DEPO MERKEZİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                            Text("GitHub / GitLab manifestini denetler ve cihazına kaydeder. Bu işlem tek başına eklenti kodunu çalıştırmaz.", color = mutedText, fontSize = 8.sp)
+                                            Text("Depo manifestlerini denetler ve kaydeder. Nuvio JS sağlayıcıları yalnızca QuickJS bileşeniyle ve isteğinle çalıştırılır.", color = mutedText, fontSize = 8.sp)
+                                        }
+                                        if (!quickJsInstalled) {
+                                            LiveAction("QUICKJS KUR", Icons.Rounded.Download, accent) {
+                                                HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
+                                            }
+                                        } else {
+                                            Text("QUICKJS HAZIR", color = Color(0xFF8BE2A8), fontSize = 8.sp, fontWeight = FontWeight.Black)
                                         }
                                         Text("${savedPluginRepositories.size} KAYITLI", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                     }
@@ -1005,6 +1023,17 @@ internal fun LiveTvExperience(
                                                         Text(repository.name, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                                         Text("${repository.platform} • ${repository.providerCount} kayıt • ${repository.format}", color = mutedText, fontSize = 7.sp)
                                                         Text(repository.address, color = mutedText, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                    if (repository.platform.contains("NUVIO", true) && !repository.platform.contains("CS3", true)) {
+                                                        LiveAction("AKIŞ ARA", Icons.Rounded.PlayArrow, accent) {
+                                                            quickJsInstalled = HayalComponents.isInstalled(context, HayalComponent.QUICKJS)
+                                                            if (!quickJsInstalled) {
+                                                                HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
+                                                                pluginRepoMessage = "Nuvio JS akışı için önce QuickJS bileşenini kur."
+                                                            } else {
+                                                                activeNuvioRepo = repository
+                                                            }
+                                                        }
                                                     }
                                                     LiveAction("KOPYALA", Icons.Rounded.ContentCopy, mutedText) {
                                                         copyPluginRepositoryAddress(repository.address)
@@ -1174,7 +1203,7 @@ internal fun LiveTvExperience(
                             }
                         }
                         Text(
-                            "M3U, Xtream, Stalker/MAG, Enigma2, TVHeadend, Stremio ve JSON kaynakları desteklenir. CloudStream/Nuvio eklenti depoları ise sağlayıcı motoru tamamlanana kadar yalnızca doğrulanıp kaydedilir.",
+                            "M3U, Xtream, Stalker/MAG, Enigma2, TVHeadend, Stremio ve JSON kaynakları desteklenir. Nuvio JS depoları QuickJS bileşeniyle çalıştırılabilir; CloudStream CS3 depoları ise yalnızca doğrulanıp kaydedilir.",
                             color = mutedText, fontSize = 7.sp, lineHeight = 10.sp
                         )
                     }
@@ -1264,6 +1293,18 @@ internal fun LiveTvExperience(
                         }) { Text(if (editingSource == null) "Kaynağı ekle" else "Değişiklikleri kaydet", color = accent) }
                     },
                     dismissButton = { TextButton(onClick = { showSourceWizard = false }) { Text("Vazgeç", color = Color.White) } }
+                )
+            }
+            activeNuvioRepo?.let { nuvioRepo ->
+                NuvioStreamResolverDialog(
+                    repository = nuvioRepo,
+                    accent = accent,
+                    onPlay = { entry ->
+                        activeNuvioRepo = null
+                        showReadySourcePicker = false
+                        onPlay(entry)
+                    },
+                    onDismiss = { activeNuvioRepo = null }
                 )
             }
         }
@@ -1490,4 +1531,171 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
         Text(message, color = Color(0xFF91A2B8), fontSize = 10.sp)
         if(action != null) LiveAction(action, Icons.Rounded.Add, Color(0xFF64D9C7), onAction)
     }
+}
+
+@Composable
+private fun NuvioStreamResolverDialog(
+    repository: LiveTvPluginRepository,
+    accent: Color,
+    onPlay: (IptvEntry) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var scrapers by remember(repository.address) { mutableStateOf<List<LiveTvPluginRepositories.NuvioPluginScraper>>(emptyList()) }
+    var selectedScraper by remember(repository.address) { mutableStateOf<LiveTvPluginRepositories.NuvioPluginScraper?>(null) }
+    var tmdbId by rememberSaveable(repository.address) { mutableStateOf("") }
+    var mediaType by rememberSaveable(repository.address) { mutableStateOf("movie") }
+    var seasonInput by rememberSaveable(repository.address) { mutableStateOf("1") }
+    var episodeInput by rememberSaveable(repository.address) { mutableStateOf("1") }
+    var loadingScrapers by remember(repository.address) { mutableStateOf(true) }
+    var resolving by remember(repository.address) { mutableStateOf(false) }
+    var statusMessage by remember(repository.address) { mutableStateOf("") }
+    var streams by remember(repository.address) { mutableStateOf<List<LiveTvPluginRepositories.NuvioResolvedStream>>(emptyList()) }
+
+    LaunchedEffect(repository.address) {
+        loadingScrapers = true
+        statusMessage = "Sağlayıcı betikleri yükleniyor..."
+        runCatching { LiveTvPluginRepositories.loadScrapers(repository.address) }
+            .onSuccess { list ->
+                scrapers = list.filter { it.enabled }.ifEmpty { list }
+                selectedScraper = scrapers.firstOrNull()
+                statusMessage = if (scrapers.isEmpty()) "Bu manifestte çalıştırılabilir JavaScript sağlayıcı bulunamadı."
+                else "${scrapers.size} sağlayıcı hazır. Seçtiğin eklenti yalnızca onayınla QuickJS içinde çalışır."
+            }
+            .onFailure { err ->
+                statusMessage = err.message ?: "Manifest okunamadı."
+            }
+        loadingScrapers = false
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = themeColor(Color(0xFF111C2A), LocalTheme.current),
+        title = {
+            HayalDialogFocusGuard("livetv_nuvio_resolver")
+            Text("Nuvio JS Akış Çözümleyici • ${repository.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        },
+        text = {
+            CompositionLocalProvider(LocalFocusSection provides "livetv_nuvio_resolver") {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberHayalScrollState("livetv_nuvio_scroll")),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (loadingScrapers) {
+                        Text("Sağlayıcı listesi indiriliyor...", color = Color(0xFF9EADC2), fontSize = 10.sp)
+                    } else if (scrapers.isNotEmpty()) {
+                        Text("Sağlayıcı eklenti", color = Color(0xFFB7C5D5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        LazyRow(Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(scrapers, key = { it.id }) { scraper ->
+                                val active = selectedScraper?.id == scraper.id
+                                LiveAction((if (active) "✓ " else "") + scraper.name, Icons.Rounded.Extension, accent) {
+                                    selectedScraper = scraper
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LiveAction((if (mediaType == "movie") "✓ " else "") + "Film", Icons.Rounded.Movie, accent) { mediaType = "movie" }
+                            LiveAction((if (mediaType == "series") "✓ " else "") + "Dizi", Icons.Rounded.VideoLibrary, accent) { mediaType = "series" }
+                        }
+                        OutlinedTextField(
+                            value = tmdbId,
+                            onValueChange = { tmdbId = it },
+                            label = { Text("TMDB veya IMDb Kimliği") },
+                            placeholder = { Text("Örn. 550 veya tt0137523") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (mediaType == "series") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = seasonInput,
+                                    onValueChange = { seasonInput = it.filter(Char::isDigit).take(3) },
+                                    label = { Text("Sezon") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = episodeInput,
+                                    onValueChange = { episodeInput = it.filter(Char::isDigit).take(4) },
+                                    label = { Text("Bölüm") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        LiveAction(
+                            if (resolving) "QUICKJS ÇALIŞIYOR..." else "QUICKJS İLE AKIŞ ARA",
+                            Icons.Rounded.PlayArrow,
+                            accent
+                        ) {
+                            val scraper = selectedScraper
+                            if (resolving || scraper == null) return@LiveAction
+                            if (!HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) {
+                                HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
+                                statusMessage = "Nuvio JS motoru (QuickJS) kurulu değil. Kurulum ekranı açıldı."
+                                return@LiveAction
+                            }
+                            resolving = true
+                            streams = emptyList()
+                            statusMessage = "${scraper.name} QuickJS sürecinde çalıştırılıyor..."
+                            scope.launch {
+                                runCatching {
+                                    val tmdbToken = HayalMediaDetailMetadata.token(context)
+                                    LiveTvPluginRepositories.resolveStreams(
+                                        context = context,
+                                        scraper = scraper,
+                                        tmdbId = tmdbId,
+                                        mediaType = mediaType,
+                                        season = if (mediaType == "series") seasonInput.toIntOrNull() else null,
+                                        episode = if (mediaType == "series") episodeInput.toIntOrNull() else null,
+                                        tmdbApiKey = tmdbToken
+                                    )
+                                }.onSuccess { found ->
+                                    streams = found
+                                    statusMessage = if (found.isEmpty()) "Eklenti oynatılabilir HTTP(S) akışı döndürmedi."
+                                    else "${found.size} yayın akışı bulundu."
+                                }.onFailure { err ->
+                                    statusMessage = err.message ?: "QuickJS eklentisi çalıştırılamadı."
+                                }
+                                resolving = false
+                            }
+                        }
+                    }
+                    if (statusMessage.isNotBlank()) {
+                        Text(statusMessage, color = Color(0xFFB9D8C8), fontSize = 9.sp, lineHeight = 13.sp)
+                    }
+                    streams.forEachIndexed { idx, stream ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = .05f))
+                                .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stream.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOf(stream.provider, stream.quality, stream.language, stream.size)
+                                        .filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "HTTP akışı" },
+                                    color = accent, fontSize = 8.sp
+                                )
+                            }
+                            LiveAction("HAYPLAYER'DA AÇ", Icons.Rounded.PlayArrow, accent) {
+                                val entry = LiveTvPluginRepositories.toIptvEntry(
+                                    stream = stream,
+                                    mediaTitle = stream.title,
+                                    mediaType = mediaType,
+                                    itemId = tmdbId.trim()
+                                )
+                                onPlay(entry)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat", color = Color.White) } }
+    )
 }

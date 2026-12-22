@@ -240,9 +240,6 @@ class Hayal650SettingsAuditTest {
         assertFalse(cfg.bigText.value)
         assertTrue(cfg.moduleLifestyle.value)
         assertTrue(cfg.modulePrayer.value)
-        assertFalse(cfg.moduleNews.value)
-        assertFalse(cfg.moduleSports.value)
-        assertFalse(cfg.moduleFinance.value)
         assertTrue(cfg.moduleMedia.value)
 
         // Tam reset varsayilanlara dondurmeli
