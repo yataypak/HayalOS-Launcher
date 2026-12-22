@@ -53,6 +53,7 @@ internal object HayTvDriveRecording {
         return result.accessToken!!
     }
 
+    private fun retryableHttp(code:Int)=code==408||code==429||code in 500..599
     private fun request(url:String,access:String)=Request.Builder().url(url).header("Authorization","Bearer "+access)
     private fun escaped(value:String)=value.replace("\\","\\\\").replace("'","\\'")
     @Synchronized private fun folder(access:String,parent:String,name:String):String{
@@ -60,6 +61,7 @@ internal object HayTvDriveRecording {
         val url="https://www.googleapis.com/drive/v3/files".toHttpUrl().newBuilder()
             .addQueryParameter("q",q).addQueryParameter("fields","files(id)").addQueryParameter("pageSize","100").build()
         client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+access).build()).execute().use{response->
+            if(retryableHttp(response.code))throw IOException("Drive klasör sorgusu geçici olarak başarısız.")
             check(response.isSuccessful){"Drive klasörü sorgulanamadı ("+response.code+")."}
             val files=JSONObject(response.body?.string().orEmpty()).optJSONArray("files")
             val existing=files?.optJSONObject(0)?.optString("id").orEmpty()
@@ -67,6 +69,7 @@ internal object HayTvDriveRecording {
         }
         val metadata=JSONObject().put("name",name).put("mimeType","application/vnd.google-apps.folder").put("parents",org.json.JSONArray().put(parent))
         return client.newCall(request("https://www.googleapis.com/drive/v3/files?fields=id",access).post(metadata.toString().toRequestBody(jsonType)).build()).execute().use{response->
+            if(retryableHttp(response.code))throw IOException("Drive klasörü geçici olarak oluşturulamadı.")
             check(response.isSuccessful){"Drive klasörü oluşturulamadı ("+response.code+")."}
             JSONObject(response.body?.string().orEmpty()).getString("id")
         }
@@ -84,7 +87,7 @@ internal object HayTvDriveRecording {
         val url="https://www.googleapis.com/drive/v3/files".toHttpUrl().newBuilder().addQueryParameter("q",query)
             .addQueryParameter("fields","files(id,size,md5Checksum)").addQueryParameter("pageSize","100").build()
         return client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+access).build()).execute().use{r->
-            if(r.code==429||r.code>=500)throw IOException("Drive geçici olarak erişilemiyor.")
+            if(retryableHttp(r.code))throw IOException("Drive geçici olarak erişilemiyor.")
             check(r.isSuccessful){"Drive dosya kontrolü başarısız ("+r.code+")."}
             val files=JSONObject(r.body?.string().orEmpty()).optJSONArray("files")?:return@use false
             (0 until files.length()).any{index->files.optJSONObject(index)?.let{it.optLong("size")==file.length()&&it.optString("md5Checksum").equals(md5,true)}==true}
@@ -119,7 +122,7 @@ internal object HayTvDriveRecording {
         val location=client.newCall(request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum",access)
             .header("X-Upload-Content-Type",mime).header("X-Upload-Content-Length",total.toString())
             .post(metadata.toString().toRequestBody(jsonType)).build()).execute().use{response->
-                if(response.code==429||response.code>=500)throw IOException("Drive geçici olarak erişilemiyor.")
+                if(retryableHttp(response.code))throw IOException("Drive geçici olarak erişilemiyor.")
                 check(response.isSuccessful){"Drive aktarımı başlatılamadı ("+response.code+")."}
                 response.header("Location")?:error("Drive aktarım adresi yok.")
             }
@@ -151,7 +154,7 @@ internal object HayTvDriveRecording {
                         offset=next;probe=offset==total
                         if(probe){failures++;delay(1000L)}
                     }
-                    progress.code==429||progress.code>=500->{failures++;probe=true;delay(1000L shl failures.coerceAtMost(4))}
+                    retryableHttp(progress.code)->{failures++;probe=true;delay(1000L shl failures.coerceAtMost(4))}
                     progress.code==404||progress.code==410->throw IOException("Drive aktarım oturumu sona erdi.")
                     else->error("Drive aktarımı tamamlanamadı ("+progress.code+").")
                 }
