@@ -87,7 +87,7 @@ private val setupChapters = listOf(
     SetupChapter("Kontrol", "Kumanda ve giriş yöntemi", "TV kumandası, dokunmatik ekran, fare veya gamepad ile en rahat kullanım düzenini seçin.", Icons.Rounded.SettingsRemote, HayalMascotMood.REMOTE),
     SetupChapter("Gerekli izinler", "Özelliklerinizi hazırlayın", "Her kartta iznin amacı, mevcut durumu ve Android'de nasıl açılacağı açıklanır. Yalnızca kullanacağınız işlevler için izin verin.", Icons.Rounded.Security, HayalMascotMood.SHIELD),
     SetupChapter("Bildirim izni", "Gelişmelerden haberdar olun", "HayalOS bildirimleri ve diğer uygulamaların bildirim erişimi birbirinden ayrı izinlerdir.", Icons.Rounded.Notifications, HayalMascotMood.NOTIFY),
-    SetupChapter("Bileşen seçimi", "Modüler bileşenler", "Temel APK küçük tutulur. Ses tanıma, çeviri ve OCR bileşenlerini yalnızca ihtiyacınız varsa seçin.", Icons.Rounded.Extension, HayalMascotMood.MODULES),
+    SetupChapter("Bileşen seçimi", "Modüler bileşenler", "Temel APK küçük tutulur. Ses tanıma ve PDF hazırdır; çeviri ve OCR bileşenlerini ihtiyacınız varsa seçin.", Icons.Rounded.Extension, HayalMascotMood.MODULES),
     SetupChapter("İndirme", "Bileşen kurulum merkezi", "Seçilen imzalı bileşenler sırayla indirilir, SHA-256 ve imza doğrulamasından geçip Android onayına gönderilir.", Icons.Rounded.CloudDownload, HayalMascotMood.DOWNLOAD),
     SetupChapter("Launcher ayarı", "HayalOS ile başlayın", "Desteklenen cihazlarda Home tuşu HayalOS'u açar. Android'in varsayılan ana ekran seçimini kendiniz onaylayın.", Icons.Rounded.Home, HayalMascotMood.HOME),
     SetupChapter("Tamamlandı", "HayalOS hazır", "Kurulum tercihlerinizi gözden geçirin. Kapalı izinler zorla etkinleştirilmez; daha sonra Ayarlar bölümünden değiştirilebilir.", Icons.Rounded.CheckCircle, HayalMascotMood.CELEBRATE)
@@ -552,7 +552,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SetupAction("Tümünü seç", Icons.Rounded.CheckCircle, Modifier.weight(1f)) {
-                                        val next = HayalComponent.entries.filterNot { HayalComponents.isInstalled(ctx, it) }.toSet()
+                                        val next = HayalComponent.optional.filterNot { HayalComponents.isInstalled(ctx, it) }.toSet()
                                         selectedComponents = next
                                         HayalComponentCatalog.saveSelection(ctx, next)
                                     }
@@ -707,7 +707,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     "Medya" to stateText(report.mediaState),
                                     "Konum" to stateText(report.locationState),
                                     "Kumanda köprüsü" to stateText(report.remoteAccessibilityState),
-                                    "Modüler bileşenler" to "${HayalComponent.entries.count { HayalComponents.isInstalled(ctx, it) }} / ${HayalComponent.entries.size} kurulu"
+                                    "Modüler bileşenler" to "${HayalComponent.optional.count { HayalComponents.isInstalled(ctx, it) }} / ${HayalComponent.optional.size} kurulu"
                                 ).forEach { (name,value) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.06f)).padding(8.dp)){
                                         Text(name,color=Color.White,fontSize=12.sp,modifier=Modifier.weight(1f));Text(value,color=SetupGold,fontSize=11.sp)

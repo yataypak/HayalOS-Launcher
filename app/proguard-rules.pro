@@ -27,3 +27,8 @@
 # Google Cast SDK instantiates OptionsProvider via reflection from AndroidManifest meta-data.
 -keep class com.hayalos.launcher.HayalCastOptionsProvider { *; }
 -keepattributes SourceFile,LineNumberTable,LocalVariableTable
+
+# Built-in Vosk JNI and PDFBox JPEG2000 bindings.
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class com.gemalto.jp2.** { *; }

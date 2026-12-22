@@ -9,7 +9,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import com.hayalos.components.api.IOcr
-import com.hayalos.components.api.IPdfText
 import com.hayalos.components.api.IQuickJs
 import com.hayalos.components.api.ITranslation
 import java.io.Closeable
@@ -24,7 +23,6 @@ internal class HayalBinding<T> private constructor(val api: T, private val unbin
     companion object {
         fun translation(ctx: Context) = bind(ctx, HayalComponent.TRANSLATION, ITranslation.Stub::asInterface)
         fun ocr(ctx: Context) = bind(ctx, HayalComponent.OCR, IOcr.Stub::asInterface)
-        fun pdfText(ctx: Context) = bind(ctx, HayalComponent.PDF, IPdfText.Stub::asInterface)
         fun quickJs(ctx: Context) = bind(ctx, HayalComponent.QUICKJS, IQuickJs.Stub::asInterface)
 
         private fun <T> bind(ctx: Context, component: HayalComponent, convert: (IBinder) -> T): HayalBinding<T> {
