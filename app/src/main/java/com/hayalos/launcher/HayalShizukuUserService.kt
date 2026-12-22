@@ -5,7 +5,6 @@ import android.os.Process
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.FutureTask
-import android.view.KeyEvent
 
 internal object ShizukuCommandPolicy {
     private val packagePattern = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
@@ -15,7 +14,7 @@ internal object ShizukuCommandPolicy {
     fun acceptsRemoteKey(code: Int) = code in remoteKeys
 }
 
-/** The Shizuku UserService exposes only one validated, fixed system action. */
+/** Fixed, validated system operations only; no arbitrary shell. */
 class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
     override fun forceStopPackage(packageName: String): Boolean {
         if (!safePackage(packageName)) return false

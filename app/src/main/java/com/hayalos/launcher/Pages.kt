@@ -78,6 +78,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -924,10 +926,32 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var hidden by remember { mutableStateOf(setOf<String>()) }
     var stoppedPackages by remember { mutableStateOf<Set<String>?>(null) }
-    val packageKeys=ui.apps.map{it.pkg}.distinct().sorted()
+    var disabledApps by remember { mutableStateOf<List<TvApp>>(emptyList()) }
+    val managedApps=(ui.apps+disabledApps).distinctBy{it.pkg}
+    val packageKeys=managedApps.map{it.pkg}.distinct().sorted()
     var usage by remember { mutableStateOf<Map<String,Long>>(emptyMap()) }
     var access by remember { mutableStateOf(false) }
     var closeTarget by remember { mutableStateOf<TvApp?>(null) }
+    var toolsTarget by remember { mutableStateOf<TvApp?>(null) }
+    var exportTarget by remember { mutableStateOf<Pair<String,Boolean>?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    val apkExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")){uri->
+        val target=exportTarget;exportTarget=null
+        if(uri!=null&&target!=null){exporting=true;scope.launch{
+            val result=runCatching{HayalAppTools.export(ctx,target.first,uri,false)}
+            exporting=false;Toast.makeText(ctx,if(result.isSuccess)"APK dışa aktarıldı." else "APK dışa aktarılamadı.",Toast.LENGTH_LONG).show()
+        }}
+    }
+    val splitsExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+        val target=exportTarget;exportTarget=null
+        if(uri!=null&&target!=null){exporting=true;scope.launch{
+            val result=runCatching{HayalAppTools.export(ctx,target.first,uri,true)}
+            exporting=false;Toast.makeText(ctx,if(result.isSuccess)"İmzalı APK parçaları ZIP olarak dışa aktarıldı." else "Paket dışa aktarılamadı.",Toast.LENGTH_LONG).show()
+        }}
+    }
+    LaunchedEffect(revision,store.guestMode){
+        disabledApps=if(store.guestMode)emptyList() else withContext(Dispatchers.IO){HayalAppTools.disabledLauncherApps(ctx)}
+    }
     var grid by rememberSaveable { mutableStateOf(true) }
     var multiSelect by remember { mutableStateOf(false) }
     var selectedPackages by remember { mutableStateOf(setOf<String>()) }
@@ -959,6 +983,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     }
     var runningPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var privilegedPids by remember { mutableStateOf<Map<String,Set<Int>>?>(null) }
+    var bridgeStats by remember { mutableStateOf(Stats()) }
     var bridgeReady by remember { mutableStateOf(HayalShizukuAccess.permissionGranted()) }
     var externalKeys by remember { mutableStateOf(HayalShizukuAccess.externalKeysEnabled(ctx)) }
     var freezeTarget by remember { mutableStateOf<Pair<TvApp,Boolean>?>(null) }
@@ -982,6 +1007,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             val privileged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { HayalShizukuAccess.runningPids(ctx) }
             bridgeReady=HayalShizukuAccess.permissionGranted()
             privilegedPids=privileged
+            bridgeStats=withContext(Dispatchers.IO){readStats(ctx)}
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val stopped = packageKeys.filterTo(mutableSetOf()) { pkg ->
                     runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
@@ -1009,7 +1035,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 
-    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
+    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else managedApps.filter {
         it.pkg != ctx.packageName && it.pkg !in hidden
     }
     val evidenceMap = allCandidateApps.associate { app ->
@@ -1138,6 +1164,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         else Toast.makeText(ctx,"Önce Shizuku izni ver.",Toast.LENGTH_SHORT).show()
                     }
                 }
+                Text("RAM %"+bridgeStats.ramPct+" • "+bridgeStats.ramText+"   |   Depolama: "+bridgeStats.storageText+"   |   "+bridgeStats.net,color=homeMuted(theme),fontSize=11.sp)
                 Text(if(privilegedPids!=null)"Süreçler: yetkili PID görünümü (önbellekteki süreçler de dahil)." else "Süreçler: Android'in sınırlı görünümü. Daha geniş erişim için Shizuku gerekir.",color=homeMuted(theme),fontSize=10.sp)
             }
             Text(
@@ -1184,7 +1211,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         val durationMs = usageDuration[app.pkg] ?: 0L
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
-                                if(multiSelect&&!isProtected)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg else ui.open(app)
+                                if(multiSelect){if(!isProtected)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg}else ui.open(app)
                             }) {
                                 Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Image(app.icon, app.label, Modifier.size(44.dp))
@@ -1209,9 +1236,9 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx) { ui.open(app) }
-                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { openAppInfo(app.pkg) }
+                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { toolsTarget=app }
                                 if (!isProtected) GlassButton("Kapat", Icons.Rounded.Close, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { closeTarget = app }
-                                if(!isProtected&&bridgeReady)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
+                                if(!isProtected&&bridgeReady&&appStates[app.pkg]!=null)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
                             }
                         }
                     }
@@ -1240,8 +1267,29 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             )
         }
+        toolsTarget?.let{app->
+            val packageInfo=remember(app.pkg,revision){runCatching{ctx.packageManager.getPackageInfo(app.pkg,0)}.getOrNull()}
+            val files=remember(app.pkg,revision){runCatching{HayalAppTools.apkFiles(ctx,app.pkg)}.getOrDefault(emptyList())}
+            AlertDialog(onDismissRequest={toolsTarget=null},title={Text(app.label)},text={
+                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text(app.pkg)
+                    Text("Sürüm: "+packageInfo?.versionName.orEmpty())
+                    Text("APK boyutu: "+android.text.format.Formatter.formatFileSize(ctx,files.sumOf{it.length()}))
+                    Text("Uygulama bilgileri ekranından izinleri, önbelleği ve depolamayı Android'in izin verdiği ölçüde yönetebilirsin.",fontSize=12.sp)
+                    TextButton(onClick={toolsTarget=null;openAppInfo(app.pkg)}){Text("İzinler / depolama / önbellek")}
+                    TextButton(enabled=files.isNotEmpty()&&!exporting,onClick={
+                        val split=files.size>1;exportTarget=app.pkg to split;toolsTarget=null
+                        runCatching{if(split)splitsExport.launch(app.pkg+".zip")else apkExport.launch(app.pkg+".apk")}.onFailure{exportTarget=null;Toast.makeText(ctx,"Dosya seçici açılamadı.",Toast.LENGTH_SHORT).show()}
+                    }){Text(if(files.size>1)"APK parçalarını dışa aktar (ZIP)" else "APK dışa aktar")}
+                    if(app.pkg !in protectedPackages&&!app.system)TextButton(onClick={
+                        toolsTarget=null
+                        runCatching{ctx.startActivity(Intent(Intent.ACTION_DELETE,android.net.Uri.parse("package:"+app.pkg)))}.onFailure{openAppInfo(app.pkg)}
+                    }){Text("Android ile kaldır")}
+                }
+            },confirmButton={TextButton(onClick={toolsTarget=null}){Text("Kapat")}})
+        }
         freezeTarget?.let{(app,enable)->
-            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir.")},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
+            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+(if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir."))},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
         }
         if (closeAllDialog) {
             val closable = (if(selectedPackages.isEmpty())runningApps else allCandidateApps.filter{it.pkg in selectedPackages}).filter { app ->

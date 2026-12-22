@@ -747,7 +747,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
                 HayalRemoteAccessibilityService.foregroundPackageName != ctx.packageName
             val externalWindow=HayalRemoteAccessibilityService.connected&&HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank()&&HayalRemoteAccessibilityService.foregroundPackageName!=ctx.packageName
-            if(externalWindow&&HayalShizukuAccess.keyCode(action)!=null&&HayalShizukuAccess.externalKeysEnabled(ctx)&&HayalShizukuAccess.permissionGranted()){
+            if(externalWindow&&!store.guestMode&&HayalShizukuAccess.keyCode(action)!=null&&HayalShizukuAccess.externalKeysEnabled(ctx)&&HayalShizukuAccess.permissionGranted()){
                 val delivered=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.sendExternalKey(ctx,action)}
                 if(delivered)return@collect
                 // Do not replay uncertain privileged input: avoid duplicate presses.

@@ -43,7 +43,8 @@ object HayalShizukuAccess {
         if(old!=null)runCatching{Shizuku.unbindUserService(old.args,old,true)}
     }
     private fun <T> useBridge(context:Context,failure:T,action:(IHayalShizukuUserService)->T):T {
-        if(Looper.myLooper()==Looper.getMainLooper()||!permissionGranted())return failure
+        if(Looper.myLooper()==Looper.getMainLooper())return failure
+        if(!permissionGranted()){synchronized(lock){closeLocked()};return failure}
         val uid=runCatching{Shizuku.getUid()}.getOrDefault(-1)
         if(uid!=Process.ROOT_UID&&uid!=2000)return failure
         return synchronized(lock){
