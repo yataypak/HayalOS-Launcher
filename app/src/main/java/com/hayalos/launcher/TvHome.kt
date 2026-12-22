@@ -2906,7 +2906,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
                 val movies = mergeShelf("movie", publishedMovies)
                 val series = mergeShelf("series", publishedSeries)
-                val allLive = snapshot.third.filter { it.kind=="live"&&it.title.isNotBlank()&&!hayRadioKind(it.kind,it.group,it.sourceId) }.distinctBy{it.sourceId+"|"+it.id}
+                val allLive = snapshot.third.filter { it.kind=="live"&&it.title.isNotBlank()&&!hayRadioKind(it.kind,it.group,it.sourceId) }.distinctBy{it.sourceId+"|"+it.id}.map { item ->
+                    item.copy(logo=hayChannelLogoUrl(IptvEntry(item.id,item.title,"",group=item.group,logo=item.logo,kind="live",sourceId=item.sourceId)))
+                }
                 val allRadio = snapshot.third.filter { it.title.isNotBlank()&&hayRadioKind(it.kind,it.group,it.sourceId) }.distinctBy{it.sourceId+"|"+it.id}
                 radioItems = allRadio.map { item -> MosaicMediaEntry("iptv:${item.sourceId}:${item.id}", item.title, item.group.ifBlank { item.sourceName }, item.logo, "", "live", 0L, sourceId = item.sourceId, sourceItemId = item.id) }
                 val favoriteIds = IptvVault.favorites(context)

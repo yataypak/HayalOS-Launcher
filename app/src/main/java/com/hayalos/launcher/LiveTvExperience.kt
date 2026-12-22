@@ -720,7 +720,8 @@ internal fun LiveTvExperience(
                         HayalDialogFocusGuard(detailDialogId)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
+                                val channelLogo = hayChannelLogoUrl(channel)
+                                if (channelLogo.isNotBlank()) AsyncImage(channelLogo, channel.name, Modifier.fillMaxSize().padding(4.dp), contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                                 else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(24.dp))
                             }
                             Column {

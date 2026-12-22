@@ -114,7 +114,7 @@ class HayTvScheduledRecordingWorker(ctx:Context,params:WorkerParameters):Corouti
             val vod=entry.kind!="live"
             val direct=vod&&HayTvRecordings.directExtension(entry.streamUrl)!=null
             val url=entry.streamUrl
-            require(url.startsWith("http://",true)||url.startsWith("https://",true)){"HTTP(S) yayın gerekli."}
+            require(url.startsWith("https://",true)||(!vod&&url.startsWith("http://",true))){"Uygun HTTP(S) yayın gerekli."}
             require(direct||source.type=="hls"||entry.versionLabel.equals("HLS",true)||url.substringBefore('?').endsWith(".m3u8",true)){"Yalnızca şifresiz HLS kaydı desteklenir."}
             require(HayTvScheduledRecording.owns(ctx,plan))
             val remaining=end-System.currentTimeMillis()

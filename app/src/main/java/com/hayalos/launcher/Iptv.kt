@@ -282,7 +282,7 @@ private object HayalTurkeyChannelLogos {
         "tv85", "tvnet"
     ).associateBy(::key)
     private val aliases = mapOf("showtv" to "show", "startv" to "star-tv", "star" to "star-tv",
-        "nowtv" to "now", "trtspor2" to "trt-spor-yildiz", "trtspor2hd" to "trt-spor-yildiz",
+        "nowtv" to "now", "24tv" to "24", "360tv" to "360", "trtspor2" to "trt-spor-yildiz", "trtspor2hd" to "trt-spor-yildiz",
         "tv8bucuk" to "tv85", "teve2tv" to "teve2", "kanaldtv" to "kanal-d")
     fun url(entry: IptvEntry): String? {
         if (entry.kind != "live" || hayRadioKind(entry.kind, entry.group, entry.sourceId, url = entry.streamUrl)) return null
