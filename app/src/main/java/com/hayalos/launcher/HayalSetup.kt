@@ -188,7 +188,14 @@ fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
 
 @Composable
 internal fun HayalBrandMark(modifier: Modifier = Modifier) {
-    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos), "HayalOS", modifier)
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos_logo),
+        contentDescription = "HayalOS",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xFF101A24))
+    )
 }
 
 @Composable

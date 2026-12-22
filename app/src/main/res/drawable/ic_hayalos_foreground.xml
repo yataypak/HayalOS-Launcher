@@ -1,4 +1,40 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-<group android:scaleX="0.84" android:scaleY="0.84" android:pivotX="54" android:pivotY="54">    <path android:fillColor="#00000000" android:strokeColor="#E7C58E" android:strokeWidth="3" android:pathData="M54,21a33,33 0,1 0,0 66a33,33 0,1 0,0 -66"/>
-    <path android:fillColor="#E7C58E" android:pathData="M34,35h9v15h22v-15h9v38h-9v-15h-22v15h-9z"/></group>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome silhouette matching the HayalOS sculpted H, sweeping orbital arc, and crescent spark (kept inside 66dp safe zone). -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88">
+        <!-- Left pillar of H -->
+        <path
+            android:fillColor="#E7C58E"
+            android:pathData="M34,26 L44,26 L44,82 L34,82 Z" />
+        <!-- Right pillar of H -->
+        <path
+            android:fillColor="#E7C58E"
+            android:pathData="M64,26 L74,26 L74,82 L64,82 Z" />
+        <!-- Curved sculpted crossbar of H -->
+        <path
+            android:fillColor="#E7C58E"
+            android:pathData="M43,53 C43,45 50,43 56,43 C60,43 63,40 65,34 L65,45 C63,51 59,54 53,54 C48,54 45,57 43,62 Z" />
+        <!-- Crescent spark inside upper counter -->
+        <path
+            android:fillColor="#E7C58E"
+            android:pathData="M53.5,31.2 A4.2,4.2 0 1,0 57.6,37.1 A3.3,3.3 0 1,1 53.5,31.2 Z" />
+        <path
+            android:fillColor="#E7C58E"
+            android:pathData="M57.6,33.2 L62.2,31.4 L62.5,32.2 L57.9,34.0 Z" />
+        <!-- Diagonal orbital ring sweeping in front of H -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#E7C58E"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.8"
+            android:pathData="M24,62 C29,71 50,69 68,58 C82,49 87,39 81,34 C79,32 76,32 73,33" />
+    </group>
 </vector>

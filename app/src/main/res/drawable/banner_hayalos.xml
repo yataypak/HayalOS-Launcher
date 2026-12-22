@@ -21,8 +21,8 @@
         </shape>
     </item>
     <item
-        android:width="148dp"
-        android:height="148dp"
+        android:width="132dp"
+        android:height="132dp"
         android:drawable="@drawable/ic_hayalos_logo"
         android:gravity="center" />
 </layer-list>

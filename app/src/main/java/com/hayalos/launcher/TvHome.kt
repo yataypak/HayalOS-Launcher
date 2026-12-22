@@ -4322,7 +4322,7 @@ private fun HayalTopNavItem(
         "HayCast" -> R.drawable.ic_haycast
         "HayApps", "Uygulamalar" -> R.drawable.ic_hayapps
         "HayGame", "Oyunlar" -> R.drawable.ic_haygame
-        "Ana" -> R.drawable.ic_hayalos
+        "Ana" -> R.drawable.ic_hayalos_logo
         else -> 0
     }
     var showIconAppearance by remember { mutableStateOf(false) }
@@ -4561,7 +4561,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                     .padding(horizontal = if (ultraTiny) 4.dp else 10.dp).focusRestorer().focusGroup(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (ultraTiny) 2.dp else 5.dp)) {
                 if (!ultraTiny) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos), contentDescription = "HayalOS", modifier = Modifier.size(if (compact) 20.dp else 26.dp))
+                    Image(
+                        androidx.compose.ui.res.painterResource(R.drawable.ic_hayalos_logo),
+                        contentDescription = "HayalOS",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.size(if (compact) 20.dp else 26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF101A24))
+                    )
                     Spacer(Modifier.width(3.dp))
                     Text(if (theme.isArtReferenceTheme()) "HAYAL" else "Hayal", color = homeInk(theme), fontSize = if (compact) 17.sp else 22.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, maxLines = 1)
                     Text("OS", color = homeInk(theme), fontSize = if (compact) 17.sp else 22.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, maxLines = 1)
@@ -4784,7 +4789,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if(gold && (focused || selected)) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFB17B32),Color(0xFFF1CB7B),Color(0xFFE6BA67)))).artFrame(theme,true) else if(!gold && focused) Modifier.background(Color(0xFF739BAB).copy(alpha=.18f)) else Modifier).padding(horizontal=3.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(gold) Arrangement.spacedBy(4.dp) else Arrangement.Center) {
-                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos; "haytv" -> R.drawable.ic_hayplayer; "haybook" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
+                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos_logo; "haytv" -> R.drawable.ic_hayplayer; "haybook" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
                         if(brand!=0) Icon(androidx.compose.ui.res.painterResource(brand),entry.label,tint=Color.Unspecified,modifier=Modifier.size(27.dp))
                         else if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
                         else Icon(entry.icon,entry.label,tint=homeInk(theme),modifier=Modifier.size(19.dp))

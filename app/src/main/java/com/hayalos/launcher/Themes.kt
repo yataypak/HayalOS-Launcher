@@ -292,9 +292,13 @@ private fun widgetKeyForPanelTitle(title: String?): String? {
 @Composable
 fun HLogo(size: Dp, modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(id = R.drawable.ic_hayalos),
+        painter = painterResource(id = R.drawable.ic_hayalos_logo),
         contentDescription = "HayalOS",
-        modifier = modifier.size(size)
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Color(0xFF101A24))
     )
 }
 

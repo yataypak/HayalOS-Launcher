@@ -44,10 +44,7 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Prepare debug keystore if missing
-        run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            base64 --decode debug.keystore.base64 > debug.keystore
-          fi
+        run: bash scripts/ensure_debug_keystore.sh debug.keystore debug.keystore.base64
 
       - name: Debug derlemesini doğrula
         run: gradle --no-daemon --console=plain --stacktrace assembleDebug

@@ -104,9 +104,7 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            if [ ! -f "$GITHUB_WORKSPACE/debug.keystore" ] && [ -f "$GITHUB_WORKSPACE/debug.keystore.base64" ]; then
-              base64 --decode "$GITHUB_WORKSPACE/debug.keystore.base64" > "$GITHUB_WORKSPACE/debug.keystore"
-            fi
+            bash scripts/ensure_debug_keystore.sh "$GITHUB_WORKSPACE/debug.keystore" "$GITHUB_WORKSPACE/debug.keystore.base64"
             echo "::warning::Eksik GitHub Secrets:$MISSING. Kalıcı HayalOS release imza anahtarı tanımlı olmadığından imzalı Release ve isteğe bağlı bileşen üretimi atlanacak; bağımsız test amaçlı Debug APK debugConfig ile derlenecek."
           fi
 

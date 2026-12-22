@@ -1,3 +1,4 @@
+import java.security.KeyStore
 import java.util.Base64
 
 plugins {
@@ -40,13 +41,17 @@ android {
         val rootDebugKeystore = file("${rootDir}/debug.keystore")
         val rootDebugBase64 = file("${rootDir}/debug.keystore.base64")
         if (!hayalSigningReady) {
-            if (!rootDebugKeystore.exists() && rootDebugBase64.exists()) {
+            fun debugKeystoreReadable(): Boolean = rootDebugKeystore.isFile && rootDebugKeystore.length() > 0L && runCatching {
+                KeyStore.getInstance(rootDebugKeystore, "android".toCharArray()).containsAlias("androiddebugkey")
+            }.getOrDefault(false)
+
+            if (!debugKeystoreReadable() && rootDebugBase64.isFile && rootDebugBase64.length() > 0L) {
                 runCatching {
-                    val bytes = Base64.getDecoder().decode(rootDebugBase64.readText().trim())
-                    rootDebugKeystore.writeBytes(bytes)
+                    val bytes = Base64.getMimeDecoder().decode(rootDebugBase64.readText().trim())
+                    if (bytes.isNotEmpty()) rootDebugKeystore.writeBytes(bytes)
                 }
             }
-            if (rootDebugKeystore.exists()) {
+            if (debugKeystoreReadable()) {
                 create("debugConfig") {
                     storeFile = rootDebugKeystore
                     storePassword = "android"
