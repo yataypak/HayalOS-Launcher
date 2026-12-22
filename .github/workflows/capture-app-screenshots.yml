@@ -7,6 +7,11 @@ on:
         description: "Latest successful Android build run ID whose signed APK should be captured"
         required: true
         type: string
+      pwa_only:
+        description: "Capture only HayCast PWA screens (leave Android emulator jobs untouched)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -58,6 +63,7 @@ jobs:
 
   android-tv:
     name: Android TV 1920x1080 signed APK captures
+    if: ${{ !inputs.pwa_only }}
     needs: metadata
     runs-on: ubuntu-22.04
     timeout-minutes: 75
@@ -127,6 +133,7 @@ jobs:
 
   android-phone:
     name: Android phone 1080x2400 signed APK captures
+    if: ${{ !inputs.pwa_only }}
     needs: metadata
     runs-on: ubuntu-22.04
     timeout-minutes: 75

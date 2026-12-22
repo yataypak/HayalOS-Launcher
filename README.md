@@ -37,19 +37,23 @@
 
 ## Gerçek uygulama ekran görüntüleri
 
-> Aşağıdaki görüntüler depoda hâlihazırda bulunan doğrulanmış ekran görüntüleridir. Daha önce kapsamdan çıkarılan Oyun Merkezi (`37-oyun-merkezi.webp`) burada yer almaz. Yeni ekranlar için GitHub Actions üzerindeki `capture-app-screenshots.yml` iş akışı dinamik `versionName` ve cihaz bilgisiyle gerçek Android TV emülatöründen kayıt alır.
+> Aşağıdaki yeni galeriler, `HayalOS 4.4.0-ci.45` **imzalı Release APK’sı** çalıştırılarak üretildi (Android build run [50937952995](https://github.com/yataypak/HayalOS-Launcher/actions/runs/50937952995), APK kaynak commit `f197a52606428371e6dd02eeb70f63b3ae838fdb`, SHA-256 `e44f63befaabc44bf9955cdb25c71a01e3d28aeccc3543e489412af2437a6c8f`). Android TV yakalamaları API 30 / Android TV x86 emülatöründe 1920×1080; telefon yakalamaları API 30 / x86 emülatöründe 1080×2400 çözünürlük zorlamasıyla alındı. Bunlar emülatör görüntüleridir, fiziksel TV/telefon fotoğrafı değildir.
 
-| Ana ekran (TV) | Kontrol Merkezi | Ayarlar |
-| :---: | :---: | :---: |
-| ![Ana ekran](docs/screenshots/tv-emulator/05-ana-ekran.webp) | ![Kontrol Merkezi](docs/screenshots/tv-emulator/02-kontrol-merkezi.webp) | ![Ayarlar](docs/screenshots/tv-emulator/03-ayarlar-genel.webp) |
+### Android TV — imzalı APK
 
-| Uygulama Merkezi | Favoriler | Canlı TV / IPTV |
-| :---: | :---: | :---: |
-| ![Uygulama Merkezi](docs/screenshots/tv-emulator/35-uygulama-merkezi.webp) | ![Favoriler](docs/screenshots/tv-emulator/36-favoriler.webp) | ![Canlı TV](docs/screenshots/iptv-canli-tv.webp) |
+| Ana ekran | HayPlayer | HayBook | HayCast |
+| :---: | :---: | :---: | :---: |
+| ![HayalOS ana ekranı](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/ana-ekran.webp) | ![HayPlayer](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/modul-hayplayer.webp) | ![HayBook](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/modul-haybook.webp) | ![HayCast](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/modul-haycast.webp) |
 
-| Güncelleme Merkezi | Medya Kütüphanesi | TV Canlı Yayın |
-| :---: | :---: | :---: |
-| ![Güncelleme Merkezi](docs/screenshots/guncelleme-merkezi.webp) | ![Medya Kütüphanesi](docs/screenshots/tv-emulator/39-medya-kutuphanesi.webp) | ![TV Canlı Yayın](docs/screenshots/tv-emulator/38-canli-tv.webp) |
+### HayCast PWA — gerçek web arayüzü
+
+> Bu dört görsel gerçek `haycast-pwa/index.html` arayüzünün Chromium’da 1080×2400 piksel render’ıdır. Bağlantı durumu yalnızca test amaçlı yerel **Mock TV** backend’inden gelir; fiziksel TV ile eşleştirme/komut veya gerçek gamepad bağlantısı olarak yorumlanmamalıdır. Ayrıntılar, görüntü başına sürüm/commit/zamanı içeren manifesttedir.
+
+| Kumanda | Klavye | Touchpad | Gamepad Pro |
+| :---: | :---: | :---: | :---: |
+| ![HayCast PWA kumandası](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/haycast-pwa-01-kumanda.png) | ![HayCast PWA klavyesi](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/haycast-pwa-02-klavye.png) | ![HayCast PWA touchpad](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/haycast-pwa-03-touchpad.png) | ![HayCast PWA Gamepad Pro](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/haycast-pwa-04-gamepad-pro.png) |
+
+Her Android screenshot klasöründeki `screenshots.json`, yalnızca gerçekten alınan ekranları, erişilemeyen ekranları ve emulator/API/ABI bilgilerini listeler. Kurulum aşamaları, ayar kategorileri ve ana ekran editörü için tüm kayıtlar [TV galerisi](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/) ve [telefon galerisi](docs/screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-phone/) altındadır.
 
 ---
 

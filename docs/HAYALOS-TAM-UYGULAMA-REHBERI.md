@@ -139,10 +139,10 @@ Mevcut uygulamanın üzerine kurulum için APK imzasının önceki kurulumla uyu
 4. Kumandadaki HOME tuşuna basarak HayalOS'un açıldığını doğrula.
 
 <figure>
-  <img src="screenshots/iptv-canli-tv.webp" alt="Kullanıcının gerçek HayalOS IPTV ve Canlı TV ekran görüntüsü">
+  <img src="screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/ana-ekran.webp" alt="Android TV emülatöründe imzalı HayalOS 4.4.0-ci.45 ana ekranı">
 </figure>
 
-*Gerçek cihaz ekranı — kullanıcının paylaştığı HayalOS IPTV / Canlı TV arayüzü.*
+*İmzalı Release APK’sı bir Android TV API 30 emülatöründe çalıştırılarak alınmış gerçek uygulama ekranıdır; fiziksel cihaz fotoğrafı değildir.*
 
 ## 4. İlk açılışta neler olur?
 
@@ -935,28 +935,32 @@ Parola, Xtream kullanıcı adı, abonelik bilgisi, özel playlist URL'si veya ki
 
 Bu galeride yalnızca gerçek çalışan uygulamadan alınmış ekranlar yayınlanır. Kullanıcının gerçek cihazından alınan görseller ile otomatik Android TV emülatör çekimleri ayrı etiketlenir.
 
-### Kullanıcının gerçek cihazından paylaşılan ekranlar
+### İmzalı Release APK’sından alınan ekranlar
 
 **IPTV / Canlı TV**
 
-![HayalOS IPTV / Canlı TV gerçek ekranı](screenshots/iptv-canli-tv.webp)
+![HayPlayer / Canlı TV modülünün imzalı APK ekranı](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/modul-hayplayer.webp)
 
-Bu ekran, kullanıcı tarafından paylaşılan HayalOS Canlı TV/akış arayüzüdür.
+Bu ekran Android TV API 30 emülatöründe çalışan imzalı HayPlayer modülüdür. Test ortamına kişisel IPTV playlist’i veya hesap eklenmediğinden gerçek yayın kaynağı ekleme/oynatma iddiası içermez.
 
 **Güncelleme Merkezi**
 
-![HayalOS Güncelleme Merkezi gerçek ekranı](screenshots/guncelleme-merkezi.webp)
+![HayalOS Güncelleme Merkezi ayar kategorisi](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/ayar-guncellemeler.webp)
 
-Bu ekran, kullanıcı tarafından paylaşılan HayalOS Güncelleme Merkezi arayüzüdür.
+Görüntü, aynı imzalı sürümün Ayarlar → Güncellemeler kategorisidir. Ekran dosyası, çözünürlüğü ve erişim durumu manifestte tutulur.
 
-### Otomatik Android TV emülatör galerisi
+### Android TV, telefon ve HayCast galerileri
 
-Android TV emülatöründe gerçek APK çalıştırılarak alınan ekran görüntüleri aşağıdaki klasörde saklanır. Emülatör çekimleri fiziksel televizyon fotoğrafı değildir; uygulamanın gerçek çalışır ekranıdır.
+HayalOS `4.4.0-ci.45` imzalı Release APK’sı `f197a52606428371e6dd02eeb70f63b3ae838fdb` kaynak commit’inden derlenmiştir (build run [50937952995](https://github.com/yataypak/HayalOS-Launcher/actions/runs/50937952995)). Android TV profili 1920×1080, Android telefon profili 1080×2400 ekran boyutunda, ikisi de API 30 x86 emülatöründe çalıştırıldı. Emülatör görüntüleri fiziksel cihaz fotoğrafı değildir.
 
-- [Android TV emülatör ekran galerisi](screenshots/tv-emulator/)
-- [Ekran çekimi envanteri](screenshots/tv-emulator/screenshots.json)
+- [Android TV ekran galerisi](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/)
+- [Android TV ekran ve başarısız erişim manifesti](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-tv/screenshots.json)
+- [Android telefon ekran galerisi](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-phone/)
+- [Android telefon ekran manifesti](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/android-phone/screenshots.json)
+- [HayCast PWA kumanda, klavye, touchpad ve Gamepad Pro](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/)
+- [HayCast PWA screenshot manifesti](screenshots/captures/4.4.0-ci.45-f197a52606428371e6dd02eeb70f63b3ae838fdb/haycast-pwa/screenshots.json)
 
-Her ekranın dosya adı, çözünürlüğü ve ne gösterdiği envanter dosyasında açıklanır. Kullanıcı playlist'i, Xtream hesabı veya kişisel medya verisi test emülatörüne eklenmez; bu nedenle IPTV kaynak ekranı boş durum gösterebilir.
+Her görselin manifest kaydı APK sürümünü/hash’ini, kaynak commit’ini, çekim zamanını, ekran çözünürlüğünü ve ekranın doğrulanıp doğrulanmadığını içerir. HayCast PWA görüntüleri gerçek web UI’sinden render edilmiştir, fakat UI görünümü yerel test-only **Mock TV** backend’i kullanır; gerçek TV eşleştirmesi/komutu değildir. Kullanıcı playlist’i, Xtream hesabı veya kişisel medya verisi test emülatörüne eklenmediğinden Canlı TV ekranı boş durum gösterebilir.
 
 ## 37. Gizlilik, güvenlik ve kullanım sınırları
 

@@ -55,8 +55,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def save(page, name, description, device="Android phone viewport 360x800 CSS px, DPR 3"):
-    target = OUT / (name + ".webp")
-    page.screenshot(path=str(target), type="webp", quality=100, scale="device")
+    target = OUT / (name + ".png")
+    page.screenshot(path=str(target), type="png", scale="device")
     print("CAPTURED", target, page.evaluate("[innerWidth, innerHeight, devicePixelRatio]"))
     return {"file": target.name, "description": description, "resolution": "1080x2400",
             "browser": "Chromium", "viewport_css": "360x800", "device_scale_factor": 3,
