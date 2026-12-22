@@ -935,6 +935,23 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var toolsTarget by remember { mutableStateOf<TvApp?>(null) }
     var exportTarget by remember { mutableStateOf<Pair<String,Boolean>?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var preparedPackage by remember { mutableStateOf<HayalPreparedPackage?>(null) }
+    var packageBusy by remember { mutableStateOf(false) }
+    var packageStatus by remember { mutableStateOf("") }
+    var bridgeHelp by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit){onDispose{preparedPackage?.folder?.deleteRecursively()}}
+    val packagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null&&!store.guestMode&&!packageBusy){
+            preparedPackage?.folder?.deleteRecursively();preparedPackage=null
+            packageBusy=true;packageStatus="Paket okunuyor ve imzası doğrulanıyor…"
+            scope.launch{
+                try{preparedPackage=HayalPackageInstall.prepare(ctx,uri);packageStatus="Paket hazır."}
+                catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                catch(error:Exception){packageStatus=error.message?.take(180)?:"Paket okunamadı."}
+                finally{packageBusy=false}
+            }
+        }
+    }
     val apkExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")){uri->
         val target=exportTarget;exportTarget=null
         if(uri!=null&&target!=null){exporting=true;scope.launch{
@@ -1164,6 +1181,16 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         else Toast.makeText(ctx,"Önce Shizuku izni ver.",Toast.LENGTH_SHORT).show()
                     }
                 }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    GlassButton(if(packageBusy)"Paket hazırlanıyor…" else "APK / APK arşivi yükle",Icons.Rounded.Add,Modifier.weight(1f)){
+                        if(!packageBusy){
+                            if(!ctx.packageManager.canRequestPackageInstalls())openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,helpOnFailure="HayalOS için bilinmeyen kaynak yükleme iznini aç.")
+                            else runCatching{packagePicker.launch(arrayOf("*/*"))}.onFailure{packageStatus="Dosya seçici açılamadı."}
+                        }
+                    }
+                    GlassButton("Yetkilendirme rehberi",Icons.Rounded.Info,Modifier.weight(1f)){bridgeHelp=true}
+                }
+                if(packageStatus.isNotBlank())Text(packageStatus,color=homeMuted(theme),fontSize=11.sp)
                 Text("RAM %"+bridgeStats.ramPct+" • "+bridgeStats.ramText+"   |   Depolama: "+bridgeStats.storageText+"   |   "+bridgeStats.net,color=homeMuted(theme),fontSize=11.sp)
                 Text(if(privilegedPids!=null)"Süreçler: yetkili PID görünümü (önbellekteki süreçler de dahil)." else "Süreçler: Android'in sınırlı görünümü. Daha geniş erişim için Shizuku gerekir.",color=homeMuted(theme),fontSize=10.sp)
             }
@@ -1266,6 +1293,31 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     }
                 }
             )
+        }
+        if(bridgeHelp)AlertDialog(onDismissRequest={bridgeHelp=false},title={Text("Sistem köprüsü • yetkilendirme")},text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(HayalBridgeGuide.deviceInstructions())
+                Text("1. Shizuku uygulamasını güvenilir kaynaktan kur. 2. Cihazında desteklenen yöntemle servisi başlat. 3. HayalOS için kullanıcı iznini ver. 4. Harici tuşları yalnızca kullanacaksan aç.")
+                Text("Root gerekmez. ADB ayarının açık olması tek başına HayalOS'a shell yetkisi vermez. Bağımsız ADB istemcisi henüz yok.",fontSize=12.sp)
+                TextButton(onClick={openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,helpOnFailure="Geliştirici seçeneklerini cihaz ayarlarından aç.")}){Text("Geliştirici seçenekleri")}
+                TextButton(onClick={if(!HayalShizukuAccess.requestPermission()){if(!launchPkg(ctx,"moe.shizuku.privileged.api"))Toast.makeText(ctx,"Önce Shizuku kur ve servisi başlat.",Toast.LENGTH_LONG).show()};revision++}){Text("Shizuku aç / izin ver")}
+            }
+        },confirmButton={TextButton(onClick={bridgeHelp=false}){Text("Tamam")}})
+        preparedPackage?.let{pkg->
+            AlertDialog(onDismissRequest={preparedPackage=null;pkg.folder.deleteRecursively()},title={Text("Paket kurulumu")},text={
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(pkg.label);Text(pkg.packageName);Text("Sürüm: "+pkg.version+" • "+pkg.apks.size+" APK")
+                    Text("İmzalar doğrulandı. Android paket, sürüm ve cihaz uyumluluğunu ayrıca denetleyecek. Yalnız güvendiğin kaynaktan gelen uygulamayı kur.")
+                }
+            },confirmButton={TextButton(onClick={
+                preparedPackage=null;packageBusy=true;packageStatus="Android kurulum onayı hazırlanıyor…"
+                scope.launch{
+                    try{HayalPackageInstall.install(ctx,pkg);packageStatus="Paket Android yükleyicisine gönderildi; sonuç sistem onayına bağlı."}
+                    catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                    catch(error:Exception){packageStatus=error.message?.take(180)?:"Kurulum başlatılamadı.";pkg.folder.deleteRecursively()}
+                    finally{packageBusy=false}
+                }
+            }){Text("Kurulumu başlat")}},dismissButton={TextButton(onClick={preparedPackage=null;pkg.folder.deleteRecursively()}){Text("Vazgeç")}})
         }
         toolsTarget?.let{app->
             val packageInfo=remember(app.pkg,revision){runCatching{ctx.packageManager.getPackageInfo(app.pkg,0)}.getOrNull()}
