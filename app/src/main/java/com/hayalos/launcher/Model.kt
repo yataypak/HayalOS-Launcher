@@ -369,7 +369,16 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wWeather", wWeather, true)
                 setBool("wFav", wFav, true)
             }
-            else -> { setInt("theme", theme, 0); setBool("anim", anim, true); setBool("boot", boot, true); setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1) }
+            else -> {
+                setInt("theme", theme, 0); setBool("anim", anim, true); setBool("boot", boot, true)
+                setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1); setBool("bigText", bigText, false)
+                setModuleEnabled("lifestyle", moduleLifestyle, true)
+                setModuleEnabled("prayer", modulePrayer, true)
+                setModuleEnabled("news", moduleNews, true)
+                setModuleEnabled("sports", moduleSports, true)
+                setModuleEnabled("finance", moduleFinance, true)
+                setModuleEnabled("media", moduleMedia, true)
+            }
         }
     }
 

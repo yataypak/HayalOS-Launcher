@@ -2252,6 +2252,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     LaunchedEffect(activeTheme.id) {
         WidgetLayoutState.load(ctx, activeTheme.id, defaultWidgetsForTheme(activeTheme.id))
     }
+    var widgetScaleRevision by remember { mutableIntStateOf(0) }
+    val widgetScalePercent = remember(widgetScaleRevision, activeTheme.id) {
+        ((HayalWidgetKeys.sumOf { WidgetLayoutState.contentScale(it).toDouble() } / HayalWidgetKeys.size.coerceAtLeast(1)) * 100.0)
+            .toInt()
+            .coerceIn(70, 150)
+    }
     var automaticUpdateCheck by remember {
         mutableStateOf(ctx.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE).getBoolean("auto_check", true))
     }
@@ -2513,11 +2519,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
             SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve görünümünü düzenle", "Aç") { ui.go("studio") },
-            SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt") {
+            SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt (%$widgetScalePercent)") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, 0.1f)
+                widgetScaleRevision++
             },
-            SRow("Tüm widget içeriklerini küçült", "19 widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült") {
+            SRow("Tüm widget içeriklerini küçült", "19 widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült (%$widgetScalePercent)") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, -0.1f)
+                widgetScaleRevision++
             }
         ) + HayalWidgetKeys.map { key ->
             val enabled = widgetEnabled(c, key)
@@ -2842,6 +2850,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         }
         15 -> emptyList()
         16 -> listOf(
+            SRow("Bluetooth aksesuar ve kulaklık eşleme", "Bluetooth kumanda, kulaklık, hoparlör ve gamepad cihazlarını Android ayarlarında yönet", "Bluetooth") { ui.system(Settings.ACTION_BLUETOOTH_SETTINGS) },
+            SRow("Fiziksel klavye ve harici giriş düzeni", "Bağlı USB veya Bluetooth klavye düzeni ve yardımcı tuş tercihlerini aç", "Klavye") { ui.system(Settings.ACTION_HARD_KEYBOARD_SETTINGS) },
+            SRow("Harici bellek ve USB depolama", "Takılı USB disk ve bellek kartı birimlerini Android depolama yöneticisinde gör", "USB / Kart") { ui.system(Settings.ACTION_MEMORY_CARD_SETTINGS) },
+            SRow("HDMI ve TV giriş kaynakları", "TV/HDMI giriş listesini ve güvenli cihaz erişimini aç", "HDMI / TV") { ui.go("advanced_security") },
+            SRow("Altyazı ve sistem erişilebilirlik tercihleri", "Android TV genel altyazı stili ve yardımcı aksesuar erişimini aç", "Altyazı") { ui.system(Settings.ACTION_CAPTIONING_SETTINGS) }
         )
         14 -> listOf(
             SRow(
@@ -2915,7 +2928,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             1 to 13, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
             5 to 18, 6 to 15, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
-            10 to 12, 12 to 6, 13 to 18 + driveFiles.size, 14 to 32, 16 to 0, 18 to 2
+            10 to 12, 12 to 6, 13 to 18 + driveFiles.size, 14 to 32, 16 to 5, 18 to 2
         )
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
@@ -3521,17 +3534,26 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val sections = listOf(
         "İlk kurulum ve gezinme" to listOf(
+            "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
             "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
             "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.",
             "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
-            "Ayarlar ekranında özellikler kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir."
+            "Ayarlar ekranında 655'in üzerinde gerçek ayar kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
         ),
         "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
             "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
             "Afişin sağ ve sol kenarındaki oklar aynı geçişi yapar. Alt bölümdeki küçük göstergeler seçili afişin sırasını belirtir.",
             "Ana ekran raflarında Sol/Sağ ile aynı rafın kartları arasında, Yukarı/Aşağı ile raflar ve üst menü arasında gezin. Odak çerçevesi hangi kartın seçili olduğunu gösterir.",
-            "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve diğer işlemleri aç.",
+            "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve 14 kategorili görsel özelleştiriciyi aç.",
             "Üst gezinme alanındaki Ana, HayPlayer, HayBook, HayCast ve Ara kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
+        ),
+        "HayBook kitaplık, okuma ve sınavlar" to listOf(
+            "Üst menüdeki HayBook sekmesinden kişisel e-kitap kitaplığına, okuma geçmişine, sesli okumaya ve çeviri/sözlük araçlarına ulaş.",
+            "İsteğe bağlı Vosk ses tanıma, ML Kit çeviri ve OCR bileşenleri Kurulum veya Ayarlar → Sistem üzerinden indirilebilir."
+        ),
+        "HayCast PWA telefon kumandası" to listOf(
+            "HayCast ile telefon tarayıcısından QR kodu okutarak tam ekran dokunmatik kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.",
+            "Yerel ağ HTTP bağlantısının yanında HTTPS rölesi üzerinden uzaktan bağlantı ve TV ekran görüntüsü denetimi desteklenir."
         ),
         "Ayarlar kategorileri ve kullanım" to listOf(
             "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
@@ -3543,11 +3565,12 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Çalışma, Aile, Haber ve finans, Spor, Müzik, Seyahat, Odak, Okuma, Sunum veya Varsayılan düzenlerinden birini uygula.",
             "Profiller ve güvenlik: Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği ayarlarını yönet.",
             "Kumanda: kumanda profili, özel tuş eşleme ve tuş test ekranını kullan.",
-            "Ses ve medya: desteklenen ses profillerini, açılış sesini ve medya kontrollerini yönet.",
+            "Ses ve medya: desteklenen ses profillerini, açılış sesini ve HayPlayer oynatma tercihlerini yönet.",
             "Bildirimler ve İzinler: HayalOS bildirimlerini incele; Android bildirim, konum, medya, kesin alarm ve erişim ayarlarına yönlendir.",
+            "Aksesuarlar: Bluetooth cihazları, fiziksel klavye düzeni, USB depolama, HDMI girişleri ve altyazı ayarlarını aç.",
             "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
-            "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar veya geri yükle.",
-            "Sistem: varsayılan HOME, modüler özellikler, Performance Lab ve kullanım kılavuzuna ulaş.",
+            "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar, şifreli Drive/SAF yedeği al veya geri yükle.",
+            "Sistem: varsayılan HOME, modüler özellikler, kurulum sihirbazı, Performance Lab ve kullanım kılavuzuna ulaş.",
             "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
         ),
         "Temalar, görünüm ve kişiselleştirme" to listOf(
@@ -3559,7 +3582,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             "Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni kişiselleştirilebilir."
         ),
         "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
-            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Oyun ve Sistem gibi sekmeleri kullan.",
+            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Cihaz Oyunları ve Sistem gibi sekmeleri kullan.",
             "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
             "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
             "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",

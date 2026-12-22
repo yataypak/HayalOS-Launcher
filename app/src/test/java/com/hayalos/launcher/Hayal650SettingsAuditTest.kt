@@ -1,0 +1,287 @@
+package com.hayalos.launcher
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class Hayal650SettingsAuditTest {
+
+    private class InMemorySharedPreferences : SharedPreferences {
+        private val data = linkedMapOf<String, Any?>()
+
+        fun snapshot(): Map<String, Any?> = LinkedHashMap(data)
+
+        override fun getAll(): MutableMap<String, *> = LinkedHashMap(data)
+
+        override fun getString(key: String?, defValue: String?): String? =
+            (data[key] as? String) ?: defValue
+
+        @Suppress("UNCHECKED_CAST")
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+            (data[key] as? Set<String>)?.toMutableSet() ?: defValues
+
+        override fun getInt(key: String?, defValue: Int): Int =
+            (data[key] as? Int) ?: defValue
+
+        override fun getLong(key: String?, defValue: Long): Long =
+            (data[key] as? Long) ?: defValue
+
+        override fun getFloat(key: String?, defValue: Float): Float =
+            (data[key] as? Float) ?: defValue
+
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean =
+            (data[key] as? Boolean) ?: defValue
+
+        override fun contains(key: String?): Boolean = data.containsKey(key)
+
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val pending = linkedMapOf<String, Any?>()
+            private val removals = linkedSetOf<String>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?): SharedPreferences.Editor = apply {
+                if (key != null) {
+                    if (value == null) removals += key else pending[key] = value
+                }
+            }
+
+            override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor = apply {
+                if (key != null) {
+                    if (values == null) removals += key else pending[key] = values.toSet()
+                }
+            }
+
+            override fun putInt(key: String?, value: Int): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putLong(key: String?, value: Long): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putFloat(key: String?, value: Float): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor = apply {
+                if (key != null) pending[key] = value
+            }
+
+            override fun remove(key: String?): SharedPreferences.Editor = apply {
+                if (key != null) {
+                    pending.remove(key)
+                    removals += key
+                }
+            }
+
+            override fun clear(): SharedPreferences.Editor = apply {
+                pending.clear()
+                removals.clear()
+                clearAll = true
+            }
+
+            override fun commit(): Boolean {
+                apply()
+                return true
+            }
+
+            override fun apply() {
+                if (clearAll) data.clear()
+                removals.forEach { data.remove(it) }
+                pending.forEach { (k, v) -> data[k] = v }
+            }
+        }
+
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    }
+
+    private class InMemoryPrefsContext : ContextWrapper(null) {
+        private val stores = linkedMapOf<String, InMemorySharedPreferences>()
+
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+            stores.getOrPut(name ?: "default") { InMemorySharedPreferences() }
+
+        override fun getApplicationContext(): Context = this
+        override fun getPackageName(): String = "com.hayalos.launcher"
+
+        fun snapshotAll(): Map<String, Map<String, Any?>> =
+            stores.mapValues { (_, prefs) -> prefs.snapshot() }
+    }
+
+    private fun verifyCatalogRowsMutatePersistAndUndo(
+        ctx: InMemoryPrefsContext,
+        loader: (() -> Unit, (String, () -> Unit) -> Unit) -> List<IndexedSettingRow>,
+        expectedCount: Int,
+        expectedTabId: Int
+    ) {
+        val undoStack = SettingsUndoStack(maxEntries = 10)
+        val initialRows = loader({}, { label, undo -> undoStack.push(label, undo) })
+        assertEquals(expectedCount, initialRows.size)
+        assertEquals(initialRows.size, initialRows.map { it.title }.toSet().size)
+        assertTrue(initialRows.all { it.tabId == expectedTabId && it.desc.isNotBlank() && it.value.isNotBlank() })
+
+        for (index in initialRows.indices) {
+            val currentRows = loader({}, { label, undo -> undoStack.push(label, undo) })
+            val before = currentRows[index]
+            val beforeSnap = ctx.snapshotAll()
+
+            before.onClick()
+            val afterSnap = ctx.snapshotAll()
+            val afterRows = loader({}, { _, _ -> })
+            val after = afterRows[index]
+
+            assertNotEquals(
+                "Ayar degeri tiklamayla degismedi: ${before.title}",
+                before.value,
+                after.value
+            )
+            assertNotEquals(
+                "Ayar SharedPreferences deposuna yazilmadi: ${before.title}",
+                beforeSnap,
+                afterSnap
+            )
+
+            val popped = undoStack.popAndUndo()
+            assertFalse("Geri alma etiketi bos olmamali: ${before.title}", popped.isNullOrBlank())
+
+            val restoredRows = loader({}, { _, _ -> })
+            val restored = restoredRows[index]
+            assertEquals(
+                "Geri alma sonrasi ayar degeri eskiye donmedi: ${before.title}",
+                before.value,
+                restored.value
+            )
+        }
+    }
+
+    @Test
+    fun all455CatalogRowsMutatePersistAndUndoCleanly() {
+        val ctx = InMemoryPrefsContext()
+
+        verifyCatalogRowsMutatePersistAndUndo(
+            ctx = ctx,
+            loader = { _, onMutate -> HayalSettingsCatalog.topMenuAndIconRows(ctx, onMutate) },
+            expectedCount = 179,
+            expectedTabId = HayalSettingsCatalog.TAB_TOP_MENU_ICONS
+        )
+        verifyCatalogRowsMutatePersistAndUndo(
+            ctx = ctx,
+            loader = { _, onMutate -> HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight", onMutate) },
+            expectedCount = 262,
+            expectedTabId = HayalSettingsCatalog.TAB_SHELVES_CARDS
+        )
+        verifyCatalogRowsMutatePersistAndUndo(
+            ctx = ctx,
+            loader = { _, onMutate -> HayalSettingsCatalog.hayPlayerRows(ctx, onMutate) },
+            expectedCount = 14,
+            expectedTabId = HayalSettingsCatalog.TAB_PLAYER_MEDIA
+        )
+    }
+
+    @Test
+    fun cfgSettingsSmartScenesAndDefaultSceneResetAllPersistProperly() {
+        val prefs = InMemorySharedPreferences()
+        val cfg = Cfg(prefs)
+
+        // Tum temel ayarlarin anlik mutasyonu ve SharedPreferences kaydi
+        cfg.cycle("glass", cfg.glass, 3)
+        cfg.cycle("interfaceScale", cfg.interfaceScale, 3)
+        cfg.cycle("motionSpeed", cfg.motionSpeed, 3)
+        cfg.flip("bigText", cfg.bigText)
+        cfg.flip("anim", cfg.anim)
+        cfg.flip("clock24", cfg.clock24)
+        cfg.flip("showDate", cfg.showDate)
+        cfg.flip("showStats", cfg.showStats)
+        cfg.flip("favFirst", cfg.favFirst)
+        cfg.setGlobalBool("appShowLabels", cfg.appShowLabels, false)
+        cfg.setGlobalBool("appHideSystemApps", cfg.appHideSystemApps, true)
+        cfg.setGlobalBool("appShowUsageCount", cfg.appShowUsageCount, true)
+        cfg.setInt("feedRefreshMinutes", cfg.feedRefreshMinutes, 15)
+        cfg.saveNote("Canli TV hatirlatma")
+        cfg.saveBrandName("TESTTV")
+
+        val reloaded = Cfg(prefs)
+        assertEquals(cfg.glass.intValue, reloaded.glass.intValue)
+        assertEquals(cfg.interfaceScale.intValue, reloaded.interfaceScale.intValue)
+        assertEquals(cfg.motionSpeed.intValue, reloaded.motionSpeed.intValue)
+        assertEquals(cfg.bigText.value, reloaded.bigText.value)
+        assertEquals(cfg.anim.value, reloaded.anim.value)
+        assertEquals(cfg.clock24.value, reloaded.clock24.value)
+        assertEquals(cfg.appShowLabels.value, reloaded.appShowLabels.value)
+        assertEquals(cfg.appHideSystemApps.value, reloaded.appHideSystemApps.value)
+        assertEquals(15, reloaded.feedRefreshMinutes.intValue)
+        assertEquals("Canli TV hatirlatma", reloaded.note.value)
+        assertEquals("TESTTV", reloaded.brandName.value)
+
+        // 19 widget toggle'inin tamami kalici olarak acilip kapanmali
+        HayalWidgetKeys.forEach { key ->
+            cfg.setWidgetEnabled(key, false)
+            assertFalse("Widget kapatilamadi: $key", widgetEnabled(cfg, key))
+            cfg.setWidgetEnabled(key, true)
+            assertTrue("Widget acilamadi: $key", widgetEnabled(cfg, key))
+        }
+
+        // Tum akilli sahneler uygulanmali; ardından "default" sahnesi bigText ve modulleri sifirlamali
+        val scenes = listOf(
+            "cinema", "game", "night", "minimal", "saver", "work", "family",
+            "news", "sports", "music", "travel", "focus", "reading", "presentation"
+        )
+        scenes.forEach { scene -> cfg.applyPreset(scene) }
+        assertTrue(cfg.bigText.value)
+        assertFalse(cfg.moduleMedia.value)
+
+        cfg.applyPreset("default")
+        assertFalse(cfg.bigText.value)
+        assertTrue(cfg.moduleLifestyle.value)
+        assertTrue(cfg.modulePrayer.value)
+        assertTrue(cfg.moduleNews.value)
+        assertTrue(cfg.moduleSports.value)
+        assertTrue(cfg.moduleFinance.value)
+        assertTrue(cfg.moduleMedia.value)
+
+        // Tam reset varsayilanlara dondurmeli
+        cfg.reset()
+        assertEquals(0, cfg.theme.intValue)
+        assertEquals("HAYALOS", cfg.brandName.value)
+        assertTrue(cfg.anim.value)
+        assertFalse(cfg.bigText.value)
+    }
+
+    @Test
+    fun widgetScaleFocusAppearancePresentationAndSearchWorkCrossCategory() {
+        val ctx = InMemoryPrefsContext()
+
+        WidgetLayoutState.load(ctx, "midnight", defaultWidgetsForTheme("midnight"))
+        val initialScale = WidgetLayoutState.contentScale(HayalWidgetKeys.first())
+        WidgetLayoutState.adjustAllContentScales(ctx, "midnight", 0.1f)
+        assertEquals((initialScale + 0.1f).coerceIn(0.7f, 1.5f), WidgetLayoutState.contentScale(HayalWidgetKeys.first()), 0.001f)
+        repeat(10) { WidgetLayoutState.adjustAllContentScales(ctx, "midnight", -0.1f) }
+        assertEquals(0.7f, WidgetLayoutState.contentScale(HayalWidgetKeys.first()), 0.001f)
+
+        FocusAppearanceState.set(ctx, "style", 2)
+        FocusAppearanceState.set(ctx, "color", 4)
+        assertEquals(2, FocusAppearanceState.style)
+        assertEquals(4, FocusAppearanceState.color)
+
+        SettingsPresentationPrefs.setCompactCards(ctx, true)
+        SettingsPresentationPrefs.setShowDescriptions(ctx, false)
+        assertTrue(SettingsPresentationPrefs.compactCards(ctx))
+        assertFalse(SettingsPresentationPrefs.showDescriptions(ctx))
+
+        // Tum katalog satirlari uzerinde kategoriler arasi genel arama
+        val allCatalogRows = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> } +
+            HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> } +
+            HayalSettingsCatalog.hayPlayerRows(ctx) { _, _ -> }
+        assertEquals(455, allCatalogRows.size)
+        val subtitleHits = SettingsCenterStore.filterRows(allCatalogRows, "altyazi", SettingsViewMode.ADVANCED)
+        assertTrue(subtitleHits.any { it.tabId == HayalSettingsCatalog.TAB_PLAYER_MEDIA })
+        val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)
+        assertTrue(shelfHits.size >= 30)
+    }
+}

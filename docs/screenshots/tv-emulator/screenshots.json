@@ -1,6 +1,6 @@
 {
   "source": "Actual HayalOS debug APK installed and launched on Android TV profile emulator",
-  "branch": "4.2.0",
+  "branch": "main",
   "app_package": "com.hayalos.launcher.debug",
   "resolution": "1920x1080",
   "screenshots": [
@@ -33,12 +33,6 @@
       "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
       "resolution": "1440x810",
       "note": "Gerçek Favoriler ekranı; ilk kurulumda henüz favori eklenmediyse boş görünür."
-    },
-    {
-      "file": "37-oyun-merkezi.webp",
-      "capture": "Android emulator 1920x1080 landscape / real HayalOS APK / TV layout",
-      "resolution": "1440x810",
-      "note": "HayalOS yerleşik Oyun Merkezi; dört yerel oyunun gerçek seçim ekranı."
     },
     {
       "file": "38-canli-tv.webp",

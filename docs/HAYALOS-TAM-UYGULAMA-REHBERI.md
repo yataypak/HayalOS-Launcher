@@ -3,7 +3,7 @@
 > **Bu belge uygulamayı ilk kez açan kullanıcı içindir.** Kurulum, ilk açılış, ana ekran, her menü, her ayar kategorisi, kumanda kullanımı, modüller, IPTV ve sorun giderme adım adım anlatılır.
 >
 > Platform: Android TV · Google TV · TV Box · uyumlu Android telefon/tablet  
-> GitHub deposu: yataypak/HayalOSLauncher · kaynak dalı: 4.2.0  
+> GitHub deposu: yataypak/HayalOS-Launcher · kaynak dalı: main  
 > Uygulama paket adı: com.hayalos.launcher · kaynak yapılandırmasındaki uygulama sürümü: 4.4.0
 
 ## Bu el kitabını nasıl kullanmalısın?
@@ -85,10 +85,10 @@ HayalOS, Android TV, Google TV ve Android TV Box gibi Android tabanlı televizyo
 
 - Minimum Android sürümü: API 26 / Android 8.0
 - Uygulama kimliği: com.hayalos.launcher
-- Kaynak dalı: 4.2.0
+- Kaynak dalı: main
 - Kaynak yapılandırmasındaki uygulama sürümü: 4.4.0
 
-**Dal adı ve uygulama sürümü aynı şey değildir.** GitHub'da 4.2.0 dalını görmen, kurulu APK'nın sürüm numarasının da 4.2.0 olacağı anlamına gelmez. Güncelleme Merkezi ekrandaki kurulu sürümü gösterir.
+**Dal adı ve uygulama sürümü aynı şey değildir.** GitHub'da `main` dalını görmen, kurulu APK'nın sürüm numarasının da buna eşit olacağı anlamına gelmez. Güncelleme Merkezi ekrandaki kurulu sürümü gösterir.
 
 ### Üretici farklılıkları
 
@@ -100,7 +100,7 @@ HayalOS deposunda APK almak için iki ayrı yol bulunur. Hangisini kullandığı
 
 ### A. Günlük kullanım için yayınlanmış Release APK
 
-1. [HayalOS Releases sayfasını](https://github.com/yataypak/HayalOSLauncher/releases) aç.
+1. [HayalOS Releases sayfasını](https://github.com/yataypak/HayalOS-Launcher/releases) aç.
 2. En yeni uygun sürümü seç. Önizleme/test etiketi taşıyan sürümlerin kararlı yayın olmadığını unutma.
 3. Assets bölümündeki APK dosyasını indir. Kaynak kod ZIP dosyasını APK sanma.
 4. İndirme tamamlandığında dosya yöneticisinden APK'ya dokun.
@@ -111,8 +111,8 @@ HayalOS deposunda APK almak için iki ayrı yol bulunur. Hangisini kullandığı
 
 ### B. GitHub Actions derleme çıktısı (test / geliştirici paketi)
 
-1. [HayalOS Android APK iş akışını](https://github.com/yataypak/HayalOSLauncher/actions/workflows/android.yml) aç.
-2. Dal filtresinin `4.2.0` olduğuna bak.
+1. [HayalOS Android APK iş akışını](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml) aç.
+2. Dal filtresinin `main` olduğuna bak.
 3. En yeni **başarılı** “HayalOS Android APK” çalıştırmasını seç. Kırmızı başarısız veya sarı devam eden çalıştırmanın paketini son sürüm gibi kullanma.
 4. Çalıştırma özetindeki **Artifacts** alanından `HayalOS-debug-APK` paketini indir. Kalıcı Release imza anahtarı yapılandırılmışsa `HayalOS-signed-release-APK` paketi de bulunur.
 5. ZIP artefaktını aç; içindeki APK dosyasını Android cihaza aktar.
@@ -205,8 +205,9 @@ TV ana ekranında solda birincil gezinme menüsü, ortada geniş ana içerik/spo
 ### Sol ana gezinme
 
 - **Ana Ekran:** Ana görünüm ve uygulama/medya raflarına döner.
-- **Canlı TV:** IPTV / Akış ekranını açar.
-- **Oyunlar:** Oyun Merkezi'ne gider.
+- **Canlı TV / HayPlayer:** IPTV / Akış ekranını açar.
+- **HayBook:** Kitaplık, okuma, sesli okuma, çeviri ve sınav merkezini açar.
+- **HayCast:** Telefon kumandası QR eşleme, PWA ve dosya köprüsünü açar.
 - **Uygulamalar:** Uygulama Merkezi'ni açar.
 - **Kütüphane:** Medya Merkezi / şimdi oynatılıyor ve devam bilgilerine gider.
 - **Favoriler:** Favori uygulama görünümünü açar.
@@ -301,16 +302,10 @@ Ana gezinmeden Uygulamalar'a gir veya Ayarlar → Uygulamalar → Uygulama merke
 Uygulama Merkezi başlığındaki Ara düğmesiyle isim üzerinden uygulama arayabilirsin. Sonuç seçildiğinde uygulama açılır. Uygulama başlatılamazsa Android'in uygulama durumu veya üretici kısıtlamasını kontrol et.
 
 
-### Oyun Merkezi
+### HayBook ve HayCast PWA
 
-Ana gezinme menüsündeki **Oyunlar** öğesini veya Ayarlar → Oyunlar → Oyun Merkezi → Başlat yolunu kullan. Oyun listesinde dört yerleşik oyun bulunur:
-
-- **2048 (1 oyuncu):** Dört yön tuşuyla taşları kaydırıp aynı sayıları birleştir. Dokunmatik kullanımda oyun alanının altındaki yön düğmelerini kullanabilirsin. Puan, hamleyle oluşan sayı artışına göre güncellenir; Sıfırla yeni oyun başlatır.
-- **XOX Arena (2 oyuncu):** Aynı ekranda X ve O sırayla boş kareleri seçer. Üç sembolü yatay, dikey veya çapraz dizen oyuncu kazanır. Yeniden başlat ile tahtayı temizle.
-- **Dört Sırada (2 oyuncu):** Sırayla sütun seçerek taş bırak. Yatay, dikey veya çapraz dört taşı birleştiren oyuncu kazanır. Yeniden başlat yeni tur açar.
-- **Hafıza Kartları (1 oyuncu):** Kartları açıp sekiz sembol çiftini eşleştir. Bulunan çift sayısı üst bölümde gösterilir; Yeni oyun kartları yeniden karıştırır.
-
-Oyunlar internet bağlantısı gerektirmez. İki oyunculu oyunlar aynı TV/ekran üzerinde sırayla oynanır; çevrim içi eşleştirme veya ağ üzerinden çok oyunculu oturum sunulmaz. Oyun listesinden **OK/Enter** ile oyunu aç; oyun ekranındaki **Oyun seç** düğmesi oyun listesine döndürür. **BACK** tuşu da açık oyundan listeye dönmek için kullanılabilir.
+- **HayBook:** E-kitap kitaplığı, sesli okuma, çeviri/sözlük ve sınav modüllerini içerir; isteğe bağlı çevrimdışı Vosk/ML Kit/OCR bileşenleri 10 adımlı kurulum veya Ayarlar → Sistem üzerinden kurulabilir.
+- **HayCast PWA:** TV ekranındaki QR kodunu telefonla okutarak tam ekran kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin. Yerleşik Oyun Merkezi ve HayFeed/HayLife modülleri ürün kapsamından çıkarılmıştır.
 
 ## 10. Uygulama menüsü: favori, dock, gizle, ad değiştir, kaldır
 

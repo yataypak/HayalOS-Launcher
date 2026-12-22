@@ -221,6 +221,7 @@ capture_setting("Üst menü ve ikonlar", "40-ayarlar-ust-menu-ikonlar", "Ayarlar
 capture_setting("Raflar ve kartlar", "41-ayarlar-raflar-kartlar", "Ayarlar: Raflar ve kartlar kataloğu.")
 capture_setting("HayPlayer ve oynatma", "42-ayarlar-hayplayer", "Ayarlar: HayPlayer ve oynatma tercihleri.")
 capture_setting("Bildirim ve izin merkezi", "43-izin-merkezi", "Bildirim ve izin merkezi.")
+capture_subpage("Sistem", "İlk kurulum sihirbazı", "01-kurulum-sihirbazi", "10 aşamalı animasyonlu HayalOS kurulum sihirbazı.")
 
 # The left navigation item returns to the actual home page.
 if tap("Ana ekran", 8):

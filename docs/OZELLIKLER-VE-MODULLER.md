@@ -1,7 +1,7 @@
 # HayalOS — Özellikler ve Modül Rehberi
 
 > Android TV · Google TV · TV Box · Android telefon ve tablet  
-> Depo: `yataypak/HayalOSLauncher` · Geliştirme dalı: `4.2.0`  
+> Depo: `yataypak/HayalOS-Launcher` · Geliştirme dalı: `main`  
 > Paket: `com.hayalos.launcher`
 
 Bu belge HayalOS'un ürün kapsamını, modüllerini, ayarlarını, kullanım senaryolarını ve Android/üretici kaynaklı sınırlarını tek yerde açıklar. Yalnızca bu depodaki uygulama davranışları ve belgelenmiş entegrasyonlar anlatılır. Bir özellik cihaz izni, üretici API'si veya harici veri sağlayıcısı gerektiriyorsa bu durum ayrıca belirtilir.

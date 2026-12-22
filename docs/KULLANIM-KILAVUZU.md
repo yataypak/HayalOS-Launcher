@@ -3,7 +3,7 @@
 > **Android TV · Google TV · TV Box**
 > **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget, IPTV ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Bu rehber, uygulamanın gerçek ekran görüntülerini ve Android TV emülatöründen alınan ekran galerisini içerir.
 
-> Geliştirme dalı: `4.2.0` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
+> Geliştirme dalı: `main` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
 
 HayalOS, Android TV ve Google TV cihazlarında ana ekranı, uygulamaları, widget'ları, medya kontrollerini ve sistem kısayollarını tek bir kumanda odaklı arayüzde bir araya getirir. Bu kılavuz, bu depodaki mevcut özellikleri ve cihaz/izin gerektiren sınırları açıklar.
 
@@ -303,8 +303,8 @@ Hata bildirirken cihaz markası/modelini, Android sürümünü, seçili temayı,
 
 ## Proje ve destek
 
-- Kaynak kodu: https://github.com/yataypak/HayalOSLauncher
-- Hata/öneri: https://github.com/yataypak/HayalOSLauncher/issues/new
+- Kaynak kodu: https://github.com/yataypak/HayalOS-Launcher
+- Hata/öneri: https://github.com/yataypak/HayalOS-Launcher/issues/new
 - Uygulama içi yol: **Ayarlar → Sistem → HayalOS kullanım kılavuzu**
 
-Bu belge `yataypak/HayalOSLauncher` deposunun `4.2.0` geliştirme dalı için hazırlanmıştır. Ayrı bir GitHub hesabında bulunan aynı adlı farklı depo bu kılavuzun hedefi değildir.
+Bu belge `yataypak/HayalOS-Launcher` deposunun `main` geliştirme dalı için hazırlanmıştır. Ayrı bir GitHub hesabında bulunan aynı adlı farklı depo bu kılavuzun hedefi değildir.

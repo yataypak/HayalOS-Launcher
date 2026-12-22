@@ -2,7 +2,7 @@
 
 Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletilmiş katalog (`HayalSettingsCatalog.kt`) üzerinden kullanıcıya sunulan **gerçek, kalıcı ve canlı bağlı** ayarların eksiksiz dökümünü içerir.
 
-> Hiçbir ayar göstermelik değildir: her satır kendi `SharedPreferences` deposunu veya gerçek Android sistem API'sini okur/yazar. Statik taban toplamı **650 gerçek ayar**dır (gizlenen uygulamalar ve Drive yedekleri varsa dinamik satırlar buna eklenir).
+> Hiçbir ayar göstermelik değildir: her satır kendi `SharedPreferences` deposunu veya gerçek Android sistem API'sini okur/yazar. Statik taban toplamı **655 gerçek ayar**dır (gizlenen uygulamalar ve Drive yedekleri varsa dinamik satırlar buna eklenir).
 
 ---
 
@@ -23,12 +23,12 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 | 21 | Kumanda ve medya | **HayPlayer ve oynatma** | **14** | `HayalSettingsCatalog.kt`, `HayTvPlayer.kt` | `haytv_player` |
 | 7 | Güvenlik ve gizlilik | Profiller ve güvenlik | 14 (2 + 12 çocuk kategorisi) | `Pages.kt`, `Advanced.kt` | `advanced` |
 | 10 | Güvenlik ve gizlilik | Bildirim ve izin merkezi | 12 | `Pages.kt`, `NotificationUi.kt` | `hayalos_notifications`, `SystemAccessHelper` |
-| 16 | Bağlantı ve aksesuarlar | Aksesuarlar | 0 (özel panel) | `Pages.kt` | Bluetooth / cihaz aksesuar yöneticisi |
+| 16 | Bağlantı ve aksesuarlar | Aksesuarlar | 5 | `Pages.kt` | Android Bluetooth / klavye / USB / HDMI / altyazı yöneticisi |
 | 12 | Sistem ve bakım | Güncellemeler | 6 | `Pages.kt`, `HayalUpdateManager.kt` | `hayalos_update` |
 | 13 | Sistem ve bakım | Yedekleme | 18 (+ Drive yedekleri) | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
 | 14 | Sistem ve bakım | Sistem | 32 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
 | 18 | Cihaz bağlantısı | HayCast • Sistem Bağlantıları | 2 | `Pages.kt`, `PhoneEditCenter.kt` | `HayCast` eşleştirme deposu |
-| — | **Toplam (statik taban)** | **18 sekme (17 satırlı)** | **650** | — | — |
+| — | **Toplam (statik taban)** | **18 sekme (tümü dolu)** | **655** | — | — |
 
 ---
 
@@ -130,7 +130,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 ## Arama, sayım ve geri alma (Undo) davranışı
 
 - **Ayar sayacı:** `SettingsPage` içindeki `tabCountMap` her ana grup ve alt kategori üzerinde gerçek satır sayısını gösterir; üst başlıkta toplam **`$totalIndexedCount gerçek ayar`** yer alır.
-- **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden **17 satırlı sekmenin tamamı (650+ gerçek ayar + dinamik gizli uygulamalar ve Drive yedekleri)** taranır; başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında gerçek işlem anlık olarak uygulanıp değer yenilenir. Arama aktifken kumandada **Geri** tuşu önce aramayı temizler.
+- **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden **18 alt kategorinin tamamı (655 gerçek ayar + dinamik gizli uygulamalar ve Drive yedekleri)** taranır; başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında gerçek işlem anlık olarak uygulanıp değer yenilenir. Arama aktifken kumandada **Geri** tuşu önce aramayı temizler.
 - **Geri alma (`SettingsUndoStack`):** Katalog sekmelerindeki ve uzun basışlı **`UnifiedHomeEditor`** (14 kategori, 12 bileşen hedefi) içindeki her değişiklik gerçek geri alma geri çağrısıyla kaydedilir.
 - **Düzenleyici ↔ Ayarlar eşliği:** `UnifiedHomeEditor.kt` doğrudan `TopMenuFramePrefs`, `TopIconAppearancePrefs`, `ShelfTitleAppearancePrefs`, `UnifiedHomeSections` ve `hayalos_v2` depolarını okur/yazar; iki ayrı kopya ayar yoktur.
 
