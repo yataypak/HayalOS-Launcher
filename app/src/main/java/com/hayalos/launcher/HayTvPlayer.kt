@@ -2658,37 +2658,30 @@ internal fun HayTvPlayerPage(
             }
             val compactControls = maxWidth < 760.dp
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
-            val topShape = RoundedCornerShape(9.dp)
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
-            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = horizontal, top = 10.dp),
+            val bottomInfo = infoPanelPosition == "bottom" && adaptiveTray == "none"
+            val rightInfo = infoPanelPosition == "right"
+            val infoTitle = (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
+            val infoSubtitle = if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik"
+            val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                var infoFocused by remember { mutableStateOf(false) }
-                Row(Modifier.width(infoCardWidth).height(infoCardHeight)
-                    .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
-                    .background(hayPlayerGlassBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0x887E94A8), topShape)
-                    .clickable { infoDialog = true }.padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.width(if (wide) 48.dp * infoPanelScale else 34.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
-                        val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
-                        if (logo.isNotBlank()) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
-                        else Icon(Icons.Rounded.LiveTv, null, tint = HayPlayerGold, modifier = Modifier.size(19.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        Text((currentChannel?.name ?: "HayPlayer") + " · " + modeLabel, color = Color.White, fontSize = (if (wide) 12.sp else 10.sp) * infoPanelScale, lineHeight = (if (wide) 14.sp else 12.sp) * infoPanelScale,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik",
-                            color = Color(0xFFE1E9F2), fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, lineHeight = 11.sp * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                if (!bottomInfo && !rightInfo) {
+                    PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
-                Spacer(Modifier.weight(1f))
+                if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
+                if (rightInfo) {
+                    Spacer(Modifier.weight(1f))
+                    PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
+                }
             }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
-                color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart)
-                    .padding(start = horizontal, top = 14.dp + infoCardHeight)
+                color = Color.White, fontSize = 9.sp, modifier = Modifier.align(if (rightInfo) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(start = horizontal, end = horizontal, top = if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // One real channel rail, compact by default; the expanded chooser replaces it.
             val slimHeight = if (wide) 39.dp else 36.dp
@@ -2753,6 +2746,9 @@ internal fun HayTvPlayerPage(
             if (adaptiveTray == "none") {
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = horizontal, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (bottomInfo) {
+                        PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
+                    }
                     if (!playerControlsLocked && visibleChannels.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(hayPlayerGlassBrush())
                             .border(1.dp, Color(0x557E94A8), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp, vertical = 2.dp)) {
@@ -5404,6 +5400,32 @@ private fun LocalPlaybackDiagnostics(player: androidx.media3.exoplayer.ExoPlayer
             android.util.Log.i("HayPlayer", "local=$kind playing positionMs=$position")
             if (firstPosition >= 0) return@LaunchedEffect
             firstPosition = position
+        }
+    }
+}
+
+@Composable
+private fun PlayerInfoCard(
+    title: String, subtitle: String, logo: String, wide: Boolean, infoPanelScale: Float,
+    infoCardWidth: androidx.compose.ui.unit.Dp, infoCardHeight: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit
+) {
+    val topShape = RoundedCornerShape(9.dp)
+    var infoFocused by remember { mutableStateOf(false) }
+    Row(Modifier.width(infoCardWidth).height(infoCardHeight)
+        .onFocusChanged { infoFocused = it.isFocused }.shadow(3.dp, topShape).clip(topShape)
+        .background(hayPlayerGlassBrush()).border(if (infoFocused) 2.dp else 1.dp, if (infoFocused) Color.White else Color(0x887E94A8), topShape)
+        .clickable { onClick() }.padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.width(if (wide) 48.dp * infoPanelScale else 34.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.12f)), contentAlignment = Alignment.Center) {
+            if (logo.isNotBlank()) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(2.dp))
+            else Icon(Icons.Rounded.LiveTv, null, tint = HayPlayerGold, modifier = Modifier.size(19.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(title, color = Color.White, fontSize = (if (wide) 12.sp else 10.sp) * infoPanelScale, lineHeight = (if (wide) 14.sp else 12.sp) * infoPanelScale,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle,
+                color = Color(0xFFE1E9F2), fontSize = (if (wide) 9.sp else 8.sp) * infoPanelScale, lineHeight = 11.sp * infoPanelScale, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

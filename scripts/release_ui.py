@@ -48,19 +48,26 @@ def locate(root, labels, picker=False):
 def wait(*labels, tap=False, picker=False, timeout=45):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        point = locate(tree(), labels, picker)
+        root = tree()
+        point = locate(root, labels, picker)
         if point:
             if tap:
                 shell("input", "tap", *point)
                 time.sleep(.6)
             return
         time.sleep(.4)
-    raise RuntimeError(f"Arayüz öğesi bulunamadı: {labels}")
+    visible = [(n.get("text") or n.get("content-desc"))[:60] for n in root.iter("node")
+               if n.get("text") or n.get("content-desc")] if root is not None else ["UIAutomator dump alınamadı"]
+    raise RuntimeError(f"Arayüz öğesi bulunamadı: {labels}. Görünen: {visible[:30]}")
 
 
 def setup(capture=None):
-    for step in range(1, 11):
-        wait(f"ADIM {step} / 10")
+    # Short displays omit SetupHero. The chapter heading remains visible.
+    titles = ("HayalOS'a hoş geldiniz", "Donanım ve sistem profili", "Görünümünüzü belirleyin",
+              "Kumanda ve giriş yöntemi", "Özelliklerinizi hazırlayın", "Gelişmelerden haberdar olun",
+              "Modüler bileşenler", "Bileşen kurulum merkezi", "HayalOS ile başlayın", "HayalOS hazır")
+    for step, title in enumerate(titles, 1):
+        wait(f"ADIM {step} / 10", title)
         if capture:
             capture(f"kurulum-{step:02}", f"Kurulum {step}/10")
         wait("Başla" if step == 1 else "HayalOS'u aç" if step == 10 else "Devam et", tap=True)
@@ -72,3 +79,27 @@ def home():
     shell("am", "force-stop", PACKAGE)
     launch()
     wait("HayCast")
+
+
+def open_detail(kind, title):
+    home()
+    time.sleep(3)
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1])
+    for attempt in range(14):
+        root = tree()
+        if root is not None:
+            for node in root.iter("node"):
+                if node.get("resource-id") != "hayal-card-" + kind:
+                    continue
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                if y2-y1 < 35 or x2-x1 < 35:
+                    continue
+                shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
+                wait(title)
+                wait("Oynat", "Devam et", "Yayın yerini ara")
+                return
+        if attempt in (0, 3, 6):
+            time.sleep(5)
+        else:
+            shell("input", "swipe", w//2, h*3//4, w//2, h*2//5, 500)
+    raise RuntimeError(f"{title} kartı bulunamadı")

@@ -18,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -51,8 +54,18 @@ import java.util.Locale
     action:()->Unit
 ){
     val theme=LocalTheme.current;val accent=theme.hues.a
+    val name = label.ifBlank {
+        when (focusKey) {
+            "detail_favorite" -> if (selected) "Favorilerden çıkar" else "Favorilere ekle"
+            "detail_watchlist" -> if (selected) "Listeden çıkar" else "İzleme listesine ekle"
+            "detail_close" -> "Kapat"
+            "detail_info" -> "İçerik bilgisi"
+            else -> if (icon == Icons.Rounded.SwapHoriz) "Kaynak seç" else "Kaydet"
+        }
+    }
+    val ink = if (primary && accent.luminance() > .37f) Color.Black else if (primary) Color.White else homeInk(theme)
     FocusBox(
-        modifier.heightIn(min=34.dp),
+        modifier.heightIn(min=40.dp).then(if (label.isBlank()) Modifier.semantics { contentDescription = name } else Modifier),
         RoundedCornerShape(9.dp),
         bareSurface=true,
         scaleOnFocus=false,
@@ -61,12 +74,12 @@ import java.util.Locale
         focusIndex=focusIndex,
         onClick=action
     ){focused->
-        Row(Modifier.fillMaxWidth().heightIn(min=34.dp).clip(RoundedCornerShape(9.dp))
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha=if(focused).66f else if(primary).45f else .17f),accent.copy(alpha=if(focused).35f else if(primary).23f else .06f))))
-            .border(if(focused)2.dp else 1.dp,accent.copy(alpha=if(focused||selected)1f else .4f),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=6.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clip(RoundedCornerShape(9.dp))
+            .background(if (primary) accent else accent.copy(alpha=if (focused) .28f else if (selected) .2f else .09f))
+            .border(if(focused)2.dp else 1.dp,if (focused) homeInk(theme) else accent.copy(alpha=if(selected)1f else .32f),RoundedCornerShape(9.dp)).padding(horizontal=8.dp,vertical=6.dp),
             horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-            Icon(icon,null,tint=homeInk(theme),modifier=Modifier.size(16.dp))
-            if(label.isNotBlank()){Spacer(Modifier.width(5.dp));Text(label,color=homeInk(theme),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)}
+            Icon(icon,null,tint=ink,modifier=Modifier.size(16.dp))
+            if(label.isNotBlank()){Spacer(Modifier.width(5.dp));Text(label,color=ink,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)}
         }
     }
 }
@@ -128,6 +141,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     var trailerRetryNonce by remember(media.id,trailerId){mutableIntStateOf(0)}
     var trailerFullscreen by remember(media.id){mutableStateOf(false)}
     var trailerSecond by remember(media.id,trailerId){mutableFloatStateOf(0f)}
+    var trailerMuted by remember(media.id){mutableStateOf(false)}
     var trailerRunning by remember(media.id,trailerId){mutableStateOf(false)}
     val trailerFocus=remember(media.id){FocusRequester()}
     var trailerPlayer by remember(media.id){mutableStateOf<com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer?>(null)}
@@ -167,10 +181,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             lookupDone=true
             val preferred=metadata?.trailer.orEmpty()
             val preferredLanguage=metadata?.trailerLanguage.orEmpty()
-            if(!trailerPlaying&&(trailerId.isBlank()||(preferred.isNotBlank()&&preferredLanguage=="tr"))){trailerId=preferred;trailerLanguage=preferredLanguage}
-            if(trailerId.isBlank()){
-                val fallback=withContext(Dispatchers.IO){runCatching{HayalTrailerRepository.findLatestTrailer(ctx,media.title,media.kind)}.getOrNull()}.orEmpty()
-                if(trailerId.isBlank())trailerId=fallback
+            if (!trailerPlaying && preferred.isNotBlank()) {
+                trailerId=preferred
+                trailerLanguage=preferredLanguage
             }
         }
     }
@@ -188,14 +201,14 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         val details=metadata?:return@LaunchedEffect
         if(details.synopsisLanguage!="tr"&&details.description.isNotBlank())translatedSynopsis=HayalDetailDiscovery.turkishSynopsis(ctx,details.description,details.synopsisLanguage)
     }
-    LaunchedEffect(media.id,metadata?.imdb,metadata?.trailer,metadata?.originalTitle,metadata?.turkishTitle,discoveryRevision){
-        if(live)return@LaunchedEffect
+    LaunchedEffect(media.id,metadata?.imdb,metadata?.trailer,metadata?.originalTitle,metadata?.turkishTitle,lookupDone,discoveryRevision){
+        if(live || !lookupDone)return@LaunchedEffect
         discoveryLoading=true
         try{
             val found=HayalDetailDiscovery.youtube(ctx,metadata?.turkishTitle.orEmpty().ifBlank{media.title},metadata?.originalTitle.orEmpty(),metadata?.year.orEmpty().ifBlank{media.releaseYear},media.kind)
             discoveredVideos=found
             val trailer=found.firstOrNull{!it.fullMovie&&it.language.startsWith("tr")}?:found.firstOrNull{!it.fullMovie}
-            if(!trailerPlaying&&trailer!=null&&(trailerLanguage!="tr"||trailerId.isBlank())){trailerPlaying=false;trailerId=trailer.id;trailerLanguage=trailer.language}
+            if(!trailerPlaying&&trailer!=null&&metadata?.officialTrailers.isNullOrEmpty()&&(trailerLanguage!="tr"||trailerId.isBlank())){trailerPlaying=false;trailerId=trailer.id;trailerLanguage=trailer.language}
         }finally{discoveryLoading=false}
     }
     var catalogScanning by remember(media.id){mutableStateOf(false)}
@@ -242,7 +255,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         }finally{epgLoading=false}
     }
     LaunchedEffect(live){if(live)while(true){now=System.currentTimeMillis();delay(15000)}}
-    LaunchedEffect(media.id){withFrameNanos{};runCatching{headerFocus.requestFocus()}}
+    LaunchedEffect(media.id){withFrameNanos{};runCatching{mainFocus.requestFocus()}}
     val keys=listOf(channel?.epgId.orEmpty(),channel?.id.orEmpty(),chosen.sourceItemId,chosen.title).filter{it.isNotBlank()}.map{HayalMediaDetailMetadata.normalized(it)}.toSet()
     val matched=guide.filter{HayalMediaDetailMetadata.normalized(it.channelId) in keys&&(it.sourceId.isBlank()||it.sourceId==chosen.sourceId)}.sortedBy{it.startMillis}.distinctBy{it.startMillis to it.title}
     val current=matched.firstOrNull{it.startMillis<=now&&it.endMillis>now}
@@ -270,21 +283,57 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     fun play(){onDismiss();onPlay(chosen)}
     fun playYouTube(v:DetailYouTube){HayalDetailDiscovery.requestPlayback(v.id,v.title);onDismiss();onPlay(media.copy(sourceId="",sourceItemId="",streamUrl="https://www.youtube.com/watch?v="+v.id,packageName="",intentUri="",sourceName="YouTube"))}
     fun openUrl(url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}.onFailure{android.widget.Toast.makeText(ctx,"Bağlantı açılamadı",android.widget.Toast.LENGTH_SHORT).show()}}
-    LaunchedEffect(trailerPlaying,trailerId,trailerRetryNonce,trailerFullscreen){
-        if(!trailerPlaying||trailerId.isBlank()||trailerError.isNotBlank())return@LaunchedEffect
-        if(!HayalTrailerSupport.isValidVideoId(trailerId)){
-            trailerError="INVALID_VIDEO_ID"
-            trailerLoading=false
-            return@LaunchedEffect
+    // Watch every buffering interval, including stalls after a successful start.
+    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerLoading, trailerRunning) {
+        if (!trailerPlaying || trailerError.isNotBlank() || (!trailerLoading && trailerReady && !trailerRunning)) return@LaunchedEffect
+        val before = trailerSecond
+        delay(HayalTrailerSupport.DEFAULT_TIMEOUT_MS)
+        if (trailerLoading || !trailerReady || (trailerRunning && trailerSecond == before)) {
+            trailerLoading = false
+            trailerError = "TIMEOUT"
         }
-        val started=System.currentTimeMillis()
-        while(trailerPlaying&&trailerError.isBlank()&&!trailerRunning){
-            delay(500L)
-            if(HayalTrailerSupport.shouldTimeout(trailerReady,trailerRunning,System.currentTimeMillis()-started)){
-                trailerLoading=false
-                trailerError="TIMEOUT"
-                break
+    }
+    fun stopTrailer() {
+        trailerPlayer?.pause()
+        trailerPlayer=null
+        trailerPlaying=false
+        trailerRunning=false
+        trailerReady=false
+        trailerLoading=false
+        trailerFullscreen=false
+        trailerSecond=0f
+        trailerError=""
+    }
+    fun startTrailer() {
+        if (trailerError.isNotBlank() && !HayalTrailerSupport.canRetryInline(trailerError)) {
+            HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
+            return
+        }
+        if (!trailerPlaying || trailerError.isNotBlank()) {
+            trailerError=""
+            trailerReady=false
+            trailerLoading=true
+            trailerRetryNonce++
+            trailerPlaying=true
+        } else trailerPlayer?.play()
+        trailerFocus.safeRequest()
+    }
+    @Composable fun trailerControls(fullscreen: Boolean) {
+        val player = trailerPlayer
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            if (player != null) {
+                DetailButton(if(trailerRunning)"Duraklat" else "Oynat", if(trailerRunning)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.width(106.dp)) {
+                    if(trailerRunning)player.pause() else player.play()
+                }
+                DetailButton("10 sn",Icons.Rounded.Replay10,Modifier.width(80.dp),focusKey="trailer_rewind") { player.seekTo((trailerSecond-10f).coerceAtLeast(0f)) }
+                DetailButton("10 sn",Icons.Rounded.Forward10,Modifier.width(80.dp),focusKey="trailer_forward") { player.seekTo(trailerSecond+10f) }
+                DetailButton(if(trailerMuted)"Sesi aç" else "Sessiz", if(trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,Modifier.width(100.dp)) {
+                    trailerMuted=!trailerMuted
+                    if(trailerMuted)player.mute() else player.unMute()
+                }
+                if(!fullscreen)DetailButton("Tam ekran",Icons.Rounded.Fullscreen,Modifier.width(116.dp)){trailerFullscreen=true}
             }
+            DetailButton("Kapat",Icons.Rounded.Close,Modifier.width(90.dp),focusKey="trailer_stop"){stopTrailer();mainFocus.safeRequest()}
         }
     }
     @Composable fun trailerSurface(modifier:Modifier,fullscreen:Boolean){
@@ -306,7 +355,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                         YouTubeStreamSurface(
                             videoId=trailerId,
                             autoPlay=initialPlay,
-                            onPlayerReady={trailerReady=true;trailerPlayer=it},
+                            onPlayerReady={trailerReady=true;trailerPlayer=it;if(trailerMuted)it.mute()},
                             onPlayerError={trailerLoading=false;trailerReady=false;trailerError=it},
                             onTap={},
                             onPlayingChanged={playing->trailerRunning=playing;if(playing){trailerLoading=false;trailerError=""}},
@@ -315,7 +364,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             startSecond=initialSecond,
                             onFullscreenRequest={trailerFullscreen=!fullscreen},
                             onLoadingChanged={trailerLoading=it},
-                            onPlayerReleased={trailerPlayer=null;trailerReady=false;trailerRunning=false}
+                            onPlayerReleased={if(fullscreen==trailerFullscreen){trailerPlayer=null;trailerReady=false;trailerRunning=false}}
                         )
                     }
                     if(trailerLoading&&!trailerRunning){
@@ -375,19 +424,19 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         if(trailerFullscreen){trailerFullscreen=false}else{runCatching{trailerPlayer?.pause()};onDismiss()}
     },properties=DialogProperties(usePlatformDefaultWidth=false)){
         androidx.activity.compose.BackHandler(enabled=trailerFullscreen){trailerFullscreen=false}
-        HayalDialogFocusGuard(dialogId=detailSectionId,firstFocusRequester=headerFocus)
+        HayalDialogFocusGuard(dialogId=detailSectionId,firstFocusRequester=mainFocus)
         CompositionLocalProvider(LocalFocusSection provides detailSectionId){
-        BoxWithConstraints(Modifier.fillMaxSize(.97f).clip(RoundedCornerShape(18.dp)).background(homeBackgroundBrush(theme)).border(1.5.dp,accent.copy(alpha=.8f),RoundedCornerShape(18.dp)).padding(10.dp)){
+        BoxWithConstraints(Modifier.widthIn(max=1120.dp).fillMaxWidth(.96f).fillMaxHeight(.94f).clip(RoundedCornerShape(18.dp)).background(homeBackgroundBrush(theme)).border(1.dp,accent.copy(alpha=.36f),RoundedCornerShape(18.dp))){
             val wide=maxWidth>=610.dp
-            val posterWidth=(maxWidth*.23f).coerceIn(100.dp,206.dp)
+            val posterWidth=if(wide) minOf(maxWidth*.22f,maxHeight*.38f).coerceIn(104.dp,182.dp) else (maxWidth*.26f).coerceIn(72.dp,116.dp)
             if(!live&&metadata?.backdrop?.isNotBlank()==true){
                 AsyncImage(metadata?.backdrop,null,Modifier.fillMaxWidth().height(maxHeight*.46f),contentScale=ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xB30A1423),Color(0xEA071322),Color(0xFF091524)))))
+                val veil = if(theme.light)Color(0xFFF4F7FA) else Color(0xFF091524)
+                Box(Modifier.fillMaxWidth().height(maxHeight*.47f).background(Brush.verticalGradient(listOf(veil.copy(.53f),veil.copy(.92f),veil))))
             }
-            Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.fillMaxSize().padding(horizontal=if(wide)20.dp else 12.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    Icon(Icons.Rounded.PlayArrow,null,tint=accent,modifier=Modifier.size(22.dp))
-                    Text("HayalOS  /  "+if(live)"Kanal detayı" else if(isSeries)"Dizi detayı" else "Film detayı",color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
+                    Text(if(live)"CANLI TV" else if(isSeries)"DİZİ" else "FİLM",color=homeInk(theme),fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
                     DetailButton(if(!wide)"" else if(favorite)"Favoride" else "Favori",if(favorite)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,Modifier.width(if(wide)96.dp else 38.dp).focusRequester(headerFocus),selected=favorite,focusKey="detail_favorite",contentId=media.id){toggleFavorite()}
                     if(!live)DetailButton(if(!wide)"" else if(watchlist)"Listede" else "İzleme listesi",Icons.Rounded.Bookmark,Modifier.width(if(wide)112.dp else 38.dp),selected=watchlist,focusKey="detail_watchlist",contentId=media.id){watchlist=!watchlist;prefs.edit().putBoolean("watch."+listKey,watchlist).apply()}
                     DetailButton("",Icons.Rounded.Info,Modifier.width(38.dp),focusKey="detail_info",contentId=media.id){infoDialog=true}
@@ -451,16 +500,17 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                 }else{
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Top){
-                            Box(Modifier.width(if(wide)posterWidth else 105.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha=.45f)).border(1.dp,accent.copy(alpha=.65f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){
+                            Box(Modifier.width(posterWidth).aspectRatio(2f/3f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha=.45f)).border(1.dp,accent.copy(alpha=.65f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){
                                 if(poster.isNotBlank())AsyncImage(poster,title,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)else Icon(Icons.Rounded.Movie,null,tint=accent,modifier=Modifier.size(40.dp))
                             }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                                Text(title,color=homeInk(theme),fontSize=if(wide)24.sp else 18.sp,fontWeight=FontWeight.Black,maxLines=3)
+                                Text(title,color=homeInk(theme),fontSize=if(wide)26.sp else 19.sp,fontWeight=FontWeight.Black,maxLines=3)
                                 val originalTitle=metadata?.originalTitle.orEmpty()
                                 if(originalTitle.isNotBlank()&&HayalMediaDetailMetadata.normalized(originalTitle)!=HayalMediaDetailMetadata.normalized(title)){
                                     Text("Orijinal ad: $originalTitle",color=homeMuted(theme),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 }
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(5.dp), verticalArrangement=Arrangement.spacedBy(5.dp)){
                                     val rating=metadata?.rating.orEmpty()
                                     if(rating.isNotBlank())DetailTag("IMDb "+rating+"/10",true)
                                     else if(media.rating.isNotBlank())DetailTag("Kaynak puanı "+media.rating)
@@ -475,18 +525,29 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                     val seasons = episodes.map{it.season}.filter{it>0}.distinct().size
                                     Text(if(episodes.isEmpty()) "Sezon ve bölüm sayısı doğrulanamadı" else "$seasons sezon • ${episodes.size} katalog bölümü",color=homeMuted(theme),fontSize=11.sp)
                                 }
-                                Text(description.ifBlank{if(lookupDone)"Konu bilgisi bulunamadı." else "İçerik bilgileri yükleniyor…"},color=homeInk(theme),fontSize=13.sp,lineHeight=18.sp,maxLines=if(wide)4 else 5,overflow=TextOverflow.Ellipsis)
-                                if(description.length>170)DetailButton("Konunun tamamı",Icons.Rounded.Info,Modifier.width(155.dp)){synopsis=true}
-                                DetailTrackLine("Dil / ses",tracks?.audio,tracks?.checked==true)
-                                DetailTrackLine("Altyazı",tracks?.subtitles,tracks?.checked==true)
-                                if(trackChecking)Text("Seçili kaynağın ses ve altyazı izleri denetleniyor…",fontSize=10.sp,color=homeMuted(theme))
-                                else if(trackAttempted&&tracks==null)Text("Bu kaynakta dil izleri önceden okunamadı; oynatıcıda kontrol edilecek.",fontSize=10.sp,color=homeMuted(theme))
-                                sourceCards()
+                                if(wide)DetailSynopsis(description,lookupDone){synopsis=true}
                             }
                         }
+                        val resume = remember(chosen.sourceId,chosen.sourceItemId) {
+                            ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
+                                .getLong("resume_${chosen.sourceId}_${chosen.sourceItemId.ifBlank{chosen.id}}",0L)
+                        }
+                        val action = when {
+                            chosen.intentUri.startsWith("https://www.justwatch.com/") -> "Yayın yerini ara"
+                            resume > 15_000L -> "Devam et"
+                            else -> "Oynat"
+                        }
+                        Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            DetailButton(action,Icons.Rounded.PlayArrow,Modifier.weight(1.2f).focusRequester(mainFocus),primary=true,focusKey="detail_play",contentId=media.id){play()}
+                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f),focusKey="detail_trailer_play",contentId=trailerId){startTrailer()}
+                            DetailButton(if(wide)"Kaynak" else "",Icons.Rounded.SwapHoriz,if(wide)Modifier.weight(1f) else Modifier.width(44.dp)){sourceDialog=true}
+                            if(wide&&isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(1f),focusKey="detail_episodes",contentId=media.id){showEpisodes=true}
+                        }
+                        if(!wide)DetailSynopsis(description,lookupDone){synopsis=true}
+                        if(!wide&&isSeries)DetailButton("Sezon ve bölümler",Icons.Rounded.List,Modifier.fillMaxWidth(),focusKey="detail_episodes",contentId=media.id){showEpisodes=true}
+                        if(trailerId.isBlank())Text(if(lookupDone&&!discoveryLoading)"YouTube fragmanı bulunamadı" else "Fragman aranıyor…",color=homeMuted(theme),fontSize=11.sp)
                         if(trailerId.isNotBlank()){
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     DetailSection("Fragman • "+HayalTrailerSupport.languageDisplayTurkish(trailerLanguage))
                                     Text("OK: oynat / duraklat • Uzun OK: tam ekran",color=homeMuted(theme),fontSize=11.sp)
                                     if(trailerError.isNotBlank()){
@@ -506,16 +567,35 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                             HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
                                         }
                                     }
+                                if(!trailerFullscreen){
+                                    trailerSurface(Modifier.widthIn(max=if(trailerPlaying)680.dp else 360.dp).fillMaxWidth().aspectRatio(16f/9f).focusRequester(trailerFocus),false)
+                                    if(trailerPlaying)trailerControls(false)
                                 }
-                                if(!trailerFullscreen)trailerSurface(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).focusRequester(trailerFocus),false)
-                                else Box(Modifier.width(if(wide)250.dp else 160.dp).aspectRatio(16f/9f).background(Color.Black),contentAlignment=Alignment.Center){Text("Tam ekran",color=Color.White)}
                             }
                         }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            DetailButton(if(chosen.intentUri.startsWith("https://www.justwatch.com/"))"Yayın yerini ara" else "Seçili kaynaktan oynat",Icons.Rounded.PlayArrow,Modifier.weight(1.5f).focusRequester(mainFocus),primary=true,focusKey="detail_play",contentId=media.id){play()}
-                            if(trailerId.isNotBlank())DetailButton("Fragman",Icons.Rounded.SmartDisplay,Modifier.weight(1f),focusKey="detail_trailer_play",contentId=trailerId){if(trailerError.isNotBlank()){trailerError="";trailerReady=false;trailerLoading=true;trailerPlayer=null;trailerRetryNonce++};trailerPlaying=true;trailerFocus.safeRequest()}
-                            else Text(if(lookupDone)"Fragman bulunamadı" else "Fragman aranıyor…",fontSize=11.sp,color=homeMuted(theme),modifier=Modifier.weight(1f))
-                            if(isSeries)DetailButton("Bölümler",Icons.Rounded.List,Modifier.weight(.7f),focusKey="detail_episodes",contentId=media.id){showEpisodes=true}
+                        val alternatives = metadata?.officialTrailers.orEmpty().filterNot { it.site=="YouTube" && it.id==trailerId }
+                        if(alternatives.isNotEmpty()){
+                            DetailSection("Diğer resmî videolar")
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                alternatives.forEachIndexed { index, item ->
+                                    DetailButton(item.site+" • "+HayalTrailerSupport.languageDisplayTurkish(item.language), Icons.Rounded.SmartDisplay,Modifier.width(168.dp),focusKey="official_$index"){
+                                        stopTrailer()
+                                        if(item.site=="Vimeo")openUrl("https://vimeo.com/"+item.id)
+                                        else { trailerId=item.id;trailerLanguage=item.language;startTrailer() }
+                                    }
+                                }
+                            }
+                        }
+                        sourceCards()
+                        DetailTrackLine("Dil / ses",tracks?.audio,tracks?.checked==true)
+                        DetailTrackLine("Altyazı",tracks?.subtitles,tracks?.checked==true)
+                        if(trackChecking)Text("Seçili kaynağın ses ve altyazı izleri denetleniyor…",fontSize=11.sp,color=homeMuted(theme))
+                        else if(trackAttempted&&tracks==null)Text("Dil izleri oynatıcıda kontrol edilecek.",fontSize=11.sp,color=homeMuted(theme))
+                        metadata?.similar?.takeIf{it.isNotEmpty()}?.let { titles ->
+                            DetailSection("Benzer içerikler • TMDB")
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                titles.forEach { (name,url) -> DetailButton(name,Icons.Rounded.OpenInNew,Modifier.width(160.dp),contentId=url){openUrl(url)} }
+                            }
                         }
                         if(!isSeries&&metadata?.collectionFilms.orEmpty().isNotEmpty()){
                             DetailSection("Film serisi")
@@ -564,10 +644,13 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         androidx.activity.compose.BackHandler(enabled=true){trailerFullscreen=false}
         HayalDialogFocusGuard(dialogId="media_trailer_full_${media.id}",firstFocusRequester=fullFocus)
         LaunchedEffect(Unit){withFrameNanos{};fullFocus.safeRequest()}
-        Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){
-            trailerSurface(Modifier.fillMaxWidth().aspectRatio(16f/9f).focusRequester(fullFocus),true)
+        Column(Modifier.fillMaxSize().background(Color.Black),horizontalAlignment=Alignment.CenterHorizontally){
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                trailerSurface(Modifier.aspectRatio(16f/9f).focusRequester(fullFocus),true)
+            }
+            trailerControls(true)
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp,start=16.dp,end=16.dp)
+                Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)
                     .clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha=.72f)).padding(horizontal=10.dp,vertical=6.dp),
                 horizontalArrangement=Arrangement.spacedBy(8.dp),
                 verticalAlignment=Alignment.CenterVertically
@@ -591,6 +674,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     program?.let{p->AlertDialog(onDismissRequest={program=null},title={HayalDialogFocusGuard("media_program_${media.id}_${p.startMillis}");Text(p.title)},text={Column(Modifier.heightIn(max=300.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){Text(dateFormat.format(Date(p.startMillis))+" – "+dateFormat.format(Date(p.endMillis)));if(p.category.isNotBlank())Text(p.category);Text(p.description.ifBlank{"Program açıklaması kaynakta bulunmuyor."})}},confirmButton={TextButton(onClick={program=null}){Text("Kapat")}})}
     if(synopsis)AlertDialog(onDismissRequest={synopsis=false},title={HayalDialogFocusGuard("media_synopsis_${media.id}");Text(title)},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){Text(description)}},confirmButton={TextButton(onClick={synopsis=false}){Text("Kapat")}})
     if(showCast)AlertDialog(onDismissRequest={showCast=false},title={HayalDialogFocusGuard("media_cast_${media.id}");Text("Oyuncu kadrosu")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){actors.chunked(2).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{a->Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){if(a.image.isNotBlank())AsyncImage(a.image,a.name,Modifier.size(48.dp),contentScale=ContentScale.Fit);Column{Text(a.name,fontWeight=FontWeight.Bold);Text(a.role,fontSize=11.sp)}}};if(row.size==1)Spacer(Modifier.weight(1f))}}}},confirmButton={TextButton(onClick={showCast=false}){Text("Kapat")}})
+    LaunchedEffect(metadata?.episodes){season=metadata?.episodes?.firstOrNull{it.season>0}?.season?:metadata?.episodes?.firstOrNull()?.season?:1}
     if(showEpisodes)AlertDialog(onDismissRequest={showEpisodes=false},title={HayalDialogFocusGuard("media_episodes_${media.id}");Text("Sezon ve bölümler")},text={CompositionLocalProvider(LocalFocusSection provides "media_episodes_${media.id}"){Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
         val episodes=metadata?.episodes.orEmpty()
         if(episodes.isEmpty())Text("Bu katalogda bölüm bilgisi bulunamadı. Oynatıcıdaki kaynak bölüm listesini kullan.")
@@ -612,4 +696,13 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
         HayalGatedTextField(youtubeChannels,{youtubeChannels=it},label={Text("İzinli kanal kimlikleri (UC…)")},maxLines=3)
     }},confirmButton={TextButton(onClick={HayalDetailDiscovery.save(ctx,youtubeKey,youtubeChannels);youtubeSettings=false;discoveryRevision++}){Text("Kaydet ve tara")}},dismissButton={TextButton(onClick={youtubeSettings=false}){Text("Vazgeç")}})
 
+}
+
+@Composable
+private fun DetailSynopsis(description: String, loaded: Boolean, expand: () -> Unit) {
+    var clipped by remember(description) { mutableStateOf(false) }
+    Text(description.ifBlank { if (loaded) "Konu bilgisi bulunamadı." else "İçerik bilgileri yükleniyor…" },
+        color = homeInk(LocalTheme.current), fontSize = 13.sp, lineHeight = 19.sp, maxLines = 4,
+        overflow = TextOverflow.Ellipsis, onTextLayout = { clipped = it.hasVisualOverflow })
+    if (clipped) DetailButton("Konunun tamamı", Icons.Rounded.Info, Modifier.width(160.dp), action = expand)
 }

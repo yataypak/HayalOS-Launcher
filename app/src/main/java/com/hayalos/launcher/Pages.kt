@@ -100,6 +100,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
@@ -271,7 +274,9 @@ fun SettingsList(
         items(rows.size, key = { i -> i.toString() + "|" + rows[i].title }) { i ->
             val r = rows[i]
             FocusBox(
-                Modifier.fillMaxWidth().then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                Modifier.fillMaxWidth().testTag("settings-row-$i")
+                    .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value }
+                    .then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
                 RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
                 scaleOnFocus = false,
                 focusKey = "setting_row",
@@ -3068,13 +3073,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             if (!artSettingsSidebar) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
-                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp)
+                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp).testTag("settings-groups")
                     .focusRestorer().focusGroup()
             ) {
                 items(settingsGroups.size) { index ->
                     val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
                     SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index,
-                        Modifier.width(if (compact) 176.dp else 218.dp)
+                        Modifier.testTag("settings-group-$index").width(if (compact) 176.dp else 218.dp)
                             .height(if (shortLandscape) 29.dp else if (compact) 44.dp else 52.dp)) {
                         settingsQuickFilter = "all"
                         openSettingsGroup(index)
@@ -3090,10 +3095,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
                     ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
-                    LazyColumn(Modifier.weight(1f).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
                             val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
-                            SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index, Modifier.fillMaxWidth().height(43.dp)) {
+                            SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index, Modifier.testTag("settings-group-$index").fillMaxWidth().height(43.dp)) {
                                 settingsQuickFilter = "all"
                                 openSettingsGroup(index)
                             }
@@ -3110,14 +3115,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 4.dp),
-                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp)
+                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp).testTag("settings-tabs")
                     .focusRestorer().focusGroup()
             ) {
                 items(displayedSubcategories.size) { index ->
                     val (targetTab, title) = displayedSubcategories[index]
                     val tCount = tabCountMap[targetTab] ?: 0
                     SettingsCategoryItem("$title ($tCount)", tab == targetTab,
-                        Modifier.focusProperties{down=firstSettingsFocus}.width(if (compact) 152.dp else 188.dp)
+                        Modifier.testTag("settings-category-$targetTab").focusProperties{down=firstSettingsFocus}.width(if (compact) 152.dp else 188.dp)
                             .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
                         tab = targetTab
                     }
@@ -3152,7 +3157,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.key(tab, settingsViewMode){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth(),
+                    androidx.compose.runtime.key(tab, settingsViewMode){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
                 }
@@ -3536,9 +3541,9 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         "İlk kurulum ve gezinme" to listOf(
             "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
             "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
-            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Menü tuşu hızlı kontrol merkezini açar.",
+            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Ana ekranda Menü tuşu uygulamaları açar.",
             "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
-            "Ayarlar ekranında 655'in üzerinde gerçek ayar kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
+            "Ayarlar ekranında 655 temel ayar kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
         ),
         "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
             "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
@@ -3727,72 +3732,32 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
             }
             Text("KUMANDA: OK/Enter seçer • Sol/Sağ yatay gezinir • Yukarı/Aşağı raflar arasında ilerler • BACK geri döner • HOME ana ekrana gider.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
         }
-        Text("GERÇEK UYGULAMA EKRANLARI", color = LocalTheme.current.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val screenshotWidth = if (maxWidth < 600.dp) maxWidth else 500.dp
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Canlı TV",
-                        caption = "HayalOS IPTV / Canlı TV ekranından alınmış uygulama görüntüsü.",
-                        assetName = "iptv-canli-tv.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Güncelleme Merkezi",
-                        caption = "Uygulama içindeki Güncelleme Merkezi ve sürüm notları ekranı.",
-                        assetName = "guncelleme-merkezi.webp",
-                        imageHeight = 320.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Ana ekran",
-                        caption = "Android TV emülatöründe çalışan HayalOS ana ekranı.",
-                        assetName = "tv-ana-ekran.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Kontrol Merkezi",
-                        caption = "Kumandayla açılan gerçek Kontrol Merkezi.",
-                        assetName = "tv-kontrol-merkezi.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Ayarlar",
-                        caption = "Ayar kategorilerinin Android TV arayüzündeki görünümü.",
-                        assetName = "tv-ayarlar.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Uygulama Merkezi",
-                        caption = "Cihaza kurulu uygulamaları listeleyen ekran.",
-                        assetName = "tv-uygulamalar.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                item {
-                    GuideScreenshotCard(
-                        modifier = Modifier.width(screenshotWidth),
-                        title = "Gerçek ekran • Favoriler",
-                        caption = "İlk kurulumda henüz favori eklenmediğinde görünen durum.",
-                        assetName = "tv-favoriler.webp",
-                        imageHeight = 220.dp
-                    )
+        val captures = remember(context) {
+            runCatching {
+                val data = context.assets.open("guide/captures/index.json").bufferedReader().use { it.readText() }
+                val rows = org.json.JSONArray(data)
+                List(rows.length()) { rows.getJSONObject(it) }
+            }.getOrDefault(emptyList())
+        }
+        Text("UYGULAMA EKRANLARI", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (captures.isEmpty()) {
+            Text("Güncel imzalı sürümün ekran görüntüleri henüz doğrulanmadı.", color = Ink.muted, fontSize = 11.sp)
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val width = minOf(maxWidth, 500.dp)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(captures.size) { index ->
+                        val row = captures[index]
+                        val profile = if (row.getString("device") == "tv") "TV" else "Telefon"
+                        GuideScreenshotCard(
+                            modifier = Modifier.width(width),
+                            title = "$profile • " + row.getString("note"),
+                            caption = listOf(row.getString("version"), row.getString("commit").take(8),
+                                row.getString("captured_at").take(10)).joinToString(" • "),
+                            assetName = "captures/" + row.getString("file"),
+                            imageHeight = 220.dp
+                        )
+                    }
                 }
             }
         }
@@ -3818,47 +3783,6 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
                         Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
                         Text(instruction, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     }
-                }
-            }
-            when (index) {
-                0 -> {
-                    GuideScreenshotCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Gerçek ekran • Ana ekran",
-                        caption = "HayalOS ana ekranı, Android TV yatay düzeninde.",
-                        assetName = "tv-ana-ekran.webp",
-                        imageHeight = 220.dp
-                    )
-                    GuideScreenshotCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Gerçek ekran • Kontrol Merkezi",
-                        caption = "MENU tuşuyla açılan hızlı kontrol alanı.",
-                        assetName = "tv-kontrol-merkezi.webp",
-                        imageHeight = 220.dp
-                    )
-                }
-                1 -> GuideScreenshotCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    title = "Gerçek ekran • Ayarlar",
-                    caption = "Ayar kategorileri ve seçenek alanı.",
-                    assetName = "tv-ayarlar.webp",
-                    imageHeight = 220.dp
-                )
-                3 -> {
-                    GuideScreenshotCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Gerçek ekran • Uygulama Merkezi",
-                        caption = "Android tarafından listelenen uygulamalar.",
-                        assetName = "tv-uygulamalar.webp",
-                        imageHeight = 220.dp
-                    )
-                    GuideScreenshotCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Gerçek ekran • Favoriler",
-                        caption = "Henüz favori eklenmemiş ilk kurulum görünümü.",
-                        assetName = "tv-favoriler.webp",
-                        imageHeight = 220.dp
-                    )
                 }
             }
         }

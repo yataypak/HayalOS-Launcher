@@ -2,7 +2,25 @@ package com.hayalos.launcher
 
 import java.util.Locale
 
+internal data class OfficialTrailer(val site: String, val id: String, val language: String, val type: String)
+
 internal object HayalTrailerSupport {
+    fun rankOfficial(items: List<OfficialTrailer>, original: String): List<OfficialTrailer> =
+        items.filter { item ->
+            item.type in setOf("Trailer", "Teaser") && when (item.site) {
+                "YouTube" -> isValidVideoId(item.id)
+                "Vimeo" -> item.id.matches(Regex("[0-9]{5,12}"))
+                else -> false
+            }
+        }.sortedWith(compareBy<OfficialTrailer> { it.type != "Trailer" }.thenBy {
+            when (it.language) {
+                "tr" -> 0
+                original -> 1
+                "en" -> 2
+                else -> 3
+            }
+        }).distinctBy { it.site to it.id }
+
     const val DEFAULT_TIMEOUT_MS = 12_000L
     private val STRICT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
@@ -27,7 +45,7 @@ internal object HayalTrailerSupport {
         "5" -> "HTML_5_PLAYER"
         "100" -> "VIDEO_NOT_FOUND"
         "101", "150" -> "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"
-        "153" -> "PLAYER_CONFIGURATION_153"
+        "153", "REQUEST_MISSING_HTTP_REFERER" -> "PLAYER_CONFIGURATION_153"
         else -> raw.trim().uppercase(Locale.ROOT)
     }
 

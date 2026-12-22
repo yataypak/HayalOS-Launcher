@@ -18,7 +18,8 @@ internal data class DetailMetadata(
     val imdb:String="",val poster:String="",val backdrop:String="",val description:String="",
     val year:String="",val runtime:String="",val rating:String="",val genres:List<String> = emptyList(),
     val cast:List<DetailActor> = emptyList(),val trailer:String="",val episodes:List<DetailEpisode> = emptyList(),
-    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String="",val collectionName:String="",val collectionFilms:List<String> = emptyList()
+    val attribution:String="",val trailerLanguage:String="",val synopsisLanguage:String="",val originalTitle:String="",val turkishTitle:String="",val providers:List<DetailProvider> = emptyList(),val providerLink:String="",val collectionName:String="",val collectionFilms:List<String> = emptyList(),
+    val officialTrailers:List<OfficialTrailer> = emptyList(), val similar:List<Pair<String,String>> = emptyList()
 )
 internal object HayalMediaDetailMetadata {
     private val cache=ConcurrentHashMap<String,Pair<Long,DetailMetadata>>()
@@ -170,10 +171,22 @@ internal object HayalMediaDetailMetadata {
                 val type=if(kind=="series")"tv" else "movie"
                 val found=json("https://api.themoviedb.org/3/find/"+id+"?external_source=imdb_id&language=tr-TR",token).optJSONArray(type+"_results").objects().singleOrNull()?:error("Eşleşme yok")
                 val tmdbId=found.optInt("id");require(tmdbId>0)
-                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos&include_video_language=tr,en,null",token)
+                val original = found.field("original_language").takeIf { it.matches(Regex("[a-z]{2}")) } ?: "en"
+                val extraLanguage = if (original in setOf("tr","en")) "" else ",$original"
+                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos,similar&include_video_language=tr,en,null"+extraLanguage,token)
                 val actors=detail.optJSONObject("credits")?.optJSONArray("cast").objects().map{DetailActor(it.field("name"),it.field("character"),tmdbPicture(it.field("profile_path"),"w185"))}.filter{it.name.isNotBlank()}.take(50)
-                val trailerRow=detail.optJSONObject("videos")?.optJSONArray("results").objects().filter{v->v.field("site")=="YouTube"&&v.field("type")=="Trailer"&&v.field("key").matches(Regex("[A-Za-z0-9_-]{11}"))}.sortedWith(compareByDescending<JSONObject>{it.field("iso_639_1")=="tr"}.thenByDescending{it.optBoolean("official")}).firstOrNull()
-                val tmdbTrailer=trailerRow?.field("key").orEmpty()
+                val options = HayalTrailerSupport.rankOfficial(
+                    detail.optJSONObject("videos")?.optJSONArray("results").objects()
+                        .filter { it.optBoolean("official") }
+                        .map { OfficialTrailer(it.field("site"), it.field("key").trim(), it.field("iso_639_1"), it.field("type")) },
+                    original
+                )
+                val trailerRow = options.firstOrNull { it.site == "YouTube" }
+                val tmdbTrailer = trailerRow?.id.orEmpty()
+                val similar = detail.optJSONObject("similar")?.optJSONArray("results").objects()
+                    .filter { it.optInt("id") > 0 }
+                    .map { it.field("title").ifBlank { it.field("name") } to "https://www.themoviedb.org/$type/${it.optInt("id")}" }
+                    .filter { it.first.isNotBlank() }.take(12)
                 val availability=runCatching{json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"/watch/providers",token).optJSONObject("results")?.optJSONObject("TR")}.getOrNull()
                 val providers=listOf("flatrate" to "Abonelik","free" to "Ücretsiz","ads" to "Reklamlı","rent" to "Kiralama","buy" to "Satın alma").flatMap{(key,label)->
                     availability?.optJSONArray(key).objects().map{DetailProvider(it.field("provider_name"),label,tmdbPicture(it.field("logo_path"),"w92"),regionVerified=true)}.filter{it.name.isNotBlank()}
@@ -188,7 +201,8 @@ internal object HayalMediaDetailMetadata {
                     backdrop=tmdbPicture(detail.field("backdrop_path"),"w1280").ifBlank{result.backdrop},
                     description=detail.field("overview").ifBlank{result.description},
                     genres=detail.optJSONArray("genres").objects().map{it.field("name")}.filter{it.isNotBlank()}.ifEmpty{result.genres},
-                    cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},trailerLanguage=trailerRow?.field("iso_639_1").orEmpty(),
+                    cast=actors.ifEmpty{result.cast},trailer=tmdbTrailer.ifBlank{result.trailer},trailerLanguage=trailerRow?.language.orEmpty(),
+                    officialTrailers=options, similar=similar,
                     synopsisLanguage=if(detail.field("overview").isNotBlank())"tr" else result.synopsisLanguage,
                     turkishTitle=detail.field("title").ifBlank{detail.field("name")},originalTitle=detail.field("original_title").ifBlank{detail.field("original_name")}.ifBlank{result.originalTitle},
                     attribution=if(meta!=null)"Cinemeta / IMDb • TMDB" else "TMDB"

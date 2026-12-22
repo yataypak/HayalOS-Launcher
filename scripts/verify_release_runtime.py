@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import datetime
+import json
+import os
 import release_ui as ui
 import io
 import math
@@ -194,6 +197,16 @@ def save_screenshot(output_dir: Path, name: str) -> None:
     result = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30)
     if result.returncode == 0 and result.stdout.startswith(b"\x89PNG"):
         dest.write_bytes(result.stdout)
+        version = re.search(r"versionName=(\S+)", ui.shell("dumpsys", "package", PACKAGE))
+        if not version:
+            raise RuntimeError("APK sürümü okunamadı")
+        dest.with_suffix(".json").write_text(json.dumps({
+            "version": version.group(1), "commit": os.environ.get("GITHUB_SHA") or run(["git","rev-parse","HEAD"]).stdout.strip(),
+            "capturedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "file": dest.name, "sha256": hashlib.sha256(result.stdout).hexdigest()
+        }, indent=2))
+    else:
+        raise RuntimeError("Ekran görüntüsü alınamadı")
 
 
 def scan_logcat(log_text: str) -> list[tuple[str, str]]:
@@ -247,6 +260,24 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     raise RuntimeError(f"{kind}: en az iki saniye ilerleme doğrulanamadı")
 
 
+def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
+    ui.open_detail(kind, title)
+    pid = assert_process_alive(kind)
+    ui.wait("Fragman", tap=True, timeout=75)
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        log = adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"]).stdout
+        times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
+        if len(times) >= 3 and times[-1] - times[0] >= 2:
+            print(log, flush=True)
+            save_screenshot(output_dir, "trailer-" + kind)
+            ui.shell("input", "keyevent", "KEYCODE_BACK")
+            ui.wait("HayPlayer")
+            return
+        time.sleep(1)
+    raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify HayalOS signed Release APK on Android 13 emulator.")
     parser.add_argument("--apk", required=True, help="Path to the signed Release APK to install and test.")
@@ -272,7 +303,7 @@ def main() -> int:
     abi = adb(["shell", "getprop", "ro.product.cpu.abi"]).stdout.strip()
     print(f"Connected emulator: Android API {api_level}, ABI {abi}", flush=True)
 
-    if api_level != "33" or ui.shell("getprop", "ro.kernel.qemu") != "1":
+    if api_level != "33" or "1" not in (ui.shell("getprop", "ro.kernel.qemu"), ui.shell("getprop", "ro.boot.qemu")):
         raise RuntimeError("Bu test için temiz Android 13 emülatörü gerekli")
     if ui.shell("pm", "path", PACKAGE, check=False):
         raise RuntimeError("Kurulu uygulamanın verilerine dokunulmadı. Boş emülatör gerekli.")
@@ -303,8 +334,15 @@ def main() -> int:
                                      f"content://media/external/{kind}/media")
                 verify_picker(kind, file, output_dir)
                 steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
+            for kind, title in (("movie", "FİLM"), ("series", "DİZİ")):
+                verify_trailer(kind, title, output_dir)
+                steps_passed.append(f"HayPlayer {kind} trailer + playback")
         except Exception as exc:  # noqa: BLE001
             failure_message = str(exc)
+            try:
+                save_screenshot(output_dir, "failure")
+            except Exception as capture_error:
+                print(capture_error, flush=True)
         finally:
             logcat_proc = adb(["logcat", "-d", "-v", "time"], check=False, timeout=60)
             logcat_text = logcat_proc.stdout

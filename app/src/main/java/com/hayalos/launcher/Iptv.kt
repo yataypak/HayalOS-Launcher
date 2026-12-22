@@ -3900,7 +3900,7 @@ internal fun extractYouTubeVideoId(rawUrl: String): String? = runCatching {
         segments.firstOrNull() in setOf("embed", "shorts", "live", "v") -> segments.getOrNull(1)
         else -> null
     }
-    candidate?.takeIf { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }
+    candidate?.let(HayalTrailerSupport::cleanVideoId)
 }.getOrNull()
 
 @Composable
@@ -3917,6 +3917,7 @@ internal fun YouTubeStreamSurface(
     startSecond: Float = 0f,
     onFullscreenRequest: (() -> Unit)? = null,
     onLoadingChanged: (Boolean) -> Unit = {},
+    mutedPreview: Boolean = false,
     onPlayerReleased: () -> Unit = {}
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -3928,10 +3929,6 @@ internal fun YouTubeStreamSurface(
     val loadingCallback by rememberUpdatedState(onLoadingChanged)
     val releasedCallback by rememberUpdatedState(onPlayerReleased)
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
-    var playerView by remember(cleanId) { mutableStateOf<YouTubePlayerView?>(null) }
-    var player by remember(cleanId) { mutableStateOf<YouTubePlayer?>(null) }
-    var lastLoadedKey by remember(cleanId) { mutableStateOf("") }
-
     if (cleanId == null) {
         LaunchedEffect(videoId) {
             loadingCallback(false)
@@ -3941,92 +3938,98 @@ internal fun YouTubeStreamSurface(
         return
     }
 
-    AndroidView(
-        modifier = surfaceModifier,
-        factory = { viewContext ->
-            loadingCallback(true)
-            YouTubePlayerView(viewContext).apply {
-                enableAutomaticInitialization = false
-                isFocusable = !embeddedTrailer
-                isFocusableInTouchMode = !embeddedTrailer
-                if(embeddedTrailer)descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                keepScreenOn = true
-                lifecycleOwner.lifecycle.addObserver(this)
-                val options = IFramePlayerOptions.Builder(viewContext)
-                    .controls(1)
-                    .fullscreen(if(embeddedTrailer)1 else 0)
-                    .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
-                    .rel(0)
-                    .ivLoadPolicy(3)
-                    .autoplay(0)
-                    .build()
-                if(embeddedTrailer)addFullscreenListener(object:com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener{
-                    override fun onEnterFullscreen(fullscreenView:android.view.View,exitFullscreen:()->Unit){
-                        exitFullscreen()
-                        fullscreenCallback?.invoke()
-                    }
-                    override fun onExitFullscreen(){}
-                })
-                initialize(object : AbstractYouTubePlayerListener() {
-                    override fun onReady(youTubePlayer: YouTubePlayer) {
-                        player = youTubePlayer
-                        readyCallback(youTubePlayer)
-                        val safeStart = startSecond.coerceAtLeast(0f)
-                        lastLoadedKey = "$cleanId|$autoPlay"
-                        if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
-                        else youTubePlayer.cueVideo(cleanId, safeStart)
-                    }
+    key(cleanId, lifecycleOwner, autoPlay, mutedPreview) {
+        var player by remember { mutableStateOf<YouTubePlayer?>(null) }
+        var released by remember { mutableStateOf(false) }
+        AndroidView(
+            modifier = surfaceModifier,
+            factory = { viewContext ->
+                loadingCallback(true)
+                // 13.1 reads enableAutomaticInitialization in the constructor.
+                val view = android.view.LayoutInflater.from(viewContext)
+                    .inflate(R.layout.hayal_youtube_player, null) as YouTubePlayerView
+                view.apply {
+                    isFocusable = !embeddedTrailer
+                    isFocusableInTouchMode = !embeddedTrailer
+                    if(embeddedTrailer)descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    keepScreenOn = !mutedPreview
+                    lifecycleOwner.lifecycle.addObserver(this)
+                    val options = IFramePlayerOptions.Builder(viewContext)
+                        .controls(if (mutedPreview) 0 else 1)
+                        .fullscreen(if(embeddedTrailer && !mutedPreview)1 else 0)
+                        .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
+                        .rel(0)
+                        .ivLoadPolicy(3)
+                        .autoplay(0)
+                        .build()
+                    if(embeddedTrailer)addFullscreenListener(object:com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener{
+                        override fun onEnterFullscreen(fullscreenView:android.view.View,exitFullscreen:()->Unit){
+                            exitFullscreen()
+                            fullscreenCallback?.invoke()
+                        }
+                        override fun onExitFullscreen(){}
+                    })
+                    initialize(object : AbstractYouTubePlayerListener() {
+                        private var playing = false
+                        private var lastSample = -1
 
-                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                        loadingCallback(false)
-                        stateCallback(false)
-                        errorCallback(error.name)
-                    }
+                        override fun onReady(youTubePlayer: YouTubePlayer) {
+                            if (released) return
+                            player = youTubePlayer
+                            readyCallback(youTubePlayer)
+                            val safeStart = startSecond.coerceAtLeast(0f)
+                            if (mutedPreview) youTubePlayer.mute()
+                            if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
+                            else youTubePlayer.cueVideo(cleanId, safeStart)
+                        }
 
-                    override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
-                        secondCallback(second)
-                    }
+                        override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
+                            if (released) return
+                            loadingCallback(false)
+                            stateCallback(false)
+                            errorCallback(error.name)
+                        }
 
-                    override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
-                        val isPlaying = state == PlayerConstants.PlayerState.PLAYING
-                        val isLoading = state == PlayerConstants.PlayerState.BUFFERING ||
-                            state == PlayerConstants.PlayerState.UNSTARTED
-                        loadingCallback(isLoading)
-                        stateCallback(isPlaying)
-                    }
-                }, options)
-                if(!embeddedTrailer)setOnClickListener { onTap() }
-                playerView = this
-            }
-        },
-        update = { view -> if(!embeddedTrailer)view.setOnClickListener { onTap() } }
-    )
+                        override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
+                            if (released) return
+                            if (embeddedTrailer && !mutedPreview && playing && second.toInt() != lastSample) {
+                                lastSample = second.toInt()
+                                if (lastSample in 1..6) android.util.Log.i("HayTrailer", "playing second=$lastSample")
+                            }
+                            secondCallback(second)
+                        }
 
-    LaunchedEffect(player, cleanId, autoPlay) {
-        val currentPlayer = player ?: return@LaunchedEffect
-        val key = "$cleanId|$autoPlay"
-        if (lastLoadedKey == key) return@LaunchedEffect
-        lastLoadedKey = key
-        loadingCallback(autoPlay)
-        val safeStart = startSecond.coerceAtLeast(0f)
-        if (autoPlay) currentPlayer.loadVideo(cleanId, safeStart) else currentPlayer.cueVideo(cleanId, safeStart)
-    }
-
-    DisposableEffect(playerView, lifecycleOwner) {
-        val view = playerView
-        onDispose {
-            runCatching { player?.pause() }
-            releasedCallback()
-            view?.let {
-                lifecycleOwner.lifecycle.removeObserver(it)
-                it.release()
-            }
-            player = null
-            lastLoadedKey = ""
-        }
+                        override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                            if (released) return
+                            if (mutedPreview && state == PlayerConstants.PlayerState.ENDED) {
+                                youTubePlayer.mute()
+                                youTubePlayer.seekTo(0f)
+                                youTubePlayer.play()
+                            }
+                            val isPlaying = state == PlayerConstants.PlayerState.PLAYING
+                            playing = isPlaying
+                            val isLoading = state == PlayerConstants.PlayerState.BUFFERING ||
+                                state == PlayerConstants.PlayerState.UNSTARTED
+                            loadingCallback(isLoading)
+                            stateCallback(isPlaying)
+                        }
+                    }, options)
+                    if(!embeddedTrailer)setOnClickListener { onTap() }
+                }
+            },
+            onReset = null,
+            onRelease = { view ->
+                released = true
+                player?.pause()
+                lifecycleOwner.lifecycle.removeObserver(view)
+                view.release()
+                player = null
+                releasedCallback()
+            },
+            update = { view -> if(!embeddedTrailer)view.setOnClickListener { onTap() } }
+        )
     }
 }
-
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {

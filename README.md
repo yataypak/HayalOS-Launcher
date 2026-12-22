@@ -25,7 +25,7 @@
 ## Öne çıkan özellikler
 
 - **10 adımlı modüler ve animasyonlu kurulum sihirbazı:** Karşılama, donanım/ABI/RAM/depolama tanıma, tema seçimi, kontrol yöntemi (kumanda/dokunmatik/fare/gamepad), temel Android izinleri, bildirim erişimi, gerçek GitHub Release verisine bağlı modüler bileşen seçimi, duraklat/devam et/iptal/tekrar dene destekli indirme kuyruğu, varsayılan launcher seçimi ve kurulum özeti. **10 farklı aşama animasyonlu** Compose `Canvas` maskot, düşük RAM veya kapalı sistem animasyonlarında durağan moda geçer.
-- **650 gerçek, kalıcı ve canlı bağlı ayar (`SETTINGS_REGISTRY.md`):** Temel/Gelişmiş görünüm kipi, kategori ve alt kategorilerde gerçek ayar sayıları, **17 sekmenin tamamını kapsayan kategoriler arası canlı arama**, Geri tuşuyla temizleme, favori ve son kullanılan sekmeler, gerçek geri alma yığını (`SettingsUndoStack`) ve doğrudan İzin Merkezi / Kurulum Sihirbazı / Modüler Bileşen kısayolları.
+- **655 ayar satırı (`SETTINGS_REGISTRY.md`):** Temel/Gelişmiş görünüm kipi, kategori ve alt kategorilerde gerçek ayar sayıları, **18 sekmenin tamamını kapsayan kategoriler arası canlı arama**, Geri tuşuyla temizleme, favori ve son kullanılan sekmeler, gerçek geri alma yığını (`SettingsUndoStack`) ve doğrudan İzin Merkezi / Kurulum Sihirbazı / Modüler Bileşen kısayolları.
 - **14 kategorili birleşik ana ekran düzenleyicisi (`UnifiedHomeEditor`):** Uzun basmayla açılan düzenleyici 12 bileşen hedefini destekler (`Genel`, `Boyut`, `Konum ve yerleşim`, `Renkler`, `Arka plan`, `İkonlar`, `Yazılar ve fontlar`, `Çerçeve`, `Gölge ve ışık`, `Animasyon`, `Kumanda odağı`, `İçerik ve kaynaklar`, `Hazır tasarımlar`, `Yönetim ve sıfırlama`), canlı mini önizleme ve renk/yazı tipi örnekleri sunar ve Ayarlar Merkezi ile **aynı `SharedPreferences` depolarını** paylaşır.
 - **HayPlayer ve sertleştirilmiş fragman oynatıcısı:** Canlı TV, IPTV, EPG, film/dizi detayları, doğrulanmış YouTube `videoId` kontrolü, `153` / `101` / `150` / `100` / `2` / `5` hata eşlemesi, çift `loadVideo` önlemi, `BackHandler` ile tam ekrandan güvenli çıkış, 12 sn zaman aşımı, satır içi tekrar deneme ve doğrudan **YouTube'da aç** yedeği.
 - **HayBook kütüphanesi:** Çevrimdışı kitaplık, 62 isteğe bağlı indirilebilir baskı ve talep üzerine kurulan imzalı **Ses tanıma (Vosk)**, **Çeviri (ML Kit)** ve **OCR** modülleri.
@@ -37,19 +37,11 @@
 
 ## Gerçek uygulama ekran görüntüleri
 
-> Aşağıdaki görüntüler depoda hâlihazırda bulunan doğrulanmış ekran görüntüleridir. Daha önce kapsamdan çıkarılan Oyun Merkezi (`37-oyun-merkezi.webp`) burada yer almaz. Yeni ekranlar için GitHub Actions üzerindeki `capture-app-screenshots.yml` iş akışı dinamik `versionName` ve cihaz bilgisiyle gerçek Android TV emülatöründen kayıt alır.
+[Otomatik çekim](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/capture-app-screenshots.yml), başarılı Android 13 testindeki imzalı evrensel APK'nın SHA-256 özetini ve sertifikasını denetler. Galeriye yalnızca iki cihaz profili de tamamlandığında görüntü eklenir. Eşleştirme öncesi kumanda görüntüsü APK içindeki PWA'dan Chromium ile alınır. Her kayıtta sürüm, kaynak commit'i, UTC çekim zamanı, cihaz profili ve dosya özeti bulunur.
 
-| Ana ekran (TV) | Kontrol Merkezi | Ayarlar |
-| :---: | :---: | :---: |
-| ![Ana ekran](docs/screenshots/tv-emulator/05-ana-ekran.webp) | ![Kontrol Merkezi](docs/screenshots/tv-emulator/02-kontrol-merkezi.webp) | ![Ayarlar](docs/screenshots/tv-emulator/03-ayarlar-genel.webp) |
-
-| Uygulama Merkezi | Favoriler | Canlı TV / IPTV |
-| :---: | :---: | :---: |
-| ![Uygulama Merkezi](docs/screenshots/tv-emulator/35-uygulama-merkezi.webp) | ![Favoriler](docs/screenshots/tv-emulator/36-favoriler.webp) | ![Canlı TV](docs/screenshots/iptv-canli-tv.webp) |
-
-| Güncelleme Merkezi | Medya Kütüphanesi | TV Canlı Yayın |
-| :---: | :---: | :---: |
-| ![Güncelleme Merkezi](docs/screenshots/guncelleme-merkezi.webp) | ![Medya Kütüphanesi](docs/screenshots/tv-emulator/39-medya-kutuphanesi.webp) | ![TV Canlı Yayın](docs/screenshots/tv-emulator/38-canli-tv.webp) |
+<!-- gallery-start -->
+Güncel imzalı APK için tam çekim henüz doğrulanmadı. [4.2.0 arşivi](docs/screenshots/tv-emulator/) eski sürüme aittir.
+<!-- gallery-end -->
 
 ---
 
