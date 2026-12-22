@@ -156,31 +156,62 @@ object HayalBackup {
     internal fun itemIdentityKey(page: Int, offset: Int, extra: String): String =
         "$page:$offset:${extra.hashCode().toUInt().toString(16)}"
 
-    internal fun mergeTombstonedItems(
-        localItems: List<Pair<String, String>>,
-        incomingItems: List<Pair<String, String>>,
-        localDel: Set<String>,
-        incomingDel: Set<String>
-    ): Pair<List<String>, Set<String>> {
-        val delMap = linkedMapOf<String, Long>()
-        (localDel + incomingDel).forEach { entry ->
+    internal data class MergedTombstonedItems(
+        val items: List<String>,
+        val deleted: Set<String>,
+        val added: Set<String>
+    )
+
+    private fun parseTsSet(entries: Set<String>): Map<String, Long> {
+        val out = linkedMapOf<String, Long>()
+        entries.forEach { entry ->
             val idx = entry.lastIndexOf('|')
             if (idx > 0) {
                 val k = entry.substring(0, idx)
                 val ts = entry.substring(idx + 1).toLongOrNull() ?: 0L
-                delMap[k] = maxOf(delMap[k] ?: 0L, ts)
+                out[k] = maxOf(out[k] ?: 0L, ts)
             }
         }
+        return out
+    }
+
+    internal fun mergeTombstonedItems(
+        localItems: List<Pair<String, String>>,
+        incomingItems: List<Pair<String, String>>,
+        localDel: Set<String>,
+        incomingDel: Set<String>,
+        localTs: Set<String> = emptySet(),
+        incomingTs: Set<String> = emptySet(),
+        maxAddedEntries: Int = 1000
+    ): MergedTombstonedItems {
+        val delMap = parseTsSet(localDel + incomingDel)
+        val addMap = parseTsSet(localTs + incomingTs)
+        val candidates = linkedMapOf<String, String>()
+        localItems.forEach { (k, raw) -> candidates[k] = raw }
+        incomingItems.forEach { (k, raw) -> if (!candidates.containsKey(k)) candidates[k] = raw }
+
         val mergedItems = linkedMapOf<String, String>()
-        localItems.forEach { (k, raw) ->
-            if (k !in delMap) mergedItems[k] = raw
+        candidates.forEach { (k, raw) ->
+            val delTs = delMap[k]
+            val addTs = addMap[k] ?: 0L
+            // Item survives if never deleted or if re-added strictly after the latest deletion.
+            if (delTs == null || addTs > delTs) {
+                mergedItems[k] = raw
+            }
         }
-        incomingItems.forEach { (k, raw) ->
-            if (k !in delMap && !mergedItems.containsKey(k)) mergedItems[k] = raw
-        }
-        val boundedDels = delMap.entries.sortedByDescending { it.value }.take(500)
-            .map { "${it.key}|${it.value}" }.toSet()
-        return mergedItems.values.toList() to boundedDels
+        val boundedDels = delMap.entries
+            .filter { (k, delTs) -> delTs >= (addMap[k] ?: 0L) }
+            .sortedByDescending { it.value }
+            .take(500)
+            .map { "${it.key}|${it.value}" }
+            .toSet()
+        val boundedAdds = addMap.entries
+            .filter { (k, addTs) -> addTs > 0L && (delMap[k] == null || addTs > (delMap[k] ?: 0L)) }
+            .sortedByDescending { it.value }
+            .take(maxAddedEntries)
+            .map { "${it.key}|${it.value}" }
+            .toSet()
+        return MergedTombstonedItems(mergedItems.values.toList(), boundedDels, boundedAdds)
     }
 
     internal fun mergeFavoritesWithTombstones(
@@ -250,59 +281,92 @@ object HayalBackup {
         return arr.toString()
     }
 
-    private fun mergeHayBookSync(
+    internal fun mergeHayBookSync(
         current: Map<String, Any>,
         incoming: Map<String, Any>
     ): Map<String, Any> {
         val safeIncoming = filterSafe(incoming).filterKeys { it != "books" }
         val result = current.toMutableMap()
-        val lwwPrefixes = listOf("page_", "offset_", "audio_", "opens_", "opened_", "updated_", "age_", "language_", "genre_")
-        val allPrefixes = lwwPrefixes + listOf("marks_", "marks_del_", "notes_", "notes_del_")
+        val positionPrefixes = listOf("page_", "offset_", "audio_")
+        val tagPrefixes = listOf("age_", "language_", "genre_")
+        val timestampPrefixes = listOf("pos_updated_", "tags_updated_", "opens_", "opened_", "updated_")
+        val allPrefixes = positionPrefixes + tagPrefixes + timestampPrefixes +
+            listOf("marks_", "marks_ts_", "marks_del_", "notes_", "notes_ts_", "notes_del_")
         val bookIds = (current.keys + safeIncoming.keys).mapNotNull { key ->
             allPrefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) }
         }.toSet()
 
-        fun bookTimestamp(map: Map<String, Any>, id: String): Long = maxOf(
-            (map["updated_$id"] as? Number)?.toLong() ?: 0L,
-            (map["opened_$id"] as? Number)?.toLong() ?: 0L
-        )
+        fun longVal(map: Map<String, Any>, key: String): Long = (map[key] as? Number)?.toLong() ?: 0L
+        fun intVal(map: Map<String, Any>, key: String): Int = (map[key] as? Number)?.toInt() ?: 0
+        fun bookPosTimestamp(map: Map<String, Any>, id: String): Long =
+            longVal(map, "pos_updated_$id").takeIf { it > 0L } ?: longVal(map, "updated_$id")
+        fun bookTagsTimestamp(map: Map<String, Any>, id: String): Long =
+            longVal(map, "tags_updated_$id").takeIf { it > 0L } ?: longVal(map, "updated_$id")
+        fun bookAnyTimestamp(map: Map<String, Any>, id: String): Long =
+            maxOf(longVal(map, "pos_updated_$id"), longVal(map, "opened_$id"), longVal(map, "updated_$id"))
 
         bookIds.forEach { id ->
-            val localAt = bookTimestamp(current, id)
-            val backupAt = bookTimestamp(safeIncoming, id)
-            val useBackup = backupAt >= localAt
-            lwwPrefixes.forEach { prefix ->
+            val useBackupPos = bookPosTimestamp(safeIncoming, id) >= bookPosTimestamp(current, id)
+            positionPrefixes.forEach { prefix ->
                 val fullKey = "$prefix$id"
                 val backupValue = safeIncoming[fullKey]
-                if (useBackup && backupValue != null) {
+                if (useBackupPos && backupValue != null) {
                     result[fullKey] = backupValue
                 } else if (!result.containsKey(fullKey) && backupValue != null) {
                     result[fullKey] = backupValue
                 }
             }
 
-            // Always union-merge notes and marks with tombstones so no note added on either device is lost.
-            val (mergedNotes, mergedNoteDels) = mergeTombstonedItems(
+            val useBackupTags = bookTagsTimestamp(safeIncoming, id) >= bookTagsTimestamp(current, id)
+            tagPrefixes.forEach { prefix ->
+                val fullKey = "$prefix$id"
+                val backupValue = safeIncoming[fullKey]
+                if (useBackupTags && backupValue != null) {
+                    result[fullKey] = backupValue
+                } else if (!result.containsKey(fullKey) && backupValue != null) {
+                    result[fullKey] = backupValue
+                }
+            }
+
+            if (current.containsKey("opens_$id") || safeIncoming.containsKey("opens_$id")) {
+                result["opens_$id"] = maxOf(intVal(current, "opens_$id"), intVal(safeIncoming, "opens_$id"))
+            }
+            listOf("opened_$id", "pos_updated_$id", "tags_updated_$id", "updated_$id").forEach { key ->
+                if (current.containsKey(key) || safeIncoming.containsKey(key)) {
+                    result[key] = maxOf(longVal(current, key), longVal(safeIncoming, key))
+                }
+            }
+
+            // LWW-Element-Set merge for notes and marks so re-added items survive and deletions propagate.
+            val mergedNotes = mergeTombstonedItems(
                 localItems = parseNotesRaw(current["notes_$id"]),
                 incomingItems = parseNotesRaw(safeIncoming["notes_$id"]),
                 localDel = (current["notes_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
-                incomingDel = (safeIncoming["notes_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+                incomingDel = (safeIncoming["notes_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                localTs = (current["notes_ts_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                incomingTs = (safeIncoming["notes_ts_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                maxAddedEntries = 1000
             )
-            if (mergedNotes.isNotEmpty() || current.containsKey("notes_$id") || safeIncoming.containsKey("notes_$id")) {
-                result["notes_$id"] = encodeJsonArrayStrings(mergedNotes)
+            if (mergedNotes.items.isNotEmpty() || current.containsKey("notes_$id") || safeIncoming.containsKey("notes_$id")) {
+                result["notes_$id"] = encodeJsonArrayStrings(mergedNotes.items)
             }
-            if (mergedNoteDels.isNotEmpty()) result["notes_del_$id"] = mergedNoteDels
+            if (mergedNotes.deleted.isNotEmpty()) result["notes_del_$id"] = mergedNotes.deleted else result.remove("notes_del_$id")
+            if (mergedNotes.added.isNotEmpty()) result["notes_ts_$id"] = mergedNotes.added else result.remove("notes_ts_$id")
 
-            val (mergedMarks, mergedMarkDels) = mergeTombstonedItems(
+            val mergedMarks = mergeTombstonedItems(
                 localItems = parseMarksRaw(current["marks_$id"]),
                 incomingItems = parseMarksRaw(safeIncoming["marks_$id"]),
                 localDel = (current["marks_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
-                incomingDel = (safeIncoming["marks_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+                incomingDel = (safeIncoming["marks_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                localTs = (current["marks_ts_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                incomingTs = (safeIncoming["marks_ts_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                maxAddedEntries = 2000
             )
-            if (mergedMarks.isNotEmpty() || current.containsKey("marks_$id") || safeIncoming.containsKey("marks_$id")) {
-                result["marks_$id"] = encodeJsonArrayStrings(mergedMarks)
+            if (mergedMarks.items.isNotEmpty() || current.containsKey("marks_$id") || safeIncoming.containsKey("marks_$id")) {
+                result["marks_$id"] = encodeJsonArrayStrings(mergedMarks.items)
             }
-            if (mergedMarkDels.isNotEmpty()) result["marks_del_$id"] = mergedMarkDels
+            if (mergedMarks.deleted.isNotEmpty()) result["marks_del_$id"] = mergedMarks.deleted else result.remove("marks_del_$id")
+            if (mergedMarks.added.isNotEmpty()) result["marks_ts_$id"] = mergedMarks.added else result.remove("marks_ts_$id")
         }
 
         val (mergedFavs, mergedFavTs, mergedFavDel) = mergeFavoritesWithTombstones(current, safeIncoming)
@@ -313,8 +377,8 @@ object HayalBackup {
         val incomingLast = safeIncoming["last"] as? String
         if (!incomingLast.isNullOrBlank()) {
             val currentLast = current["last"] as? String
-            val currentLastAt = if (!currentLast.isNullOrBlank()) bookTimestamp(current, currentLast) else 0L
-            val incomingLastAt = bookTimestamp(safeIncoming, incomingLast)
+            val currentLastAt = if (!currentLast.isNullOrBlank()) bookAnyTimestamp(current, currentLast) else 0L
+            val incomingLastAt = bookAnyTimestamp(safeIncoming, incomingLast)
             if (currentLast.isNullOrBlank() || incomingLastAt >= currentLastAt) {
                 result["last"] = incomingLast
             }

@@ -39,28 +39,28 @@ internal object HayBookLibrary{
     fun books(c:Context):List<HayBookRecord> = runCatching{val a=JSONArray(prefs(c).getString("books","[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookRecord(j.getString("id"),j.getString("title"),j.optString("author"),j.getString("format"),j.getString("file"),j.optString("cover"),j.optString("origin"))}.filter{File(it.file).isFile}}.getOrDefault(emptyList())
     @Synchronized private fun add(c:Context,b:HayBookRecord){val a=JSONArray();(books(c).filterNot{it.id==b.id}+b).forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("author",it.author).put("format",it.format).put("file",it.file).put("cover",it.cover).put("origin",it.origin))};prefs(c).edit().putString("books",a.toString()).apply()}
     fun position(c:Context,id:String)=HayBookPosition(prefs(c).getInt("page_"+id,0),prefs(c).getInt("offset_"+id,0),prefs(c).getLong("audio_"+id,0))
-    private fun touchSync(c:Context,id:String=""){if(id.isNotBlank())prefs(c).edit().putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
-    fun savePosition(c:Context,id:String,p:HayBookPosition){prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putLong("updated_"+id,System.currentTimeMillis()).putString("last",id).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
+    fun savePosition(c:Context,id:String,p:HayBookPosition){val now=System.currentTimeMillis();prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putLong("pos_updated_"+id,now).putLong("updated_"+id,now).putString("last",id).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     fun noteOpened(c:Context,id:String){if(id.isBlank())return;val p=prefs(c);val now=System.currentTimeMillis();p.edit().putInt("opens_"+id,p.getInt("opens_"+id,0)+1).putLong("opened_"+id,now).putLong("updated_"+id,now).apply()}
     fun openCount(c:Context,id:String)=prefs(c).getInt("opens_"+id,0)
     fun openedAt(c:Context,id:String)=prefs(c).getLong("opened_"+id,0L)
     fun last(c:Context)=prefs(c).getString("last","").orEmpty()
     private fun tombstoneKeyOf(page:Int,offset:Int,extra:String):String = "$page:$offset:${extra.hashCode().toUInt().toString(16)}"
-    private fun mergeTombstoneSet(existing:Set<String>,removedKeys:Set<String>,readdedKeys:Set<String>,now:Long):Set<String>{
+    private fun parseTsMap(entries:Set<String>):MutableMap<String,Long>{
         val map=linkedMapOf<String,Long>()
-        existing.forEach{entry->
+        entries.forEach{entry->
             val idx=entry.lastIndexOf('|')
-            if(idx>0){val k=entry.substring(0,idx);val ts=entry.substring(idx+1).toLongOrNull()?:0L;if(k !in readdedKeys)map[k]=maxOf(map[k]?:0L,ts)}
+            if(idx>0){val k=entry.substring(0,idx);val ts=entry.substring(idx+1).toLongOrNull()?:0L;map[k]=maxOf(map[k]?:0L,ts)}
         }
-        removedKeys.forEach{k->map[k]=maxOf(map[k]?:0L,now)}
-        return map.entries.sortedByDescending{it.value}.take(500).map{"${it.key}|${it.value}"}.toSet()
+        return map
     }
+    private fun encodeTsMap(map:Map<String,Long>,maxEntries:Int):Set<String> =
+        map.entries.sortedByDescending{it.value}.take(maxEntries).map{"${it.key}|${it.value}"}.toSet()
     fun favorites(c:Context)=prefs(c).getStringSet("favorites",emptySet()).orEmpty().toSet()
     fun favorites(c:Context,ids:Set<String>){
         val p=prefs(c);val prev=favorites(c);val next=ids.toSet();val now=System.currentTimeMillis()
         val edit=p.edit().putStringSet("favorites",next)
-        (prev-next).forEach{id->edit.putLong("fav_ts_"+id,now).putBoolean("fav_del_"+id,true)}
-        (next-prev).forEach{id->edit.putLong("fav_ts_"+id,now).putBoolean("fav_del_"+id,false)}
+        (prev-next).forEach{id->val ts=maxOf(now,p.getLong("fav_ts_"+id,0L)+1L);edit.putLong("fav_ts_"+id,ts).putBoolean("fav_del_"+id,true)}
+        (next-prev).forEach{id->val ts=maxOf(now,p.getLong("fav_ts_"+id,0L)+1L);edit.putLong("fav_ts_"+id,ts).putBoolean("fav_del_"+id,false)}
         edit.apply();HayalCloudBackup.scheduleDebouncedSync(c)
     }
     fun marks(c:Context,id:String):List<HayBookPosition> = runCatching{val a=JSONArray(prefs(c).getString("marks_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookPosition(j.optInt("p"),j.optInt("o"),j.optLong("a"))}}.getOrDefault(emptyList())
@@ -68,9 +68,15 @@ internal object HayBookLibrary{
         val p=prefs(c);val prev=marks(c,id);val now=System.currentTimeMillis()
         val prevKeys=prev.map{tombstoneKeyOf(it.page,it.offset,it.audio.toString())}.toSet()
         val nextKeys=values.map{tombstoneKeyOf(it.page,it.offset,it.audio.toString())}.toSet()
-        val dels=mergeTombstoneSet(p.getStringSet("marks_del_"+id,emptySet()).orEmpty(),prevKeys-nextKeys,nextKeys,now)
+        val adds=parseTsMap(p.getStringSet("marks_ts_"+id,emptySet()).orEmpty())
+        val dels=parseTsMap(p.getStringSet("marks_del_"+id,emptySet()).orEmpty())
+        (nextKeys-prevKeys).forEach{k->val ts=maxOf(now,(dels[k]?:0L)+1L,(adds[k]?:0L)+1L);adds[k]=ts;dels.remove(k)}
+        (prevKeys-nextKeys).forEach{k->val ts=maxOf(now,(adds[k]?:0L)+1L,(dels[k]?:0L)+1L);dels[k]=ts;adds.remove(k)}
         val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))}
-        p.edit().putString("marks_"+id,a.toString()).putStringSet("marks_del_"+id,dels).putLong("updated_"+id,now).apply()
+        val edit=p.edit().putString("marks_"+id,a.toString()).putLong("updated_"+id,now)
+        if(adds.isEmpty())edit.remove("marks_ts_"+id) else edit.putStringSet("marks_ts_"+id,encodeTsMap(adds,2000))
+        if(dels.isEmpty())edit.remove("marks_del_"+id) else edit.putStringSet("marks_del_"+id,encodeTsMap(dels,500))
+        edit.apply()
         HayalCloudBackup.scheduleDebouncedSync(c)
     }
     fun notes(c:Context,id:String):List<HayBookNote> = runCatching{val a=JSONArray(prefs(c).getString("notes_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookNote(j.optInt("p"),j.optInt("o"),j.getString("t"))}}.getOrDefault(emptyList())
@@ -78,9 +84,15 @@ internal object HayBookLibrary{
         val p=prefs(c);val prev=notes(c,id);val now=System.currentTimeMillis()
         val prevKeys=prev.map{tombstoneKeyOf(it.page,it.offset,it.text.trim())}.toSet()
         val nextKeys=values.map{tombstoneKeyOf(it.page,it.offset,it.text.trim())}.toSet()
-        val dels=mergeTombstoneSet(p.getStringSet("notes_del_"+id,emptySet()).orEmpty(),prevKeys-nextKeys,nextKeys,now)
+        val adds=parseTsMap(p.getStringSet("notes_ts_"+id,emptySet()).orEmpty())
+        val dels=parseTsMap(p.getStringSet("notes_del_"+id,emptySet()).orEmpty())
+        (nextKeys-prevKeys).forEach{k->val ts=maxOf(now,(dels[k]?:0L)+1L,(adds[k]?:0L)+1L);adds[k]=ts;dels.remove(k)}
+        (prevKeys-nextKeys).forEach{k->val ts=maxOf(now,(adds[k]?:0L)+1L,(dels[k]?:0L)+1L);dels[k]=ts;adds.remove(k)}
         val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text))}
-        p.edit().putString("notes_"+id,a.toString()).putStringSet("notes_del_"+id,dels).putLong("updated_"+id,now).apply()
+        val edit=p.edit().putString("notes_"+id,a.toString()).putLong("updated_"+id,now)
+        if(adds.isEmpty())edit.remove("notes_ts_"+id) else edit.putStringSet("notes_ts_"+id,encodeTsMap(adds,1000))
+        if(dels.isEmpty())edit.remove("notes_del_"+id) else edit.putStringSet("notes_del_"+id,encodeTsMap(dels,500))
+        edit.apply()
         HayalCloudBackup.scheduleDebouncedSync(c)
     }
     private fun copy(input:InputStream,max:Long,out:java.io.OutputStream){val buf=ByteArray(16384);var count=0L;while(true){val n=input.read(buf);if(n<0)break;count+=n;require(count<=max){"Dosya boyutu sınırı aşıldı."};out.write(buf,0,n)}}
@@ -148,7 +160,7 @@ internal object HayBookLibrary{
         val p=prefs(c);val b=books(c).firstOrNull{it.id==id};val inferred=if(b?.origin?.startsWith("Storybooks") == true || b?.origin?.startsWith("Ehliyet") == true || id=="haybook_sample")"Türkçe" else if(b?.origin?.startsWith("Gutenberg")==true){when(b.origin.substringAfter(" • ","en")){"tr"->"Türkçe";"en"->"İngilizce";"ar"->"Arapça";"de"->"Almanca";"fr"->"Fransızca";"es"->"İspanyolca";else->"Diğer"}}else "Belirtilmemiş"
         return HayBookTags(p.getString("age_"+id,"Belirtilmemiş").orEmpty(),p.getString("language_"+id,inferred).orEmpty(),p.getString("genre_"+id,if(b!=null&&isAudio(b))"Sesli kitap" else if(b?.origin?.startsWith("Ehliyet")==true)"Ders ve sınav" else "Belirtilmemiş").orEmpty())
     }
-    fun tags(c:Context,id:String,v:HayBookTags){prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
+    fun tags(c:Context,id:String,v:HayBookTags){val now=System.currentTimeMillis();prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).putLong("tags_updated_"+id,now).putLong("updated_"+id,now).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     fun createAuthored(c:Context,title:String,author:String,genre:String,body:String):HayBookRecord {
         require(title.isNotBlank()&&body.isNotBlank()&&body.length<=100000)
         val record=ingest(c,title.trim()+".txt","txt","HayBook Yazar",body.byteInputStream(Charsets.UTF_8),author.trim())

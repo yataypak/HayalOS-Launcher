@@ -73,29 +73,51 @@ internal object HayBookVoiceDownload {
         val pinnedSignerMatched: Boolean
     )
 
-    // Exact upstream filenames verified against k2-fsa/sherpa-onnx 2.0.3 engine listing.
-    // Do NOT populate sha256ByAbi or expectedSignerSha256 until extracted from the official signed APKs.
+    // Official publisher X.509 signing cert SHA-256 (CN=k2-fsa, OU=k2-fsa, O=k2-fsa, L=Peking, ST=Peking, C=cn),
+    // verified with apksigner across all 9 official sherpa-onnx 2.0.3 Turkish TTS APKs.
+    private const val VERIFIED_PUBLISHER_SHA256 =
+        "030a90bdd6e4c5eef1e161acfa6455a912c45cb2423b64df449ca88fdee097bb"
+
+    // Exact per-ABI SHA-256 digests verified against HuggingFace LFS OIDs and downloaded signed APKs.
     val catalog: List<VoicePackSpec> = listOf(
         VoicePackSpec(
             id = "tr_dfki_medium",
             displayName = "Türkçe DFKI (Sherpa-ONNX v$DEFAULT_VERSION)",
             modelId = "tr_TR-dfki-medium",
             version = DEFAULT_VERSION,
-            packagePrefix = EXPECTED_PACKAGE_PREFIX
+            packagePrefix = EXPECTED_PACKAGE_PREFIX,
+            sha256ByAbi = mapOf(
+                "arm64-v8a" to "8e7673ab1bdac8ceef27ced7097ea15f8de811400255419a07f15ef7551ca8f1",
+                "armeabi-v7a" to "fb9c071e0d66c79ce688a4a9172ada7b2e91a54b33d2a03589756aa10e4173a3",
+                "x86" to "815b3e99caf3d2db108e0865fc03ccadab4007e0f172f699efcab96085e4f789"
+            ),
+            expectedSignerSha256 = VERIFIED_PUBLISHER_SHA256
         ),
         VoicePackSpec(
             id = "tr_fahrettin_medium",
             displayName = "Türkçe Fahrettin (Sherpa-ONNX v$DEFAULT_VERSION)",
             modelId = "tr_TR-fahrettin-medium",
             version = DEFAULT_VERSION,
-            packagePrefix = EXPECTED_PACKAGE_PREFIX
+            packagePrefix = EXPECTED_PACKAGE_PREFIX,
+            sha256ByAbi = mapOf(
+                "arm64-v8a" to "ba4502766dce8d73b965099955f13e08bf3028f1177999622a60cbad3b880ea1",
+                "armeabi-v7a" to "d954881670f43eedace201cc06a4e7caf7d455bf894b2a1b45bfff29007b9b19",
+                "x86" to "7cc6656e00069db1cfce48fda0bea7728c37229840839d4500b382318ac30677"
+            ),
+            expectedSignerSha256 = VERIFIED_PUBLISHER_SHA256
         ),
         VoicePackSpec(
             id = "tr_fettah_medium",
             displayName = "Türkçe Fettah (Sherpa-ONNX v$DEFAULT_VERSION)",
             modelId = "tr_TR-fettah-medium",
             version = DEFAULT_VERSION,
-            packagePrefix = EXPECTED_PACKAGE_PREFIX
+            packagePrefix = EXPECTED_PACKAGE_PREFIX,
+            sha256ByAbi = mapOf(
+                "arm64-v8a" to "4ccbc2a9ede3db5ed62d38f457f6fd1e053b1bf97d6213de867f914c11a633d3",
+                "armeabi-v7a" to "4326eb6b479599803984f2b9b09c03c51cf930b8caa9c99914900f7c02e36f4f",
+                "x86" to "6f0174686837a2d7cc03377f53d52b3a9aff139236c854a91fe00d96976cce66"
+            ),
+            expectedSignerSha256 = VERIFIED_PUBLISHER_SHA256
         )
     )
 

@@ -152,9 +152,14 @@ internal object HayalCloudBackup {
         WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC);WorkManager.getInstance(ctx).cancelUniqueWork(MANUAL)
         uri?.let{runCatching{ctx.contentResolver.releasePersistableUriPermission(Uri.parse(it),Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)}}
     }
+    internal enum class BackupWorkerAction { SUCCESS, RETRY, FAILURE }
+    internal fun nextBackupWorkerAction(pullSucceeded:Boolean,writeSucceeded:Boolean,runAttemptCount:Int):BackupWorkerAction =
+        if(pullSucceeded && writeSucceeded) BackupWorkerAction.SUCCESS
+        else if(runAttemptCount<3) BackupWorkerAction.RETRY
+        else BackupWorkerAction.FAILURE
     @Synchronized fun pullAndMergeLatest(ctx:Context):Boolean {
         val p=prefs(ctx);if(!enabled(ctx))return true
-        return runCatching {
+        return try {
             val tree=Uri.parse(p.getString("tree","").orEmpty())
             val password=unwrap(p.getString("secret","").orEmpty())
             val children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
@@ -165,25 +170,32 @@ internal object HayalCloudBackup {
             )
             var newestDocId:String?=null
             var newestTime=-1L
-            ctx.contentResolver.query(children,projection,null,null,null)?.use{cursor->
-                while(cursor.moveToNext()){
-                    val name=cursor.getString(1).orEmpty()
+            val cursor=ctx.contentResolver.query(children,projection,null,null,null)
+                ?: error("Uzak yedek klasörü okunamadı.")
+            cursor.use{c->
+                while(c.moveToNext()){
+                    val name=c.getString(1).orEmpty()
                     if(name.startsWith("HayalOS-")&&name.endsWith(".json")){
-                        val modified=cursor.getLong(2)
+                        val modified=c.getLong(2)
                         if(modified>newestTime){
                             newestTime=modified
-                            newestDocId=cursor.getString(0)
+                            newestDocId=c.getString(0)
                         }
                     }
                 }
             }
-            val docId=newestDocId ?: return@runCatching true
+            val docId=newestDocId ?: return true
             val docUri=DocumentsContract.buildDocumentUriUsingTree(tree,docId)
             val raw=readBounded(ctx,docUri)
-            if(!encrypted(raw))return@runCatching false
+            if(!encrypted(raw)) error("Uzak yedek biçimi doğrulanamadı.")
             val plain=decrypt(raw,password)
-            HayalBackup.restoreHayBookSyncOnly(ctx,plain)
-        }.getOrDefault(false)
+            val merged=HayalBackup.restoreHayBookSyncOnly(ctx,plain)
+            if(!merged) error("Uzak HayBook eşitleme verisi birleştirilemedi.")
+            true
+        }catch(_:Exception){
+            p.edit().putString("status","Uzak yedek çekilemedi; veri kaybını önlemek için yeni yedek yazılmadı.").apply()
+            false
+        }
     }
     @Synchronized fun write(ctx:Context):Boolean {
         val p=prefs(ctx);if(!enabled(ctx))return true
@@ -219,7 +231,12 @@ internal object HayalCloudBackup {
 }
 class HayalCloudBackupWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
     override suspend fun doWork():Result=withContext(Dispatchers.IO){
-        HayalCloudBackup.pullAndMergeLatest(applicationContext)
-        if(HayalCloudBackup.write(applicationContext))Result.success() else if(runAttemptCount<3)Result.retry() else Result.failure()
+        val pulled=HayalCloudBackup.pullAndMergeLatest(applicationContext)
+        val written=if(pulled) HayalCloudBackup.write(applicationContext) else false
+        when(HayalCloudBackup.nextBackupWorkerAction(pulled,written,runAttemptCount)){
+            HayalCloudBackup.BackupWorkerAction.SUCCESS -> Result.success()
+            HayalCloudBackup.BackupWorkerAction.RETRY -> Result.retry()
+            HayalCloudBackup.BackupWorkerAction.FAILURE -> Result.failure()
+        }
     }
 }
