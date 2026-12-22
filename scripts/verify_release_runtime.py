@@ -17,6 +17,8 @@ Exits non-zero if:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import release_ui as ui
 import io
 import math
 import re
@@ -27,7 +29,6 @@ import sys
 import tempfile
 import time
 import wave
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PACKAGE = "com.hayalos.launcher"
@@ -49,16 +50,6 @@ FATAL_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
 ]
 
-CRASH_DIALOG_MARKERS = (
-    "keeps stopping",
-    "isn't responding",
-    "durduruldu",
-    "yanıt vermiyor",
-)
-
-PLAYER_REJECT_MARKER = "açık bir video veya ses akışı bulunamadı"
-
-
 def run(cmd: list[str], *, check: bool = True, timeout: int = 120) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
     if check and result.returncode != 0:
@@ -73,7 +64,7 @@ def adb(args: list[str], *, check: bool = True, timeout: int = 120) -> subproces
     return run(["adb", *args], check=check, timeout=timeout)
 
 
-def generate_wav_bytes(duration_sec: float = 5.0, sample_rate: int = 44100) -> bytes:
+def generate_wav_bytes(duration_sec: float = 30.0, sample_rate: int = 44100) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
@@ -89,13 +80,13 @@ def generate_wav_bytes(duration_sec: float = 5.0, sample_rate: int = 44100) -> b
 
 
 def generate_test_media(media_dir: Path) -> dict[str, Path]:
-    wav_path = media_dir / "hayalos_verify_audio.wav"
+    wav_path = media_dir / "HayAudio.wav"
     wav_path.write_bytes(generate_wav_bytes())
     assets: dict[str, Path] = {"audio": wav_path}
 
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg:
-        mp4_path = media_dir / "hayalos_verify_video.mp4"
+        mp4_path = media_dir / "HayVideo.mp4"
         proc = run(
             [
                 ffmpeg,
@@ -105,11 +96,11 @@ def generate_test_media(media_dir: Path) -> dict[str, Path]:
                 "-f",
                 "lavfi",
                 "-i",
-                "color=c=#101A24:s=320x180:r=15:d=5",
+                "color=c=#101A24:s=320x180:r=15:d=30",
                 "-f",
                 "lavfi",
                 "-i",
-                "sine=frequency=440:sample_rate=44100:duration=5",
+                "sine=frequency=440:sample_rate=44100:duration=30",
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
@@ -177,7 +168,7 @@ def push_and_index_media(local_path: Path, device_path: str, table_uri: str) -> 
                 "--projection",
                 "_id:_display_name",
                 "--where",
-                f"_display_name='{filename}'",
+                f"\"_display_name='{filename}'\"",
             ],
             check=False,
             timeout=20,
@@ -187,25 +178,6 @@ def push_and_index_media(local_path: Path, device_path: str, table_uri: str) -> 
             return f"{table_uri}/{match.group(1)}"
         time.sleep(1)
     raise RuntimeError(f"Could not index media file {device_path} in MediaStore table {table_uri}.")
-
-
-def dump_ui_xml() -> str:
-    dump = adb(["shell", "uiautomator", "dump", "/sdcard/hayalos_ui.xml"], check=False, timeout=30)
-    if dump.returncode != 0:
-        return ""
-    xml_proc = adb(["shell", "cat", "/sdcard/hayalos_ui.xml"], check=False, timeout=15)
-    return xml_proc.stdout if xml_proc.returncode == 0 and xml_proc.stdout.strip().startswith("<") else ""
-
-
-def assert_ui_healthy(step_name: str, *, reject_player_error: bool = False) -> str:
-    xml_text = dump_ui_xml()
-    lower = xml_text.lower()
-    for marker in CRASH_DIALOG_MARKERS:
-        if marker in lower:
-            raise RuntimeError(f"Crash/ANR dialog detected ({marker}) during step: {step_name}")
-    if reject_player_error and PLAYER_REJECT_MARKER in lower:
-        raise RuntimeError(f"HayPlayer rejected media input during step: {step_name}")
-    return xml_text
 
 
 def assert_process_alive(step_name: str) -> str:
@@ -224,26 +196,6 @@ def save_screenshot(output_dir: Path, name: str) -> None:
         dest.write_bytes(result.stdout)
 
 
-def find_node_center(xml_text: str, labels: list[str]) -> tuple[int, int] | None:
-    if not xml_text:
-        return None
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError:
-        return None
-    targets = {label.lower() for label in labels}
-    bounds_re = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
-    for node in root.iter("node"):
-        text = (node.attrib.get("text") or "").strip().lower()
-        desc = (node.attrib.get("content-desc") or "").strip().lower()
-        if text in targets or desc in targets or any(t in text or t in desc for t in targets):
-            match = bounds_re.search(node.attrib.get("bounds", ""))
-            if match:
-                x1, y1, x2, y2 = map(int, match.groups())
-                return ((x1 + x2) // 2, (y1 + y2) // 2)
-    return None
-
-
 def scan_logcat(log_text: str) -> list[tuple[str, str]]:
     findings: list[tuple[str, str]] = []
     for line in log_text.splitlines():
@@ -257,7 +209,7 @@ def scan_logcat(log_text: str) -> list[tuple[str, str]]:
 def lookup_mapping_hints(mapping_path: Path | None, findings: list[tuple[str, str]]) -> list[str]:
     if not mapping_path or not mapping_path.is_file():
         return []
-    class_re = re.compile(r"Verifier rejected class (com\.hayalos\.launcher\.[A-Za-z0-9_$]+)")
+    class_re = re.compile(r"Verifier rejected class ([A-Za-z0-9_.$]+)")
     obf_classes = sorted({m.group(1) for _, line in findings if (m := class_re.search(line))})
     if not obf_classes:
         return []
@@ -271,11 +223,28 @@ def lookup_mapping_hints(mapping_path: Path | None, findings: list[tuple[str, st
     return hints
 
 
-def go_home_and_reset() -> None:
-    adb(["shell", "input", "keyevent", "KEYCODE_BACK"], check=False)
-    time.sleep(1.5)
-    adb(["shell", "am", "start", "-W", "-n", MAIN_ACTIVITY])
-    time.sleep(2.0)
+def progressed(log: str, kind: str) -> bool:
+    positions = [int(n) for n in re.findall(rf"local={kind} playing positionMs=(\d+)", log)]
+    return len(positions) >= 2 and positions[-1] - positions[0] >= 2000
+
+
+def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
+    ui.home()
+    pid = assert_process_alive("home")
+    ui.wait("HayCast", tap=True)
+    ui.wait("Video / müzik aç", tap=True)
+    ui.wait(file.name, file.stem, picker=True, tap=True)
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        if ui.shell("pidof", PACKAGE, check=False) != pid:
+            raise RuntimeError("HayPlayer işlem kimliği değişti")
+        log = adb(["logcat", "-d", "--pid", pid, "-s", "HayPlayer:I"]).stdout
+        if progressed(log, kind):
+            save_screenshot(output_dir, "haycast-" + kind)
+            print(log, flush=True)
+            return
+        time.sleep(1)
+    raise RuntimeError(f"{kind}: en az iki saniye ilerleme doğrulanamadı")
 
 
 def main() -> int:
@@ -283,11 +252,6 @@ def main() -> int:
     parser.add_argument("--apk", required=True, help="Path to the signed Release APK to install and test.")
     parser.add_argument("--output-dir", required=True, help="Directory for logcat, screenshots, and summary.")
     parser.add_argument("--mapping", default="", help="Optional path to R8 mapping.txt for error deobfuscation hints.")
-    parser.add_argument(
-        "--require-video",
-        action="store_true",
-        help="Fail if ffmpeg is unavailable and MP4 video playback cannot be tested.",
-    )
     args = parser.parse_args()
 
     apk_path = Path(args.apk)
@@ -298,6 +262,8 @@ def main() -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     mapping_path = Path(args.mapping) if args.mapping else None
+    if mapping_path and (not mapping_path.is_file() or not mapping_path.stat().st_size):
+        raise RuntimeError("Eksik R8 mapping.txt")
     logcat_path = output_dir / "release-runtime-logcat.txt"
 
     print(f"Starting Android 13 runtime verification for {apk_path.name}...", flush=True)
@@ -306,156 +272,37 @@ def main() -> int:
     abi = adb(["shell", "getprop", "ro.product.cpu.abi"]).stdout.strip()
     print(f"Connected emulator: Android API {api_level}, ABI {abi}", flush=True)
 
+    if api_level != "33" or ui.shell("getprop", "ro.kernel.qemu") != "1":
+        raise RuntimeError("Bu test için temiz Android 13 emülatörü gerekli")
+    if ui.shell("pm", "path", PACKAGE, check=False):
+        raise RuntimeError("Kurulu uygulamanın verilerine dokunulmadı. Boş emülatör gerekli.")
     logcat_text = ""
     failure_message = ""
     steps_passed: list[str] = []
 
     with tempfile.TemporaryDirectory(prefix="hayalos_media_") as tmp:
         assets = generate_test_media(Path(tmp))
-        if args.require_video and "video" not in assets:
+        if "video" not in assets:
             print("::error::MP4 video test asset could not be generated (ffmpeg required).", flush=True)
             return 1
 
         try:
-            adb(["uninstall", PACKAGE], check=False)
-            adb(["install", "-r", str(apk_path)], timeout=180)
+            adb(["install", str(apk_path)], timeout=180)
             adb(["logcat", "-c"])
-
-            # Index real local video & audio files into MediaStore for content:// playback tests.
-            audio_uri = push_and_index_media(
-                assets["audio"],
-                f"/sdcard/Music/{assets['audio'].name}",
-                "content://media/external/audio/media",
-            )
-            print(f"[ok] Indexed test audio URI: {audio_uri}", flush=True)
-
-            video_uri = ""
-            if "video" in assets:
-                video_uri = push_and_index_media(
-                    assets["video"],
-                    f"/sdcard/Movies/{assets['video'].name}",
-                    "content://media/external/video/media",
-                )
-                print(f"[ok] Indexed test video URI: {video_uri}", flush=True)
-
-            # Step 1: Cold launch launcher home screen.
-            adb(["shell", "am", "start", "-W", "-n", MAIN_ACTIVITY])
-            time.sleep(6)
-            assert_process_alive("launcher cold launch")
-            home_xml = assert_ui_healthy("launcher cold launch")
-            save_screenshot(output_dir, "01-home")
-            steps_passed.append("launcher cold launch")
-
-            # Step 2: Open HayCast screen when visible in launcher UI.
-            haycast_coords = find_node_center(home_xml, ["HayCast", "HAYCAST"])
-            if haycast_coords is not None:
-                adb(["shell", "input", "tap", str(haycast_coords[0]), str(haycast_coords[1])])
-                time.sleep(4)
-                assert_process_alive("HayCast screen open")
-                assert_ui_healthy("HayCast screen open")
-                save_screenshot(output_dir, "02-haycast")
-                steps_passed.append("HayCast UI open")
-            else:
-                print("::warning::HayCast navigation button not located via uiautomator; verifying HayCast share intents.", flush=True)
-
-            # Step 3: Direct HayPlayer open via ACTION_VIEW video/mp4.
-            if video_uri:
-                go_home_and_reset()
-                adb(
-                    [
-                        "shell",
-                        "am",
-                        "start",
-                        "-W",
-                        "--grant-read-uri-permission",
-                        "-a",
-                        "android.intent.action.VIEW",
-                        "-d",
-                        video_uri,
-                        "-t",
-                        "video/mp4",
-                        MAIN_ACTIVITY,
-                    ]
-                )
-                time.sleep(6)
-                assert_process_alive("HayPlayer ACTION_VIEW video")
-                assert_ui_healthy("HayPlayer ACTION_VIEW video", reject_player_error=True)
-                save_screenshot(output_dir, "03-hayplayer-video")
-                steps_passed.append("HayPlayer ACTION_VIEW video")
-
-                # Step 4: HayCast-style video share via ACTION_SEND video/mp4.
-                go_home_and_reset()
-                adb(
-                    [
-                        "shell",
-                        "am",
-                        "start",
-                        "-W",
-                        "--grant-read-uri-permission",
-                        "-a",
-                        "android.intent.action.SEND",
-                        "-t",
-                        "video/mp4",
-                        "--eu",
-                        "android.intent.extra.STREAM",
-                        video_uri,
-                        MAIN_ACTIVITY,
-                    ]
-                )
-                time.sleep(6)
-                assert_process_alive("HayCast ACTION_SEND video")
-                assert_ui_healthy("HayCast ACTION_SEND video", reject_player_error=True)
-                save_screenshot(output_dir, "04-haycast-video-send")
-                steps_passed.append("HayCast ACTION_SEND video")
-
-            # Step 5: HayCast-style audio share via ACTION_SEND audio/wav.
-            go_home_and_reset()
-            adb(
-                [
-                    "shell",
-                    "am",
-                    "start",
-                    "-W",
-                    "--grant-read-uri-permission",
-                    "-a",
-                    "android.intent.action.SEND",
-                    "-t",
-                    "audio/wav",
-                    "--eu",
-                    "android.intent.extra.STREAM",
-                    audio_uri,
-                    MAIN_ACTIVITY,
-                ]
-            )
-            time.sleep(6)
-            assert_process_alive("HayCast ACTION_SEND audio")
-            assert_ui_healthy("HayCast ACTION_SEND audio", reject_player_error=True)
-            save_screenshot(output_dir, "05-haycast-audio-send")
-            steps_passed.append("HayCast ACTION_SEND audio")
-
-            # Step 6: Direct HayPlayer open via ACTION_VIEW audio/wav.
-            go_home_and_reset()
-            adb(
-                [
-                    "shell",
-                    "am",
-                    "start",
-                    "-W",
-                    "--grant-read-uri-permission",
-                    "-a",
-                    "android.intent.action.VIEW",
-                    "-d",
-                    audio_uri,
-                    "-t",
-                    "audio/wav",
-                    MAIN_ACTIVITY,
-                ]
-            )
-            time.sleep(6)
-            assert_process_alive("HayPlayer ACTION_VIEW audio")
-            assert_ui_healthy("HayPlayer ACTION_VIEW audio", reject_player_error=True)
-            save_screenshot(output_dir, "06-hayplayer-audio")
-            steps_passed.append("HayPlayer ACTION_VIEW audio")
+            ui.launch()
+            ui.setup(lambda name, note: save_screenshot(output_dir, name))
+            save_screenshot(output_dir, "home")
+            ui.wait("HayPlayer", tap=True)
+            ui.wait("HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat")
+            assert_process_alive("HayPlayer")
+            save_screenshot(output_dir, "hayplayer")
+            steps_passed.append("HayPlayer via main menu")
+            for kind in ("video", "audio"):
+                file = assets[kind]
+                push_and_index_media(file, f"/sdcard/Download/{file.name}",
+                                     f"content://media/external/{kind}/media")
+                verify_picker(kind, file, output_dir)
+                steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
         except Exception as exc:  # noqa: BLE001
             failure_message = str(exc)
         finally:
@@ -463,6 +310,8 @@ def main() -> int:
             logcat_text = logcat_proc.stdout
             logcat_path.write_text(logcat_text, encoding="utf-8", errors="replace")
 
+    if logcat_proc.returncode or not logcat_text.strip():
+        raise RuntimeError("Logcat okunamadı")
     findings = scan_logcat(logcat_text)
     if findings:
         print("::error::Fatal runtime or ART verifier errors detected in logcat:", flush=True)
@@ -486,6 +335,7 @@ def main() -> int:
     )
     print(summary, flush=True)
     (output_dir / "summary.txt").write_text(summary + "\n", encoding="utf-8")
+    (output_dir / "tested.sha256").write_text(hashlib.sha256(apk_path.read_bytes()).hexdigest())
     return 0
 
 

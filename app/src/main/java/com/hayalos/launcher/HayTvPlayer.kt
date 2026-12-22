@@ -1394,6 +1394,9 @@ internal fun HayTvPlayerPage(
         }
     }
 
+    if (effectiveStreamUrl.startsWith("content://")) {
+        LocalPlaybackDiagnostics(player, effectiveStreamUrl)
+    }
     LaunchedEffect(Unit) {
         clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         while (true) {
@@ -5379,6 +5382,28 @@ internal fun HayTvMultiViewDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+// Only two startup samples per local item. No title, URI or other user data.
+@Composable
+private fun LocalPlaybackDiagnostics(player: androidx.media3.exoplayer.ExoPlayer, uri: String) {
+    LaunchedEffect(player, uri) {
+        var firstPosition = -1L
+        repeat(60) {
+            delay(500)
+            if (player.currentMediaItem?.localConfiguration?.uri.toString() != uri || !player.isPlaying) return@repeat
+            val position = player.currentPosition
+            if (position < 500 || (firstPosition >= 0 && position - firstPosition < 2000)) return@repeat
+            val kind = when {
+                player.videoSize.width > 0 && player.videoSize.height > 0 -> "video"
+                player.audioFormat != null && player.videoFormat == null -> "audio"
+                else -> return@repeat
+            }
+            android.util.Log.i("HayPlayer", "local=$kind playing positionMs=$position")
+            if (firstPosition >= 0) return@LaunchedEffect
+            firstPosition = position
         }
     }
 }
