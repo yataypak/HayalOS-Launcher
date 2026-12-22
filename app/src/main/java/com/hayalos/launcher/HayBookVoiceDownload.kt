@@ -47,16 +47,19 @@ internal object HayBookVoiceDownload {
     data class VoicePackSpec(
         val id: String,
         val displayName: String,
+        val modelId: String,
         val version: String,
         val packagePrefix: String,
-        val expectedSha256: String? = null,
+        val sha256ByAbi: Map<String, String> = emptyMap(),
         val expectedSignerSha256: String? = null
     ) {
         fun filenameFor(abi: String): String =
-            "sherpa-onnx-$version-$abi-tur-tts-engine-vits-piper-tr_TR-dfki-medium.apk"
+            "sherpa-onnx-$version-$abi-tur-tts-engine-vits-piper-$modelId.apk"
 
         fun urlFor(abi: String): String =
             "https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/$version/${filenameFor(abi)}"
+
+        fun expectedSha256For(abi: String): String? = sha256ByAbi[abi]
     }
 
     data class VerificationResult(
@@ -70,10 +73,27 @@ internal object HayBookVoiceDownload {
         val pinnedSignerMatched: Boolean
     )
 
+    // Exact upstream filenames verified against k2-fsa/sherpa-onnx 2.0.3 engine listing.
+    // Do NOT populate sha256ByAbi or expectedSignerSha256 until extracted from the official signed APKs.
     val catalog: List<VoicePackSpec> = listOf(
         VoicePackSpec(
             id = "tr_dfki_medium",
             displayName = "Türkçe DFKI (Sherpa-ONNX v$DEFAULT_VERSION)",
+            modelId = "tr_TR-dfki-medium",
+            version = DEFAULT_VERSION,
+            packagePrefix = EXPECTED_PACKAGE_PREFIX
+        ),
+        VoicePackSpec(
+            id = "tr_fahrettin_medium",
+            displayName = "Türkçe Fahrettin (Sherpa-ONNX v$DEFAULT_VERSION)",
+            modelId = "tr_TR-fahrettin-medium",
+            version = DEFAULT_VERSION,
+            packagePrefix = EXPECTED_PACKAGE_PREFIX
+        ),
+        VoicePackSpec(
+            id = "tr_fettah_medium",
+            displayName = "Türkçe Fettah (Sherpa-ONNX v$DEFAULT_VERSION)",
+            modelId = "tr_TR-fettah-medium",
             version = DEFAULT_VERSION,
             packagePrefix = EXPECTED_PACKAGE_PREFIX
         )
@@ -168,13 +188,15 @@ internal object HayBookVoiceDownload {
         ctx: Context,
         file: File,
         spec: VoicePackSpec,
-        computedSha256: String
+        computedSha256: String,
+        abi: String? = null
     ): VerificationResult {
         require(file.isFile && file.length() in 1L..MAX_BYTES) {
             "Ses paketi dosyası geçersiz veya boyut sınırı dışında."
         }
-        val pinnedDigestMatched = if (!spec.expectedSha256.isNullOrBlank()) {
-            require(computedSha256.equals(spec.expectedSha256, ignoreCase = true)) {
+        val expectedSha = abi?.let { spec.expectedSha256For(it) }
+        val pinnedDigestMatched = if (!expectedSha.isNullOrBlank()) {
+            require(computedSha256.equals(expectedSha, ignoreCase = true)) {
                 "Ses paketi SHA-256 özeti beklenen değerle eşleşmiyor."
             }
             true
@@ -323,7 +345,7 @@ internal object HayBookVoiceDownload {
             }
             require(count > 0 && (total < 0 || total == count)) { "Ses paketi eksik indirildi." }
             val computedSha = digest.digest().joinToString("") { "%02x".format(it) }
-            val verification = verifyArchive(ctx, tmp, spec, computedSha)
+            val verification = verifyArchive(ctx, tmp, spec, computedSha, abi)
             if (target.exists()) target.delete()
             require(tmp.renameTo(target)) { "Ses paketi kaydedilemedi." }
             saveVerification(ctx, verification)
@@ -348,8 +370,9 @@ internal object HayBookVoiceDownload {
             error("Önce bu uygulama için bilinmeyen uygulama kurulum iznini verin.")
         }
         val spec = resolveSpecForFile(file)
+        val matchedAbi = supportedAbis.firstOrNull { abi -> file.name == spec.filenameFor(abi) }
         val computedSha = fileSha256(file)
-        val verification = verifyArchive(ctx, file, spec, computedSha)
+        val verification = verifyArchive(ctx, file, spec, computedSha, matchedAbi)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val savedSha = prefs.getString("${spec.id}_sha256", null)
         val savedSigner = prefs.getString("${spec.id}_signer", null)

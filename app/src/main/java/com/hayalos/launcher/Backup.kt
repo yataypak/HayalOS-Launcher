@@ -124,6 +124,22 @@ object HayalBackup {
         editor.commit()
     }
 
+    internal fun keysToRemoveForRestore(
+        existingKeys: Set<String>,
+        skipKeys: Set<String> = emptySet()
+    ): List<String> = existingKeys.filterNot { isSensitiveKey(it) || it in skipKeys }
+
+    private fun replaceNonSensitive(
+        prefs: android.content.SharedPreferences,
+        incoming: Map<String, Any>,
+        skipKeys: Set<String> = emptySet()
+    ): Boolean {
+        val editor = prefs.edit()
+        keysToRemoveForRestore(prefs.all.keys, skipKeys).forEach { editor.remove(it) }
+        applyValues(editor, filterSafe(incoming).filterKeys { it !in skipKeys })
+        return editor.commit()
+    }
+
     private fun extractHayBookSync(context: Context): Map<String, Any> {
         val raw = context.getSharedPreferences(HAYBOOK_PREFS, Context.MODE_PRIVATE).all
         return raw.filterKeys { key ->
@@ -143,15 +159,23 @@ object HayalBackup {
     ): Map<String, Any> {
         val safeIncoming = filterSafe(incoming).filterKeys { it != "books" }
         val result = current.toMutableMap()
-        val prefixes = listOf("page_", "offset_", "audio_", "opens_", "opened_", "marks_", "notes_", "tags_")
+        val prefixes = listOf(
+            "page_", "offset_", "audio_", "opens_", "opened_", "updated_",
+            "marks_", "notes_", "age_", "language_", "genre_"
+        )
         val bookIds = (current.keys + safeIncoming.keys).mapNotNull { key ->
             prefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) }
         }.toSet()
 
+        fun bookTimestamp(map: Map<String, Any>, id: String): Long = maxOf(
+            (map["updated_$id"] as? Number)?.toLong() ?: 0L,
+            (map["opened_$id"] as? Number)?.toLong() ?: 0L
+        )
+
         bookIds.forEach { id ->
-            val localOpened = (current["opened_$id"] as? Number)?.toLong() ?: 0L
-            val backupOpened = (safeIncoming["opened_$id"] as? Number)?.toLong() ?: 0L
-            val useBackup = backupOpened >= localOpened
+            val localAt = bookTimestamp(current, id)
+            val backupAt = bookTimestamp(safeIncoming, id)
+            val useBackup = backupAt >= localAt
             prefixes.forEach { prefix ->
                 val fullKey = "$prefix$id"
                 val backupValue = safeIncoming[fullKey]
@@ -172,8 +196,8 @@ object HayalBackup {
         val incomingLast = safeIncoming["last"] as? String
         if (!incomingLast.isNullOrBlank()) {
             val currentLast = current["last"] as? String
-            val currentLastAt = if (!currentLast.isNullOrBlank()) (current["opened_$currentLast"] as? Number)?.toLong() ?: 0L else 0L
-            val incomingLastAt = (safeIncoming["opened_$incomingLast"] as? Number)?.toLong() ?: 0L
+            val currentLastAt = if (!currentLast.isNullOrBlank()) bookTimestamp(current, currentLast) else 0L
+            val incomingLastAt = bookTimestamp(safeIncoming, incomingLast)
             if (currentLast.isNullOrBlank() || incomingLastAt >= currentLastAt) {
                 result["last"] = incomingLast
             }
@@ -307,51 +331,43 @@ object HayalBackup {
             dataStoreSnapshot = runBlocking(Dispatchers.IO) { repository.configValues().first() }
 
             mutatedPrefs = true
-            val mainEditor = mainPrefs.edit().clear()
-            applyValues(mainEditor, launcher)
-            val advancedEditor = advancedPrefs.edit()
-            advancedPrefs.all.keys.filterNot { isSensitiveKey(it) }.forEach { advancedEditor.remove(it) }
-            applyValues(advancedEditor, advanced)
-
-            val commits = mutableListOf(mainEditor.commit(), advancedEditor.commit())
+            val commits = mutableListOf(
+                replaceNonSensitive(mainPrefs, launcher),
+                replaceNonSensitive(advancedPrefs, advanced)
+            )
             if (root.has("widgets")) {
-                commits.add(widgetPrefs.edit().clear().also { applyValues(it, widgets) }.commit())
+                commits.add(replaceNonSensitive(widgetPrefs, widgets))
             }
             if (root.has("prayer")) {
-                commits.add(prayerPrefs.edit().clear().also { applyValues(it, prayer) }.commit())
+                commits.add(replaceNonSensitive(prayerPrefs, prayer))
             }
             if (root.has("feedSources")) {
-                commits.add(feedPrefs.edit().clear().also { applyValues(it, feeds) }.commit())
+                commits.add(replaceNonSensitive(feedPrefs, feeds))
             }
             if (root.has("updates")) {
-                commits.add(updatePrefs.edit().clear().also { applyValues(it, updates) }.commit())
+                commits.add(replaceNonSensitive(updatePrefs, updates))
             }
             if (root.has("dockAppearance")) {
-                commits.add(dockAppearancePrefs.edit().clear().also { applyValues(it, dockAppearance) }.commit())
+                commits.add(replaceNonSensitive(dockAppearancePrefs, dockAppearance))
             }
             appearanceTargets.forEach { (prefs, values) ->
-                commits.add(prefs.edit().clear().also { applyValues(it, values) }.commit())
+                commits.add(replaceNonSensitive(prefs, values))
             }
             if (root.has("icons")) {
-                commits.add(iconPrefs.edit().clear().also { applyValues(it, icons) }.commit())
+                commits.add(replaceNonSensitive(iconPrefs, icons))
             }
             if (root.has("continueMedia")) {
-                commits.add(continuePrefs.edit().clear().also { applyValues(it, continueMedia) }.commit())
+                commits.add(replaceNonSensitive(continuePrefs, continueMedia))
             }
             if (root.has("contentUpdates")) {
-                val contentUpdateEditor = contentUpdatePrefs.edit().clear()
-                applyValues(contentUpdateEditor, contentUpdates.filterKeys { it != "last_check" })
                 // Local downloaded catalog files are not part of this JSON; force a fresh check on the restored device.
-                contentUpdateEditor.remove("last_check")
-                commits.add(contentUpdateEditor.commit())
+                commits.add(replaceNonSensitive(contentUpdatePrefs, contentUpdates.filterKeys { it != "last_check" }))
+                contentUpdatePrefs.edit().remove("last_check").commit()
             }
             if (haybookSync != null) {
                 val currentHayBook = snapshotPrefs(haybookPrefs)
                 val mergedHayBook = mergeHayBookSync(currentHayBook, haybookSync)
-                val haybookEditor = haybookPrefs.edit()
-                currentHayBook.keys.filter { it != "books" && !isSensitiveKey(it) }.forEach { haybookEditor.remove(it) }
-                applyValues(haybookEditor, mergedHayBook.filterKeys { it != "books" && !isSensitiveKey(it) })
-                commits.add(haybookEditor.commit())
+                commits.add(replaceNonSensitive(haybookPrefs, mergedHayBook, skipKeys = setOf("books")))
             }
             require(commits.all { it }) { "Ayarlar kaydedilirken bir bölüm yazılamadı." }
 

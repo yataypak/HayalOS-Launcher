@@ -39,17 +39,18 @@ internal object HayBookLibrary{
     fun books(c:Context):List<HayBookRecord> = runCatching{val a=JSONArray(prefs(c).getString("books","[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookRecord(j.getString("id"),j.getString("title"),j.optString("author"),j.getString("format"),j.getString("file"),j.optString("cover"),j.optString("origin"))}.filter{File(it.file).isFile}}.getOrDefault(emptyList())
     @Synchronized private fun add(c:Context,b:HayBookRecord){val a=JSONArray();(books(c).filterNot{it.id==b.id}+b).forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("author",it.author).put("format",it.format).put("file",it.file).put("cover",it.cover).put("origin",it.origin))};prefs(c).edit().putString("books",a.toString()).apply()}
     fun position(c:Context,id:String)=HayBookPosition(prefs(c).getInt("page_"+id,0),prefs(c).getInt("offset_"+id,0),prefs(c).getLong("audio_"+id,0))
-    fun savePosition(c:Context,id:String,p:HayBookPosition){prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putString("last",id).apply()}
-    fun noteOpened(c:Context,id:String){if(id.isBlank())return;val p=prefs(c);p.edit().putInt("opens_"+id,p.getInt("opens_"+id,0)+1).putLong("opened_"+id,System.currentTimeMillis()).apply()}
+    private fun touchSync(c:Context,id:String=""){if(id.isNotBlank())prefs(c).edit().putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
+    fun savePosition(c:Context,id:String,p:HayBookPosition){prefs(c).edit().putInt("page_"+id,p.page).putInt("offset_"+id,p.offset).putLong("audio_"+id,p.audio).putLong("updated_"+id,System.currentTimeMillis()).putString("last",id).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
+    fun noteOpened(c:Context,id:String){if(id.isBlank())return;val p=prefs(c);val now=System.currentTimeMillis();p.edit().putInt("opens_"+id,p.getInt("opens_"+id,0)+1).putLong("opened_"+id,now).putLong("updated_"+id,now).apply()}
     fun openCount(c:Context,id:String)=prefs(c).getInt("opens_"+id,0)
     fun openedAt(c:Context,id:String)=prefs(c).getLong("opened_"+id,0L)
     fun last(c:Context)=prefs(c).getString("last","").orEmpty()
     fun favorites(c:Context)=prefs(c).getStringSet("favorites",emptySet()).orEmpty().toSet()
-    fun favorites(c:Context,ids:Set<String>){prefs(c).edit().putStringSet("favorites",ids.toSet()).apply()}
+    fun favorites(c:Context,ids:Set<String>){prefs(c).edit().putStringSet("favorites",ids.toSet()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     fun marks(c:Context,id:String):List<HayBookPosition> = runCatching{val a=JSONArray(prefs(c).getString("marks_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookPosition(j.optInt("p"),j.optInt("o"),j.optLong("a"))}}.getOrDefault(emptyList())
-    fun marks(c:Context,id:String,values:List<HayBookPosition>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))};prefs(c).edit().putString("marks_"+id,a.toString()).apply()}
+    fun marks(c:Context,id:String,values:List<HayBookPosition>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("a",it.audio))};prefs(c).edit().putString("marks_"+id,a.toString()).putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     fun notes(c:Context,id:String):List<HayBookNote> = runCatching{val a=JSONArray(prefs(c).getString("notes_"+id,"[]"));(0 until a.length()).map{val j=a.getJSONObject(it);HayBookNote(j.optInt("p"),j.optInt("o"),j.getString("t"))}}.getOrDefault(emptyList())
-    fun notes(c:Context,id:String,values:List<HayBookNote>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text))};prefs(c).edit().putString("notes_"+id,a.toString()).apply()}
+    fun notes(c:Context,id:String,values:List<HayBookNote>){val a=JSONArray();values.forEach{a.put(JSONObject().put("p",it.page).put("o",it.offset).put("t",it.text))};prefs(c).edit().putString("notes_"+id,a.toString()).putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     private fun copy(input:InputStream,max:Long,out:java.io.OutputStream){val buf=ByteArray(16384);var count=0L;while(true){val n=input.read(buf);if(n<0)break;count+=n;require(count<=max){"Dosya boyutu sınırı aşıldı."};out.write(buf,0,n)}}
     private fun read(input:InputStream,max:Int=TEXT_LIMIT):ByteArray=input.use{val out=java.io.ByteArrayOutputStream();copy(it,max.toLong(),out);out.toByteArray()}
     private fun xml(bytes:ByteArray)=Jsoup.parse(bytes.inputStream(),null,"",Parser.xmlParser())
@@ -115,7 +116,7 @@ internal object HayBookLibrary{
         val p=prefs(c);val b=books(c).firstOrNull{it.id==id};val inferred=if(b?.origin?.startsWith("Storybooks") == true || b?.origin?.startsWith("Ehliyet") == true || id=="haybook_sample")"Türkçe" else if(b?.origin?.startsWith("Gutenberg")==true){when(b.origin.substringAfter(" • ","en")){"tr"->"Türkçe";"en"->"İngilizce";"ar"->"Arapça";"de"->"Almanca";"fr"->"Fransızca";"es"->"İspanyolca";else->"Diğer"}}else "Belirtilmemiş"
         return HayBookTags(p.getString("age_"+id,"Belirtilmemiş").orEmpty(),p.getString("language_"+id,inferred).orEmpty(),p.getString("genre_"+id,if(b!=null&&isAudio(b))"Sesli kitap" else if(b?.origin?.startsWith("Ehliyet")==true)"Ders ve sınav" else "Belirtilmemiş").orEmpty())
     }
-    fun tags(c:Context,id:String,v:HayBookTags){prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).apply()}
+    fun tags(c:Context,id:String,v:HayBookTags){prefs(c).edit().putString("age_"+id,v.age).putString("language_"+id,v.language).putString("genre_"+id,v.genre).putLong("updated_"+id,System.currentTimeMillis()).apply();HayalCloudBackup.scheduleDebouncedSync(c)}
     fun createAuthored(c:Context,title:String,author:String,genre:String,body:String):HayBookRecord {
         require(title.isNotBlank()&&body.isNotBlank()&&body.length<=100000)
         val record=ingest(c,title.trim()+".txt","txt","HayBook Yazar",body.byteInputStream(Charsets.UTF_8),author.trim())
@@ -222,8 +223,19 @@ internal object HayBookLibrary{
         conn.connectTimeout=10000;conn.readTimeout=25000;conn.instanceFollowRedirects=false;conn.setRequestProperty("User-Agent","HayalOS HayBook/1.0")
         try{require(conn.responseCode==200){"Belge kaynağı HTTP "+conn.responseCode};require(conn.contentType.orEmpty().contains("pdf",true)||conn.contentType.orEmpty().contains("octet-stream",true)){"Kaynak PDF döndürmedi."};return ingest(c,source.title+".pdf","pdf",origin,conn.inputStream,"Resmî eğitim kaynağı")}finally{conn.disconnect()}
     }
+    val turkishStoryTitles: List<String> = listOf(
+        "Falaka",
+        "Diyet",
+        "Forsa",
+        "Yalnız Efe",
+        "And",
+        "Kaşağı",
+        "Pembe İncili Kaftan",
+        "Başını Vermeyen Şehit",
+        "Topuz"
+    )
     fun downloadTurkishStory(c:Context,title:String):HayBookRecord{
-        require(title in listOf("Falaka","Diyet","Forsa","Yalnız Efe","And")){"Desteklenmeyen eser"}
+        require(title in turkishStoryTitles){"Desteklenmeyen eser"}
         return downloadWiki(c,HayBookCatalog(-200-title.hashCode().ushr(1),title,"Ömer Seyfettin","Türkçe hikâye","tr",0,title))
     }
     fun catalogOrigin(b:HayBookCatalog)=if(b.wikiPage.isNotBlank())"Vikikaynak • "+b.wikiPage else "Gutenberg #"+b.id+" • "+b.language

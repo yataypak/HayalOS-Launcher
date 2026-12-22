@@ -390,12 +390,12 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             finally{busy=false;operationLabel="";operationProgress=-1f}
         }
     }
-    fun downloadTurkishVoice(){
+    fun downloadTurkishVoice(spec: HayBookVoiceDownload.VoicePackSpec = HayBookVoiceDownload.catalog.first()){
         if(busy)return
-        stopSpeech();busy=true;error="";dialog="";operationLabel="Türkçe DFKI ses motoru indiriliyor…";operationProgress=-1f
+        stopSpeech();busy=true;error="";dialog="";operationLabel="${spec.displayName} indiriliyor…";operationProgress=-1f
         scope.launch{
             try{
-                val apk=HayBookVoiceDownload.download(ctx){progress->withContext(Dispatchers.Main){operationProgress=if(progress<0)-1f else progress/100f;operationLabel="Türkçe ses paketi "+if(progress<0)"indiriliyor…" else "%"+progress}}
+                val apk=HayBookVoiceDownload.download(ctx,spec){progress->withContext(Dispatchers.Main){operationProgress=if(progress<0)-1f else progress/100f;operationLabel="${spec.displayName} "+if(progress<0)"indiriliyor…" else "%"+progress}}
                 HayBookVoiceDownload.install(ctx,apk)
                 error="Android kurulumunu onayladıktan sonra Ses menüsünden yeni motoru seç."
             }catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Ses motoru kurulamadı."}}
@@ -637,7 +637,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,if(fav.size<6)"Öneriler • favorilerin ayrı tutulur" else ""){popularShelf=false;tab=4}
                     ReferenceLibraryShelf("Çocuk ve Masal",Icons.Rounded.AutoStories,children,3,normalHeight,wide,referenceAtlas){tab=7}
                     ReferenceLibraryShelf("Dinî ve Tarihî Eserler",Icons.Rounded.AccountBalance,religious,4,normalHeight,wide,referenceAtlas){tab=11}
-                    val turkish=listOf("Falaka","Diyet","Forsa","Yalnız Efe","And").map{title->ReferenceShelfBook(title,"Ömer Seyfettin",null,"Türkçe • İndir"){downloadTurkish(title)}}
+                    val turkish=HayBookLibrary.turkishStoryTitles.map{title->ReferenceShelfBook(title,"Ömer Seyfettin",null,"Türkçe • İndir"){downloadTurkish(title)}}
                     ReferenceLibraryShelf("Türkçe Klasik Hikâyeler",Icons.Rounded.MenuBook,turkish,5,normalHeight,wide,referenceAtlas){genreFilter="Hikâye"}
                     catalog.groupBy{it.category}.filterKeys{it!="Çocuk ve masal"}.forEach{(genre,items)->
                         ReferenceLibraryShelf(genre,Icons.Rounded.MenuBook,items.distinctBy{it.title}.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){genreFilter=genre}
@@ -668,7 +668,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         }}
                     }
                     if(tab==0){
-                        val turkish=listOf("Falaka","Diyet","Forsa","Yalnız Efe","And").filter{query.isBlank()||it.contains(query,true)||"Ömer Seyfettin".contains(query,true)}
+                        val turkish=HayBookLibrary.turkishStoryTitles.filter{query.isBlank()||it.contains(query,true)||"Ömer Seyfettin".contains(query,true)}
                         if(languageFilter in listOf("Tümü","Türkçe")&&genreFilter in listOf("Tümü","Hikâye","Belirtilmemiş")&&ageFilter=="Tümü"&&turkish.isNotEmpty()){
                             BookShelfHeader("Türkçe klasik hikâyeler",turkish.size)
                             BookShelfRow("tr_classic"){turkish.forEach{title->BookShelfTile(title,"Ömer Seyfettin",null,"Türkçe • İndir / oku",wide,contentId="tr_classic_$title"){downloadTurkish(title)}}}
@@ -833,11 +833,13 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     BookKey(if(previewing)"Örnek sesi durdur" else "Örnek sesi dinle",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){if(previewing)stopSpeech()else{stopSpeech();previewing=true;val example=if(language.startsWith("en"))"Welcome to HayBook. Enjoy your reading journey." else narration.sample;if(!speech.speak(example,0,(speed*narration.rate).coerceIn(.6f,1.8f),language,voice,(pitch*narration.tone).coerceIn(.65f,1.4f),allowNetwork)){previewing=false;error=speech.status}}}
                     BookKey("Çeviri dil paketlerini indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
                     BookKey("Cihaz ses verilerini yükle",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply{if(enginePackage.isNotBlank())setPackage(enginePackage)})}.onFailure{error="Bu ses motoru kurulum ekranı sunmuyor."}}
-                    BookKey("Türkçe DFKI • indir ve kur",Icons.Rounded.Download,Modifier.fillMaxWidth()){downloadTurkishVoice()}
-                    val voiceVerification=remember(busy){HayBookVoiceDownload.lastVerificationSummary(ctx)}
-                    if(voiceVerification!=null)Text("Son doğrulama: "+voiceVerification,color=BookGold,fontSize=11.sp)
-                    Text("Çevrimdışı Türkçe DFKI motoru resmî Sherpa paketinden HTTPS üzerinden indirilir; SHA-256 özeti ve APK imzası doğrulanır. Android kurulum onayı gerekir.",color=BookMuted,fontSize=11.sp)
-                    Text("Okuma konumu, yer işaretleri, notlar ve favoriler HayalOS yedek dosyalarına (ve yapılandırıldığında bulut yedeğine) otomatik dahil edilir.",color=BookMuted,fontSize=11.sp)
+                    HayBookVoiceDownload.catalog.forEach{pack->
+                        BookKey("${pack.displayName} • indir ve kur",Icons.Rounded.Download,Modifier.fillMaxWidth()){downloadTurkishVoice(pack)}
+                        val packVerification=remember(busy,pack.id){HayBookVoiceDownload.lastVerificationSummary(ctx,pack.id)}
+                        if(packVerification!=null)Text("Son doğrulama: "+packVerification,color=BookGold,fontSize=11.sp)
+                    }
+                    Text("Çevrimdışı Türkçe anlatıcı motorları resmî Sherpa paketlerinden HTTPS üzerinden indirilir; SHA-256 özeti ve APK imzası doğrulanır. Sabit yayıncı özeti/sertifika doğrulaması için resmî imzalı APK değerleri beklenmektedir. Android kurulum onayı gerekir.",color=BookMuted,fontSize=11.sp)
+                    Text("Okuma konumu, yer işaretleri, notlar, etiketler ve favoriler HayalOS yedek dosyalarına (ve yapılandırıldığında bulut yedeğine) otomatik dahil edilir.",color=BookMuted,fontSize=11.sp)
                     BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
                     BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
                 }

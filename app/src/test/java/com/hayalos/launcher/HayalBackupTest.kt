@@ -74,4 +74,31 @@ class HayalBackupTest {
             assertFalse("Expected normal setting to be preserved: $key", HayalBackup.isSensitiveKey(key))
         }
     }
+
+    @Test
+    fun restoreRemovalPreservesExistingSensitiveAndSkippedKeys() {
+        val existing = setOf(
+            "theme_id",
+            "dock_rows",
+            "pin_hash",
+            "pin_salt",
+            "parental_pin_hash",
+            "pairing_token",
+            "device_secret",
+            "tmdb_read_token",
+            "iptv_password",
+            "books"
+        )
+        val removed = HayalBackup.keysToRemoveForRestore(existing, skipKeys = setOf("books")).toSet()
+        assertTrue("theme_id" in removed)
+        assertTrue("dock_rows" in removed)
+        assertFalse("books" in removed)
+        assertFalse("pin_hash" in removed)
+        assertFalse("pin_salt" in removed)
+        assertFalse("parental_pin_hash" in removed)
+        assertFalse("pairing_token" in removed)
+        assertFalse("device_secret" in removed)
+        assertFalse("tmdb_read_token" in removed)
+        assertFalse("iptv_password" in removed)
+    }
 }

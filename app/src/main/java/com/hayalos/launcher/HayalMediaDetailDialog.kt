@@ -137,8 +137,8 @@ internal fun HayalMediaDetailDialog(
         HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PREVIEW)
     }
 
-    fun requestTrailerFocus(): Boolean {
-        if (trailerMuted) return true
+    fun requestTrailerFocus(force: Boolean = false): Boolean {
+        if (!force && trailerMuted) return true
         val granted = HayalAudioFocusCoordinator.request(
             context = ctx,
             owner = HayalAudioFocusCoordinator.Owner.PREVIEW,
@@ -162,7 +162,8 @@ internal fun HayalMediaDetailDialog(
 
     fun toggleTrailerMute() {
         val nextMuted = !trailerMuted
-        if (!nextMuted && trailerRunning && !requestTrailerFocus()) {
+        val needsFocus = !nextMuted && (trailerRunning || (trailerPlaying && !trailerEnded && !trailerUserPaused))
+        if (needsFocus && !requestTrailerFocus(force = true)) {
             return
         }
         trailerMuted = nextMuted

@@ -136,6 +136,16 @@ internal object HayalCloudBackup {
         WorkManager.getInstance(ctx).enqueueUniqueWork(MANUAL,ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<HayalCloudBackupWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
+    fun scheduleDebouncedSync(ctx:Context) {
+        if(!enabled(ctx))return
+        runCatching {
+            val request=OneTimeWorkRequestBuilder<HayalCloudBackupWorker>()
+                .setInitialDelay(2L,TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork("hayalos_haybook_sync",ExistingWorkPolicy.REPLACE,request)
+        }
+    }
     @Synchronized fun disable(ctx:Context) {
         val p=prefs(ctx);val uri=p.getString("tree",null)
         p.edit().putBoolean("enabled",false).remove("tree").remove("secret").putString("status","Kapalı").apply()
