@@ -51,15 +51,18 @@ internal object HayBookTextExtraction {
                 }
                 val client = pdfExtractor ?: HayalBinding.pdfText(ctx).also { pdfExtractor = it }
                 val pdfFile = File(book.file)
-                val pageTotal = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                    client.api.pageCount(it)
+                val sessionId = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    client.api.openDocument(it)
                 }
-                for (i in 0 until pageTotal) {
-                    coroutineContext.ensureActive()
-                    val embedded = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                        client.api.extractPage(it, i)
+                require(sessionId.isNotBlank()) { "PDF oturumu açılamadı; PDF bileşenini güncelle." }
+                try {
+                    val pageTotal = client.api.documentPageCount(sessionId)
+                    for (i in 0 until pageTotal) {
+                        coroutineContext.ensureActive()
+                        append(i, client.api.extractDocumentPage(sessionId, i))
                     }
-                    append(i, embedded)
+                } finally {
+                    runCatching { client.api.closeDocument(sessionId) }
                 }
             } else {
                 require(allowLatinOcr) { "Görsel kitap için Latin alfabesi OCR seçilmelidir." }
