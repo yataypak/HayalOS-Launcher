@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -92,6 +93,8 @@ internal fun HayalMediaDetailDialog(
     var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
 
     var translatedSynopsis by remember(activeMedia.id) { mutableStateOf("") }
+    var synopsisRetry by remember(activeMedia.id){mutableIntStateOf(0)}
+    var synopsisTranslating by remember(activeMedia.id){mutableStateOf(false)}
     var discoveredVideos by remember(activeMedia.id) { mutableStateOf<List<DetailYouTube>>(emptyList()) }
     var discoveryRevision by remember(activeMedia.id) { mutableIntStateOf(0) }
     var discoveryLoading by remember(activeMedia.id) { mutableStateOf(false) }
@@ -314,11 +317,12 @@ internal fun HayalMediaDetailDialog(
 
     val synopsisSource=metadata?.description.orEmpty().ifBlank{activeMedia.description.ifBlank{chosen.description}}
     val synopsisLanguage=metadata?.synopsisLanguage.orEmpty().ifBlank{"en"}
-    LaunchedEffect(activeMedia.id,synopsisSource,synopsisLanguage) {
+    LaunchedEffect(activeMedia.id,synopsisSource,synopsisLanguage,synopsisRetry) {
         translatedSynopsis=""
-        if(synopsisSource.isNotBlank()){
-            translatedSynopsis=if(synopsisLanguage=="tr")synopsisSource else HayalDetailDiscovery.turkishSynopsis(ctx,synopsisSource,synopsisLanguage)
-        }
+        synopsisTranslating=synopsisSource.isNotBlank()&&synopsisLanguage!="tr"
+        try {
+            if(synopsisSource.isNotBlank())translatedSynopsis=if(synopsisLanguage=="tr")synopsisSource else HayalDetailDiscovery.turkishSynopsis(ctx,synopsisSource,synopsisLanguage)
+        } finally { synopsisTranslating=false }
     }
 
     LaunchedEffect(activeMedia.id, metadata?.imdb, metadata?.trailer, metadata?.originalTitle, metadata?.turkishTitle, discoveryRevision) {
@@ -1189,13 +1193,18 @@ internal fun HayalMediaDetailDialog(
                                         )
                                     }
                                     Text(
-                                        description.ifBlank { if (lookupDone && synopsisSource.isNotBlank()) "Türkçe konu bilgisi henüz alınamadı. Çeviri bileşenini ve ağ bağlantısını kontrol et." else if(lookupDone) "Konu bilgisi bulunamadı." else "Türkçe içerik bilgileri yükleniyor…" },
+                                        description.ifBlank { if(synopsisTranslating) "Türkçe açıklama hazırlanıyor…" else if (lookupDone && synopsisSource.isNotBlank()) "Türkçe konu bilgisi henüz alınamadı. Çeviri bileşenini ve ağ bağlantısını kontrol et." else if(lookupDone) "Konu bilgisi bulunamadı." else "Türkçe içerik bilgileri yükleniyor…" },
                                         color = homeInk(theme).copy(alpha = 0.88f),
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
                                         maxLines = if (wide) 3 else 4,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if(description.isBlank()&&synopsisSource.isNotBlank()&&lookupDone&&!synopsisTranslating){
+                                        DetailButton("Türkçe açıklamayı yeniden al",Icons.Rounded.Refresh,Modifier.fillMaxWidth(),focusKey="detail_synopsis_retry"){
+                                            if(!HayalComponents.isInstalled(ctx,HayalComponent.TRANSLATION))HayalComponents.openInstaller(ctx,HayalComponent.TRANSLATION) else synopsisRetry++
+                                        }
+                                    }
                                     if (description.length > 170) {
                                         FocusBox(
                                             modifier = Modifier.widthIn(min = 120.dp),
