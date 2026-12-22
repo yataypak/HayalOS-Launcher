@@ -679,7 +679,7 @@ internal fun HayalMediaDetailDialog(
                     .fillMaxSize(0.96f)
                     .clip(RoundedCornerShape(22.dp))
                     .background(homeBackgroundBrush(theme))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                    .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.14f), RoundedCornerShape(22.dp))
             ) {
                 val wide = maxWidth >= 620.dp
                 val posterWidth = (maxWidth * 0.21f).coerceIn(112.dp, 204.dp)
@@ -1185,8 +1185,8 @@ internal fun HayalMediaDetailDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.05f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                                        .background((if (theme.light) Color.Black else Color.White).copy(alpha = 0.05f))
+                                        .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                         .padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -1350,7 +1350,7 @@ internal fun HayalMediaDetailDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.04f))
+                                    .background((if (theme.light) Color.Black else Color.White).copy(alpha = 0.05f))
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {

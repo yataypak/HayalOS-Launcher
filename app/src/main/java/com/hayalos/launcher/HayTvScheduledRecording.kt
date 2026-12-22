@@ -67,8 +67,11 @@ class HayTvScheduledRecordingWorker(ctx:Context,params:WorkerParameters):Corouti
         var message="Kayıt tamamlandı; Kayıtlarım bölümünü kontrol et."
         try {
             require(end-System.currentTimeMillis()>=1000L){"Kayıt zamanı geçti."}
-            val source=(IptvVault.load(ctx)+HAYALOS_BUILTIN_IPTV_SOURCES).firstOrNull{it.id==sourceId}?:error("Kayıt kaynağı artık mevcut değil.")
+            val source=(IptvVault.load(ctx)+HAYALOS_BUILTIN_IPTV_SOURCES+HAYALOS_OPEN_FILMS).firstOrNull{it.id==sourceId}?:error("Kayıt kaynağı artık mevcut değil.")
             require(source.type!="stalker"){"Oturum gerektiren portal kaydı arka planda desteklenmiyor."}
+            if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}){
+                require(HayTvSourceConsent.builtInAllowed(ctx,source)){"Bu hazır kaynak için önce yayın ve telif onayı gerekli."}
+            }
             require(sourceId+"|"+itemId !in ctx.getSharedPreferences("haytv_player",Context.MODE_PRIVATE).getStringSet("locked_channels",emptySet()).orEmpty()){"Kanal ebeveyn kilidiyle korunuyor."}
             setForeground(foreground("Yayın kaynağı hazırlanıyor"))
             val entry=loadHayTvEntries(ctx,source,preferCache=false).firstOrNull{it.id==itemId&&it.kind=="live"&&!hayRadioKind(it.kind,it.group,sourceId,source.type,it.streamUrl)}?:error("Canlı yayın bulunamadı.")
@@ -86,7 +89,7 @@ class HayTvScheduledRecordingWorker(ctx:Context,params:WorkerParameters):Corouti
             coroutineScope{
                 val timer=launch{delay(remaining);control.stopRequested=true}
                 try{HayTvLocalTimeshift(ctx,url,source,maxWindowSeconds=limit,maxBytes=2L*1024*1024*1024,recordingTitle=entry.name,recordingControl=control).record{}}
-                finally{timer.cancel()}
+                finally{control.stopRequested=true;timer.cancel()}
             }
             require(HayTvRecordings.list(ctx).any{it.id !in before}){"Kaydedilebilen yayın bölümü bulunamadı."}
             Result.success()

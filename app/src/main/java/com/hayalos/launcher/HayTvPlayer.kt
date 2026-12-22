@@ -421,6 +421,7 @@ private class HayTvPlayerSession(
     var searchText by mutableStateOf("")
 
     var volume by mutableFloatStateOf(1f)
+    var audioFocusGain by mutableFloatStateOf(1f)
     var aspect by mutableIntStateOf(prefs.getInt("player_aspect_mode", 0).coerceIn(0, 2))
     var muted by mutableStateOf(false)
     var playbackSpeed by mutableFloatStateOf(1f)
@@ -456,6 +457,20 @@ private class HayTvPlayerSession(
     var remoteChannelDigits by mutableStateOf("")
     var remoteChannelNotice by mutableStateOf("")
     var playerClockText by mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
+
+    fun applyPlayerVolume(player: ExoPlayer) {
+        player.volume = if (muted) 0f else (volume * audioFocusGain).coerceIn(0f, 1f)
+    }
+
+    fun updateAudioFocusGain(player: ExoPlayer, gain: Float) {
+        audioFocusGain = gain.coerceIn(0f, 1f)
+        runCatching { applyPlayerVolume(player) }
+    }
+
+    fun pauseForAudioFocus(player: ExoPlayer) {
+        runCatching { player.playWhenReady = false; player.pause() }
+        runCatching { youtubePlayer?.pause() }
+    }
 }
 
 @Composable
@@ -468,24 +483,26 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
             context = context,
             owner = HayalAudioFocusCoordinator.Owner.PLAYER,
             transient = false,
-            onPause = { runCatching { player.playWhenReady = false; player.pause() } },
-            onDuck = { gain -> runCatching { player.volume = gain } }
+            onPause = { pauseForAudioFocus(player) },
+            onDuck = { gain -> updateAudioFocusGain(player, gain) }
         )
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
                     HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
-                    runCatching { player.playWhenReady = false; player.pause() }
+                    pauseForAudioFocus(player)
+                    updateAudioFocusGain(player, 1f)
                 }
                 Lifecycle.Event.ON_START -> {
                     if (playbackRequested && player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED) {
+                        updateAudioFocusGain(player, 1f)
                         HayalAudioFocusCoordinator.request(
                             context = context,
                             owner = HayalAudioFocusCoordinator.Owner.PLAYER,
                             transient = false,
-                            onPause = { runCatching { player.playWhenReady = false; player.pause() } },
-                            onDuck = { gain -> runCatching { player.volume = gain } }
+                            onPause = { pauseForAudioFocus(player) },
+                            onDuck = { gain -> updateAudioFocusGain(player, gain) }
                         )
                         runCatching {
                             if (player.playbackState == Player.STATE_IDLE) player.prepare()
@@ -778,6 +795,11 @@ private fun HayTvPlayerSession.PlayerContent(
 
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
+    LaunchedEffect(entryPlaybackKey) {
+        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}
+        scheduleRights=false
+        recordPlanProgram=null
+    }
     var externalSubtitle by remember(entryPlaybackKey) { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
     var subtitleResumePosition by remember(entryPlaybackKey) { mutableStateOf<Long?>(null) }
     val latestSubtitleKey = rememberUpdatedState(entryPlaybackKey)
@@ -946,9 +968,10 @@ private fun HayTvPlayerSession.PlayerContent(
     fun playActivePlayer() {
         playbackRequested = true
         if (HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
+            updateAudioFocusGain(player, 1f)
             HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
-                onPause = { runCatching { player.pause() }; runCatching { youtubePlayer?.pause() } },
-                onDuck = { gain -> runCatching { player.volume = gain } })
+                onPause = { pauseForAudioFocus(player) },
+                onDuck = { gain -> updateAudioFocusGain(player, gain) })
         }
         if (youtubeVideoId != null) { youtubePlayer?.play(); youtubeIsPlaying = true } else player.play()
     }
@@ -1490,7 +1513,7 @@ private fun HayTvPlayerSession.PlayerContent(
     fun adjustVolume(delta: Float) {
         volume = (volume + delta).coerceIn(0f, 1f)
         muted = false
-        player.volume = volume
+        applyPlayerVolume(player)
     }
 
     fun cycleAspectMode() {
@@ -1500,7 +1523,7 @@ private fun HayTvPlayerSession.PlayerContent(
 
     fun toggleMute() {
         muted = !muted
-        player.volume = if (muted) 0f else volume.coerceIn(0f, 1f)
+        applyPlayerVolume(player)
     }
 
     fun exitPlayerPlayback() {
@@ -1817,9 +1840,10 @@ private fun HayTvPlayerSession.PlayerContent(
         player.setPlaybackSpeed(playbackSpeed)
         val shouldPlay = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         if (shouldPlay && HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
+            updateAudioFocusGain(player, 1f)
             HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
-                onPause = { runCatching { player.pause() } },
-                onDuck = { gain -> runCatching { player.volume = gain } })
+                onPause = { pauseForAudioFocus(player) },
+                onDuck = { gain -> updateAudioFocusGain(player, gain) })
         }
         player.playWhenReady = shouldPlay
     }
@@ -3303,7 +3327,7 @@ private fun HayTvPlayerSession.PlayerContent(
             recordingMeta=HayRecordingMeta(currentChannel?.kind.orEmpty(),selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate)
             recordVodDialog=false;beginRecording(7200);recordFocusPulse++
         }){Text("Kaydet")}},dismissButton={HayTvTextButton(onClick={recordVodDialog=false}){Text("Vazgeç")}})
-        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false},title={Text("Zamanlı kayıt • "+(currentChannel?.name.orEmpty()))},text={
+        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null},title={Text("Zamanlı kayıt • "+(currentChannel?.name.orEmpty()))},text={
             LaunchedEffect(Unit){
                 val fmt=SimpleDateFormat("HH:mm",Locale.getDefault())
                 if(recordStartText.isBlank())recordStartText=fmt.format(Date(System.currentTimeMillis()+60000L))
@@ -3358,7 +3382,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val start:Long?;val end:Long?
             when(recordPlanMode){
-                "EPG"->{start=recordPlanProgram?.startMillis?.coerceAtLeast(now);end=recordPlanProgram?.endMillis}
+                "EPG"->{val program=recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now};start=program?.startMillis?.coerceAtLeast(now);end=program?.endMillis}
                 "Saat"->{val offset=if(recordTomorrow)1 else 0;start=parseClock(recordStartText,offset);val sameDay=parseClock(recordEndText,offset);end=if(start!=null&&sameDay!=null&&sameDay<start)parseClock(recordEndText,offset+1)else sameDay}
                 else->{start=now+recordDelay*60000L;end=start+recordDuration*60000L}
             }
@@ -3370,18 +3394,18 @@ private fun HayTvPlayerSession.PlayerContent(
                 val channel=currentChannel
                 if(channel==null||localTimeshiftSource?.type=="stalker"||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil."}
                 else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,channel.name,actualStart,end)){
-                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false
+                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false;recordPlanProgram=null
                     android.widget.Toast.makeText(context,"Arka plan kayıt planı kaydedildi.",android.widget.Toast.LENGTH_LONG).show()
                 }else recordPlanError="Başka bir kayıt planı var veya plan oluşturulamadı. Kayıtlarım bölümünü kontrol et."
             }
             else{
-                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false
+                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false;recordPlanProgram=null
                 recordingLimit=((end-actualStart)/1000L).toInt()
                 recordWallEnd=if(recordPlanMode=="Hızlı")0L else end
                 if(actualStart<=now+1000L)beginRecording(recordingLimit)else{recordScheduledAt=android.os.SystemClock.elapsedRealtime()+(actualStart-now);scheduleRemaining=((actualStart-now+999L)/1000L).toInt()}
                 recordFocusPulse++
             }
-        }){Text("Kaydı planla")}},dismissButton={HayTvTextButton(onClick={recordPlanDialog=false;recordPlanError="";scheduleRights=false}){Text("Vazgeç")}})
+        }){Text("Kaydı planla")}},dismissButton={HayTvTextButton(onClick={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null}){Text("Vazgeç")}})
         if (recordingsDialog) HayTvAlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
             LaunchedEffect(recordings.size,recordingDelete){if(recordings.isNotEmpty()&&recordingDelete==null){withFrameNanos{};runCatching{recordListFocus.requestFocus()}}}
             LaunchedEffect(Unit){

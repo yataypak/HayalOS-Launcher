@@ -78,7 +78,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull() ?: "application/octet-stream"
             if (mime.startsWith("video/") || mime.startsWith("audio/") || HayBookLibrary.isBookUri(context,uri)) onOpenMedia(uri.toString())
             else runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Dosyayı aç")) }
                 .onFailure { Toast.makeText(context, "Bu dosya türünü açacak uygulama bulunamadı.", Toast.LENGTH_SHORT).show() }
@@ -171,8 +171,14 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     ) {
         PageHeader("HayCast", "Kumanda, cihazlar, ekran paylaşımı ve dosyalar", onBack)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { mediaPicker.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.weight(1f)) { Text("Video / müzik aç") }
-            OutlinedButton(onClick = { documentPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) { Text("Dosyalar / USB") }
+            Button(onClick = {
+                runCatching { mediaPicker.launch(arrayOf("video/*", "audio/*")) }
+                    .onFailure { Toast.makeText(context, "Android dosya seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
+            }, modifier = Modifier.weight(1f)) { Text("Video / müzik aç") }
+            OutlinedButton(onClick = {
+                runCatching { documentPicker.launch(arrayOf("*/*")) }
+                    .onFailure { Toast.makeText(context, "Dosya veya USB seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
+            }, modifier = Modifier.weight(1f)) { Text("Dosyalar / USB") }
         }
         Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {

@@ -109,17 +109,19 @@ internal fun DetailFullscreenTrailerDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "full_trailer_rew") { onSeekBy(-10f) }
+                    DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "full_trailer_rew", onDarkSurface = true) { onSeekBy(-10f) }
                     DetailTransportButton(
                         if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         if (trailerRunning) "Duraklat" else "Oynat",
-                        "full_trailer_toggle"
+                        "full_trailer_toggle",
+                        onDarkSurface = true
                     ) { onTogglePlay() }
-                    DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "full_trailer_fwd") { onSeekBy(10f) }
+                    DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "full_trailer_fwd", onDarkSurface = true) { onSeekBy(10f) }
                     DetailTransportButton(
                         if (trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
                         if (trailerMuted) "Sesi aç" else "Sessize al",
-                        "full_trailer_mute"
+                        "full_trailer_mute",
+                        onDarkSurface = true
                     ) { onToggleMute() }
                     Text(
                         HayalTrailerSupport.formatSeconds(trailerSecond),
@@ -144,7 +146,7 @@ internal fun DetailFullscreenTrailerDialog(
                         focusKey = "full_trailer_open_yt",
                         contentId = trailerId
                     ) { onOpenYouTube() }
-                    DetailTransportButton(Icons.Rounded.FullscreenExit, "Tam ekrandan çık", "full_trailer_exit") {
+                    DetailTransportButton(Icons.Rounded.FullscreenExit, "Tam ekrandan çık", "full_trailer_exit", onDarkSurface = true) {
                         onExitFullscreen()
                     }
                 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -75,22 +76,24 @@ internal fun DetailButton(
         focusIndex = focusIndex,
         onClick = action
     ) { focused ->
+        val surfaceTint = if (theme.light) Color.Black else Color.White
         val bgColor = when {
-            primary && focused -> Color.White
+            primary && focused -> if (theme.light) Color(0xFF0F172A) else Color.White
             primary -> accent
-            selected -> accent.copy(alpha = if (focused) 0.38f else 0.24f)
-            focused -> Color.White.copy(alpha = 0.20f)
-            else -> Color.White.copy(alpha = 0.10f)
+            selected -> accent.copy(alpha = if (focused) 0.36f else 0.22f)
+            focused -> surfaceTint.copy(alpha = if (theme.light) 0.14f else 0.20f)
+            else -> surfaceTint.copy(alpha = if (theme.light) 0.08f else 0.10f)
         }
         val fgColor = when {
-            primary -> Color(0xFF0A0D12)
+            primary && focused -> if (theme.light) Color.White else Color(0xFF0A0D12)
+            primary -> if (accent.luminance() > 0.45f) Color(0xFF0A0D12) else Color.White
             else -> homeInk(theme)
         }
         val borderColor = when {
-            focused -> Color.White.copy(alpha = 0.92f)
+            focused -> if (theme.light) Color(0xFF0F172A) else Color.White.copy(alpha = 0.92f)
             selected -> accent.copy(alpha = 0.85f)
             primary -> Color.Transparent
-            else -> Color.White.copy(alpha = 0.16f)
+            else -> surfaceTint.copy(alpha = 0.16f)
         }
         Row(
             modifier = Modifier
@@ -143,6 +146,7 @@ internal fun DetailIconCircle(
         contentId = contentId,
         onClick = action
     ) { focused ->
+        val surfaceTint = if (theme.light) Color.Black else Color.White
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,17 +154,17 @@ internal fun DetailIconCircle(
                 .clip(CircleShape)
                 .background(
                     when {
-                        focused -> Color.White.copy(alpha = 0.24f)
-                        selected -> accent.copy(alpha = 0.30f)
-                        else -> Color.Black.copy(alpha = 0.42f)
+                        focused -> surfaceTint.copy(alpha = if (theme.light) 0.18f else 0.24f)
+                        selected -> accent.copy(alpha = 0.26f)
+                        else -> if (theme.light) Color.White.copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.42f)
                     }
                 )
                 .border(
                     width = if (focused) 2.dp else 1.dp,
                     color = when {
-                        focused -> Color.White
+                        focused -> if (theme.light) Color(0xFF0F172A) else Color.White
                         selected -> accent
-                        else -> Color.White.copy(alpha = 0.20f)
+                        else -> surfaceTint.copy(alpha = 0.20f)
                     },
                     shape = CircleShape
                 ),
@@ -179,9 +183,10 @@ internal fun DetailIconCircle(
 @Composable
 internal fun DetailTag(label: String, gold: Boolean = false) {
     val theme = LocalTheme.current
-    val goldColor = Color(0xFFFFCF5C)
-    val bg = if (gold) goldColor.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.09f)
-    val border = if (gold) goldColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
+    val goldColor = if (theme.light) Color(0xFF9A6700) else Color(0xFFFFCF5C)
+    val surfaceTint = if (theme.light) Color.Black else Color.White
+    val bg = if (gold) goldColor.copy(alpha = if (theme.light) 0.14f else 0.16f) else surfaceTint.copy(alpha = if (theme.light) 0.07f else 0.09f)
+    val border = if (gold) goldColor.copy(alpha = 0.55f) else surfaceTint.copy(alpha = 0.14f)
     val fg = if (gold) goldColor else homeInk(theme).copy(alpha = 0.90f)
     Row(
         modifier = Modifier
@@ -283,14 +288,15 @@ internal fun DetailActorPortraitCard(
         focusIndex = index,
         onClick = onClick
     ) { focused ->
+        val surfaceTint = if (theme.light) Color.Black else Color.White
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = if (focused) 0.14f else 0.05f))
+                .background(surfaceTint.copy(alpha = if (focused) 0.14f else 0.05f))
                 .border(
                     width = if (focused) 2.dp else 1.dp,
-                    color = if (focused) accent else Color.White.copy(alpha = 0.08f),
+                    color = if (focused) accent else surfaceTint.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(12.dp)
                 )
                 .padding(6.dp),
@@ -357,14 +363,15 @@ internal fun DetailEpisodeCard(
         focusIndex = index,
         onClick = onClick
     ) { focused ->
+        val surfaceTint = if (theme.light) Color.Black else Color.White
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = if (focused) 0.14f else 0.06f))
+                .background(surfaceTint.copy(alpha = if (focused) 0.14f else 0.06f))
                 .border(
                     width = if (focused) 2.dp else 1.dp,
-                    color = if (focused) accent else Color.White.copy(alpha = 0.08f),
+                    color = if (focused) accent else surfaceTint.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(12.dp)
                 )
         ) {
@@ -448,14 +455,15 @@ internal fun DetailSimilarCard(
         focusIndex = index,
         onClick = onClick
     ) { focused ->
+        val surfaceTint = if (theme.light) Color.Black else Color.White
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = if (focused) 0.14f else 0.05f))
+                .background(surfaceTint.copy(alpha = if (focused) 0.14f else 0.05f))
                 .border(
                     width = if (focused) 2.dp else 1.dp,
-                    color = if (focused) accent else Color.White.copy(alpha = 0.08f),
+                    color = if (focused) accent else surfaceTint.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(12.dp)
                 )
         ) {
@@ -516,10 +524,15 @@ internal fun DetailTransportButton(
     icon: ImageVector,
     contentDescription: String,
     focusKey: String,
-    tint: Color = Color.White,
+    tint: Color = Color.Unspecified,
+    onDarkSurface: Boolean = false,
     onClick: () -> Unit
 ) {
-    val accent = LocalTheme.current.hues.a
+    val theme = LocalTheme.current
+    val accent = theme.hues.a
+    val isDark = onDarkSurface || !theme.light
+    val surfaceTint = if (isDark) Color.White else Color.Black
+    val resolvedTint = if (tint != Color.Unspecified) tint else if (isDark) Color.White else homeInk(theme)
     FocusBox(
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -536,11 +549,15 @@ internal fun DetailTransportButton(
                 .fillMaxSize()
                 .padding(5.dp)
                 .clip(CircleShape)
-                .background(if (focused) accent.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.14f))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.18f), CircleShape),
+                .background(if (focused) accent.copy(alpha = 0.42f) else surfaceTint.copy(alpha = if (isDark) 0.14f else 0.10f))
+                .border(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) (if (isDark) Color.White else Color(0xFF0F172A)) else surfaceTint.copy(alpha = 0.18f),
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = contentDescription, tint = resolvedTint, modifier = Modifier.size(18.dp))
         }
     }
 }

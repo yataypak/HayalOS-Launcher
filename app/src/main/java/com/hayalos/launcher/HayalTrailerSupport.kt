@@ -14,21 +14,28 @@ internal data class TrailerCandidate(
 internal object HayalTrailerSupport {
     const val DEFAULT_TIMEOUT_MS = 12_000L
     private val STRICT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
-    private val URL_ID_PATTERNS = listOf(
-        Regex("""(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:embed|shorts|live|v)/)([A-Za-z0-9_-]{11})"""),
-        Regex("""[?&]v=([A-Za-z0-9_-]{11})""")
-    )
-
     fun isValidVideoId(id: String): Boolean = STRICT_VIDEO_ID.matches(id.trim())
 
     fun cleanVideoId(raw: String): String? {
         val trimmed = raw.trim()
         if (STRICT_VIDEO_ID.matches(trimmed)) return trimmed
-        for (pattern in URL_ID_PATTERNS) {
-            val match = pattern.find(trimmed)?.groupValues?.getOrNull(1)
-            if (match != null && STRICT_VIDEO_ID.matches(match)) return match
-        }
-        return null
+        // Do not silently truncate an invalid ID or accept v= from an unrelated site.
+        return runCatching {
+            val uri = java.net.URI(if (trimmed.contains("://")) trimmed else "https://$trimmed")
+            if (uri.scheme.lowercase(Locale.ROOT) !in setOf("https", "http") || uri.userInfo != null) return@runCatching null
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
+            val parts = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+            val isYoutube = host == "youtube.com" || host.endsWith(".youtube.com") ||
+                host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
+            val candidate = when {
+                host == "youtu.be" -> parts.firstOrNull()
+                isYoutube && parts.firstOrNull() in setOf("embed", "shorts", "live", "v") -> parts.getOrNull(1)
+                isYoutube && parts.firstOrNull() == "watch" -> uri.rawQuery.orEmpty().split('&')
+                    .firstOrNull { it.startsWith("v=") }?.substringAfter('=')
+                else -> null
+            }
+            candidate?.takeIf { STRICT_VIDEO_ID.matches(it) }
+        }.getOrNull()
     }
 
     fun watchUrl(videoId: String): String? =
