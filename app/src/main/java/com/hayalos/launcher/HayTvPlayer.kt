@@ -3219,26 +3219,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     sourceCenterVisible = false
                     sourceDialog = true
                 },
-                onDeleteSource = { item -> deleteSourceId = item.id },
-                onPlayNuvio = { stream ->
-                    val sourceId = "nuvio-session"
-                    val source = IptvSource(sourceId, "Nuvio • Geçici yayın", "url", stream.url, customHeaders = stream.headers)
-                    val entry = IptvEntry(
-                        id = "nuvio-" + stream.url.hashCode().toUInt().toString(16),
-                        name = stream.title,
-                        streamUrl = stream.url,
-                        group = "Nuvio",
-                        kind = if (stream.series) "episode" else "movie",
-                        seriesId = if (stream.series) "nuvio-session" else "",
-                        sourceId = sourceId
-                    )
-                    sources = sources.filterNot { it.id == sourceId } + source
-                    allEntries = allEntries.filterNot { it.sourceId == sourceId } + entry
-                    selectedSeries = null
-                    sourceCenterVisible = false
-                    sourceError = ""
-                    openEntry(entry)
-                }
+                onDeleteSource = { item -> deleteSourceId = item.id }
             )
         }
         portalTestReport?.let { report ->
@@ -4183,10 +4164,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     HayTvTextButton(onClick = {
                         if (captionEnabled) { captionEnabled = false; captionStatus = "Canlı altyazı durduruldu." }
-                        else if (!HayalComponents.isInstalled(context, HayalComponent.SPEECH)) {
-                            captionStatus = "Ses tanıma bileşenini kurduktan sonra Başlat'a bas."
-                            HayalComponents.openInstaller(context, HayalComponent.SPEECH)
-                        } else if (!HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) {
+                        else if (!HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) {
                             captionStatus = "Çeviri bileşenini kurduktan sonra Başlat'a bas."
                             HayalComponents.openInstaller(context, HayalComponent.TRANSLATION)
                         } else if (captionPermissionGranted) captionEnabled = true

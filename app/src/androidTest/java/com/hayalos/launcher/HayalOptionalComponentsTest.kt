@@ -20,11 +20,14 @@ class HayalOptionalComponentsTest {
             zip.entries().asSequence().filter { it.name.startsWith("lib/") }
                 .map { it.name.substringAfterLast('/') }.toSet()
         }
-        for (name in listOf("libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so")) {
+        for (name in listOf("liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so")) {
             assertFalse("Optional or removed library bundled: $name", name in names)
         }
         assertFalse("libtranslate_jni.so" in names)
         assertFalse("libmlkit_google_ocr_pipeline.so" in names)
+        assertTrue("libvosk.so" in names)
+        assertTrue("libjnidispatch.so" in names)
+        assertTrue(context.assets.list("").orEmpty().contains("vosk-model-small-tr-0.3.zip"))
         assertTrue("HayCast must remain built in", "libjingle_peerconnection_so.so" in names)
     }
 
@@ -38,7 +41,7 @@ class HayalOptionalComponentsTest {
     }
 
     @Test fun installedSameSignerComponentsCanLoad() {
-        assertInstalled(HayalComponent.SPEECH)
+        assertTrue(HayalComponents.isInstalled(context,HayalComponent.SPEECH))
         val speech = HayalComponents.speech(context)
         assertEquals("com.hayalos.components.speech.VoskEngine", speech.javaClass.name)
         Class.forName("org.vosk.LibVosk", true, speech.javaClass.classLoader)

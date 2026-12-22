@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ABIS = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
-FORBIDDEN = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so",
+FORBIDDEN = {"liblibretrodroid.so", "libopenvpn.so",
              "libovpnexec.so", "libovpnutil.so", "libtranslate_jni.so", "libmlkit_google_ocr_pipeline.so", "libquickjs.so"}
 ROOT = Path("app/build/outputs/apk")
 
@@ -20,6 +20,10 @@ def check(apk, expected):
         for name in ("catalog.json", "starter_plan.json", "editions.json", "turkish_children.json"):
             path = "assets/haybook/" + name
             assert archive.read(path) == (Path("app/src/main") / path).read_bytes(), path
+        assert "assets/vosk-model-small-tr-0.3.zip" in files, apk
+        for abi in expected:
+            assert f"lib/{abi}/libvosk.so" in libs, apk
+            assert f"lib/{abi}/libjnidispatch.so" in libs, apk
         rtc = 0
         for abi in expected:
             info = archive.getinfo(f"lib/{abi}/libjingle_peerconnection_so.so")
