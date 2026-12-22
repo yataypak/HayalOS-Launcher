@@ -177,5 +177,20 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals(groupNames.size, groupNames.toSet().size)
         assertEquals("Almanca", HayalTrailerSupport.languageDisplayTurkish("de"))
     }
+
+    @Test
+    fun topIconAppearanceKeyMappingMatchesTvHomeKeys() {
+        assertEquals("nav_ana", HayalSettingsCatalog.appearanceKeyForTopIcon("home"))
+        assertEquals("nav_hayplayer", HayalSettingsCatalog.appearanceKeyForTopIcon("tv"))
+        assertEquals("nav_haybook", HayalSettingsCatalog.appearanceKeyForTopIcon("haybook"))
+        assertEquals("nav_haycast", HayalSettingsCatalog.appearanceKeyForTopIcon("haycast"))
+        assertEquals("nav_uygulamalar", HayalSettingsCatalog.appearanceKeyForTopIcon("apps"))
+        assertEquals("search", HayalSettingsCatalog.appearanceKeyForTopIcon("search"))
+        assertEquals("weather", HayalSettingsCatalog.appearanceKeyForTopIcon("weather"))
+        assertEquals("prayer", HayalSettingsCatalog.appearanceKeyForTopIcon("prayer"))
+        assertEquals("adhan", HayalSettingsCatalog.appearanceKeyForTopIcon("adhan"))
+        assertEquals("clock", HayalSettingsCatalog.appearanceKeyForTopIcon("clock"))
+        assertEquals("qr", HayalSettingsCatalog.appearanceKeyForTopIcon("qr"))
+    }
 }
 

@@ -38,7 +38,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 
 ### A. Üst gezinme düğme görünürlüğü (6 ayar)
 - **Depo:** `hayalos_top_nav_buttons` (`TopNavButtonPrefs`)
-- **Anahtarlar:** `home`, `tv` (HayPlayer), `haylife` (HayBook), `haycast`, `apps`, `search`
+- **Anahtarlar:** `home`, `tv` (HayPlayer), `haybook` (HayBook), `haycast`, `apps`, `search`
 - **Değer aralığı:** `Boolean` (`Açık` / `Kapalı`)
 
 ### B. Üst durum düğme görünürlüğü (5 ayar)
@@ -56,7 +56,7 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 
 ### D. 11 üst ikon × 14 görünüm özelliği (154 ayar)
 - **Depo:** `hayalos_top_icon_appearance` (`TopIconAppearancePrefs` / `TopIconAppearance`)
-- **İkonlar (11):** `home`, `tv`, `haylife`, `haycast`, `apps`, `search`, `weather`, `prayer`, `adhan`, `clock`, `qr`
+- **İkonlar (11):** `home`, `tv`, `haybook`, `haycast`, `apps`, `search`, `weather`, `prayer`, `adhan`, `clock`, `qr`
 - **Her ikon için 14 özellik:**
   - `shape` (0..5: Daire, Yumuşak, Düz, Kesik, Kare, Hap)
   - `color` (0..10: Tema + 10 renk)

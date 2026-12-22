@@ -108,6 +108,14 @@ object ClockAppearancePrefs {
         when (key) { "style" -> style.intValue = v; "color" -> color.intValue = v; "size" -> size.intValue = v; "position" -> position.intValue = v }
         context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().putInt(key, v).apply()
     }
+    fun reset(context: Context) {
+        style.intValue = 0
+        color.intValue = -1
+        size.intValue = 1
+        position.intValue = 1
+        loaded = true
+        context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().clear().commit()
+    }
 }
 
 val ClockStyleNames = listOf(

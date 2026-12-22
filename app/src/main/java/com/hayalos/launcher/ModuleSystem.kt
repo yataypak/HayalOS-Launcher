@@ -27,7 +27,7 @@ internal object HayalSections {
     }
     fun pageEnabled(ctx:android.content.Context,page:String)=when(page){
         "haytv","iptv","iptv_settings","tv","nowplaying"->enabled(ctx,"player")
-        "haybook","hayfeed","haylife"->enabled(ctx,"book")
+        "haybook"->enabled(ctx,"book")
         "haycast","phone_edit"->enabled(ctx,"cast")
         else->true
     }

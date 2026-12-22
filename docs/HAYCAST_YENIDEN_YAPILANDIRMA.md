@@ -2,7 +2,7 @@
 19.12.2026
 
 ## Ön koşul
-Önce HayFeed salt okunur içerik merkezi tamamlanır. 50532676877 başarılı, 50532809132 son kaynak değişiklikleri için kontrol edilecek. HayCast çalışan kaynakları bu hazırlık aşamasında değiştirilmez. Gerçek cihaz doğrulaması ayrı gereklidir.
+HayFeed ve HayLife kaldırıldı; bu belge tarihsel ön araştırma kaydıdır. Gerçek cihaz doğrulaması ayrı gereklidir.
 
 ## Mevcut durum
 PhoneEditCenter.kt: QR ile yerel bağlantı, isteğe bağlı HTTPS röle, BLE köprüsü, eşleştirme onayı ve cihaz başına kapsamlar, MediaProjection tabanlı kayıt, Android belge seçici ve HayPlayer aktarımı. Bunların ekranda bulunması gerçek ağ/cihaz uyumluluğunun kanıtı değildir. HayTvPhoneRemote, HayCastRelayClient, HayCastBleBridge, HayCastCaptureService ve telefon PWA/Worker sözleşmesi sonraki aşamada tek tek denetlenecek. ROADMAP_MASTER.md fiziksel cihaz, dosya, ekran paylaşımı, kumanda doğrulaması açık.

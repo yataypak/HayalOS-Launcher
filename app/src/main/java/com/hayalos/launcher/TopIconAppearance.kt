@@ -82,27 +82,32 @@ object TopIconAppearancePrefs {
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
+            val readKey = when (key) {
+                "haybook" -> if (p.all.keys.any { it.startsWith("haybook_") }) "haybook" else "haylife"
+                "nav_haybook" -> if (p.all.keys.any { it.startsWith("nav_haybook_") }) "nav_haybook" else "nav_haylife"
+                else -> key
+            }
             cache[key] = TopIconAppearance(
-                shape = (p.getInt("${key}_shape", 2).let { saved -> if (key == "prayer" && saved == 1 && !p.contains("${key}_shape")) 2 else saved }).coerceIn(0, shapes.lastIndex),
-                color = p.getInt("${key}_color", 0).coerceIn(0, palette.size),
-                size = p.getInt("${key}_size", 3).coerceIn(0, scales.lastIndex),
-                ring = p.getBoolean("${key}_ring", false),
-                iconBackground = p.getBoolean("${key}_iconBackground", false),
-                backgroundColor = p.getInt("${key}_backgroundColor", 0).coerceIn(0, palette.size),
-                backgroundOpacity = p.getInt("${key}_backgroundOpacity", 2).coerceIn(0, 5),
-                outline = p.getBoolean("${key}_outline", false),
-                outlineColor = p.getInt("${key}_outlineColor", 1).coerceIn(0, palette.size),
-                outlineWidth = p.getInt("${key}_outlineWidth", 1).coerceIn(0, 4),
-                shadow = p.getBoolean("${key}_shadow", false),
-                rotation = p.getInt("${key}_rotation", 0).coerceIn(-180, 180),
-                iconStyle = p.getInt("${key}_iconStyle", 0).coerceIn(0, 3),
-                iconOnly = p.getBoolean("${key}_iconOnly", false),
-                labelVisible = p.getBoolean("${key}_labelVisible", true),
-                customLabel = p.getString("${key}_customLabel", "") ?: "",
-                customGlyph = p.getString("${key}_customGlyph", "") ?: "",
-                horizontalPadding = p.getInt("${key}_horizontalPadding", 2).coerceIn(0, 5),
-                verticalPadding = p.getInt("${key}_verticalPadding", 2).coerceIn(0, 5),
-                cornerRadius = p.getInt("${key}_cornerRadius", 0).coerceIn(0, 5)
+                shape = (p.getInt("${readKey}_shape", 2).let { saved -> if (readKey == "prayer" && saved == 1 && !p.contains("${readKey}_shape")) 2 else saved }).coerceIn(0, shapes.lastIndex),
+                color = p.getInt("${readKey}_color", 0).coerceIn(0, palette.size),
+                size = p.getInt("${readKey}_size", 3).coerceIn(0, scales.lastIndex),
+                ring = p.getBoolean("${readKey}_ring", false),
+                iconBackground = p.getBoolean("${readKey}_iconBackground", false),
+                backgroundColor = p.getInt("${readKey}_backgroundColor", 0).coerceIn(0, palette.size),
+                backgroundOpacity = p.getInt("${readKey}_backgroundOpacity", 2).coerceIn(0, 5),
+                outline = p.getBoolean("${readKey}_outline", false),
+                outlineColor = p.getInt("${readKey}_outlineColor", 1).coerceIn(0, palette.size),
+                outlineWidth = p.getInt("${readKey}_outlineWidth", 1).coerceIn(0, 4),
+                shadow = p.getBoolean("${readKey}_shadow", false),
+                rotation = p.getInt("${readKey}_rotation", 0).coerceIn(-180, 180),
+                iconStyle = p.getInt("${readKey}_iconStyle", 0).coerceIn(0, 3),
+                iconOnly = p.getBoolean("${readKey}_iconOnly", false),
+                labelVisible = p.getBoolean("${readKey}_labelVisible", true),
+                customLabel = p.getString("${readKey}_customLabel", "") ?: "",
+                customGlyph = p.getString("${readKey}_customGlyph", "") ?: "",
+                horizontalPadding = p.getInt("${readKey}_horizontalPadding", 2).coerceIn(0, 5),
+                verticalPadding = p.getInt("${readKey}_verticalPadding", 2).coerceIn(0, 5),
+                cornerRadius = p.getInt("${readKey}_cornerRadius", 0).coerceIn(0, 5)
             )
         }
         return cache[key] ?: TopIconAppearance()

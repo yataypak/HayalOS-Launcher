@@ -38,15 +38,19 @@ for button in ("pwaClose","pwaRemote","pwaFull","pwaShortcuts","pwaUpdate","pwaI
 for preference in ("size","radius","gap","style","theme","background","labels","motion","haptics","layout","padHeight","keyHeight","openInput","longPress","doubleTap","deadzone","repeat","reconnect","autoUpdate","physicalKeys"):
     assert f"'{preference}'," in html, f"Missing settings editor: {preference}"
 assert "localStorage.setItem(prefsKey" in html and "normalizePrefs" in html and "applyPrefs()" in html
-assert "v63" in (base / "sw.js").read_text(encoding="utf-8")
+sw_text = (base / "sw.js").read_text(encoding="utf-8")
+sw_ver = re.search(r'CACHE\s*=\s*PREFIX\s*\+\s*"v(\d+)"', sw_text)
+pwa_ver = re.search(r"const pwaVersion='(\d+)'", html)
+assert sw_ver and pwa_ver and sw_ver.group(1) == pwa_ver.group(1), f"PWA version mismatch: sw={sw_ver and sw_ver.group(1)} html={pwa_ver and pwa_ver.group(1)}"
 print("Validated advanced preferences, local persistence and drawer bindings.")
 
 # V8 groups, keyboard and Android section routes.
 for token in ('v8system','v8main','v8split','v8numbers','v8apps','v8input','v8media','v8tools','v8deck','v8lcd','v8SettingsTabs','v8LastCheck'):
     assert token in html, token
 assert "[1,2,3,4,5,6,7,8,9,'←',0,'OK']" in html
-for action in ('open_haytv','open_hayapps','open_haygame','open_hayfeed','open_notifications'):
+for action in ('open_haytv','open_hayapps','open_haygame','open_haybook','open_notifications'):
     assert action in allowed and action in buttons, action
+assert 'open_hayfeed' not in allowed and 'open_hayfeed' not in buttons and 'HayFeed' not in html, 'HayFeed residue found in HayCast'
 assert set(re.findall(r'data-vp="([a-z_0-9]+)"',html)) <= allowed | kotlin_set("NATIVE_GAMEPAD_ACTIONS")
 print("Validated V8 grouping, numeric order, gamepad actions and section shortcuts.")
 

@@ -164,6 +164,14 @@ object WeatherAppearancePrefs {
         if (key == "enabled") editor.putBoolean("enabled", value != 0) else editor.putInt(key, value)
         editor.apply()
     }
+    fun reset(context: android.content.Context) {
+        enabled.value = true
+        style.intValue = 1
+        color.intValue = 0
+        intensity.intValue = 1
+        loaded = true
+        context.getSharedPreferences("hayalos_weather_appearance", 0).edit().clear().commit()
+    }
 }
 
 @Composable
@@ -324,7 +332,7 @@ private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
                 HLogo(if (compact) 28.dp else 36.dp)
                 HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
                 HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
-                HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("hayfeed") }
+                HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("haybook") }
                 HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("haycast") }
                 FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), bareSurface = glassTheme, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize().then(if (glassTheme) Modifier else Modifier.background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .30f), theme.hues.b.copy(alpha = .20f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp))),
@@ -1050,11 +1058,17 @@ private fun HayCastHomeQrButton(
 
 internal object TopNavButtonPrefs {
     private const val PREFS = "hayalos_top_nav_buttons"
-    val keys = listOf("home", "tv", "haylife", "haycast", "apps", "search")
+    val keys = listOf("home", "tv", "haybook", "haycast", "apps", "search")
     private val revision = mutableIntStateOf(0)
     fun visible(context: android.content.Context, key: String): Boolean {
         revision.intValue
-        return context.getSharedPreferences(PREFS, 0).getBoolean(key, true)
+        val prefs = context.getSharedPreferences(PREFS, 0)
+        if (prefs.contains(key)) return prefs.getBoolean(key, true)
+        if (key == "haybook") {
+            if (prefs.contains("haylife")) return prefs.getBoolean("haylife", true)
+            if (prefs.contains("hayfeed")) return prefs.getBoolean("hayfeed", true)
+        }
+        return true
     }
     fun setVisible(context: android.content.Context, key: String, visible: Boolean) {
         context.getSharedPreferences(PREFS, 0).edit().putBoolean(key, visible).apply()
@@ -1071,7 +1085,7 @@ private fun TopNavButtonSettingsDialog(
     onHomeIcon: () -> Unit,
     onIcon: (String) -> Unit
 ) {
-    val labels = mapOf("home" to "Ana sayfa", "tv" to "HayPlayer", "haylife" to "HayBook", "haycast" to "HayCast", "apps" to "Uygulamalar", "search" to "Ara")
+    val labels = mapOf("home" to "Ana sayfa", "tv" to "HayPlayer", "haybook" to "HayBook", "haycast" to "HayCast", "apps" to "Uygulamalar", "search" to "Ara")
     var revision by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         HayalDialogFocusGuard("topnav_button_settings_dialog")
@@ -4557,9 +4571,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (TopNavButtonPrefs.visible(homeContext, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = false, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f),
                     onLongClick = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }) { ui.go("home") }
                 if (HayalSections.enabled(homeContext,"player")&&TopNavButtonPrefs.visible(homeContext, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_hayplayer"; showTopMenuActions = true }) { ui.go("haytv") }
-                if (HayalSections.enabled(homeContext,"book")&&TopNavButtonPrefs.visible(homeContext, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haylife"; showTopMenuActions = true }) { ui.go("hayfeed") }
+                if (HayalSections.enabled(homeContext,"book")&&TopNavButtonPrefs.visible(homeContext, "haybook")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haybook"; showTopMenuActions = true }) { ui.go("haybook") }
                 if (HayalSections.enabled(homeContext,"cast")&&TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
-                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f)) { ui.go("recent") }
+                HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f), onLongClick = { topNavSelectedIcon = "nav_a_klar"; showTopMenuActions = true }) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
                     Box(Modifier.fillMaxSize()
                         .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
@@ -4635,8 +4649,9 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         )
         editingTopNavIcon?.let { key -> TopIconAppearanceDialog(key, when (key) {
             "nav_hayplayer" -> "HayPlayer"
-            "nav_haylife" -> "HayBook"
+            "nav_haybook" -> "HayBook"
             "nav_haycast" -> "HayCast"
+            "nav_a_klar" -> "Açık Uygulamalar"
             else -> key
         }, onDismiss = { editingTopNavIcon = null }) }
         if (showTopMenuAppearance) TopMenuFrameAppearanceDialog(
@@ -4666,7 +4681,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
     val shape=RoundedCornerShape(8.dp)
     Row(Modifier.fillMaxWidth().height(if(tiny) 38.dp else 48.dp).focusRestorer().focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(hayalSurfaceBrush(theme)).border(.7.dp,hayalOutline(theme),shape).padding(2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("hayfeed","HAYBOOK",Icons.Rounded.Favorite),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
+            val items=listOf(Triple("home","ANA",Icons.Rounded.Home),Triple("tv","HAYPLAYER",Icons.Rounded.PlayArrow),Triple("haybook","HAYBOOK",Icons.Rounded.MenuBook),Triple("haycast","HAYCAST",Icons.Rounded.Tv),Triple("apps","UYGULAMALAR",Icons.Rounded.Apps),Triple("recent","AÇIKLAR",Icons.Rounded.Apps),Triple("search","ARA",Icons.Rounded.Search))
             items.forEach { (key,label,icon) ->
                 if(HayalSections.pageEnabled(context,key)&&(key=="recent" || TopNavButtonPrefs.visible(context,key))) {
                     val selected=active==key || (key=="tv" && active=="haytv")
@@ -4738,12 +4753,12 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
         Entry("home","ANA",Icons.Rounded.Home,0), Entry("haytv","CANLI TV",Icons.Rounded.LiveTv,1),
         Entry("apps","Uygulamalar",Icons.Rounded.ShoppingBag,2), Entry("games","OYUN",Icons.Rounded.SportsEsports,3),
         Entry("settings","Ayarlar",Icons.Rounded.Settings,4), Entry("search","Ara",Icons.Rounded.Search,5),
-        Entry("hayfeed","HayBook",Icons.Rounded.AutoAwesome,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1)
+        Entry("haybook","HayBook",Icons.Rounded.MenuBook,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1)
     ) else listOf(
         Entry("home","Ana",Icons.Rounded.Home,0), Entry("movies","Filmler",Icons.Rounded.Movie,1),
         Entry("series","Diziler",Icons.Rounded.VideoLibrary,2), Entry("channels","Kanallar",Icons.Rounded.LiveTv,3),
         Entry("apps","Uygulamalar",Icons.Rounded.Apps,4), Entry("settings","Ayarlar",Icons.Rounded.Settings,5),
-        Entry("hayfeed","HayBook",Icons.Rounded.AutoAwesome,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1),
+        Entry("haybook","HayBook",Icons.Rounded.MenuBook,-1), Entry("haycast","HayCast",Icons.Rounded.Tv,-1),
         Entry("search","Ara",Icons.Rounded.Search,-1)
     )
     Column(modifier.focusGroup().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -4754,7 +4769,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
         Column(Modifier.fillMaxWidth().then(if(gold) Modifier.clip(shape).background(hayalSurfaceBrush(theme)).border(1.dp, homeCardOutline(theme), shape).artFrame(theme).padding(4.dp) else Modifier),
             verticalArrangement = Arrangement.spacedBy(if(gold) 2.dp else 4.dp), horizontalAlignment=Alignment.CenterHorizontally) {
             entries.forEach { entry ->
-                val pref = when(entry.route) { "haytv" -> "tv"; "hayfeed" -> "haylife"; "home","haylife","haycast","search" -> entry.route; else -> null }
+                val pref = when(entry.route) { "haytv" -> "tv"; "home","haybook","haycast","search" -> entry.route; else -> null }
                 if(!HayalSections.pageEnabled(context,entry.route)|| (entry.route in setOf("movies","series","channels")&&!HayalSections.enabled(context,"player")))return@forEach
                 if(pref != null && !TopNavButtonPrefs.visible(context,pref)) return@forEach
                 val selected = entry.route == active
@@ -4769,7 +4784,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if(gold && (focused || selected)) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFB17B32),Color(0xFFF1CB7B),Color(0xFFE6BA67)))).artFrame(theme,true) else if(!gold && focused) Modifier.background(Color(0xFF739BAB).copy(alpha=.18f)) else Modifier).padding(horizontal=3.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(gold) Arrangement.spacedBy(4.dp) else Arrangement.Center) {
-                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos; "haytv" -> R.drawable.ic_hayplayer; "hayfeed","haylife" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
+                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos; "haytv" -> R.drawable.ic_hayplayer; "haybook" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
                         if(brand!=0) Icon(androidx.compose.ui.res.painterResource(brand),entry.label,tint=Color.Unspecified,modifier=Modifier.size(27.dp))
                         else if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
                         else Icon(entry.icon,entry.label,tint=homeInk(theme),modifier=Modifier.size(19.dp))
@@ -4848,7 +4863,7 @@ internal fun HayalCenterShell(ui: UiCtx, active: String, content: @Composable ()
                 if (!tiny) Text(if (theme.isArtReferenceTheme()) "HAYALOS" else "HayalOS", color = homeInk(theme), fontSize = if (compact) 16.sp else 22.sp, fontFamily = artTitleFont(theme), fontWeight = if (theme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black, maxLines = 1)
                 if (TopNavButtonPrefs.visible(context, "home")) HayalTopNavItem("ANA", Icons.Rounded.Home, selected = false, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("home") }
                 if (HayalSections.enabled(context,"player")&&TopNavButtonPrefs.visible(context, "tv")) HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haytv") }
-                if (HayalSections.enabled(context,"book")&&TopNavButtonPrefs.visible(context, "haylife")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "hayfeed", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("hayfeed") }
+                if (HayalSections.enabled(context,"book")&&TopNavButtonPrefs.visible(context, "haybook")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, selected = active == "haybook", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haybook") }
                 if (HayalSections.enabled(context,"cast")&&TopNavButtonPrefs.visible(context, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, selected = active == "haycast", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(1f)) { ui.go("haycast") }
                 HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=tiny, modifier=Modifier.weight(.8f)) { ui.go("recent") }
                 if (TopNavButtonPrefs.visible(context, "search")) HayalTopNavItem("ARA", Icons.Rounded.Search, selected = active == "search", compact = compact, ultraCompact = tiny, modifier = Modifier.weight(.7f)) { ui.go("search") }

@@ -50,16 +50,16 @@
 - [ ] IPTV ayarlarını tek tek denetle; yalnızca eksik veya çalışmayan ayarları ekle/düzelt. Hedeflenen 100 ayar sayısını göstermelik kontrollerle doldurma.
 - [ ] Farklı IPTV kaynakları ve ağ koşullarında TV/Box/telefon testi yap.
 
-## 4. HayLife — yaşam merkezi
+## 4. HayBook — dijital kütüphane
 
-- [ ] 14 mevcut bileşenin TV/telefon erişimini, modül ayarlarını, odak, veri yükleme ve geri dönüşü doğrula.
-- [ ] Tek onaylı mat lacivert görünüm ile renk ve kontrast uyumluluğunu doğrula; mevcut ana ekran düzeni ve kullanıcı tercihleri korunur.
+- [ ] HayBook kitaplık, sesli okuma, çeviri, sınav ve odak/geri dönüş davranışlarını doğrula; eski `hayfeed`/`haylife` tercih ve kısayolları `haybook` hedefine yönlendirilir.
+- [ ] HayFeed ve HayLife kaldırıldı; yeniden eklenmez.
 
 ## 5. HayCast — bağlantı ve dosya merkezi
 
 - [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
 - [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
-- [ ] v62 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
+- [ ] v64 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
 - [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
@@ -88,7 +88,7 @@
 ## 8. Genel kalite ve uyumluluk
 
 - [ ] Android 8+ sürümlerinde derleme/çalışma uyumluluğunu doğrula.
-- [ ] Android 13 / Xiaomi 22101316I üzerinde açılış, gezinme, HayPlayer, HayLife ve HayCast testlerini yap.
+- [ ] Android 13 / Xiaomi 22101316I üzerinde açılış, gezinme, HayPlayer, HayBook ve HayCast testlerini yap.
 - [ ] Android TV/Google TV/TV Box, tablet ve telefon için regresyon testleri uygula.
 - [ ] Çökme, ANR, bellek tüketimi, ilk açılış ve içerik yükleme performansını ölç; sorunları düzelt.
 - [ ] Ağ yok, API hatası, bozuk liste, izin reddi ve depolama dolu senaryolarını test et.
@@ -96,7 +96,7 @@
 
 ## Öncelik
 
-1. HayLife ve HayCast: yeni merkezlerin cihaz ve kumanda doğrulaması.
+1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması.
 2. HayTv Player: oynatma, EPG, kumanda/dokunmatik ve gerçek kaynak testleri.
 3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.

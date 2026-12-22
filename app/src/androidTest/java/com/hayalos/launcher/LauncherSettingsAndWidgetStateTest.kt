@@ -23,7 +23,7 @@ class LauncherSettingsAndWidgetStateTest {
         }
         assertTrue(!isSettingsSubpage("home"))
         assertTrue(!isSettingsSubpage("iptv"))
-        assertTrue(!isSettingsSubpage("haylife"))
+        assertTrue(!isSettingsSubpage("haybook"))
         assertTrue(!isSettingsSubpage("haycast"))
     }
 

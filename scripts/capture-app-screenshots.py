@@ -240,7 +240,7 @@ else:
 
 # Additional first-level TV pages. These are real app screens; empty states are retained as-is.
 if tap("Ana ekran", 8):
-    if tap("HayBook", 8) or tap("HayLife", 8):
+    if tap("HayBook", 8):
         shot("37-haybook", "HayBook kitaplık ve yaşam merkezi.")
     else:
         print("WARN HayBook açılamadı; bu görüntü atlandı.")

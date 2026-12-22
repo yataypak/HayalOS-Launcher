@@ -3212,11 +3212,24 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     c.reset()
                     SettingsPresentationPrefs.reset(ctx)
                     FocusAppearanceState.reset(ctx)
-                    ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE).edit().clear().apply()
-                    ctx.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE).edit().clear().apply()
-                    ctx.getSharedPreferences("hayalos_top_menu_frame", Context.MODE_PRIVATE).edit().clear().apply()
-                    ctx.getSharedPreferences("hayalos_shelf_title_appearance", Context.MODE_PRIVATE).edit().clear().apply()
-                    ctx.getSharedPreferences("hayalos_shelf_category_labels", Context.MODE_PRIVATE).edit().clear().apply()
+                    WeatherAppearancePrefs.reset(ctx)
+                    ClockAppearancePrefs.reset(ctx)
+                    UnifiedHomeSections(ctx, activeTheme.id).reset()
+                    TopNavButtonPrefs.keys.forEach { TopNavButtonPrefs.setVisible(ctx, it, true) }
+                    TopMenuButtonPrefs.keys.forEach { TopMenuButtonPrefs.setVisible(ctx, it, true) }
+                    listOf(
+                        "hayalos_dock_appearance",
+                        "hayalos_top_icon_appearance",
+                        "hayalos_top_menu_frame",
+                        "hayalos_shelf_title_appearance",
+                        "hayalos_shelf_category_labels",
+                        "hayalos_theme_element_appearance",
+                        "hayalos_unified_home_sections"
+                    ).forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+                    TopIconAppearancePrefs.clearCache()
+                    TopMenuFramePrefs.clearCache()
+                    ShelfTitleAppearancePrefs.clearCache()
+                    ThemeElementAppearancePrefs.clearCache()
                     showSettingsResetConfirm = false
                     Toast.makeText(ctx, "Görünüm ayarları sıfırlandı. HayalOS yenileniyor.", Toast.LENGTH_LONG).show()
                     ctx.findActivity()?.recreate()

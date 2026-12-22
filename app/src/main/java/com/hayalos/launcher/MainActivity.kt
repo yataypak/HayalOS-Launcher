@@ -800,12 +800,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 } else {
                     Toast.makeText(ctx, "Cihaz ana ekranı için HayalOS Erişilebilirlik hizmetini TV ayarlarından etkinleştir.", Toast.LENGTH_LONG).show()
                 }
-            } else if (action in setOf("open_haytv", "open_hayapps", "open_haygame", "open_hayfeed", "open_notifications")) {
+            } else if (action in setOf("open_haytv", "open_hayapps", "open_haygame", "open_haybook", "open_notifications")) {
                 when (action) {
                     "open_haytv" -> page = "haytv"
                     "open_hayapps" -> { appsTab = "Tümü"; page = "apps" }
                     "open_haygame" -> { appsTab = "Oyun"; page = "apps" }
-                    "open_hayfeed" -> page = "hayfeed"
+                    "open_haybook" -> page = "haybook"
                     "open_notifications" -> page = "notif"
                 }
                 sheet = null; renaming = null; quick = false
@@ -827,7 +827,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "home" -> { page = "home"; sheet = null; renaming = null; quick = false }
                     "open_haytv", "color_red" -> { page = "haytv"; sheet = null; renaming = null; quick = false }
                     "sources", "epg", "tools", "library" -> {
-                        if(page in setOf("hayfeed","haylife","haybook") && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
+                        if(page == "haybook" && action in setOf("tools","library")) dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_MENU)
                         else { enqueueHayCastPlayerAction(action); page = "haytv"; sheet = null; renaming = null; quick = false }
                     }
                     "exit" -> { page = "home"; sheet = null; renaming = null; quick = false }
@@ -851,12 +851,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "x", "y" -> dispatchPhoneRemoteKey(ctx, if (action == "x") android.view.KeyEvent.KEYCODE_BUTTON_X else android.view.KeyEvent.KEYCODE_BUTTON_Y)
                     "open_haybook" -> { page = "haybook"; sheet = null; renaming = null; quick = false }
                     "book_read", "book_pause", "book_scroll_up", "book_scroll_down", "book_a", "book_b", "book_c", "book_d", "book_e", "book_next", "book_previous", "book_library" -> {
-                        if(page in setOf("haybook","hayfeed","haylife")){
+                        if(page == "haybook"){
                             val keys=listOf("book_read","book_pause","book_scroll_up","book_scroll_down","book_a","book_b","book_c","book_d","book_e","book_next","book_previous","book_library")
                             dispatchPhoneRemoteKey(ctx,android.view.KeyEvent.KEYCODE_F1+keys.indexOf(action))
                         }else Toast.makeText(ctx,"Önce HayBook'u aç.",Toast.LENGTH_SHORT).show()
                     }
-                    "page_next", "page_prev" -> if(page in setOf("haybook","hayfeed","haylife")) dispatchPhoneRemoteKey(ctx,if(action=="page_next")android.view.KeyEvent.KEYCODE_PAGE_DOWN else android.view.KeyEvent.KEYCODE_PAGE_UP) else if(page=="haytv")enqueueHayCastPlayerAction(action)
+                    "page_next", "page_prev" -> if (page == "haytv") enqueueHayCastPlayerAction(action) else dispatchPhoneRemoteKey(ctx, if (action == "page_next") android.view.KeyEvent.KEYCODE_PAGE_DOWN else android.view.KeyEvent.KEYCODE_PAGE_UP)
                     "play_pause", "stop", "seek_back", "seek_forward", "prev", "next", "item_prev", "item_next" -> {
                         val code = when (action) {
                             "play_pause" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
@@ -866,7 +866,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                             "prev", "item_prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
                             else -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
                         }
-                        if (page in setOf("hayfeed","haylife","haybook")) {
+                        if (page == "haybook") {
                             dispatchPhoneRemoteKey(ctx,code)
                             return@collect
                         }
@@ -989,17 +989,18 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
-            if (!HayalSections.pageEnabled(ctx,p)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
+            val target = when (p) { "store", "haylife", "hayfeed" -> "haybook"; "games" -> "haycast"; else -> p }
+            if (!HayalSections.pageEnabled(ctx, target)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
             else {
-            if (p == "perf") perfReturnPage = page
-            if (p == "recent") recentReturnPage = page
-            if (isSettingsSubpage(p)) settingsSubpageReturnPage = page
-            if (p == "permissions") permissionReturnPage = page
-            if (p == "setup" && page != "setup") {
+            if (target == "perf") perfReturnPage = page
+            if (target == "recent") recentReturnPage = page
+            if (isSettingsSubpage(target)) settingsSubpageReturnPage = page
+            if (target == "permissions") permissionReturnPage = page
+            if (target == "setup" && page != "setup") {
                 setupReturnPage = page
                 pageStateHolder.removeState("setup")
             }
-            page = when (p) { "store", "haylife" -> "hayfeed"; "games" -> "haycast"; else -> p }
+            page = target
             }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
         { quick = true }, { noteEdit = true },
@@ -1146,7 +1147,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     val glass = floatArrayOf(0.6f, 1f, 1.35f)[cfg.glass.intValue.coerceIn(0, 2)]
     val grow = floatArrayOf(1.03f, 1.06f, 1.10f)[cfg.focusGrow.intValue.coerceIn(0, 2)]
-    val localNavigationPage = page in setOf("settings","theme_settings","modules","home", "apps", "recent", "haytv", "hayfeed", "haylife", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
+    val localNavigationPage = page in setOf("settings","theme_settings","modules","home", "apps", "recent", "haytv", "haybook", "keytest", "advanced", "advanced_remote", "advanced_security")
     val remoteLongOnlyKeys = if (localNavigationPage) emptySet()
         else advanced.mappedRemoteKeyCodes().filter { code ->
             (isRemoteConfirmKey(code) && advanced.remoteAction(code, true) != "none") || (advanced.remoteAction(code, false) == "none" &&
@@ -1217,11 +1218,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     true
                 // Kumanda ayarları ve tuş test ekranında tuşlar ekrana ulaşmalı;
                 // aksi halde atanmış OK/Enter tuşları ayarları seçmeyi ve testi engeller.
-                } else if (page in setOf("hayfeed","haylife","haybook") && (native.keyCode in android.view.KeyEvent.KEYCODE_F1..android.view.KeyEvent.KEYCODE_F12 || native.keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST)) {
+                } else if (page == "haybook" && (native.keyCode in android.view.KeyEvent.KEYCODE_F1..android.view.KeyEvent.KEYCODE_F12 || native.keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST)) {
                     false
-                } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_PAGE_UP,android.view.KeyEvent.KEYCODE_PAGE_DOWN,android.view.KeyEvent.KEYCODE_BUTTON_L1,android.view.KeyEvent.KEYCODE_BUTTON_R1,android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,android.view.KeyEvent.KEYCODE_MEDIA_NEXT,android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,android.view.KeyEvent.KEYCODE_MEDIA_STOP,android.view.KeyEvent.KEYCODE_MEDIA_REWIND,android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,android.view.KeyEvent.KEYCODE_MENU)) {
+                } else if (page == "haybook" && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_PAGE_UP,android.view.KeyEvent.KEYCODE_PAGE_DOWN,android.view.KeyEvent.KEYCODE_BUTTON_L1,android.view.KeyEvent.KEYCODE_BUTTON_R1,android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,android.view.KeyEvent.KEYCODE_MEDIA_NEXT,android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,android.view.KeyEvent.KEYCODE_MEDIA_STOP,android.view.KeyEvent.KEYCODE_MEDIA_REWIND,android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,android.view.KeyEvent.KEYCODE_MENU)) {
                     false // HayBook owns reader and media keys; global mappings must not intercept them.
-                } else if (page in setOf("hayfeed","haylife","haybook") && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
+                } else if (page == "haybook" && native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT,android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_BACK,android.view.KeyEvent.KEYCODE_BUTTON_A,android.view.KeyEvent.KEYCODE_BUTTON_B,android.view.KeyEvent.KEYCODE_BUTTON_START,android.view.KeyEvent.KEYCODE_BUTTON_X,android.view.KeyEvent.KEYCODE_BUTTON_Y)) {
                     false // Keep essential in-section navigation local; global Home and app-switch still work.
                 } else if (native.keyCode in setOf(android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
                     false // Directions always reach Compose or the local player immediately; never wait for custom tap mappings.
@@ -1352,7 +1353,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         onOpenMedia = { uri -> if(uri.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(uri))) { pendingBookUri=uri;page="haybook" } else { pendingSharedMedia=uri;page="haytv" } }
                     )
                 }
-                "hayfeed", "haylife", "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
+                "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
                 "iptv" -> IptvPage(ui, onBack = { page = "home" })
                 "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }

@@ -9,38 +9,24 @@ def source(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 class LauncherRegressionGuards(unittest.TestCase):
-    def test_three_centers_replace_store_and_games(self):
+    def test_hayfeed_and_haylife_removed(self):
         main = source("MainActivity.kt")
         self.assertNotIn("HayUniversePage(ui", main)
         self.assertNotIn("HayFeedPage(ui", main)
         self.assertNotIn("HayLifePage(ui", main)
-        feed = source("HayFeedPage.kt")
-        self.assertIn("fun HayFeedPage(", feed)
-        self.assertIn('"Ayarlar" to Icons.Rounded.Settings', feed)
-        self.assertIn("HayFeedReader.load(source,ctx)", feed)
-        self.assertNotIn("HayalNotificationListener", feed)
-        self.assertNotIn("HayFeedSiteSession", feed)
-        self.assertNotIn("HayFeedMastodon", feed)
-        self.assertIn("HayFeedNativeReader(", feed)
-        self.assertIn("HayFeedPublicReplies(", feed)
-        self.assertIn('"hayfeed", "haylife", "haybook" -> HayBookPage(', main)
+        self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
-        self.assertIn("HayFeedReadPanel(", feed)
-        self.assertIn("HayFeedReadDetail(", feed)
-        self.assertIn("onShowCustomView", feed)
-        self.assertIn("feedOverride", feed)
-        self.assertIn("HayFeedSocialAddress.resolve", feed)
-        self.assertIn("FullscreenExit", feed)
-        self.assertIn("HayFeedSmartSourceEditor", feed)
-        self.assertIn("HayFeedSourceCatalog.resolve", feed)
-        self.assertIn("HayFeedReader.load(next,ctx)", feed)
-        self.assertIn("refreshMinutes", feed)
         self.assertIn('"phone_edit", "haycast" -> HayalCenterShell', main)
         self.assertNotIn("HayStorePage", main)
         self.assertNotIn("GamesPage", main)
         self.assertFalse((ROOT / "HayStore.kt").exists())
         self.assertFalse((ROOT / "Games.kt").exists())
         self.assertFalse((ROOT / "RetroLibraryActivity.kt").exists())
+        self.assertFalse((ROOT / "HayFeedPage.kt").exists())
+        self.assertFalse((ROOT / "HayFeedSocialAddress.kt").exists())
+        self.assertFalse((ROOT / "HayFeedSourceCatalog.kt").exists())
+        self.assertFalse((ROOT.parents[2] / "res/drawable/ic_haylife.xml").exists())
+        self.assertFalse((ROOT.parents[4] / "cloudflare/hayfeed-auth").exists())
 
     def test_hayuniverse_removed(self):
         self.assertFalse((ROOT / "HayUniversePage.kt").exists())
@@ -98,7 +84,7 @@ class LauncherRegressionGuards(unittest.TestCase):
                        "scroll.viewportSize", "if(showLibrary&&controls)",
                        "if(openMenu){if(e.type==KeyEventType.KeyUp&&!e.nativeKeyEvent.isCanceled)controls=true}"):
             self.assertIn(marker, reader)
-        local_keys = main.split('page in setOf("hayfeed","haylife","haybook") && native.keyCode', 1)[1].split("false //", 1)[0]
+        local_keys = main.split('page == "haybook" && native.keyCode', 1)[1].split("false //", 1)[0]
         for key in ("KEYCODE_PAGE_UP", "KEYCODE_PAGE_DOWN", "KEYCODE_MEDIA_PLAY_PAUSE", "KEYCODE_BUTTON_L1", "KEYCODE_BUTTON_R1"):
             self.assertIn(key, local_keys)
 
@@ -541,7 +527,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("adjustVolume(.05f)", player)
         self.assertIn('listOf("Görüntü", "Yayın", "Kütüphane", "Sistem")', player)
         self.assertNotIn("PlayerBottomControls(", player)
-        for name in ("TvHome.kt", "HayFeedPage.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
+        for name in ("TvHome.kt", "PhoneEditCenter.kt", "Pages.kt", "Ui.kt"):
             self.assertIn("hayalSurfaceBrush", source(name))
 
     def test_premium_setup_and_brand(self):

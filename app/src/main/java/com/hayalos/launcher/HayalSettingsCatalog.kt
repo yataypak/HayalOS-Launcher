@@ -29,7 +29,7 @@ internal object HayalSettingsCatalog {
     val topIconLabels = listOf(
         "home" to "Ana",
         "tv" to "HayPlayer",
-        "haylife" to "HayBook",
+        "haybook" to "HayBook",
         "haycast" to "HayCast",
         "apps" to "Uygulamalar",
         "search" to "Ara",
@@ -39,6 +39,15 @@ internal object HayalSettingsCatalog {
         "clock" to "Saat",
         "qr" to "HayCast QR"
     )
+
+    fun appearanceKeyForTopIcon(key: String): String = when (key) {
+        "home" -> "nav_ana"
+        "tv" -> "nav_hayplayer"
+        "haybook" -> "nav_haybook"
+        "haycast" -> "nav_haycast"
+        "apps" -> "nav_uygulamalar"
+        else -> key
+    }
 
     val shelfLabels = listOf(
         "movies" to "Film İzle",
@@ -124,10 +133,11 @@ internal object HayalSettingsCatalog {
 
         // Per-icon appearance (11 × 14 = 154)
         topIconLabels.forEach { (key, label) ->
-            val a = TopIconAppearancePrefs.get(ctx, key)
+            val appearanceKey = appearanceKeyForTopIcon(key)
+            val a = TopIconAppearancePrefs.get(ctx, appearanceKey)
             fun updateIcon(prop: String, next: TopIconAppearance) {
-                onMutate("$label: $prop") { TopIconAppearancePrefs.set(ctx, key, a) }
-                TopIconAppearancePrefs.set(ctx, key, next)
+                onMutate("$label: $prop") { TopIconAppearancePrefs.set(ctx, appearanceKey, a) }
+                TopIconAppearancePrefs.set(ctx, appearanceKey, next)
             }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Şekil", "$label simgesinin kapsayıcı biçimi", shapeNames[a.shape.coerceIn(0, 5)]) { updateIcon("Şekil", a.copy(shape = (a.shape + 1) % 6)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label ikonu • Renk", "$label simgesinin ana rengi", iconColorLabel(a.color - 1)) { updateIcon("Renk", a.copy(color = (a.color + 1) % 11)) }

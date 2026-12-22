@@ -568,7 +568,7 @@ class FocusRequesterRegistry<T : Any>(private val maxEntries: Int = 512) {
 fun isDiscreteDeduplicatedAction(action: String): Boolean = action in setOf(
     "menu", "home", "back", "recent", "settings", "apps", "search",
     "quick_settings", "favorite_toggle", "play_pause", "mute",
-    "open_haytv", "open_hayapps", "open_haygame", "open_hayfeed", "open_haybook", "open_notifications"
+    "open_haytv", "open_hayapps", "open_haygame", "open_haybook", "open_notifications"
 )
 
 /**
@@ -1197,7 +1197,7 @@ internal fun Modifier.hayalRememberFocus(
  * HayPlayer, HayBook TTS ve ezan/önizleme servislerinin aynı anda çakışmasını önler.
  */
 internal object HayalAudioFocusCoordinator {
-    enum class Owner { PLAYER, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, HAYFEED_MEDIA, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
+    enum class Owner { PLAYER, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
 
     private var activeOwner: Owner? = null
     private var activeRequest: AudioFocusRequest? = null
