@@ -958,6 +958,11 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     var runningPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var privilegedPids by remember { mutableStateOf<Map<String,Set<Int>>?>(null) }
+    var bridgeReady by remember { mutableStateOf(HayalShizukuAccess.permissionGranted()) }
+    var externalKeys by remember { mutableStateOf(HayalShizukuAccess.externalKeysEnabled(ctx)) }
+    var freezeTarget by remember { mutableStateOf<Pair<TvApp,Boolean>?>(null) }
+    var appStates by remember { mutableStateOf<Map<String,Boolean>>(emptyMap()) }
     var notifActivePackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeTab by rememberSaveable { mutableStateOf("running") } // "running" or "recent"
     var closeAllDialog by remember { mutableStateOf(false) }
@@ -966,7 +971,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         if (store.guestMode) {
             stoppedPackages = emptySet()
             protectedPackages = emptySet()
-            runningPackages = emptySet()
+            runningPackages = emptySet();privilegedPids=null;appStates=emptyMap()
             notifActivePackages = emptySet()
             return@LaunchedEffect
         }
@@ -974,12 +979,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             packageKeys.filterTo(mutableSetOf()) { pkg -> isProtectedSystemApp(ctx, pkg) }
         }
         while (true) {
+            val privileged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { HayalShizukuAccess.runningPids(ctx) }
+            bridgeReady=HayalShizukuAccess.permissionGranted()
+            privilegedPids=privileged
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val stopped = packageKeys.filterTo(mutableSetOf()) { pkg ->
                     runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
                 }
-                val running = mutableSetOf<String>()
-                runCatching {
+                val running = privileged?.keys?.toMutableSet() ?: mutableSetOf<String>()
+                if(privileged==null)runCatching {
                     val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     am?.runningAppProcesses?.forEach { p ->
                         p.pkgList?.forEach { running.add(it) }
@@ -996,7 +1004,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             stoppedPackages = res.first
             runningPackages = res.second
             notifActivePackages = res.third
-            kotlinx.coroutines.delay(1800)
+            appStates=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){packageKeys.mapNotNull{pkg->runCatching{pkg to ctx.packageManager.getApplicationInfo(pkg,0).enabled}.getOrNull()}.toMap()}
+            kotlinx.coroutines.delay(if(privileged!=null)3500 else 1800)
         }
     }
 
@@ -1026,7 +1035,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L) > 0L || app.pkg in notifActivePackages
     }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
 
-    val displayList = if (activeTab == "running") runningApps else recentApps
+    val displayList = when(activeTab){"running"->runningApps;"stopped"->allCandidateApps.filter{it.pkg in stoppedPackages.orEmpty()||appStates[it.pkg]==false};"all"->allCandidateApps;else->recentApps}
 
     LaunchedEffect(displayList) {
         val visibleSet = displayList.map { it.pkg }.toSet()
@@ -1099,17 +1108,38 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Arka Planda Çalışanlar (${runningApps.size})", Icons.Rounded.Dashboard, Modifier.weight(1f), selected = activeTab == "running") { activeTab = "running" }
                 GlassButton("Son Kullanılanlar (${recentApps.size})", Icons.Rounded.Apps, Modifier.weight(1f), selected = activeTab == "recent") { activeTab = "recent" }
+                GlassButton("Durdurulan", Icons.Rounded.Stop, Modifier.weight(1f), selected=activeTab=="stopped"){activeTab="stopped"}
+                GlassButton("Tümü", Icons.Rounded.Apps, Modifier.weight(1f), selected=activeTab=="all"){activeTab="all"}
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Sistem pencereleri", Icons.Rounded.Dashboard, Modifier.weight(1.2f)) { systemRecents() }
                 if (!store.guestMode) {
                     GlassButton(if (grid) "Liste" else "Izgara", Icons.Rounded.Apps, Modifier.weight(0.8f)) { grid = !grid }
-                    GlassButton("Tümünü Kapat", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
+                    GlassButton(if(selectedPackages.isEmpty())"Tümünü Kapat" else "Seçilenleri Kapat (${selectedPackages.size})", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
+                    GlassButton(if(multiSelect)"Seçimi bitir" else "Çoklu seç",Icons.Rounded.Check,Modifier.weight(1f)){multiSelect=!multiSelect;if(!multiSelect)selectedPackages=emptySet()}
                     GlassButton("Yenile", Icons.Rounded.Refresh, Modifier.weight(0.8f)) { hidden = emptySet(); revision++ }
                 }
             }
 
+            if(!store.guestMode){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    GlassButton(if(bridgeReady)"Sistem köprüsü bağlı" else "Shizuku yetkilendir",Icons.Rounded.Security,Modifier.weight(1f)){
+                        if(!bridgeReady){
+                            if(!HayalShizukuAccess.requestPermission()){
+                                val launch=ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                                if(launch!=null)runCatching{ctx.startActivity(launch)} else Toast.makeText(ctx,"Shizuku kurulu değil. Kur ve servisi başlat; sonra izin ver.",Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        revision++
+                    }
+                    GlassButton(if(externalKeys)"Harici tuşlar açık" else "Harici tuşlar kapalı",Icons.Rounded.Settings,Modifier.weight(1f)){
+                        if(bridgeReady||externalKeys){externalKeys=!externalKeys;HayalShizukuAccess.setExternalKeysEnabled(ctx,externalKeys)}
+                        else Toast.makeText(ctx,"Önce Shizuku izni ver.",Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Text(if(privilegedPids!=null)"Süreçler: yetkili PID görünümü (önbellekteki süreçler de dahil)." else "Süreçler: Android'in sınırlı görünümü. Daha geniş erişim için Shizuku gerekir.",color=homeMuted(theme),fontSize=10.sp)
+            }
             Text(
                 buildString {
                     append("Android 8+ ve 14+ üçüncü taraf süreç görünürlüğünü ve toplu kapatmayı kısıtlar. ")
@@ -1154,12 +1184,14 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         val durationMs = usageDuration[app.pkg] ?: 0L
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
-                                ui.open(app)
+                                if(multiSelect&&!isProtected)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg else ui.open(app)
                             }) {
                                 Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Image(app.icon, app.label, Modifier.size(44.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text((if(app.pkg in selectedPackages)"✓ " else "")+app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        privilegedPids?.get(app.pkg)?.takeIf{it.isNotEmpty()}?.let{Text("PID: "+it.sorted().take(4).joinToString(),color=homeMuted(theme),fontSize=9.sp,maxLines=1)}
+                                        if(appStates[app.pkg]==false)Text("Donduruldu / devre dışı",color=homeMuted(theme),fontSize=9.sp)
                                         Text(
                                             when {
                                                 isProtected -> evidence.label
@@ -1179,6 +1211,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                 GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx) { ui.open(app) }
                                 GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { openAppInfo(app.pkg) }
                                 if (!isProtected) GlassButton("Kapat", Icons.Rounded.Close, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { closeTarget = app }
+                                if(!isProtected&&bridgeReady)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
                             }
                         }
                     }
@@ -1207,8 +1240,11 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             )
         }
+        freezeTarget?.let{(app,enable)->
+            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir.")},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
+        }
         if (closeAllDialog) {
-            val closable = runningApps.filter { app ->
+            val closable = (if(selectedPackages.isEmpty())runningApps else allCandidateApps.filter{it.pkg in selectedPackages}).filter { app ->
                 app.pkg !in protectedPackages && app.pkg != ctx.packageName && app.pkg != "moe.shizuku.privileged.api" &&
                     runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 }.getOrDefault(false)
             }
@@ -1242,17 +1278,10 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             shizukuReady -> {
                                 val targets = closable.toList()
                                 scope.launch {
-                                    var stopped = 0
-                                    var failed: TvApp? = null
-                                    for (target in targets) {
-                                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            HayalShizukuAccess.forceStop(ctx, target.pkg)
-                                        }
-                                        if (!ok) { failed = target; break }
-                                        stopped++
-                                    }
-                                    Toast.makeText(ctx, "$stopped/${targets.size} uygulama Shizuku ile durdurulup doğrulandı." + if (failed != null) " ${failed!!.label} için Android Uygulama Bilgileri açılıyor." else "", Toast.LENGTH_LONG).show()
-                                    failed?.let { openAppInfo(it.pkg) }
+                                    val results=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.forceStopBatch(ctx,targets.map{it.pkg})}
+                                    val stopped=results.values.count{it}
+                                    Toast.makeText(ctx,"$stopped/${targets.size} uygulama durdurulup doğrulandı. ${targets.size-stopped} başarısız/korumalı.",Toast.LENGTH_LONG).show()
+                                    selectedPackages=emptySet()
                                     revision++
                                 }
                             }

@@ -746,6 +746,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 HayalRemoteAccessibilityService.connected &&
                 HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank() &&
                 HayalRemoteAccessibilityService.foregroundPackageName != ctx.packageName
+            val externalWindow=HayalRemoteAccessibilityService.connected&&HayalRemoteAccessibilityService.foregroundPackageName.isNotBlank()&&HayalRemoteAccessibilityService.foregroundPackageName!=ctx.packageName
+            if(externalWindow&&HayalShizukuAccess.keyCode(action)!=null&&HayalShizukuAccess.externalKeysEnabled(ctx)&&HayalShizukuAccess.permissionGranted()){
+                val delivered=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.sendExternalKey(ctx,action)}
+                if(delivered)return@collect
+                // Do not replay uncertain privileged input: avoid duplicate presses.
+                Toast.makeText(ctx,"Yetkili tuş gönderilemedi. Sistem köprüsünü kontrol et.",Toast.LENGTH_SHORT).show()
+                return@collect
+            }
             if (HayTvPhoneRemote.isNativeGamepadAction(action)) {
                 var owner: Context? = ctx
                 while (owner != null && owner !is MainActivity) owner = (owner as? android.content.ContextWrapper)?.baseContext
