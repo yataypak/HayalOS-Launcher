@@ -551,6 +551,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertLess(components.index("if (code == 206 && !resuming)"), components.index("check(code == 200 || resuming)"))
         self.assertIn("components/${component.asset}", source("HayalComponentMetadata.kt"))
 
+    def test_player_audio_focus_preserves_user_volume(self):
+        player = source("HayTvPlayer.kt")
+        self.assertIn("if (muted) 0f else (volume * audioFocusGain).coerceIn(0f, 1f)", player)
+        self.assertEqual(4, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
+        self.assertEqual(4, player.count("onPause = { pauseForAudioFocus(player) }"))
+        self.assertNotIn("player.volume = gain", player)
+        self.assertIn("runCatching { youtubePlayer?.pause() }", player)
+
     def test_epg_recording_selection_is_channel_scoped(self):
         player = source("HayTvPlayer.kt")
         self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
