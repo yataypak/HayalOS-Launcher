@@ -8,6 +8,8 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import org.json.JSONObject
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -56,14 +58,23 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
             video.init(egl!!.eglBaseContext, null)
             video.setEnableHardwareScaler(true)
             video.setMirror(false)
-            createPeer(JSONObject(offer))
+            lifecycleScope.launch {
+                val config = if (HayTvPhoneRemote.localLive(phoneHash)) org.json.JSONArray()
+                    else withContext(Dispatchers.IO) { HayCastRelayClient.getIceServers() }
+                if (!isFinishing && !closed) try {
+                    createPeer(JSONObject(offer), config)
+                } catch (error: Exception) {
+                    android.util.Log.e(TAG, "Phone screen connection failed", error)
+                    finish()
+                }
+            }
         } catch (error: Exception) {
             android.util.Log.e(TAG, "Phone screen receiver setup failed", error)
             finish()
         }
     }
 
-    private fun createPeer(offer: JSONObject) {
+    private fun createPeer(offer: JSONObject, config: org.json.JSONArray) {
         synchronized(FACTORY_LOCK) {
             if (!factoryInitialized) {
                 PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(applicationContext).createInitializationOptions())
@@ -76,7 +87,6 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(context))
             .createPeerConnectionFactory()
         val iceServers = mutableListOf<PeerConnection.IceServer>()
-        val config = HayCastRelayClient.getIceServers()
         for (i in 0 until config.length()) {
             val entry = config.optJSONObject(i) ?: continue
             val urls = entry.optJSONArray("urls") ?: continue
@@ -91,14 +101,14 @@ internal class HayCastPhoneShareActivity : ComponentActivity() {
             }
         }
         if (iceServers.isEmpty()) iceServers += PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-        val connection = factory!!.createPeerConnection(PeerConnection.RTCConfiguration(iceServers), object : PeerConnection.Observer {
+        val connection = factory!!.createPeerConnection(PeerConnection.RTCConfiguration(iceServers).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 if (state == PeerConnection.IceConnectionState.CLOSED) runOnUiThread { finish() }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
-                if (state == PeerConnection.PeerConnectionState.CLOSED) runOnUiThread { finish() }
+                if (state == PeerConnection.PeerConnectionState.CLOSED || state == PeerConnection.PeerConnectionState.FAILED) runOnUiThread { finish() }
             }
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
             override fun onIceCandidate(candidate: IceCandidate?) {

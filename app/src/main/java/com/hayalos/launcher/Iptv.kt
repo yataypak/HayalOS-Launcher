@@ -186,7 +186,7 @@ internal object HayTvSourceConsent {
     private fun prefs(ctx:Context)=ctx.getSharedPreferences("haytv_source_consent_v2",Context.MODE_PRIVATE)
     fun accepted(ctx:Context,address:String,type:String)=prefs(ctx).getBoolean(type+"|"+address.trim(),false)
     fun accept(ctx:Context,address:String,type:String){prefs(ctx).edit().putBoolean(type+"|"+address.trim(),true).apply()}
-    fun builtInAllowed(ctx:Context,source:IptvSource)=source.type=="open-films"||accepted(ctx,source.address,source.type)
+    fun builtInAllowed(ctx:Context,source:IptvSource)=TurkiyeCatalog.includes(source)||source.type=="open-films"||accepted(ctx,source.address,source.type)
 }
 
 internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
@@ -217,6 +217,45 @@ internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
         address = "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR"
     )
 )
+
+/** The packaged directory needs no network lookup. Remote refresh remains opt-in. */
+internal object TurkiyeCatalog {
+    fun includes(source: IptvSource) = HAYALOS_BUILTIN_IPTV_SOURCES.any {
+        it.id == source.id && it.type == source.type && it.address == source.address
+    }
+
+    private val lists = mutableMapOf<String, List<IptvEntry>>()
+
+    @Synchronized
+    fun read(context: Context, source: IptvSource): List<IptvEntry> = lists.getOrPut(source.id) {
+        require(includes(source))
+        val radio = source.type == "radio-browser"
+        val json = context.assets.open("turkiye.json").bufferedReader().use { JSONObject(it.readText()) }
+        val rows = json.getJSONArray(if (radio) "radio" else "tv")
+        List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            val urls = row.getJSONArray("urls")
+            val id = row.getString("id")
+            IptvEntry(id, row.getString("name"), urls.getString(0), row.getString("group"),
+                row.optString("logo"), if (radio) "radio" else "live",
+                versionLabel = row.optInt("height").takeIf { it > 0 }?.let { "${it}p" }.orEmpty(),
+                sourceId = source.id, epgId = if (radio) "TR" else id,
+                alternateUrls = (1 until urls.length()).map { urls.getString(it) })
+        }
+    }
+
+    fun merge(local: List<IptvEntry>, fresh: List<IptvEntry>): List<IptvEntry> {
+        val updates = fresh.associateBy { it.id }.toMutableMap()
+        val entries = local.map { item ->
+            val other = updates.remove(item.id) ?: return@map item
+            val alternatives = (item.alternateUrls + other.streamUrl + other.alternateUrls)
+                .filter { it.isNotBlank() && it != item.streamUrl }.distinct()
+            item.copy(alternateUrls = alternatives)
+        }
+        val known = entries.map { it.streamUrl }.toSet()
+        return entries + updates.values.filterNot { it.streamUrl in known }
+    }
+}
 
 internal data class IptvProgram(
     val channelId: String,
@@ -1366,8 +1405,11 @@ internal object IptvRepository {
         return normalizeCommunityPlaylistAddress(address)
     }
 
-    suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
+    suspend fun load(context: Context, source: IptvSource, refresh: Boolean = false): List<IptvEntry> =
         withContext(Dispatchers.IO) {
+            if (TurkiyeCatalog.includes(source) && (!refresh || !HayTvSourceConsent.accepted(context,source.address,source.type))) {
+                return@withContext TurkiyeCatalog.read(context, source)
+            }
             when (source.type) {
                 "url", "hls", "dash" -> {
                     val address = source.address.trim()
@@ -3011,7 +3053,7 @@ private data class IptvGenre(val id: String, val title: String, val emoji: Strin
 private data class IptvCountry(val id: String, val title: String, val flag: String, val terms: List<String>)
 
 private val iptvLiveGenres = listOf(
-    IptvGenre("national", "Ulusal", "🇹🇷", listOf("ulusal", "national", "yerel", "ulusal kanal")),
+    IptvGenre("national", "Ulusal", "🇹🇷", listOf("ulusal", "national", "ulusal kanal")),
     IptvGenre("sports", "Spor", "⚽", listOf("spor", "sport", "sports", "football", "futbol")),
     IptvGenre("news", "Haber", "📰", listOf("haber", "news", "son dakika")),
     IptvGenre("series", "Dizi", "🎭", listOf("dizi", "series", "drama", "serial")),
@@ -4042,6 +4084,7 @@ internal fun YouTubeStreamSurface(
                             if (released) return
                             loadingCallback(false)
                             stateCallback(false)
+                            if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "YouTube error=${error.name}")
                             errorCallback(error.name)
                         }
 
@@ -4126,6 +4169,20 @@ internal fun YouTubeStreamSurface(
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
     if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu hazır kaynak için önce yayın ve telif onayı gerekli.")
+    if (TurkiyeCatalog.includes(source)) {
+        val local = IptvRepository.load(context, source)
+        if (!HayTvSourceConsent.accepted(context,source.address,source.type)) return local
+        return withContext(Dispatchers.IO) {
+            val extra = if (preferCache) IptvVault.readCatalog(context,source,86_400_000L)
+            else try {
+                IptvRepository.load(context,source,refresh=true).also {
+                    if (it.isNotEmpty()) IptvVault.saveCatalog(context,source,it)
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+              catch (_: Exception) { emptyList() }
+            TurkiyeCatalog.merge(local,extra)
+        }
+    }
     if (preferCache && !source.address.startsWith("content://")) {
         val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
         if (cached.isNotEmpty()) return cached

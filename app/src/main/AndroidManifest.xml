@@ -174,6 +174,15 @@
                 <data android:mimeType="application/dash+xml" />
             </intent-filter>
         </activity>
+        <activity android:name=".HayCastPhoneSenderActivity" android:exported="true"
+            android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="haycast" android:host="share" />
+            </intent-filter>
+        </activity>
         <activity android:name=".HayCastPhoneShareActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".ComponentInstallActivity" android:exported="false" android:screenOrientation="unspecified" />

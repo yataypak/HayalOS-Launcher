@@ -715,11 +715,13 @@ private fun HayTvPlayerSession.PlayerContent(
     }
     val player = remember(context) {
         val buffer = when (initialBufferProfile) {
-            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "fast" -> intArrayOf(2_000, 12_000, 350, 1_100)
             "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+            else -> intArrayOf(15_000, 50_000, 650, 1_800)
         }
         ExoPlayer.Builder(context)
+            .setBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+                .setInitialBitrateEstimate(7_000_000L).build())
             .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true))
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
@@ -1340,7 +1342,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val generation=manualSelectionGeneration
             loading = true
             try {
-                val directory = runCatching { RadioBrowserCatalog.load() }
+                val directory = runCatching { loadHayTvEntries(context, radioSource, preferCache = true) }
                     .getOrDefault(emptyList())
                     .map { it.copy(sourceId = radioSource.id) }
                 if (directory.isNotEmpty()) {
@@ -1713,7 +1715,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val lastKey = prefs.getString("last_successful_entry", null) ?: recentEntryKeys.firstOrNull()
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
             ?: loadableSources.firstOrNull { it.id == lastKey?.substringBefore("|") }
-            ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") }
+            ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") && it.id != HAYALOS_OPEN_FILMS.id }
             ?: loadableSources.firstOrNull()
         // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
         // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
@@ -1888,7 +1890,9 @@ private fun HayTvPlayerSession.PlayerContent(
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
-        httpDataSourceFactory.setConnectTimeoutMs(timeoutMs).setReadTimeoutMs(timeoutMs)
+        val packaged = source?.let(TurkiyeCatalog::includes) == true
+        httpDataSourceFactory.setConnectTimeoutMs(if (packaged) 5000 else timeoutMs)
+            .setReadTimeoutMs(if (packaged) 10000 else timeoutMs)
         val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
         val explicitStreamMime = when {
             lowerStream.endsWith(".m3u8") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
@@ -1909,6 +1913,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             }
             explicitStreamMime != null -> explicitStreamMime
+            packaged && hayIsRadioEntry(item) -> null
             lowerStream.substringAfterLast('.', "").isBlank() &&
                 (stream.startsWith("http://", true) || stream.startsWith("https://", true)) ->
                 withContext(Dispatchers.IO) { detectIptvStreamMimeType(stream, source) }
@@ -2357,6 +2362,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val itemKey = currentChannelIdForRetry.value ?: return
         if (!latestRecoveryEnabled.value || !latestPlaybackRequested.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         if (reconnectJob?.isActive == true) return
+        if (currentChannelForTracks.value?.sourceId?.startsWith("hayalos-builtin-") == true && latestAlternate.value()) return
         if (reconnectAttempts >= 3) {
             if (latestAlternate.value()) return
             if (needsPortalResolution && !portalAutoRefreshed && archiveSelection == null && !localTimeshiftEnabled) {

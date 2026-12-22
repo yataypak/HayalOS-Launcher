@@ -55,7 +55,7 @@ internal object HayTvPhoneRemote {
     private val mutableScreenCaptureRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val screenCaptureRequests = mutableScreenCaptureRequests.asSharedFlow()
     private val mutablePairingRequests = MutableSharedFlow<HayCastPairingRequest>(extraBufferCapacity = 8)
-    private val mutableRelaySignals = MutableSharedFlow<JSONObject>(extraBufferCapacity = 16)
+    private val mutableRelaySignals = MutableSharedFlow<JSONObject>(extraBufferCapacity = 128)
     val relaySignals = mutableRelaySignals.asSharedFlow()
 
     fun publishRelaySignal(message: JSONObject) {
@@ -91,7 +91,27 @@ internal object HayTvPhoneRemote {
     @Volatile private var pairingPin: String = ""
     @Volatile private var pinFailures = 0
     fun currentPairingPin(): String = if(System.currentTimeMillis() <= sessionExpiresAt && pinFailures < 8) pairingPin else ""
-    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L)
+    private data class BrowserDeviceSession(val id: String, val deviceName: String, val cookie: String, val createdAt: Long, val isRelay: Boolean = false, @field:Volatile var approved: Boolean = false, @field:Volatile var scopes: Set<String> = emptySet(), @field:Volatile var relayTokenHash: String? = null, @field:Volatile var processing: Boolean = false, var lastRemoteCommandAt: Long = -1000L) {
+        // Independent from the authentication cookie. Never forward local SDP to the relay.
+        val liveId by lazy { "10ca1000" + java.util.UUID.randomUUID().toString().replace("-", "") +
+            java.util.UUID.randomUUID().toString().replace("-", "").take(24) }
+        val signals = java.util.concurrent.ArrayBlockingQueue<JSONObject>(128)
+        fun closeLive() {
+            if (isRelay) return
+            signals.clear()
+            publishRelaySignal(JSONObject().put("phoneHash", liveId).put("kind", "ice")
+                .put("signal", JSONObject().put("type", "viewer_disconnected")))
+        }
+    }
+
+    fun localLive(id: String) = id.startsWith("10ca1000")
+
+    fun sendLocal(id: String, kind: String, signal: JSONObject): Boolean {
+        val device = deviceSessions.values.firstOrNull {
+            !it.isRelay && it.approved && SCOPE_SCREEN in it.scopes && it.liveId == id
+        } ?: return false
+        return device.signals.offer(JSONObject().put("kind", kind).put("signal", signal))
+    }
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var lastCommandAt: Long = 0L
@@ -139,6 +159,7 @@ internal object HayTvPhoneRemote {
         }
         val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
         accessToken = bytes.joinToString("") { "%02x".format(it) }
+        deviceSessions.values.forEach { it.closeLive() }
         deviceSessions.clear()
         transferOwners.clear()
         val token = accessToken
@@ -512,6 +533,32 @@ internal object HayTvPhoneRemote {
                             }
                         }
                     }
+                    path == "/live/signal" && session.method in setOf(Method.GET, Method.POST) -> {
+                        val device = browserDeviceSession(session)
+                        if (!isExpectedHost(session) || device == null || device.isRelay ||
+                            !isAuthorized(session, SCOPE_SCREEN) || (session.method == Method.POST && !isSameOrigin(session))) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{}")
+                        } else if (session.method == Method.GET) {
+                            val items = ArrayList<JSONObject>()
+                            device.signals.drainTo(items)
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONArray(items).toString())
+                                .apply { addHeader("Cache-Control", "no-store") }
+                        } else {
+                            val fields = HashMap<String,String>()
+                            session.parseBody(fields)
+                            val message = runCatching { JSONObject(fields["postData"].orEmpty()) }.getOrNull()
+                            val kind = message?.optString("kind")
+                            val signal = message?.optJSONObject("signal")
+                            if (message == null || signal == null || kind !in setOf("answer","offer","ice") ||
+                                signal.toString().length > (if (kind == "ice") 4096 else 240000)) {
+                                newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{}")
+                            } else {
+                                if (kind == "offer" || signal.optString("type") == "viewer_ready") device.signals.clear()
+                                publishRelaySignal(message.put("phoneHash", device.liveId))
+                                newFixedLengthResponse(Response.Status.OK, "application/json", "{}")
+                            }
+                        }
+                    }
                     path == "/screen" && session.method == Method.GET -> {
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
@@ -794,6 +841,7 @@ internal object HayTvPhoneRemote {
         activeConnectionUrl = ""
         accessToken = ""
         sessionExpiresAt = 0L
+        deviceSessions.values.forEach { it.closeLive() }
         deviceSessions.clear()
         lastCommandAt = 0L
         screenSnapshot = null
@@ -904,7 +952,7 @@ internal object HayTvPhoneRemote {
     @Synchronized
     private fun revokeBrowserSession(session: NanoHTTPD.IHTTPSession) {
         browserDeviceSession(session)?.let { device ->
-            deviceSessions.remove(device.id)
+            deviceSessions.remove(device.id)?.closeLive()
             if (device.isRelay) device.relayTokenHash?.let { hash ->
                 Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Disconnect").start()
             }
@@ -913,6 +961,7 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     private fun revokeAllSessions() {
+        deviceSessions.values.forEach { it.closeLive() }
         deviceSessions.clear()
     }
 
@@ -926,7 +975,7 @@ internal object HayTvPhoneRemote {
                     else -> isPendingSessionExpired(device.createdAt, now)
                 }
             }
-            .forEach { deviceSessions.remove(it.id, it) }
+            .forEach { if (deviceSessions.remove(it.id, it)) it.closeLive() }
     }
 
     internal fun isPendingSessionExpired(createdAt: Long, now: Long): Boolean =
@@ -1091,6 +1140,7 @@ internal object HayTvPhoneRemote {
 
     fun revokePairedDevice(deviceId: String) {
         val device = deviceSessions.remove(deviceId)
+        device?.closeLive()
         if (device?.isRelay == true) device.relayTokenHash?.let { hash ->
             Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Revoke").start()
         }
@@ -1105,6 +1155,7 @@ internal object HayTvPhoneRemote {
             if (!HayCastRelayClient.updateDeviceScopes(hash, cleanScopes)) return false
         }
         device.scopes = cleanScopes
+        if (SCOPE_SCREEN !in cleanScopes) device.closeLive()
         return true
     }
 
