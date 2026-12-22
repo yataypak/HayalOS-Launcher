@@ -87,7 +87,7 @@
         android:banner="@drawable/banner_hayalos"
         android:label="HayalOS"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.HayalOS"
         android:usesCleartextTraffic="true">
         <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" tools:node="merge" />
