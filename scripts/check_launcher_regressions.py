@@ -551,6 +551,12 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertLess(components.index("if (code == 206 && !resuming)"), components.index("check(code == 200 || resuming)"))
         self.assertIn("components/${component.asset}", source("HayalComponentMetadata.kt"))
 
+    def test_epg_recording_selection_is_channel_scoped(self):
+        player = source("HayTvPlayer.kt")
+        self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
+        self.assertIn('recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null', player)
+        self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        scheduleRights=false\n        recordPlanProgram=null', player)
+
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")
         worker = source("HayTvScheduledRecording.kt")
