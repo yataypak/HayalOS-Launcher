@@ -191,7 +191,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("manualSelectionGeneration!=generation", player)
         self.assertIn("recordWallEnd", player)
         self.assertIn("recordPlanProgram=program", player)
-        self.assertIn('listOf("Saat","EPG","Hızlı")', player)
+        self.assertIn('listOf("Hızlı","Saat","EPG")', player)
+        self.assertIn('listOf("Cihaz","USB","Bulut")', player)
+        self.assertIn("ActivityResultContracts.OpenDocumentTree()", player)
+        self.assertIn("recordPlans.take(25)", player)
         self.assertIn("acceptedRights", center)
         self.assertIn("CC BY 3.0", iptv)
         self.assertIn("TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI", pages)
@@ -570,7 +573,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         player = source("HayTvPlayer.kt")
         self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
         self.assertIn('recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null', player)
-        self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        scheduleRights=false\n        recordPlanProgram=null', player)
+        self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        recordTargetMode="Cihaz";recordTargetUri="";recordTargetError=""\n        scheduleRights=false\n        recordPlanProgram=null', player)
 
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")
