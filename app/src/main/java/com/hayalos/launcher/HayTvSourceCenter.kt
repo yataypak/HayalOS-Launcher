@@ -102,7 +102,8 @@ internal fun HayTvSourceCenter(
     error: String,
     onSelectSource: (IptvSource) -> Unit,
     onEditSource: (IptvSource) -> Unit,
-    onDeleteSource: (IptvSource) -> Unit
+    onDeleteSource: (IptvSource) -> Unit,
+    onPlayNuvio: (HayalNuvioStream) -> Unit
 ) {
     var section by remember { mutableStateOf("Kaynaklar") }
     val context = LocalContext.current
@@ -150,7 +151,7 @@ internal fun HayTvSourceCenter(
                     HayTvIconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code, "Nuvio JS" to Icons.Rounded.Extension).forEach { (label, icon) ->
                         val selected = section == label
                         var focused by remember(label) { mutableStateOf(false) }
                         Row(Modifier.then(if (label == "Kaynaklar") Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
@@ -168,6 +169,7 @@ internal fun HayTvSourceCenter(
                 }
                 Spacer(Modifier.height(14.dp))
                 when (section) {
+                    "Nuvio JS" -> HayalNuvioSourcePanel(onPlayNuvio)
                     "Kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {

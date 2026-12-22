@@ -35,7 +35,7 @@ class QuickJsService : Service() {
             tmdbApiKey: String
         ): String {
             verifyCaller()
-            require(pluginCode.isNotBlank() && pluginCode.length <= 512_000) { "Geçersiz eklenti kodu." }
+            require(pluginCode.isNotBlank() && pluginCode.length <= 128 * 1024) { "Geçersiz eklenti kodu." }
             val runtime = NuvioJsPluginRuntime(tmdbApiKey = tmdbApiKey)
             val streams = runBlocking {
                 runtime.executePlugin(
@@ -47,7 +47,9 @@ class QuickJsService : Service() {
                     scraperId = tmdbId.ifBlank { "nuvio" }
                 )
             }
-            return gson.toJson(streams)
+            val result = gson.toJson(streams.take(50))
+            require(result.length <= 200_000) { "Eklenti yanıtı IPC boyut sınırını aşıyor." }
+            return result
         }
     }
 

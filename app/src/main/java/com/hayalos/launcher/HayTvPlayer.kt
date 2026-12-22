@@ -3197,7 +3197,26 @@ private fun HayTvPlayerSession.PlayerContent(
                     sourceCenterVisible = false
                     sourceDialog = true
                 },
-                onDeleteSource = { item -> deleteSourceId = item.id }
+                onDeleteSource = { item -> deleteSourceId = item.id },
+                onPlayNuvio = { stream ->
+                    val sourceId = "nuvio-session"
+                    val source = IptvSource(sourceId, "Nuvio • Geçici yayın", "url", stream.url, customHeaders = stream.headers)
+                    val entry = IptvEntry(
+                        id = "nuvio-" + stream.url.hashCode().toUInt().toString(16),
+                        name = stream.title,
+                        streamUrl = stream.url,
+                        group = "Nuvio",
+                        kind = if (stream.series) "episode" else "movie",
+                        seriesId = if (stream.series) "nuvio-session" else "",
+                        sourceId = sourceId
+                    )
+                    sources = sources.filterNot { it.id == sourceId } + source
+                    allEntries = allEntries.filterNot { it.sourceId == sourceId } + entry
+                    selectedSeries = null
+                    sourceCenterVisible = false
+                    sourceError = ""
+                    openEntry(entry)
+                }
             )
         }
         portalTestReport?.let { report ->
