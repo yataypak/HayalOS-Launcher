@@ -1619,7 +1619,6 @@ private fun backupJson(ctx: Context): String {
         ctx,
         includeWidgets = options.getBoolean("include_widgets", true),
         includePrayer = options.getBoolean("include_prayer", true),
-        includeFeedSources = options.getBoolean("include_feeds", true),
         includeUpdates = options.getBoolean("include_updates", true),
         includeDockAppearance = options.getBoolean("include_dock", true),
         includeIcons = options.getBoolean("include_icons", true),
@@ -2079,7 +2078,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var showDockResetConfirm by rememberSaveable { mutableStateOf(false) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
-    val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
     val backupUpdates = remember(backupSettingsRevision) { backupOptions.getBoolean("include_updates", true) }
     val backupDock = remember(backupSettingsRevision) { backupOptions.getBoolean("include_dock", true) }
     val backupIcons = remember(backupSettingsRevision) { backupOptions.getBoolean("include_icons", true) }
@@ -2165,9 +2163,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     fun rowsForTab(targetTab: Int): List<SRow> = when (targetTab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
-            SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve düzenle", "Aç") { ui.go("studio") },
-            SRow("Icon Studio", "Özel uygulama ve sistem simgelerini düzenle", "Aç") { ui.go("icons") },
+            SRow("Kişiselleştirme merkezi", "Tema, widget yerleşimi, özel simgeler ve duvar kâğıdı tek merkezde", activeTheme.title) { ui.go("theme_install") },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) {
                 val prev = c.glass.intValue
                 undoStack.push("Panel şeffaflığı") { c.setInt("glass", c.glass, prev) }; undoRevision++
@@ -2195,7 +2191,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 undoStack.push("Animasyonlar") { c.setBool("anim", c.anim, prev) }; undoRevision++
                 c.flip("anim", c.anim)
             },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
             SRow("Ana ekran arka planı • Gelişmiş görünüm", "Arka planın renk, çerçeve, boyut ve efekt ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "background.main" to "Ana sayfa arka planı" },
             SRow("Dock menüsü • Genel görünüm", "Dock çerçevesi, zemin, boyut ve efektlerini seçili temaya özel düzenle", "Düzenle") { appearanceEditorTarget = "dock.container" to "Dock menüsü" },
             SRow("Üst menü saati • Görünüm", "Saat bileşeninin renk, yazı tipi, boyut ve animasyon ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "top.clock" to "Üst menü saati" },
@@ -2555,7 +2550,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
                 if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
             ) { requestHayalOsHomeRole(ctx) },
-            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; Vosk, ML Kit çeviri ve OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
+            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; ses, çeviri, OCR, PDF ve QuickJS bileşenlerini yönet", "Yönet") { ui.go("modules") },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Tarih ve saat", "Sistem saati, tarih, saat dilimi ve otomatik zaman ayarlarını açar", "Aç") { ui.system(Settings.ACTION_DATE_SETTINGS) },
@@ -2569,7 +2564,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Varsayılan uygulamalar", "Varsayılan açıcı, tarayıcı ve desteklenen sistem uygulamalarını yönetir", "Aç") { ui.system(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) },
             SRow("Hesap eşitleme", "Cihazda kayıtlı hesapların senkronizasyon ayarlarını açar", "Aç") { ui.system(Settings.ACTION_SYNC_SETTINGS) },
             SRow("Kablosuz ekran ve yayın", "Desteklenen Android cihazlarda kablosuz ekran ve yayın bağlantılarını yönetir", "Yayın ayarları") { ui.system(Settings.ACTION_CAST_SETTINGS) },
-            SRow("Yazdırma hizmetleri", "Android cihazdaki yazdırma servislerini ve yazıcı bağlantılarını yönetir", "Yazdırma") { ui.system(Settings.ACTION_PRINT_SETTINGS) },
             SRow("Gizlilik ve izin denetimi", "Android gizlilik paneli ve uygulama veri erişimi kontrollerini açar", "Gizlilik") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) },
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") { ui.system(Settings.ACTION_DATA_USAGE_SETTINGS) },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
@@ -2608,10 +2602,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val rows = rowsForTab(tab)
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
-            1 to 15, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
+            1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
             5 to 18, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
-            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 26, 16 to 5, 18 to 2
+            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 25, 16 to 5, 18 to 2
         )
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }

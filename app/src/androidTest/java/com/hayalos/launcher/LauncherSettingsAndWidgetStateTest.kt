@@ -111,21 +111,24 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.wCalendar.value)
         assertTrue(cfg.wFav.value)
         assertTrue(cfg.wQuick.value)
-        assertTrue(cfg.wNote.value)
+        assertFalse(cfg.wNote.value)
         assertTrue(cfg.wTimer.value)
 
-        cfg.applyPreset("news")
-        assertEquals("skin-sunset", Themes[cfg.theme.intValue].id)
-        assertEquals(cfg.theme.intValue, Cfg(prefs).theme.intValue)
-        assertTrue(cfg.wNews.value)
-        assertTrue(cfg.wSports.value)
-        assertTrue(cfg.wExchange.value)
-        assertTrue(cfg.moduleNews.value)
-        assertTrue(cfg.moduleSports.value)
-        assertTrue(cfg.moduleFinance.value)
-        assertEquals(true, prefs.getBoolean("wNews", false))
-        assertEquals(true, prefs.getBoolean("wSports", false))
-        assertEquals(true, prefs.getBoolean("wExchange", false))
+        // Retired feed widgets must stay disabled even when an older backup requests them.
+        cfg.restoreFromDataStore(mapOf(
+            "wNews" to true, "wSports" to true, "wExchange" to true, "wNote" to true,
+            "module.news" to true, "module.sports" to true, "module.finance" to true
+        ))
+        cfg.setWidgetEnabled("news", true)
+        cfg.setWidgetEnabled("sports", true)
+        cfg.setWidgetEnabled("exchange", true)
+        assertFalse(cfg.wNews.value)
+        assertFalse(cfg.wSports.value)
+        assertFalse(cfg.wExchange.value)
+        assertFalse(cfg.wNote.value)
+        assertFalse(cfg.moduleNews.value)
+        assertFalse(cfg.moduleSports.value)
+        assertFalse(cfg.moduleFinance.value)
 
         cfg.applyPreset("focus")
         assertEquals(false, cfg.anim.value)
@@ -133,7 +136,7 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.lite.value.not())
         assertEquals(false, cfg.moduleNews.value)
         assertEquals(false, cfg.wNews.value)
-        assertEquals(false, prefs.getBoolean("wNews", true))
+        assertEquals(false, prefs.getBoolean("wNews", false))
 
         cfg.applyPreset("family")
         assertEquals("skin-light", Themes[cfg.theme.intValue].id)

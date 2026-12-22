@@ -17,14 +17,13 @@ class SettingsScreenAuditTest {
     // Independent of the badges rendered by SettingsPage. Never invoke destructive
     // actions, Android permission dialogs, account or backup flows in a row sweep.
     private val counts = mapOf(
-        1 to 13, 2 to 7, 3 to 24, 4 to 16, 5 to 18, 6 to 15, 7 to 14, 8 to 10,
-        9 to 8, 10 to 12, 12 to 6, 13 to 18, 14 to 32, 16 to 5, 18 to 2,
+        1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 18, 6 to 13, 7 to 14, 8 to 10,
+        9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 25, 16 to 5, 18 to 2,
         19 to 179, 20 to 262, 21 to 14
     )
 
     private val routes = mapOf(
-        (1 to "Tema galerisi") to "theme_install",
-        (1 to "Duvar kâğıdı") to "wallpaper",
+        (1 to "Kişiselleştirme merkezi") to "theme_install",
         (3 to "Namaz ve ezan ayarları") to "prayer_settings",
         (3 to "Widget Stüdyosu") to "studio",
         (4 to "Uygulama merkezi") to "apps/Tümü",
@@ -45,7 +44,7 @@ class SettingsScreenAuditTest {
         (16 to "Harici bellek ve USB depolama") to Settings.ACTION_MEMORY_CARD_SETTINGS,
         (16 to "HDMI ve TV giriş kaynakları") to "advanced_security",
         (16 to "Altyazı ve sistem erişilebilirlik tercihleri") to Settings.ACTION_CAPTIONING_SETTINGS,
-        (14 to "Modüler özellik yönetimi") to "modules",
+        (14 to "Modül ve bileşen merkezi") to "modules",
         (14 to "Android görüntü ayarları") to Settings.ACTION_DISPLAY_SETTINGS,
         (14 to "Android ağ ayarları") to Settings.ACTION_WIFI_SETTINGS,
         (14 to "Tarih ve saat") to Settings.ACTION_DATE_SETTINGS,
@@ -59,17 +58,14 @@ class SettingsScreenAuditTest {
         (14 to "Varsayılan uygulamalar") to Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
         (14 to "Hesap eşitleme") to Settings.ACTION_SYNC_SETTINGS,
         (14 to "Kablosuz ekran ve yayın") to Settings.ACTION_CAST_SETTINGS,
-        (14 to "Yazdırma hizmetleri") to Settings.ACTION_PRINT_SETTINGS,
         (14 to "Gizlilik ve izin denetimi") to Settings.ACTION_PRIVACY_SETTINGS,
         (14 to "Veri kullanımı") to Settings.ACTION_DATA_USAGE_SETTINGS,
         (14 to "Ekran koruyucu ayarları") to Settings.ACTION_DREAM_SETTINGS,
         (14 to "İlk kurulum sihirbazı") to "setup",
         (14 to "İzinler ve sistem erişimleri") to "permissions",
-        (14 to "Performance Lab") to "perf",
+        (14 to "Performance Lab ve sistem durumu") to "perf",
         (14 to "HayalOS kullanım kılavuzu") to "guide",
-        (14 to "Hakkımızda") to "about",
-        (14 to "İletişim ve geri bildirim") to "contact",
-        (14 to "Sistem durumu") to "about",
+        (14 to "Hakkımızda, iletişim ve geri bildirim") to "about",
         (18 to "HayCast • Telefon bağlantısı") to "phone_edit",
         (18 to "HayCast • Bağlantı güvenliği") to "phone_edit",
     )
@@ -144,7 +140,7 @@ class SettingsScreenAuditTest {
                     screen.onNodeWithTag("settings-row-$count").assertDoesNotExist()
                 }
             }
-            assertEquals(655, seen.size)
+            assertEquals(counts.values.sum(), seen.size)
             screen.runOnIdle { assertEquals(routes.size, actions.size) }
         } finally {
             SettingsCenterStore.setViewMode(context, oldMode)

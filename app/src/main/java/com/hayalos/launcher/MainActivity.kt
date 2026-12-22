@@ -1344,16 +1344,13 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 )
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
                 "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
-                "theme_install" -> ThemeInstallPage(ui) { page = "settings" }
-                "wallpaper" -> WallpaperCenterPage(ui) { page = "settings" }
+                "theme_install", "wallpaper", "icons", "studio" -> PersonalizationCenter(ui, apps, page) { page = settingsSubpageReturnPage }
                 "quran" -> QuranPage(ui) { page = settingsSubpageReturnPage }
                 "prayer_settings" -> PrayerSettingsPage { page = settingsSubpageReturnPage }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "guide" -> HayalGuidePage(ui) { page = "settings" }
                 "about" -> HayalAboutPage { page = "settings" }
-                "contact" -> HayalContactPage { page = "settings" }
-                "icons" -> IconStudioPage(ui, apps) { page = "settings" }
-                "studio" -> StudioHome(ui) { page = "settings" }
+                "contact" -> HayalAboutPage { page = settingsSubpageReturnPage }
                 "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
