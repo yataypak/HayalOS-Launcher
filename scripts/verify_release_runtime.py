@@ -294,15 +294,21 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
 
     try:
         ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
-        deadline = time.monotonic() + 25
+        # Each candidate has its own initialization deadline. Never combine
+        # progress samples from different videos or accept an error as success.
+        deadline = time.monotonic() + 75
         while time.monotonic() < deadline:
             log = events()
-            times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
-            if len(set(times)) >= 3 and max(times) - min(times) >= 2:
+            samples = {}
+            for second, video_id in re.findall(r"playing second=(\d+) videoId=([A-Za-z0-9_-]{11})", log):
+                samples.setdefault(video_id, set()).add(int(second))
+            if any(len(times) >= 3 and max(times) - min(times) >= 2 for times in samples.values()):
                 break
             time.sleep(1)
         else:
-            raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+            errors = re.findall(r"YouTube error=(\S+) videoId=([A-Za-z0-9_-]{11})", events())
+            summary = ", ".join(f"{video_id}: {code}" for code, video_id in dict.fromkeys(errors))
+            raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi" + (f" ({summary})" if summary else ""))
         save_screenshot(output_dir, "trailer-" + kind)
         control("Fragmanı duraklat", "state=PAUSED")
         control("Fragmanı sürdür", "state=PLAYING")
