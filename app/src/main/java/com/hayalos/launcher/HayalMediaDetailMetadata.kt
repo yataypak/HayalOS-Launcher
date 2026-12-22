@@ -176,7 +176,9 @@ internal object HayalMediaDetailMetadata {
                 val type=if(kind=="series")"tv" else "movie"
                 val found=json("https://api.themoviedb.org/3/find/"+id+"?external_source=imdb_id&language=tr-TR",token).optJSONArray(type+"_results").objects().singleOrNull()?:error("Eşleşme yok")
                 val tmdbId=found.optInt("id");require(tmdbId>0)
-                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos&include_video_language=tr,en,null",token)
+                val original=found.field("original_language").takeIf{it.matches(Regex("[a-z]{2}"))}.orEmpty()
+                val extraLanguage=if(original.isNotBlank() && original !in setOf("tr","en")) ",$original" else ""
+                val detail=json("https://api.themoviedb.org/3/"+type+"/"+tmdbId+"?language=tr-TR&append_to_response=credits,videos&include_video_language=tr,en,null"+extraLanguage,token)
                 val actors=detail.optJSONObject("credits")?.optJSONArray("cast").objects().map{DetailActor(it.field("name"),it.field("character"),tmdbPicture(it.field("profile_path"),"w185"))}.filter{it.name.isNotBlank()}.take(50)
                 val tmdbTrailers=detail.optJSONObject("videos")?.optJSONArray("results").objects().mapNotNull{v->
                     val type=v.field("type")

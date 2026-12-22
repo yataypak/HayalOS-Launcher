@@ -151,72 +151,32 @@ internal object HayalTrailerRepository {
         findTrailerCandidates(context, title, kind).firstOrNull()?.videoId
 }
 
-/** Yalnızca kart odaktayken/üzerindeyken sessiz fragman oynatır; ayrılınca view hemen serbest bırakılır. */
+/** Yalnızca kart odaktayken/üzerindeyken sessiz fragman oynatır; ayrılınca view serbest bırakılır. */
 @Composable
 internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = Modifier) {
+    // A detail dialog or another app owns focus. Dispose the muted WebView as well.
+    if (!androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused) return
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) } ?: return
     val token = remember(cleanId) { Any() }
-    LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
+    androidx.compose.runtime.LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
     DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }
     val failed = remember(cleanId) { mutableStateOf(false) }
     if (CardPreviewCoordinator.isActive(token) && !failed.value) {
-        val lifecycleOwner = LocalLifecycleOwner.current
-        val playerState = remember(cleanId) { mutableStateOf<YouTubePlayer?>(null) }
-        val viewState = remember(cleanId) { mutableStateOf<YouTubePlayerView?>(null) }
-
-        AndroidView(
-            modifier = modifier,
-            factory = { viewContext ->
-                YouTubePlayerView(viewContext).apply {
-                    enableAutomaticInitialization = false
-                    isFocusable = false
-                    isFocusableInTouchMode = false
-                    keepScreenOn = false
-                    lifecycleOwner.lifecycle.addObserver(this)
-                    val options = IFramePlayerOptions.Builder(viewContext)
-                        .controls(0)
-                        .fullscreen(0)
-                        .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
-                        .rel(0)
-                        .ivLoadPolicy(3)
-                        .autoplay(1)
-                        .build()
-                    initialize(object : AbstractYouTubePlayerListener() {
-                        override fun onReady(youTubePlayer: YouTubePlayer) {
-                            playerState.value = youTubePlayer
-                            youTubePlayer.mute()
-                            youTubePlayer.loadVideo(cleanId, 0f)
-                        }
-
-                        override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
-                            failed.value = true
-                            runCatching { youTubePlayer.pause() }
-                        }
-
-                        override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
-                            if (state == PlayerConstants.PlayerState.PLAYING) {
-                                youTubePlayer.mute()
-                            } else if (state == PlayerConstants.PlayerState.ENDED) {
-                                youTubePlayer.mute()
-                                youTubePlayer.seekTo(0f)
-                                youTubePlayer.play()
-                            }
-                        }
-                    }, options)
-                    viewState.value = this
-                }
-            },
-            update = { view ->
-                view.isFocusable = false
-                view.isFocusableInTouchMode = false
-            },
-            onRelease = { view ->
-                runCatching { playerState.value?.pause() }
-                runCatching { lifecycleOwner.lifecycle.removeObserver(view) }
-                runCatching { view.release() }
-                playerState.value = null
-                viewState.value = null
-            }
+        val started = remember(cleanId) { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(cleanId) {
+            kotlinx.coroutines.delay(HayalTrailerSupport.DEFAULT_TIMEOUT_MS)
+            if (!started.value) failed.value = true
+        }
+        YouTubeStreamSurface(
+            videoId = cleanId,
+            autoPlay = true,
+            embeddedTrailer = true,
+            mutedPreview = true,
+            surfaceModifier = modifier,
+            onPlayerReady = {},
+            onTap = {},
+            onPlayerError = { failed.value = true },
+            onCurrentSecond = { if (it > 0f) started.value = true }
         )
     }
 }

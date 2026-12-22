@@ -125,6 +125,7 @@ class SettingsScreenAuditTest {
                             title in routes -> {
                                 val before = actions.size
                                 node.performClick()
+                                screen.waitUntil(timeoutMillis = 5000) { actions.size >= before + 1 }
                                 assertEquals(title, before + 1, actions.size)
                                 assertEquals(title, routes.getValue(title), actions.last())
                             }

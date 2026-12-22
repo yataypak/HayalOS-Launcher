@@ -1251,13 +1251,13 @@ internal fun HayalMediaDetailDialog(
                                                     DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
                                                     DetailTransportButton(
                                                         if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                        if (trailerRunning) "Duraklat" else "Oynat",
+                                                        if (trailerRunning) "Fragmanı duraklat" else "Fragmanı sürdür",
                                                         "detail_trailer_toggle"
                                                     ) { toggleTrailerPlayback() }
                                                     DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "detail_trailer_fwd") { seekTrailerBy(10f) }
                                                     DetailTransportButton(
                                                         if (trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                                                        if (trailerMuted) "Sesi aç" else "Sessize al",
+                                                        if (trailerMuted) "Sesi aç" else "Sessiz",
                                                         "detail_trailer_mute"
                                                     ) { trailerMuted = !trailerMuted }
                                                     DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
@@ -1285,13 +1285,13 @@ internal fun HayalMediaDetailDialog(
                                             DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
                                             DetailTransportButton(
                                                 if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                if (trailerRunning) "Duraklat" else "Oynat",
+                                                if (trailerRunning) "Fragmanı duraklat" else "Fragmanı sürdür",
                                                 "detail_trailer_toggle"
                                             ) { toggleTrailerPlayback() }
                                             DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "detail_trailer_fwd") { seekTrailerBy(10f) }
                                             DetailTransportButton(
                                                 if (trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                                                if (trailerMuted) "Sesi aç" else "Sessize al",
+                                                if (trailerMuted) "Sesi aç" else "Sessiz",
                                                 "detail_trailer_mute"
                                             ) { trailerMuted = !trailerMuted }
                                             DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {

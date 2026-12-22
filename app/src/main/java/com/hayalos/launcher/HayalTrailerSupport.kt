@@ -49,14 +49,13 @@ internal object HayalTrailerSupport {
                 val clean = cleanVideoId(candidate.videoId) ?: return@mapNotNull null
                 candidate.copy(videoId = clean)
             }
-            .distinctBy { it.videoId }
             .sortedWith(
-                compareByDescending<TrailerCandidate> { it.language.startsWith("tr", ignoreCase = true) }
-                    .thenByDescending { it.official }
+                compareByDescending<TrailerCandidate> { it.official }
+                    .thenByDescending { it.language.startsWith("tr", ignoreCase = true) }
                     .thenByDescending { !it.isTeaser }
                     .thenByDescending { it.language.startsWith("en", ignoreCase = true) }
                     .thenByDescending { it.source.equals("TMDB", ignoreCase = true) }
-            )
+            ).distinctBy { it.videoId }
 
     fun nextFallbackCandidate(
         currentId: String,
@@ -73,7 +72,7 @@ internal object HayalTrailerSupport {
         "5" -> "HTML_5_PLAYER"
         "100" -> "VIDEO_NOT_FOUND"
         "101", "150" -> "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"
-        "153" -> "PLAYER_CONFIGURATION_153"
+        "153", "REQUEST_MISSING_HTTP_REFERER" -> "PLAYER_CONFIGURATION_153"
         else -> raw.trim().uppercase(Locale.ROOT)
     }
 

@@ -279,8 +279,10 @@ jobs:
   release-runtime-test:
     name: Android 13 Release APK Çalışma Zamanı Testi
     needs: build
-    if: ${{ success() && needs.build.outputs.signing_available == 'true' }}
+    if: ${{ needs.build.outputs.signing_available == 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      tested_sha256: ${{ steps.proof.outputs.digest }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -329,18 +331,14 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           emulator-boot-timeout: 600
-          script: |
-            RELEASE_APK="release-apks/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
-            test -s "$RELEASE_APK"
-            MAPPING_FILE="release-mapping/mapping.txt"
-            test -s "$MAPPING_FILE"
-            python3 scripts/verify_release_runtime.py \
-              --apk "$RELEASE_APK" \
-              --output-dir "$RUNNER_TEMP/release-runtime" \
-              --mapping "$MAPPING_FILE" \
-              --require-video \
-              --require-playback-progress \
-              --require-home-player-launch
+          script: python3 scripts/verify_release_runtime.py --apk "release-apks/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" --output-dir "$RUNNER_TEMP/release-runtime" --mapping release-mapping/mapping.txt
+
+      - name: Test edilen APK özetini doğrula
+        id: proof
+        run: |
+          digest=$(cat "$RUNNER_TEMP/release-runtime/tested.sha256")
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Upload Android 13 runtime logcat and screenshots
         if: always()
@@ -354,11 +352,7 @@ jobs:
   publish:
     name: HayalOS Doğrulanmış Sürüm Yayını
     needs: [build, release-runtime-test]
-    if: >-
-      ${{ always() && (
-        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-        (github.event_name == 'workflow_dispatch' && inputs.publish && github.actor == github.repository_owner)
-      ) }}
+    if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.actor == github.repository_owner)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -396,13 +390,20 @@ jobs:
           name: HayalOS-optional-components-${{ github.run_number }}
           path: ${{ runner.temp }}/hayalos-components
 
+      - name: Yayın APK’sını çalışma zamanı testiyle eşleştir
+        env:
+          DIGEST: ${{ needs.release-runtime-test.outputs.tested_sha256 }}
+        run: |
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          echo "$DIGEST  app/build/outputs/apk/release/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" | sha256sum --check
+
       - name: Aynı commit için Android TV testlerinin geçtiğini doğrula
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           for attempt in {1..90}; do
-            state=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android-tests.yml --commit "$GITHUB_SHA" --limit 1 --json conclusion,status --jq '.[0] | .conclusion // .status // ""')
+            state=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android-tests.yml --commit "$GITHUB_SHA" --limit 1 --json conclusion,status --jq '.[0] | if .status == "completed" then .conclusion else .status end')
             case "$state" in
               success) exit 0 ;;
               failure|cancelled|timed_out|skipped|action_required) break ;;

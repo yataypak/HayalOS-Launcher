@@ -39,6 +39,16 @@ class SetupTrailerSettingsHelpersTest {
     }
 
     @Test
+    fun rankedTrailersPreferVerifiedSourcesAndKeepBestDuplicate() {
+        val tr = TrailerCandidate("12345678901", "tr", official = true, source = "TMDB")
+        val en = TrailerCandidate("01234567890", "en", official = true)
+        val unverified = tr.copy(official = false)
+        assertEquals(listOf(tr, en), HayalTrailerSupport.rankCandidates(listOf(unverified, en, tr, tr.copy(videoId = "invalid"))))
+        assertFalse(HayalTrailerSupport.canRetryInline("REQUEST_MISSING_HTTP_REFERER"))
+        assertTrue(HayalTrailerSupport.mapErrorTurkish("REQUEST_MISSING_HTTP_REFERER").contains("153"))
+    }
+
+    @Test
     fun trailerTimeoutBoundary() {
         assertFalse(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 5_000L))
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))
