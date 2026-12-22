@@ -4084,7 +4084,7 @@ internal fun YouTubeStreamSurface(
                             if (released) return
                             loadingCallback(false)
                             stateCallback(false)
-                            if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "YouTube error=${error.name}")
+                            if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "YouTube error=${error.name} videoId=$cleanId")
                             errorCallback(error.name)
                         }
 
@@ -4102,7 +4102,7 @@ internal fun YouTubeStreamSurface(
                                 }
                                 lastSample = currentSec
                                 if (currentSec in 1..15 || (currentSec > 15 && currentSec % 5 == 0)) {
-                                    android.util.Log.i("HayTrailer", "playing second=$currentSec")
+                                    android.util.Log.i("HayTrailer", "playing second=$currentSec videoId=$cleanId")
                                 }
                             }
                             secondCallback(second)
