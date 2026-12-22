@@ -750,7 +750,6 @@ internal fun HayalMediaDetailDialog(
                                         trailerRunning = playing
                                         if (playing) {
                                             trailerEverStarted = true
-                                            trailerRecoveryCount=0
                                             trailerUserPaused = false
                                             trailerEnded = false
                                             trailerLoading = false
