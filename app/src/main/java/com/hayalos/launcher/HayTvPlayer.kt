@@ -383,6 +383,7 @@ private class HayTvPlayerSession(
     }.getOrDefault(emptyMap()))
 
     var captionDialog by mutableStateOf(false)
+    var castDialog by mutableStateOf(false)
     var captionEnabled by mutableStateOf(false)
     var captionPermissionGranted by mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     var captionTarget by mutableStateOf("en")
@@ -3745,6 +3746,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 }
                                 else -> if (playerControlsLocked) Text("Önce kontrol kilidini açın.", color = HayTextMuted) else {
                         ToolAction(Icons.Rounded.Save, "Kaynak ve favori yedekleme", "Şifreli dışa aktar / geri yükle") { backupStatus = ""; backupDialog = true }
+                        ToolAction(Icons.Rounded.Cast, "Google Cast / Chromecast", "Cihaz seç ve yayını gönder") { castDialog = true }
                         ToolAction(Icons.Rounded.Cast, "HayCast bağlantı ve izinleri", "Telefon ve tablet kontrolü") { onOpenHayCast?.invoke() ?: onBack() }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
                                     ToolAction(Icons.Rounded.Settings, "Kumanda ayarları") { adaptiveSettingsSection = "remote"; settingsDialog = true }
@@ -4117,6 +4119,13 @@ private fun HayTvPlayerSession.PlayerContent(
                     HayTvTextButton(onClick = { captionDialog = false }) { Text("Kapat") }
                 }
             }
+        )
+        if (castDialog) HayalCastPlayerDialog(
+            streamUrl = activePlaybackUrl,
+            title = currentChannel?.name.orEmpty().ifBlank { "HayalOS Medya" },
+            isLive = currentChannel?.kind == "live",
+            onOpenHayCast = onOpenHayCast,
+            onDismiss = { castDialog = false }
         )
         remotePendingEntry?.let { requestedEntry ->
             HayTvAlertDialog(

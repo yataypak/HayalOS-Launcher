@@ -320,35 +320,6 @@ fun ReferenceTvHome(ui: UiCtx, theme: AppTheme) {
     MosaicTvHome(ui, theme)
 }
 
-/** Beş farklı raf düzeninde de ortak, kumandayla kullanılabilen üst gezinme. */
-@Composable
-private fun LegacyThemeHome(ui: UiCtx, content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(themeColor(Color(0xFF080B12), LocalTheme.current))) {
-        val narrow = maxWidth < 760.dp
-        val compact = maxHeight < 760.dp || narrow
-        val theme = LocalTheme.current
-        val glassTheme = theme.id == "glass-label"
-        Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp).focusGroup(),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                HLogo(if (compact) 28.dp else 36.dp)
-                HayalTopNavItem("ANA", Icons.Rounded.Home, compact = compact, ultraCompact = false, shortLabels = narrow, modifier = Modifier.weight(1f)) { ui.go("home") }
-                HayalTopNavItem("HayPlayer", Icons.Rounded.PlayArrow, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.1f)) { ui.go("haytv") }
-                HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, shortLabels = narrow, modifier = Modifier.weight(1.05f)) { ui.go("haybook") }
-                HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, shortLabels = narrow, modifier = Modifier.weight(.8f)) { ui.go("haycast") }
-                FocusBox(Modifier.size(if (compact) 36.dp else 44.dp), RoundedCornerShape(9.dp), bareSurface = glassTheme, onClick = { ui.go("search") }) { focused ->
-                    Box(Modifier.fillMaxSize().then(if (glassTheme) Modifier else Modifier.background(if (focused) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .30f), theme.hues.b.copy(alpha = .20f))) else Brush.linearGradient(listOf(themeColor(Color(0x221FFFFFFF), LocalTheme.current), themeColor(Color(0x221FFFFFFF), LocalTheme.current))), RoundedCornerShape(9.dp))),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Search, null, tint = if (focused) Color.White else themeColor(Color(0xFFD8E0EA), LocalTheme.current))
-                    }
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        }
-    }
-}
-
 @Composable
 private fun CompactStatusChip(
     label: String,
@@ -4342,7 +4313,6 @@ private fun HayalTopNavItem(
         "HayBook" -> R.drawable.ic_haybook
         "HayCast" -> R.drawable.ic_haycast
         "HayApps", "Uygulamalar" -> R.drawable.ic_hayapps
-        "HayGame", "Oyunlar" -> R.drawable.ic_haygame
         "Ana" -> R.drawable.ic_hayalos_logo
         else -> 0
     }
@@ -4889,7 +4859,7 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     }) { focused ->
                     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).then(if(gold && (focused || selected)) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFB17B32),Color(0xFFF1CB7B),Color(0xFFE6BA67)))).artFrame(theme,true) else if(!gold && focused) Modifier.background(Color(0xFF739BAB).copy(alpha=.18f)) else Modifier).padding(horizontal=3.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=if(gold) Arrangement.spacedBy(4.dp) else Arrangement.Center) {
-                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos_logo; "haytv" -> R.drawable.ic_hayplayer; "haybook" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; "games" -> R.drawable.ic_haygame; else -> 0 }
+                        val brand = when(entry.route) { "home" -> R.drawable.ic_hayalos_logo; "haytv" -> R.drawable.ic_hayplayer; "haybook" -> R.drawable.ic_haybook; "haycast" -> R.drawable.ic_haycast; "apps" -> R.drawable.ic_hayapps; else -> 0 }
                         if(brand!=0) Icon(androidx.compose.ui.res.painterResource(brand),entry.label,tint=Color.Unspecified,modifier=Modifier.size(27.dp))
                         else if(entry.referenceIndex>=0) ReferenceArtNavIcon(theme,entry.referenceIndex,Modifier.size(if(gold) 27.dp else 28.dp),selected||focused)
                         else Icon(entry.icon,entry.label,tint=homeInk(theme),modifier=Modifier.size(19.dp))

@@ -292,6 +292,11 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 }
             }
         }
+        val castController = rememberHayalCastController()
+        HayalCastPanel(
+            controller = castController,
+            theme = theme
+        )
         Column(
             Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
