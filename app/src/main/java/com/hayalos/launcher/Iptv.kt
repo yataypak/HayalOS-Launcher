@@ -3959,7 +3959,8 @@ internal fun YouTubeStreamSurface(
     onPlayerReleased: () -> Unit = {},
     muted: Boolean = false,
     onPlayerStateChanged: (PlayerConstants.PlayerState) -> Unit = {},
-    onEnded: () -> Unit = {}
+    onEnded: () -> Unit = {},
+    beforeAutoPlay: (YouTubePlayer) -> Boolean = { true }
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val readyCallback by rememberUpdatedState(onPlayerReady)
@@ -3972,6 +3973,7 @@ internal fun YouTubeStreamSurface(
     val currentMuted by rememberUpdatedState(muted || mutedPreview)
     val rawStateCallback by rememberUpdatedState(onPlayerStateChanged)
     val endedCallback by rememberUpdatedState(onEnded)
+    val autoPlayGate by rememberUpdatedState(beforeAutoPlay)
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
     if (cleanId == null) {
         LaunchedEffect(videoId) {
@@ -4004,7 +4006,7 @@ internal fun YouTubeStreamSurface(
                     keepScreenOn = !mutedPreview
                     lifecycleOwner.lifecycle.addObserver(this)
                     val options = IFramePlayerOptions.Builder(viewContext)
-                        .controls(if (mutedPreview) 0 else 1)
+                        .controls(if (mutedPreview || embeddedTrailer) 0 else 1)
                         .fullscreen(if(embeddedTrailer && !mutedPreview)1 else 0)
                         .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
                         .rel(0)
@@ -4029,7 +4031,7 @@ internal fun YouTubeStreamSurface(
                             readyCallback(youTubePlayer)
                             val safeStart = startSecond.coerceAtLeast(0f)
                             if (currentMuted) youTubePlayer.mute() else youTubePlayer.unMute()
-                            if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
+                            if (autoPlay && autoPlayGate(youTubePlayer)) youTubePlayer.loadVideo(cleanId, safeStart)
                             else {
                                 sawPlaybackOrCue = true
                                 youTubePlayer.cueVideo(cleanId, safeStart)
@@ -4102,10 +4104,12 @@ internal fun YouTubeStreamSurface(
             },
             onReset = null,
             onRelease = { view ->
-                released = true
-                player?.pause()
-                lifecycleOwner.lifecycle.removeObserver(view)
-                view.release()
+                if (!released) {
+                    released = true
+                    runCatching { player?.pause() }
+                    lifecycleOwner.lifecycle.removeObserver(view)
+                    view.release()
+                }
                 if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "released")
                 player = null
                 releasedCallback()

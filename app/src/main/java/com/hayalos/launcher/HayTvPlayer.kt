@@ -336,6 +336,7 @@ private class HayTvPlayerSession(
     var trackDialogType by mutableIntStateOf(C.TRACK_TYPE_UNKNOWN)
     var trackDialogTitle by mutableStateOf("")
     var trackChoices by mutableStateOf<List<HayTvTrackChoice>>(emptyList())
+    var highestVideoQuality by mutableStateOf(prefs.getBoolean("quality_highest",false))
     var reconnectAttempts by mutableIntStateOf(0)
     var reconnectJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
     var playbackRequested by mutableStateOf(true)
@@ -1066,7 +1067,8 @@ private fun HayTvPlayerSession.PlayerContent(
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
         val choices = buildList {
-            add(HayTvTrackChoice(-1, -1, "Otomatik"))
+            add(HayTvTrackChoice(-1, -1, if(type==C.TRACK_TYPE_VIDEO)"Otomatik • ağ hızına göre" else "Otomatik"))
+            if(type==C.TRACK_TYPE_VIDEO)add(HayTvTrackChoice(-3,-1,"En yüksek desteklenen kalite"))
             if (type == C.TRACK_TYPE_TEXT) add(HayTvTrackChoice(-2, -1, "Altyazıyı kapat"))
             player.currentTracks.groups.forEachIndexed { groupIndex, group ->
                 if (group.type == type) {
@@ -1096,7 +1098,7 @@ private fun HayTvPlayerSession.PlayerContent(
             else "Bu yayında çözünürlük seçenekleri henüz yüklenmedi veya yayın tek kalite sunuyor."
             return
         }
-        trackChoices = choices
+        trackChoices = if(type==C.TRACK_TYPE_VIDEO)choices.filter{it.groupIndex<0}+choices.filter{it.groupIndex>=0}.sortedWith(compareByDescending<HayTvTrackChoice>{player.currentTracks.groups[it.groupIndex].getTrackFormat(it.trackIndex).height}.thenByDescending{player.currentTracks.groups[it.groupIndex].getTrackFormat(it.trackIndex).bitrate}) else choices
         trackDialogTitle = title
         trackDialogType = type
     }
@@ -1898,8 +1900,9 @@ private fun HayTvPlayerSession.PlayerContent(
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setMaxVideoSize(Int.MAX_VALUE,Int.MAX_VALUE)
             .setMaxVideoBitrate(Int.MAX_VALUE)
+            .clearViewportSizeConstraints()
             .setForceLowestBitrate(false)
-            .setForceHighestSupportedBitrate(false)
+            .setForceHighestSupportedBitrate(highestVideoQuality)
             .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
             .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -4133,10 +4136,21 @@ private fun HayTvPlayerSession.PlayerContent(
                     Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if(trackDialogType==C.TRACK_TYPE_VIDEO){
+                        val format=player.videoFormat
+                        Text(if(format!=null&&format.height>0)"Aktif: "+format.width+" × "+format.height+" • "+(if(format.bitrate>0)(format.bitrate/1000).toString()+" kbps" else "bitrate bilinmiyor") else "Aktif çözünürlük henüz ölçülemedi.",fontSize=12.sp,color=HayTextMuted)
+                        Text("Yalnız kaynağın sunduğu ve cihazın desteklediği kaliteler. En yüksek seçim yavaş ağda takılabilir.",fontSize=11.sp,color=HayTextMuted)
+                    }
                     trackChoices.forEach { choice ->
                         HayTvTextButton(
                             onClick = {
-                                if (choice.groupIndex == -2) {
+                                if (trackDialogType==C.TRACK_TYPE_VIDEO && choice.groupIndex<0) {
+                                    highestVideoQuality=choice.groupIndex == -3
+                                    prefs.edit().putBoolean("quality_highest",highestVideoQuality).apply()
+                                    player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                                        .clearViewportSizeConstraints().setMaxVideoSize(Int.MAX_VALUE,Int.MAX_VALUE).setMaxVideoBitrate(Int.MAX_VALUE)
+                                        .setForceLowestBitrate(false).setForceHighestSupportedBitrate(highestVideoQuality).build()
+                                } else if (choice.groupIndex == -2) {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
                                 } else if (choice.groupIndex < 0) {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4157,7 +4171,8 @@ private fun HayTvPlayerSession.PlayerContent(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
+                            val selected=if(trackDialogType==C.TRACK_TYPE_VIDEO&&choice.groupIndex<0)(choice.groupIndex == -3)==highestVideoQuality && !player.trackSelectionParameters.overrides.values.any{it.type==C.TRACK_TYPE_VIDEO} else if(choice.groupIndex>=0)player.currentTracks.groups.getOrNull(choice.groupIndex)?.isTrackSelected(choice.trackIndex)==true else false
+                            Text((if(selected)"✓ " else "")+choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }

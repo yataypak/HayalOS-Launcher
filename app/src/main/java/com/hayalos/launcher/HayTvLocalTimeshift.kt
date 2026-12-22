@@ -104,10 +104,20 @@ internal class HayTvLocalTimeshift(
     private fun mediaPlaylist(): String {
         val (address, data) = fetch(streamUrl, 1024 * 1024)
         val list = lines(data.toString(Charsets.UTF_8))
-        val masterIndex = list.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF:") && !it.contains("AUDIO=") }
-        if (masterIndex >= 0) {
-            val variant = list.getOrNull(masterIndex + 1)?.takeIf { !it.startsWith("#") } ?: error("HLS akış adresi bulunamadı.")
-            return URL(URL(address), variant).toString()
+        data class Variant(val url:String,val height:Int,val bandwidth:Long)
+        val variants=list.mapIndexedNotNull{index,line->
+            if(!line.startsWith("#EXT-X-STREAM-INF:")||line.contains("AUDIO="))return@mapIndexedNotNull null
+            val variant=list.getOrNull(index+1)?.takeIf{!it.startsWith("#")}?:return@mapIndexedNotNull null
+            val height=Regex("(?:^|,)RESOLUTION=[0-9]+x([0-9]+)",RegexOption.IGNORE_CASE).find(line.substringAfter(':'))?.groupValues?.get(1)?.toIntOrNull()?:0
+            val bandwidth=Regex("(?:^|,)BANDWIDTH=([0-9]+)").find(line.substringAfter(':'))?.groupValues?.get(1)?.toLongOrNull()?:0L
+            Variant(variant,height,bandwidth)
+        }
+        if(variants.isNotEmpty()){
+            // Keep recordings bounded and compatible with the existing MPEG-TS DVR.
+            // Prefer full HD or better if offered; actual codec/segment validation still applies.
+            val bounded=variants.filter{it.height in 0..2160}
+            val best=(bounded.ifEmpty{variants}).maxWithOrNull(compareBy<Variant>{it.height}.thenBy{it.bandwidth})!!
+            return URL(URL(address),best.url).toString()
         }
         require(list.none { it.startsWith("#EXT-X-STREAM-INF:") }) { "Ayrı ses kanallı HLS yerel Timeshift için desteklenmiyor." }
         return address

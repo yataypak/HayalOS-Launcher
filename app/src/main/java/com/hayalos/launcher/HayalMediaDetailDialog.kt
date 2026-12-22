@@ -142,6 +142,8 @@ internal fun HayalMediaDetailDialog(
 
     fun requestTrailerFocus(force: Boolean = false): Boolean {
         if (!force && trailerMuted) return true
+        // Avoid abandoning and reacquiring focus on every WebView callback.
+        if (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PREVIEW) return true
         val granted = HayalAudioFocusCoordinator.request(
             context = ctx,
             owner = HayalAudioFocusCoordinator.Owner.PREVIEW,
@@ -158,6 +160,12 @@ internal fun HayalMediaDetailDialog(
             }
         )
         if (!granted) {
+            if(!force){
+                trailerMuted=true
+                runCatching{trailerPlayer?.mute()}
+                Toast.makeText(ctx,"Ses odağı alınamadı; fragman sessiz oynatılıyor.",Toast.LENGTH_SHORT).show()
+                return true
+            }
             Toast.makeText(ctx, "Ses odağı alınamadı. Fragmanı sessiz oynatabilirsiniz.", Toast.LENGTH_SHORT).show()
         }
         return granted
@@ -602,7 +610,8 @@ internal fun HayalMediaDetailDialog(
         }
     }
 
-    // Timeout guard for stuck BUFFERING / UNSTARTED trailers with auto-fallback.
+    // Watch the initial start only; playback stalls are handled separately.
+    var trailerRecoveryCount by remember(activeMedia.id,trailerId,trailerRetryNonce,trailerFullscreen){mutableIntStateOf(0)}
     LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused, trailerEnded) {
         if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused || trailerEnded) return@LaunchedEffect
         if (!HayalTrailerSupport.isValidVideoId(trailerId)) {
@@ -610,23 +619,29 @@ internal fun HayalMediaDetailDialog(
             return@LaunchedEffect
         }
         val started = System.currentTimeMillis()
-        while (trailerPlaying && trailerError.isBlank() && !trailerRunning && !trailerUserPaused && !trailerEnded) {
+        while (trailerPlaying && trailerError.isBlank() && !trailerEverStarted && !trailerRunning && !trailerUserPaused && !trailerEnded) {
             delay(500L)
-            if (HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
+            if (!trailerEverStarted && !trailerUserPaused && !trailerEnded && HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
                 handleTrailerError("TIMEOUT")
                 break
             }
         }
     }
 
-    // YouTube may emit PAUSED after initial autoplay or a transient buffer change.
-    // Never restart after a user pause, focus loss, end or dialog closure.
-    LaunchedEffect(trailerPlaying,trailerReady,trailerRunning,trailerLoading,trailerUserPaused,trailerEnded,trailerId,trailerRetryNonce){
-        if(trailerPlaying&&trailerReady&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
-            delay(900)
-            if(trailerPlaying&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
-                if(requestTrailerFocus())runCatching{trailerPlayer?.play()}
+    // The embedded surface uses our transport controls; only recover an unsolicited
+    // pause, never an explicit pause, loss of focus, ended video or closed dialog.
+    LaunchedEffect(trailerPlaying,trailerReady,trailerRunning,trailerLoading,trailerUserPaused,trailerEnded,trailerId,trailerRetryNonce,trailerFullscreen){
+        if(!trailerPlaying||!trailerReady||trailerRunning||trailerLoading||trailerUserPaused||trailerEnded||trailerError.isNotBlank())return@LaunchedEffect
+        while(trailerPlaying&&trailerReady&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
+            delay(1200)
+            if(!trailerPlaying||trailerRunning||trailerLoading||trailerUserPaused||trailerEnded)break
+            if(trailerRecoveryCount>=2){
+                handleTrailerError("TIMEOUT")
+                break
             }
+            val active=trailerPlayer?:break
+            trailerRecoveryCount++
+            if(requestTrailerFocus())runCatching{active.play()}
         }
     }
 
@@ -710,16 +725,21 @@ internal fun HayalMediaDetailDialog(
                                 trailerReady = true
                                 trailerPlayer = it
                                 if (trailerMuted) it.mute() else it.unMute()
-                                if (initialPlay && !trailerMuted && !requestTrailerFocus()) {
-                                    trailerUserPaused = true
-                                    runCatching { it.pause() }
-                                }
+
+                            },
+                            beforeAutoPlay = { active ->
+                                val allowed=trailerPlaying&&!trailerUserPaused&&!trailerEnded&&requestTrailerFocus()
+                                if(trailerMuted)active.mute()
+                                allowed
                             },
                             onPlayerError = { handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
                                 if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
-                                    if (playing && !trailerMuted &&
+                                    if(playing && (trailerUserPaused || trailerEnded || !trailerPlaying)) {
+                                        trailerRunning=false
+                                        runCatching{surfacePlayer?.pause()}
+                                    } else if (playing && !trailerMuted &&
                                         HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PREVIEW &&
                                         !requestTrailerFocus()
                                     ) {
@@ -730,6 +750,7 @@ internal fun HayalMediaDetailDialog(
                                         trailerRunning = playing
                                         if (playing) {
                                             trailerEverStarted = true
+                                            trailerRecoveryCount=0
                                             trailerUserPaused = false
                                             trailerEnded = false
                                             trailerLoading = false
