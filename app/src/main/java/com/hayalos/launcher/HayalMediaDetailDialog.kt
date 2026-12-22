@@ -91,6 +91,7 @@ internal fun HayalMediaDetailDialog(
     var trailerEnded by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerMuted by remember(activeMedia.id) { mutableStateOf(false) }
     var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var activeTrailerSurface by remember(activeMedia.id) { mutableStateOf<Any?>(null) }
 
     var translatedSynopsis by remember(activeMedia.id) { mutableStateOf("") }
     var synopsisRetry by remember(activeMedia.id){mutableIntStateOf(0)}
@@ -244,6 +245,17 @@ internal fun HayalMediaDetailDialog(
             }
         }
         trailerError = normalized
+    }
+
+    // Metadata/API discovery may complete after the first candidate has been rejected.
+    // Resume the original play request only for a new, not-yet-tried candidate.
+    LaunchedEffect(trailerCandidates, trailerError, trailerPlaying, trailerUserPaused, trailerEnded) {
+        if (trailerPlaying && !trailerUserPaused && !trailerEnded && trailerError.isNotBlank() &&
+            HayalTrailerSupport.shouldTryNextCandidate(trailerError)) {
+            HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)?.let {
+                selectTrailerCandidate(it, autoStart = true)
+            }
+        }
     }
 
     fun toggleFavorite() {
@@ -717,10 +729,18 @@ internal fun HayalMediaDetailDialog(
                 if (trailerPlaying && trailerError.isBlank() && validId) {
                     key(trailerId, fullscreen, trailerRetryNonce) {
                         var surfacePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
+                        val surfaceToken = remember { Any() }
+                        DisposableEffect(surfaceToken) {
+                            activeTrailerSurface = surfaceToken
+                            onDispose {
+                                if (activeTrailerSurface === surfaceToken) activeTrailerSurface = null
+                            }
+                        }
                         YouTubeStreamSurface(
                             videoId = trailerId,
                             autoPlay = initialPlay,
-                            onPlayerReady = {
+                            onPlayerReady = ready@{
+                                if (activeTrailerSurface !== surfaceToken) return@ready
                                 surfacePlayer = it
                                 trailerReady = true
                                 trailerPlayer = it
@@ -728,14 +748,14 @@ internal fun HayalMediaDetailDialog(
 
                             },
                             beforeAutoPlay = { active ->
-                                val allowed=trailerPlaying&&!trailerUserPaused&&!trailerEnded&&requestTrailerFocus()
+                                val allowed=activeTrailerSurface === surfaceToken && trailerPlaying&&!trailerUserPaused&&!trailerEnded&&requestTrailerFocus()
                                 if(trailerMuted)active.mute()
                                 allowed
                             },
-                            onPlayerError = { handleTrailerError(it) },
+                            onPlayerError = { if (activeTrailerSurface === surfaceToken) handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     if(playing && (trailerUserPaused || trailerEnded || !trailerPlaying)) {
                                         trailerRunning=false
                                         runCatching{surfacePlayer?.pause()}
@@ -759,7 +779,7 @@ internal fun HayalMediaDetailDialog(
                                 }
                             },
                             onCurrentSecond = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerSecond = it
                                 }
                             },
@@ -767,7 +787,7 @@ internal fun HayalMediaDetailDialog(
                             startSecond=initialSecond,
                             onFullscreenRequest = { trailerFullscreen = !fullscreen },
                             onLoadingChanged = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerLoading = it
                                 }
                             },
@@ -781,7 +801,7 @@ internal fun HayalMediaDetailDialog(
                             },
                             muted = trailerMuted,
                             onEnded = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerRunning = false
                                     trailerLoading = false
                                     trailerEnded = true
