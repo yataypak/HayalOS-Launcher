@@ -89,6 +89,28 @@ def home():
     wait("HayCast")
 
 
+def scroll_to(*labels, tap=False, attempts=5):
+    """Scroll inside the current application window, never over a system prompt."""
+    for attempt in range(attempts):
+        root = tree()
+        point = locate(root, labels)
+        if point:
+            if tap:
+                shell("input", "tap", *point)
+                time.sleep(.6)
+            return
+        if root is None:
+            continue
+        node = next((n for n in root.iter("node") if n.get("package") == PACKAGE), None)
+        if node is None:
+            break
+        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        x = left + (right-left)*2//3
+        y = top + (bottom-top)*3//4
+        shell("input", "swipe", x, y, x, (top+bottom)//2, 420)
+    raise RuntimeError(f"Kaydırma sonrası bulunamadı: {labels}")
+
+
 def open_detail(kind, title):
     home()
     time.sleep(3)
@@ -96,15 +118,18 @@ def open_detail(kind, title):
     for attempt in range(14):
         root = tree()
         if root is not None:
+            wanted = "FİLMLER" if kind=="movie" else "DİZİLER"
+            anchor = locate(root, (wanted,))
+            print(wanted, anchor, flush=True)
             for node in root.iter("node"):
-                if node.get("resource-id") != "hayal-card-" + kind:
+                if not anchor or not node.get("content-desc") or node.get("package") != PACKAGE:
                     continue
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-                if y2-y1 < 35 or x2-x1 < 35:
+                if y2-y1 < 75 or x2-x1 < 60 or not (-15 <= y1-anchor[1] < h//4) or y2-y1 < x2-x1:
                     continue
                 shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
                 wait(title)
-                wait("Oynat", "Devam et", "Yayın yerini ara")
+                scroll_to("Oynat", "Devam et", "Yayın yerini ara")
                 return
         if attempt in (0, 3, 6):
             time.sleep(5)

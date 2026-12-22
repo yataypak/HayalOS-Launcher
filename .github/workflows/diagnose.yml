@@ -6,61 +6,63 @@ permissions:
   contents: read
   actions: read
 jobs:
-  verify:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: tv, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
+          - { device: phone, api: 33, target: google_apis, arch: x86_64, profile: pixel_6 }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
+    env:
+      PROFILE: ${{ matrix.device }}
+      APK_SHA: f197a52606428371e6dd02eeb70f63b3ae838fdb
+      APK_VERSION: 4.4.0-ci.45
+      APK_PATH: release/HayalOS-4.4.0-ci.45.apk
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50954367711
+          name: HayalOS-signed-release-APK-45
+          path: release
+          run-id: 50937952995
           github-token: ${{ github.token }}
-          name: HayalOS-signed-release-APK-50
-          path: release-apks
-
-      - uses: actions/download-artifact@v4
+      - name: APK sertifikasını denetle
+        run: |
+          set -euo pipefail
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          cert=$("$signer" verify --print-certs "$APK_PATH" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u)
+          test "$cert" = 89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f
+      - uses: actions/setup-python@v5
         with:
-          run-id: 50954367711
-          github-token: ${{ github.token }}
-          name: HayalOS-r8-mapping-50
-          path: release-mapping
-
-      - name: Install ffmpeg for real MP4 playback verification
+          python-version: '3.12'
+      - name: Çekim araçlarını hazırla
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-
-      - name: Free disk space for Android 13 emulator
-        run: |
-          df -h "$HOME"
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
-          df -h "$HOME"
-          available_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
-          if [ "$available_kb" -lt 10485760 ]; then
-            echo '::error::Android 13 emulator requires at least 10 GiB free before installing the system image.'
-            exit 1
+          python3 -m pip install Pillow
+          if [[ "$PROFILE" == phone ]]; then
+            python3 -m pip install playwright
+            python3 -m playwright install --with-deps chromium
           fi
-
-      - name: Enable emulator acceleration
-        run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          test -e /dev/kvm
-
-      - name: Verify signed Release APK on Android 13 emulator (HayPlayer & HayCast)
-        uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 4
-          ram-size: 4096M
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          emulator-boot-timeout: 600
-          script: APK_COMMIT=7ccf702afcb595f9549a917149c5b7da871212e3 python3 scripts/verify_release_runtime.py --apk "release-apks/HayalOS-4.4.0-ci.50.apk" --output-dir "$RUNNER_TEMP/release-runtime" --mapping release-mapping/mapping.txt
+          emulator-boot-timeout: 900
+          script: python3 scripts/capture-app-screenshots.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-${{ matrix.device }}
+          path: captures/${{ matrix.device }}/
+          if-no-files-found: error
 

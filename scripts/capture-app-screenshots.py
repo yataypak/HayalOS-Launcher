@@ -63,22 +63,36 @@ def details(kind, title):
 
 def pwa():
     # The unpaired remote comes from the installed release's assets. No simulated TV.
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
     from playwright.sync_api import sync_playwright
     with tempfile.TemporaryDirectory() as d, zipfile.ZipFile(APK) as archive, sync_playwright() as pw:
         for file in ("index.html", "sw.js", "manifest.webmanifest", "icon.svg"):
             (Path(d) / file).write_bytes(archive.read("assets/haycast/" + file))
         version = re.search(r'PREFIX \+ "(v\d+)"', (Path(d) / "sw.js").read_text())[1]
-        browser = pw.chromium.launch()
-        tab = browser.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
-        tab.goto((Path(d) / "index.html").as_uri())
-        tab.locator("#numbers button").first.wait_for()
-        tab.locator("[data-action=home]").first.wait_for()
-        record("pwa", f"HayCast {version} • Chromium, eşleştirme öncesi", tab.screenshot(full_page=True))
-        browser.close()
+        with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=d)) as http:
+            Thread(target=http.serve_forever, daemon=True).start()
+            browser = pw.chromium.launch()
+            try:
+                tab = browser.new_page(viewport={"width": 390, "height": 844})
+                tab.goto(f"http://127.0.0.1:{http.server_port}/index.html")
+                tab.locator("#numbers button").first.wait_for()
+                tab.locator("[data-action=home]").first.wait_for()
+                if tab.locator("#haycastInstallNotice").is_visible():
+                    tab.locator("#haycastInstallLater").click()
+                record("pwa", f"HayCast {version} • Chromium, eşleştirme öncesi", tab.screenshot())
+                tab.locator("#inputToggle").click()
+                tab.locator("#row1 button").first.wait_for()
+                tab.locator("#inputFold").scroll_into_view_if_needed()
+                record("pwa-keyboard", f"HayCast {version} • Klavye, Chromium", tab.screenshot())
+            finally:
+                browser.close()
+                http.shutdown()
 
 
 def main():
-    if ui.shell("getprop", "ro.kernel.qemu") != "1" or ui.shell("pm", "path", ui.PACKAGE, check=False):
+    if "1" not in (ui.shell("getprop", "ro.kernel.qemu"), ui.shell("getprop", "ro.boot.qemu")) or ui.shell("pm", "path", ui.PACKAGE, check=False):
         raise RuntimeError("Boş bir emülatör gerekli")
     subprocess.run(["adb", "install", str(APK)], check=True, timeout=180)
     package = ui.shell("dumpsys", "package", ui.PACKAGE)
@@ -91,11 +105,28 @@ def main():
     ui.launch()
     ui.setup(shot)
     shot("home", "Ana ekran")
-    page("hayplayer", "HayPlayer", ["HayPlayer"], ["HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat"])
-    page("haybook", "HayBook", ["HayBook"], ["Kütüphanem", "Kitap veya yazar ara", "Dijital Kütüphane"])
-    page("haycast", "HayCast", ["HayCast"], ["Video / müzik aç"])
+    errors = []
+    def attempt(fn, *args):
+        try:
+            fn(*args)
+        except Exception as exc:
+            print(exc, flush=True)
+            errors.append(str(exc))
+    attempt(page, "hayplayer", "HayPlayer", ["HayPlayer"], ["HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat"])
+    attempt(page, "haybook", "HayBook", ["HayBook"], ["Kütüphanem", "Kitap veya yazar ara", "Dijital Kütüphane"])
+    attempt(page, "haycast", "HayCast", ["HayCast"], ["Video / müzik aç"])
+    attempt(page, "search", "Arama", ["Ara"], ["Uygulama adını yaz"])
+    attempt(page, "recent", "Açık uygulamalar", ["AÇIKLAR"], ["Arka Plan ve Uygulama Yönetimi"])
     if PROFILE == "phone":
         pwa()
+    attempt(centers)
+    attempt(details, "movie", "FİLM")
+    attempt(details, "series", "DİZİ")
+    if errors:
+        raise RuntimeError(errors)
+
+
+def centers():
     ui.home()
     ui.shell("input", "keyevent", "KEYCODE_MENU")
     ui.wait("Uygulama ara", "Tüm uygulamalar", "Tümü")
@@ -107,8 +138,13 @@ def main():
     ui.shell("input", "swipe", *point, *point, 900)
     ui.wait("Ayar ara", "Tema galerisi")
     shot("settings", "Ayarlar")
-    details("movie", "FİLM")
-    details("series", "DİZİ")
+    ui.wait("Yardım", tap=True)
+    ui.wait("HAYALOS • KULLANIM KILAVUZU")
+    shot("guide", "Çevrimdışı kullanım kılavuzu")
+    ui.scroll_to("İzin merkezi", tap=True)
+    ui.wait("İzin ve erişim merkezi")
+    shot("permissions", "İzin ve erişim merkezi")
+
 
 
 if __name__ == "__main__":
