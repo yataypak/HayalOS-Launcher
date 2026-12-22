@@ -50,6 +50,8 @@ data class Stats(
 class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsRepository? = null) {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var persistedValues: Map<String, Any> = emptyMap()
+    // Retired launcher widgets must not be re-enabled by old backups or remote settings.
+    private val retiredFeatureKeys = setOf("wWorld", "wNote", "wNews", "wSports", "wExchange", "module.news", "module.sports", "module.finance")
     init { p.edit().remove("orbitCount").remove("curve").remove("iconSize").remove("sceneColors").remove("scene").apply() }
     private fun persist(key: String, value: Any, scopedKey: String? = null) {
         if (key == "theme" && value is Int) p.edit().putBoolean("signatureSkinCatalogV1", true).apply()
@@ -72,9 +74,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     }
 
     fun restoreFromDataStore(values: Map<String, Any>) {
-        persistedValues = values
+        persistedValues = values.filterKeys { it !in retiredFeatureKeys }
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
-        fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
+        fun bool(key: String, state: MutableState<Boolean>) {
+            if (key in retiredFeatureKeys) state.value = false
+            else (values[key] as? Boolean)?.let { state.value = it }
+        }
         int("palette", palette); int("bg", bg); int("sort", sort); (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, p.getBoolean("signatureSkinCatalogV1", false)) }; int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("motionSpeed", motionSpeed); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
@@ -174,8 +179,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persist(key, safeValue)
     }
     fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
-        s.value = v
-        persist(key, v)
+        val enabled = v && key !in retiredFeatureKeys
+        s.value = enabled
+        persist(key, enabled)
     }
 
     /** Tema bağımsız uygulama merkezi tercihleri. */
@@ -186,11 +192,13 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 
     /** Modül anahtarları tema düzeninden bağımsız, tek bir global tercihtir. */
     fun setModuleEnabled(key: String, s: MutableState<Boolean>, enabled: Boolean) {
-        s.value = enabled
-        persist("module.$key", enabled)
+        val active = enabled && "module.$key" !in retiredFeatureKeys
+        s.value = active
+        persist("module.$key", active)
     }
 
     fun setWidgetEnabled(key: String, enabled: Boolean) {
+        if (key in setOf("world", "notes", "news", "sports", "exchange")) return
         if (enabled) {
             when (key) {
                 "clock", "weather", "calendar", "world", "notes", "timer", "analog" ->
