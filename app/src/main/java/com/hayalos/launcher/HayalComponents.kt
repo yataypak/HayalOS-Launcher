@@ -28,7 +28,9 @@ import kotlin.coroutines.coroutineContext
 internal enum class HayalComponent(val pkg: String, val title: String, val asset: String, val entry: String) {
     OCR("com.hayalos.launcher.component.ocr", "Metin tanıma (OCR)", "HayalOS-OCR.apk", "com.hayalos.components.ocr.OcrService"),
     TRANSLATION("com.hayalos.launcher.component.translation", "Çeviri", "HayalOS-Ceviri.apk", "com.hayalos.components.translation.TranslationService"),
-    SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine")
+    SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine"),
+    PDF("com.hayalos.launcher.component.pdf", "PDF metin çıkarma (PDFBox)", "HayalOS-PDF.apk", "com.hayalos.components.pdf.PdfTextService"),
+    QUICKJS("com.hayalos.launcher.component.quickjs", "Nuvio JS motoru (QuickJS)", "HayalOS-QuickJS.apk", "com.hayalos.components.quickjs.QuickJsService")
 }
 
 internal object HayalComponents {

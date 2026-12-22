@@ -3,7 +3,7 @@
  * Upstream: https://github.com/NuvioMedia/NuvioTV
  * GNU General Public License v3.0. See LICENSE.
  */
-package com.hayalos.launcher
+package com.hayalos.components.quickjs
 
 import android.util.Log
 import com.dokar.quickjs.binding.define

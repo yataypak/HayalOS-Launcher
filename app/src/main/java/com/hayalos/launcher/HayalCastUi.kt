@@ -81,7 +81,9 @@ internal data class HayalCastUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val mediaTitle: String = "",
-    val statusMessage: String = ""
+    val statusMessage: String = "",
+    val isLoadingMedia: Boolean = false,
+    val statusIsError: Boolean = false
 ) {
     val isConnected: Boolean get() = connectedDeviceName.isNotBlank()
 }
@@ -272,10 +274,14 @@ internal class HayalCastController(private val context: Context) {
             title = title,
             mimeType = mimeType,
             artworkUrl = artworkUrl,
-            isLive = isLive
-        ) { _, msg ->
-            syncState(msg)
-        }
+            isLive = isLive,
+            onPending = { pendingMsg ->
+                syncState(overrideMessage = pendingMsg, isLoading = true, isError = false)
+            },
+            onResult = { ok, msg ->
+                syncState(overrideMessage = msg, isLoading = false, isError = !ok)
+            }
+        )
     }
 
     fun togglePlayPause() {
@@ -325,7 +331,11 @@ internal class HayalCastController(private val context: Context) {
         }
     }
 
-    fun syncState(overrideMessage: String? = null) {
+    fun syncState(
+        overrideMessage: String? = null,
+        isLoading: Boolean = state.isLoadingMedia,
+        isError: Boolean? = null
+    ) {
         val router = mediaRouter
         val discovered = router?.routes.orEmpty()
             .filter { !it.isDefault && it.matchesSelector(selector) }
@@ -349,12 +359,22 @@ internal class HayalCastController(private val context: Context) {
             com.google.android.gms.cast.MediaMetadata.KEY_TITLE
         ).orEmpty()
         val volumePercent = session?.let { (it.volume * 100.0).toInt().coerceIn(0, 100) } ?: 100
-        val nextMessage = overrideMessage ?: when {
+        val keepStickyMessage = overrideMessage == null && (state.statusIsError || state.isLoadingMedia) && connectedName.isNotBlank()
+        val nextMessage = when {
+            overrideMessage != null -> overrideMessage
+            keepStickyMessage -> state.statusMessage
             connectedName.isNotBlank() -> "Bağlı cihaz: $connectedName"
             discovered.isNotEmpty() -> "${discovered.size} Google Cast cihazı bulundu."
             gmsAvailable -> "Aynı ağda Cast cihazı bulunamadı."
             else -> state.statusMessage
         }
+        val nextError = when {
+            isError != null -> isError
+            connectedName.isBlank() -> false
+            keepStickyMessage -> state.statusIsError
+            else -> false
+        }
+        val nextLoading = if (connectedName.isBlank()) false else isLoading
         state = HayalCastUiState(
             gmsAvailable = gmsAvailable,
             receiverModeLabel = HayalCastSender.receiverModeLabel(),
@@ -367,7 +387,9 @@ internal class HayalCastController(private val context: Context) {
             positionMs = remote?.approximateStreamPosition?.coerceAtLeast(0L) ?: 0L,
             durationMs = remote?.streamDuration?.coerceAtLeast(0L) ?: 0L,
             mediaTitle = mediaTitle,
-            statusMessage = nextMessage
+            statusMessage = nextMessage,
+            isLoadingMedia = nextLoading,
+            statusIsError = nextError
         )
     }
 }
@@ -470,7 +492,15 @@ internal fun HayalCastPanel(
             }
         }
 
-        Text(state.statusMessage, color = ink, fontSize = 12.sp)
+        Text(
+            state.statusMessage,
+            color = when {
+                state.statusIsError -> Color(0xFFFF9B9B)
+                state.isLoadingMedia -> accent
+                else -> ink
+            },
+            fontSize = 12.sp
+        )
 
         if (!state.gmsAvailable) {
             Text(

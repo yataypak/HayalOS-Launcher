@@ -73,6 +73,22 @@ internal object HayalComponentCatalog {
             privacyNote = "Görsel ve metin verileri cihaz dışına çıkmaz.",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
+        HayalComponent.PDF -> ComponentDescriptor(
+            component = component,
+            description = "PDFBox ve JPEG2000 tabanlı gelişmiş PDF metin çıkarma motoru. Normal PDF görüntüleme yerleşik Android PdfRenderer ile ek kurulum olmadan çalışır.",
+            sections = "HayBook PDF metin çıkarma ve sesli okuma dönüşümü",
+            requiredPermissions = "Ek Android izni gerektirmez (yalnız seçilen PDF okunur)",
+            privacyNote = "PDF dosyaları cihazda işlenir; sunucuya gönderilmez.",
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
+        )
+        HayalComponent.QUICKJS -> ComponentDescriptor(
+            component = component,
+            description = "Nuvio uyumlu JavaScript sağlayıcı eklentilerini çalıştırmak için isteğe bağlı QuickJS motoru.",
+            sections = "HayPlayer Nuvio JS eklenti depoları",
+            requiredPermissions = "İnternet (yalnız eklenti çalıştırıldığında)",
+            privacyNote = "Aynı imzalı ayrı APK olarak yalnızca talep edildiğinde çalışır.",
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
+        )
     }
 
     fun all(): List<ComponentDescriptor> = HayalComponent.entries.map(::descriptor)

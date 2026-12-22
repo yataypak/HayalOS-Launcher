@@ -84,7 +84,6 @@ object HayalBackup {
         "hayal_section_switches",
         "hayal_media_detail_lists",
         "hayalos_side_dock",
-        "hayalos_news_ticker",
         "hayalos_remote_focus",
         "hayalos_notifications",
         "hayalos_settings_ui",

@@ -74,7 +74,17 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
             "Bileşen: Metin tanıma (OCR)",
             "İsteğe bağlı PDF/görsel metin okuma paketi. Yalnızca gerektiğinde kurulur.",
             if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur"
-        ) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) }
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) },
+        SRow(
+            "Bileşen: PDF metin çıkarma (PDFBox)",
+            "İsteğe bağlı gelişmiş PDF metin çıkarma motoru. Temel PDF görüntüleme her zaman hazırdır.",
+            if (HayalComponents.isInstalled(ctx, HayalComponent.PDF)) "Kurulu" else "Kur"
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.PDF) },
+        SRow(
+            "Bileşen: Nuvio JS motoru (QuickJS)",
+            "İsteğe bağlı Nuvio JavaScript sağlayıcı motoru. İndirilmedikçe ana APK boyutunu büyütmez.",
+            if (HayalComponents.isInstalled(ctx, HayalComponent.QUICKJS)) "Kurulu" else "Kur"
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.QUICKJS) }
     )
 
     Column(

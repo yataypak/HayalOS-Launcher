@@ -3527,6 +3527,8 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 "Ses tanıma bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.SPEECH)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "PDF metin çıkarma (PDFBox)" to if (HayalComponents.isInstalled(context, HayalComponent.PDF)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "Nuvio JS motoru (QuickJS)" to if (HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
             ).forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {

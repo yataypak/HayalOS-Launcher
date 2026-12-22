@@ -136,8 +136,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.0.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    // Nuvio-compatible JS plugin engine and its HTML/network bridge.
-    implementation("io.github.dokar3:quickjs-kt-android:1.0.0-alpha13")
+    // Nuvio QuickJS plugin engine is moved to optional :quickjscomponent APK to reduce base APK size.
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -145,9 +144,7 @@ dependencies {
     implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-    // PDFBox JPXFilter uses this real JPEG2000 decoder; keep support in R8 release.
-    implementation("io.github.michaldvorak-gemalto:jp2-android:1.0.5")
+    // PDFBox and JP2 JPEG2000 decoder are moved to optional :pdfcomponent APK; basic PDF viewing uses Android PdfRenderer.
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")

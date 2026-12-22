@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.CastStatusCodes
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -70,7 +71,8 @@ object HayalCastSender {
 
     /**
      * Loads a remote HTTP/HTTPS media stream onto the currently active Google Cast session.
-     * Returns `true` when the load request was submitted to a connected Cast receiver.
+     * Reports pending state via [onPending], and only invokes [onResult] with the receiver's
+     * real `PendingResult<RemoteMediaClient.MediaChannelResult>` success or failure status.
      */
     fun castMediaUrl(
         context: Context,
@@ -79,6 +81,7 @@ object HayalCastSender {
         mimeType: String,
         artworkUrl: String? = null,
         isLive: Boolean = false,
+        onPending: ((String) -> Unit)? = null,
         onResult: ((Boolean, String) -> Unit)? = null
     ) {
         val cleanUrl = url.trim()
@@ -95,7 +98,7 @@ object HayalCastSender {
             }
             val session = runCatching { ctx.sessionManager.currentCastSession }.getOrNull()
             val remoteClient = session?.remoteMediaClient
-            if (remoteClient == null) {
+            if (remoteClient == null || !session.isConnected) {
                 onResult?.invoke(false, "Bağlı Google Cast alıcısı bulunamadı.")
                 return@post
             }
@@ -122,8 +125,20 @@ object HayalCastSender {
                 .setAutoplay(true)
                 .build()
             runCatching {
-                remoteClient.load(requestData)
-                onResult?.invoke(true, "Medya Google Cast oturumuna gönderildi.")
+                val pending = remoteClient.load(requestData)
+                onPending?.invoke("Yükleme isteği gönderildi, alıcı yanıtı bekleniyor…")
+                pending.setResultCallback { result ->
+                    val status = result.status
+                    if (status.isSuccess) {
+                        onResult?.invoke(true, "Medya Google Cast alıcısında başarıyla yüklendi.")
+                    } else {
+                        val codeName = runCatching {
+                            CastStatusCodes.getStatusCodeString(status.statusCode)
+                        }.getOrDefault("KOD_${status.statusCode}")
+                        val detail = status.statusMessage?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+                        onResult?.invoke(false, "Cast medya yükleme başarısız ($codeName$detail).")
+                    }
+                }
             }.onFailure { err ->
                 onResult?.invoke(false, "Google Cast yükleme hatası: ${err.message ?: "bilinmeyen hata"}")
             }

@@ -92,7 +92,7 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals("2 KB", HayalComponentCatalog.formatBytesTr(2048L))
         assertEquals("10 sn", HayalComponentCatalog.formatEtaTr(10L))
         assertEquals("1 dk 5 sn", HayalComponentCatalog.formatEtaTr(65L))
-        assertEquals(3, HayalComponentCatalog.all().size)
+        assertEquals(5, HayalComponentCatalog.all().size)
     }
 
     @Test
