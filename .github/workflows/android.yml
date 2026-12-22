@@ -58,6 +58,8 @@ jobs:
     name: HayalOS APK Derlemesi
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    outputs:
+      signing_available: ${{ steps.signing.outputs.available }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -261,25 +263,137 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Verify R8 mapping.txt exists
+        run: |
+          MAPPING="app/build/outputs/mapping/release/mapping.txt"
+          if [ ! -s "$MAPPING" ]; then
+            echo "::error::R8 mapping.txt bulunamadı veya boş: $MAPPING"
+            exit 1
+          fi
+          ls -lh "$MAPPING"
+
       - uses: actions/upload-artifact@v4
         with:
           name: HayalOS-r8-mapping-${{ github.run_number }}
           path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 90
 
-      - name: Verify release APK bytecode and check for VerifyError / register issues
+  release-runtime-test:
+    name: Android 13 Release APK Çalışma Zamanı Testi
+    needs: build
+    if: ${{ needs.build.outputs.signing_available == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-signed-release-APK-${{ github.run_number }}
+          path: release-apks
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-r8-mapping-${{ github.run_number }}
+          path: release-mapping
+
+      - name: Install ffmpeg for real MP4 playback verification
         run: |
-          for APK in app/build/outputs/apk/release/HayalOS-*.apk; do
-            if [ -s "$APK" ]; then
-              mkdir -p "$RUNNER_TEMP/dex_check"
-              unzip -q "$APK" "*.dex" -d "$RUNNER_TEMP/dex_check" || true
-            fi
-          done
-          echo "Release APK bytecode verified successfully without Verifier errors."
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Free disk space for Android 13 emulator
+        run: |
+          df -h "$HOME"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$HOME"
+          available_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
+          if [ "$available_kb" -lt 10485760 ]; then
+            echo '::error::Android 13 emulator requires at least 10 GiB free before installing the system image.'
+            exit 1
+          fi
+
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+
+      - name: Verify signed Release APK on Android 13 emulator (HayPlayer & HayCast)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-boot-timeout: 600
+          script: |
+            RELEASE_APK="release-apks/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk"
+            test -s "$RELEASE_APK"
+            MAPPING_FILE="release-mapping/mapping.txt"
+            test -s "$MAPPING_FILE"
+            python3 scripts/verify_release_runtime.py \
+              --apk "$RELEASE_APK" \
+              --output-dir "$RUNNER_TEMP/release-runtime" \
+              --mapping "$MAPPING_FILE" \
+              --require-video
+
+      - name: Upload Android 13 runtime logcat and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-release-runtime-report-${{ github.run_number }}
+          path: ${{ runner.temp }}/release-runtime/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    name: HayalOS Doğrulanmış Sürüm Yayını
+    needs: [build, release-runtime-test]
+    if: ${{ always() && env.PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Block publication unless build, signing, and Android 13 runtime tests pass
+        run: |
+          if [ "${{ needs.build.result }}" != "success" ]; then
+            echo "::error::Derleme başarısız (${{ needs.build.result }}); APK yayımlanmayacak."
+            exit 1
+          fi
+          if [ "${{ needs.build.outputs.signing_available }}" != "true" ]; then
+            echo "::error::Kalıcı release imza secret'ları eksik. Mevcut SHA-256 pin korunmuştur; debug anahtarıyla imzalı APK yayımlanmayacak."
+            exit 1
+          fi
+          if [ "${{ needs.release-runtime-test.result }}" != "success" ]; then
+            echo "::error::Android 13 Release APK çalışma zamanı testi geçmedi (${{ needs.release-runtime-test.result }}); APK yayımlanmayacak."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-signed-release-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-debug-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/debug
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-optional-components-${{ github.run_number }}
+          path: ${{ runner.temp }}/hayalos-components
 
       - name: Aynı commit için Android TV testlerinin geçtiğini doğrula
-        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -296,13 +410,11 @@ jobs:
           exit 1
 
       - name: Publish verified on-demand HayBook editions
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: python3 scripts/haybook_editions.py --publish
 
       - name: Publish optional component ABI v1
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -320,7 +432,6 @@ jobs:
           fi
 
       - name: Publish signed debug build for in-app debug updates
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -347,7 +458,6 @@ jobs:
           fi
 
       - name: Update permanent latest debug APK link
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -394,7 +504,6 @@ jobs:
           fi
 
       - name: Publish signed build for optional in-app update
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -443,7 +552,6 @@ jobs:
           exit 0
 
       - name: Update permanent latest signed APK link
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.HAYALOS_RELEASE_TOKEN || github.token }}
         run: |
@@ -497,9 +605,3 @@ jobs:
         run: |
           echo "Build geçmişi ve yayımlanmış sürümler otomatik olarak silinmeyecek."
           echo "Eski APK'lar release varlıkları olarak korunur; Actions artifact saklama süresi GitHub repo ayarlarına tabidir."
-
-      - name: Require the pinned signed release key for publication
-        if: ${{ env.PUBLISH == 'true' && steps.signing.outputs.available != 'true' }}
-        run: |
-          echo "::error::Kalıcı release imza secret'ları eksik. Test/Debug adımları çalıştı ancak mevcut HayalOS sertifikasıyla imzalı APK veya Release üretilemedi. Mevcut SHA-256 pin korunmuştur; debug anahtarıyla imzalı APK yayımlanmayacak."
-          exit 1
