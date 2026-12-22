@@ -930,8 +930,14 @@ private fun HayTvPlayerSession.PlayerContent(
         finally { portalResolving = false }
     }
     val playableEntry = if (needsPortalResolution) resolvedPortalEntry else currentChannel
-    var alternateIndex by remember(entryPlaybackKey, playableEntry?.streamUrl) { mutableIntStateOf(0) }
-    val playbackUrls = listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()
+    val readyDirectoryEntry = playableEntry?.sourceId in setOf("hayalos-builtin-nexus-tr", "hayalos-builtin-radio-tr")
+    val playbackUrls = remember(entryPlaybackKey, playableEntry?.streamUrl, playableEntry?.alternateUrls, readyDirectoryEntry) {
+        val urls = (listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()).distinct()
+        if (readyDirectoryEntry) HayTvReadyStreamPolicy.order(urls,
+            prefs.getString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey), null), System.currentTimeMillis())
+        else urls
+    }
+    var alternateIndex by remember(entryPlaybackKey, playbackUrls) { mutableIntStateOf(0) }
     var localTimeshiftEnabled by remember(entryPlaybackKey) { mutableStateOf(false) }
     var recordingActive by remember(entryPlaybackKey) { mutableStateOf(false) }
     var recordingPaused by remember(entryPlaybackKey) { mutableStateOf(false) }
@@ -945,6 +951,7 @@ private fun HayTvPlayerSession.PlayerContent(
     var localTimeshiftUrl by remember(entryPlaybackKey) { mutableStateOf<String?>(null) }
     val providerPlaybackUrl = playbackUrls.getOrNull(alternateIndex).orEmpty()
     val activePlaybackUrl = localTimeshiftUrl ?: archiveSelection?.first ?: providerPlaybackUrl
+    var firstProgressMs by remember(entryPlaybackKey, activePlaybackUrl) { mutableLongStateOf(-1L) }
     val localTimeshiftSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
     val canLocalTimeshift = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true && archiveSelection == null &&
         (localTimeshiftSource?.type == "hls" || currentChannel?.versionLabel.equals("HLS", true) || providerPlaybackUrl.substringBefore('?').endsWith(".m3u8", true))
@@ -2408,6 +2415,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 append("\nSes: ").append(audio?.codecs ?: audio?.sampleMimeType ?: "—")
                 append(" / ").append(audio?.channelCount?.takeIf { it > 0 } ?: "—").append(" kanal")
                 append("\nTampon: ").append(player.totalBufferedDuration.coerceAtLeast(0L) / 1000).append(" sn")
+                append("\nİlk ölçülen oynatma ilerlemesi: ").append(if (firstProgressMs >= 0) "$firstProgressMs ms" else "Ölçülmedi")
                 append("\nAtlanan kare: ").append(counters?.droppedBufferCount ?: 0)
                 append("\nCanlı yayın: ").append(if (player.isCurrentMediaItemLive) "Evet" else "Hayır")
                 append("\nSarılabilir: ").append(if (player.isCurrentMediaItemSeekable) "Evet" else "Hayır")
@@ -2422,9 +2430,12 @@ private fun HayTvPlayerSession.PlayerContent(
     val latestReadyItem = rememberUpdatedState(currentChannel)
     val latestRadioMode = rememberUpdatedState(mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)
     val latestReadyPlaybackAllowed = rememberUpdatedState(mayPlaySelectedEntry)
-    LaunchedEffect(player, activePlaybackUrl) {
+    LaunchedEffect(player, activePlaybackUrl, entryPlaybackKey) {
         var bufferingSince = 0L
         var readySince = 0L
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        var initialPosition: Long? = null
+        var successRecorded = false
         while (true) {
             delay(1000L)
             val now = android.os.SystemClock.elapsedRealtime()
@@ -2441,7 +2452,22 @@ private fun HayTvPlayerSession.PlayerContent(
                 if (active && player.isPlaying) {
                     if (readySince == 0L) readySince = now
                     if (now - readySince >= 30_000L) reconnectAttempts = 0
-                } else readySince = 0L
+                    val item = player.currentMediaItem
+                    if (item?.mediaId == entryPlaybackKey && item.localConfiguration?.uri?.toString() == activePlaybackUrl) {
+                        val position = player.currentPosition
+                        val initial = initialPosition
+                        if (initial == null) initialPosition = position
+                        else if (position - initial >= 1_000L) {
+                            if (firstProgressMs < 0L) firstProgressMs = now - startedAt
+                            if (!successRecorded && readyDirectoryEntry && activePlaybackUrl == providerPlaybackUrl &&
+                                archiveSelection == null && !localTimeshiftEnabled && !recordingActive && now - readySince >= 3_000L) {
+                                prefs.edit().putString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey),
+                                    HayTvReadyStreamPolicy.successRecord(activePlaybackUrl, System.currentTimeMillis())).apply()
+                                successRecorded = true
+                            }
+                        }
+                    }
+                } else { readySince = 0L; initialPosition = null }
             }
         }
     }

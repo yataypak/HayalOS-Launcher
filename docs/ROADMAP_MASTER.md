@@ -39,6 +39,15 @@
 
 ## 3. HayTv Player / IPTV — kalan işlev ve cihaz testleri
 
+### Hazır TV ve radyo — yüksek öncelik ([#9](https://github.com/yataypak/HayalOS-Launcher/issues/9))
+
+- [ ] 144 TV / 701 radyo kayıtlı mevcut topluluk kataloğunu yayıncı bazında teknik ve lisans yönünden denetle. Lisanslı olarak doğrulanmamış kaydı izinli diye etiketleme.
+- [ ] Resmi yayıncı API/SDK, izinli HTTPS HLS/DASH ve ses akışları için yayıncı onayı/kanıtı, bölge, logo ve EPG haklarını kaydet; resmi uygulama bağlantılarını gömülü oynatmadan ayrı tut.
+- [ ] İmzalı hazır katalog, geri çekme/karantina, güvenli arka plan güncellemesi ve kaynak başına gerçek yayın sağlığı doğrulamasını tamamla. Kullanıcı M3U, IP veya hesap girmek zorunda kalmasın; manuel kaynaklar ayrı kalsın.
+- [ ] Media3 uyarlanabilir kalite, gerçek çözünürlük/bitrate, başlangıç ve kanal geçiş süresi p50/p95, yeniden tamponlama ve radyo ses kalitesi ölçümlerini Android 9 Mi Box, Android 13 ve ARM32/ARM64 cihazlarda doğrula.
+- [ ] TRT, ATV, Kanal D, Show TV, Star, NOW, TV8, ulusal/yerel ve tematik TV; TRT, Kral, Power, Süper FM, Metro FM ve yerel radyolar için izin kanıtı ve gerçek oynatma sonuçlarını kaydet. Play Store uygulaması veya halka açık bağlantı tek başına izin değildir. [Araştırma ve doğrulama notları](READY_TV_RADIO_AUDIT.md)
+
+
 - [ ] TV, Film, Dizi ve Radyo modlarında kanal/içerik/bölüm geçiş davranışlarını gerçek kaynaklarla doğrula.
 - [ ] D-pad, OK, geri tuşu ve dokunmatik hareketlerinin çakışmadan çalışmasını tamamla.
 - [ ] Kontrollerin otomatik gizlenmesi, oynatıcıdan çıkış ve arka plan sesinin durması sorunlarını doğrula.

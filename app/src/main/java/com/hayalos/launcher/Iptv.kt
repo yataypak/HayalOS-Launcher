@@ -232,24 +232,32 @@ internal object TurkiyeCatalog {
         val radio = source.type == "radio-browser"
         val json = context.assets.open("turkiye.json").bufferedReader().use { JSONObject(it.readText()) }
         val rows = json.getJSONArray(if (radio) "radio" else "tv")
-        List(rows.length()) { index ->
-            val row = rows.getJSONObject(index)
-            val urls = row.getJSONArray("urls")
-            val id = row.getString("id")
-            IptvEntry(id, row.getString("name"), urls.getString(0), row.getString("group"),
+        (0 until rows.length()).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val urls = row.optJSONArray("urls") ?: return@mapNotNull null
+            val clean = HayTvReadyStreamPolicy.clean((0 until urls.length()).map { urls.optString(it) })
+            val id = row.optString("id")
+            val name = row.optString("name")
+            if (clean.isEmpty() || id.isBlank() || name.isBlank()) return@mapNotNull null
+            IptvEntry(id, name, clean.first(), row.optString("group"),
                 row.optString("logo"), if (radio) "radio" else "live",
-                versionLabel = row.optInt("height").takeIf { it > 0 }?.let { "${it}p" }.orEmpty(),
-                sourceId = source.id, epgId = if (radio) "TR" else id,
-                alternateUrls = (1 until urls.length()).map { urls.getString(it) })
-        }
+                description = "Topluluk yayın dizini; yayıncı kullanım izni doğrulanmadı. Gerçek kalite oynatma sırasında ölçülür.",
+                sourceId = source.id, epgId = if (radio) "" else id,
+                alternateUrls = clean.drop(1))
+        }.distinctBy { it.id }
     }
 
     fun merge(local: List<IptvEntry>, fresh: List<IptvEntry>): List<IptvEntry> {
-        val updates = fresh.associateBy { it.id }.toMutableMap()
+        val updates = fresh.mapNotNull { item ->
+            val urls = HayTvReadyStreamPolicy.clean(listOf(item.streamUrl) + item.alternateUrls)
+            if (urls.isEmpty() || item.id.isBlank() || item.name.isBlank()) null else item.copy(
+                streamUrl = urls.first(), alternateUrls = urls.drop(1), versionLabel = "",
+                description = "Topluluk yayın dizini; yayıncı kullanım izni doğrulanmadı. Gerçek kalite oynatma sırasında ölçülür.")
+        }.associateBy { it.id }.toMutableMap()
         val entries = local.map { item ->
             val other = updates.remove(item.id) ?: return@map item
-            val alternatives = (item.alternateUrls + other.streamUrl + other.alternateUrls)
-                .filter { it.isNotBlank() && it != item.streamUrl }.distinct()
+            val alternatives = HayTvReadyStreamPolicy.clean(item.alternateUrls + other.streamUrl + other.alternateUrls)
+                .filterNot { it == item.streamUrl }
             item.copy(alternateUrls = alternatives)
         }
         val known = entries.map { it.streamUrl }.toSet()
