@@ -1292,10 +1292,22 @@ internal fun HayalMediaDetailDialog(
                                         }
                                         if (trailerError.isNotBlank()) {
                                             Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 11.sp, lineHeight = 16.sp)
+                                            if (HayalTrailerSupport.canRetryInline(trailerError)) {
+                                                DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
+                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerPlaying = true; trailerRetryNonce++
+                                                }
+                                            }
+                                        } else {
+                                            Text(
+                                                if (trailerPlaying) "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                else "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir.",
+                                                color = homeMuted(theme),
+                                                fontSize = 11.sp
+                                            )
                                         }
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
@@ -1313,6 +1325,9 @@ internal fun HayalMediaDetailDialog(
                                             DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
                                                 if (!trailerPlaying) trailerPlaying = true
                                                 trailerFullscreen = true
+                                            }
+                                            if (trailerPlaying) {
+                                                DetailTransportButton(Icons.Rounded.Close, "Fragmanı durdur", "detail_trailer_stop") { stopTrailer() }
                                             }
                                         }
                                     }

@@ -36,7 +36,10 @@ internal object HayalTrailerRepository {
 
     private fun extractCandidates(html: String, title: String, preferredLang: String): List<TrailerCandidate> {
         val normTitle = HayalMediaDetailMetadata.normalized(title)
-        val titleWords = normTitle.split(' ').filter { it.length >= 2 }
+        val stopWords = setOf("the", "and", "for", "with", "from", "that", "this", "bir", "ile", "icin", "gibi", "daha", "cok", "ama", "der", "das", "die", "les", "des", "los", "las", "del", "una", "uno")
+        val rawWords = normTitle.split(' ').filter { it.length >= 2 }
+        val titleWords = rawWords.filterNot { it in stopWords }.ifEmpty { rawWords }
+        val minMatches = if (titleWords.size >= 3) 2 else titleWords.size.coerceAtMost(1)
         val idPattern = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"")
         val titlePattern = Regex("\"title\"\\s*:\\s*\\{\\s*\"runs\"\\s*:\\s*\\[\\s*\\{\\s*\"text\"\\s*:\\s*\"([^\"]{2,160})\"")
         val found = mutableListOf<TrailerCandidate>()
@@ -57,7 +60,7 @@ internal object HayalTrailerRepository {
                 normVideoTitle.contains("tanitim")
             if (!looksTrailer) continue
             if (REJECT_TOKENS.any { normVideoTitle.contains(it) }) continue
-            if (titleWords.isNotEmpty() && titleWords.count { normVideoTitle.contains(it) } == 0) continue
+            if (titleWords.isNotEmpty() && titleWords.count { normVideoTitle.contains(it) } < minMatches) continue
             val isTurkish = preferredLang == "tr" ||
                 normVideoTitle.contains("fragman") ||
                 normVideoTitle.contains("turkce") ||

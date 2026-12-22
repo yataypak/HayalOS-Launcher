@@ -472,10 +472,28 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
             onDuck = { gain -> runCatching { player.volume = gain } }
         )
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
-                HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
-                runCatching { player.playWhenReady = false; player.pause() }
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    // HOME tuşu, uygulama değiştirme veya ekran kapanması durumunda sesi kes.
+                    HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
+                    runCatching { player.playWhenReady = false; player.pause() }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (playbackRequested && player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED) {
+                        HayalAudioFocusCoordinator.request(
+                            context = context,
+                            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
+                            transient = false,
+                            onPause = { runCatching { player.playWhenReady = false; player.pause() } },
+                            onDuck = { gain -> runCatching { player.volume = gain } }
+                        )
+                        runCatching {
+                            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                }
+                else -> Unit
             }
         }
         playerLifecycleOwner.lifecycle.addObserver(observer)
@@ -661,10 +679,13 @@ private fun HayTvPlayerSession.PlayerContent(
             else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
         }
         ExoPlayer.Builder(context)
+            .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true))
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
-            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            // Audio focus is owned by HayalAudioFocusCoordinator in PlayerAudioLifecycle;
+            // letting ExoPlayer also request AUDIOFOCUS_GAIN causes self-inflicted AUDIOFOCUS_LOSS.
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
             .setHandleAudioBecomingNoisy(true)
             .build()
     }
@@ -1759,7 +1780,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 when (contentMime) {
                     "application/vnd.apple.mpegurl", "application/x-mpegurl" -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
                     "application/dash+xml" -> androidx.media3.common.MimeTypes.APPLICATION_MPD
-                    else -> contentMime.takeIf { it.startsWith("audio/") || it.startsWith("video/") }
+                    else -> contentMime.takeIf { (it.startsWith("audio/") || it.startsWith("video/")) && !it.endsWith("/*") }
                 }
             }
             explicitStreamMime != null -> explicitStreamMime
@@ -5463,14 +5484,23 @@ internal fun HayTvMultiViewDialog(
     }
 }
 
-// Only two startup samples per local item. No title, URI or other user data.
+// Only startup samples and numeric wait states per local item. No title, URI or other user data.
 @Composable
 private fun LocalPlaybackDiagnostics(player: androidx.media3.exoplayer.ExoPlayer, uri: String) {
     LaunchedEffect(player, uri) {
         var firstPosition = -1L
-        repeat(60) {
+        repeat(100) { tick ->
             delay(500)
-            if (player.currentMediaItem?.localConfiguration?.uri.toString() != uri || !player.isPlaying) return@repeat
+            val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+            if (currentUri != uri || !player.isPlaying) {
+                if (tick == 10 || tick == 20 || tick == 40 || tick == 80) {
+                    android.util.Log.i(
+                        "HayPlayer",
+                        "local=wait tick=$tick matched=${currentUri == uri} state=${player.playbackState} playWhenReady=${player.playWhenReady} isPlaying=${player.isPlaying} pos=${player.currentPosition} err=${player.playerError?.errorCodeName.orEmpty()} video=${player.videoSize.width}x${player.videoSize.height} audio=${player.audioFormat != null}"
+                    )
+                }
+                return@repeat
+            }
             val position = player.currentPosition
             if (position < 500 || (firstPosition >= 0 && position - firstPosition < 2000)) return@repeat
             val kind = when {

@@ -2224,6 +2224,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var catalogRevision20 by remember { mutableIntStateOf(0) }
     var catalogRevision21 by remember { mutableIntStateOf(0) }
     var activeUndoToast by remember { mutableStateOf<Toast?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { activeUndoToast?.cancel() } }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
