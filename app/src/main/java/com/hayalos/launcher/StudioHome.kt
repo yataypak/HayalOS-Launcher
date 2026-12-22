@@ -187,21 +187,20 @@ fun ClockAppearanceDialog(ui: UiCtx, onDismiss: () -> Unit) {
 
 val HayalWidgetKeys = listOf(
     "clock", "weather", "prayer", "quran", "system", "media", "continue",
-    "recent", "favorites", "quick", "analog", "calendar", "world", "notes",
-    "timer", "news", "sports", "exchange", "appcards"
+    "recent", "favorites", "quick", "analog", "calendar",
+    "timer", "appcards"
 )
 
 fun defaultWidgetsForTheme(themeId: String): Set<String> = setOf("prayer", "quran")
 
 private fun defaultWidgetWidth(key: String): Int = when (key) {
     "prayer", "quran" -> 440
-    "weather", "media", "system", "news", "sports", "exchange" -> 300
+    "weather", "media", "system" -> 300
     else -> 240
 }
 
 private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) {
     "prayer", "quran" -> 230
-    "news", "sports", "exchange" -> 160
     "timer" -> 104
     else -> 132
 }
@@ -617,10 +616,6 @@ fun WidgetEditDialog(
 ) {
     val defaultTitle = widgetTitle(key)
     var customTitle by remember(key, themeId) { mutableStateOf(WidgetLayoutState.title(key)) }
-    var feedSources by remember(key, themeId) {
-        mutableStateOf(context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
-            .getString(if (key == "sports") "sports" else "news", "") ?: "")
-    }
     val baseDensity = LocalDensity.current
     val screenConfig = LocalConfiguration.current
     val compactMobile = screenConfig.screenWidthDp < 600
@@ -699,24 +694,11 @@ fun WidgetEditDialog(
                 Text("Tarih görünümü Ayarlar > Saat ve Tarih bölümünden açılıp kapatılır.", color = Ink.muted, fontSize = 9.sp)
             }
             when (key) {
-                "notes" -> GlassButton("Not içeriğini düzenle", Icons.Rounded.Edit, Modifier.fillMaxWidth()) { onDismiss(); ui.editNote() }
                 "appcards" -> GlassButton("Uygulama kartlarını yönet", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { onDismiss(); ui.goApps("Tümü") }
                 "prayer" -> Text("Namaz şehri, müezzin sesi ve vakit bildirimleri Ayarlar bölümündeki Namaz ve ezan ayarlarından yönetilir.", color = Ink.muted, fontSize = 9.sp)
                 "quran" -> GlassButton("Kur’an okuyucuyu aç", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { onDismiss(); ui.go("quran") }
                 "quick" -> GlassButton("Hızlı ayarları aç", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { onDismiss(); ui.quick() }
                 "weather" -> Text("Hava durumu şehri Ayarlar > Ana ekran bölümünden yönetilir.", color = Ink.muted, fontSize = 9.sp)
-                "news", "sports", "exchange" -> {
-                    if (key == "news" || key == "sports") {
-                        Text(if (key == "news") "Haber RSS kaynakları (her satıra bir RSS/Atom adresi). Boş bırakırsan Türkiye haber kaynakları otomatik kullanılır." else "Spor RSS/Atom kaynakları (her satıra bir adres). Boş bırakırsan otomatik futbol skorları kullanılır.", color = Ink.muted, fontSize = 9.sp)
-                        OutlinedTextField(value = feedSources, onValueChange = { feedSources = it }, modifier = Modifier.fillMaxWidth().height(100.dp), placeholder = { Text("https://…/rss.xml") }, textStyle = androidx.compose.ui.text.TextStyle(color = Ink.text, fontSize = 9.sp), maxLines = 5)
-                        GlassButton("Akış adreslerini kaydet", Icons.Rounded.Tune, Modifier.fillMaxWidth()) {
-                            context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE).edit()
-                                .putString(if (key == "sports") "sports" else "news", feedSources.lines().map { it.trim() }.filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(10).joinToString("\n"))
-                                .apply()
-                            Toast.makeText(context, "Akış kaynakları kaydedildi. Yenileme aralığında uygulanacak.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Kaldır", Icons.Rounded.Delete, Modifier.weight(1f)) {
@@ -803,14 +785,9 @@ fun widgetEnabled(cfg: Cfg, key: String): Boolean = when (key) {
     "clock" -> cfg.moduleLifestyle.value && cfg.wClock.value
     "weather" -> cfg.moduleLifestyle.value && cfg.wWeather.value
     "calendar" -> cfg.moduleLifestyle.value && cfg.wCalendar.value
-    "world" -> cfg.moduleLifestyle.value && cfg.wWorld.value
-    "notes" -> cfg.moduleLifestyle.value && cfg.wNote.value
     "timer" -> cfg.moduleLifestyle.value && cfg.wTimer.value
     "prayer" -> cfg.modulePrayer.value && cfg.wPrayer.value
     "quran" -> cfg.modulePrayer.value && cfg.wQuran.value
-    "news" -> cfg.moduleNews.value && cfg.wNews.value
-    "sports" -> cfg.moduleSports.value && cfg.wSports.value
-    "exchange" -> cfg.moduleFinance.value && cfg.wExchange.value
     "media" -> cfg.moduleMedia.value && cfg.wMedia.value
     "continue" -> cfg.moduleMedia.value && cfg.wContinue.value
     "system" -> cfg.wSystem.value
@@ -833,12 +810,7 @@ fun widgetTitle(key: String): String = when (key) {
     "quick" -> "Hızlı erişim"
     "analog" -> "Analog saat"
     "calendar" -> "Takvim"
-    "world" -> "Dünya saati"
-    "notes" -> "Kişisel not"
     "timer" -> "Zamanlayıcı"
-    "news" -> "Haberler / RSS"
-    "sports" -> "Spor sonuçları"
-    "exchange" -> "Döviz kurları"
     "appcards" -> "Uygulama özellik kartları"
     "quran" -> "Kur’an-ı Kerim"
     "continue" -> "Kaldığın yerden devam et"
@@ -925,12 +897,7 @@ fun StudioWidget(key: String, ui: UiCtx, modifier: Modifier, fullDetail: Boolean
         "quick" -> QuickPanel(ui, widgetModifier, editable = false)
         "analog" -> AnalogClockPanel(widgetModifier)
         "calendar" -> CalendarPanel(widgetModifier)
-        "world" -> WorldClockPanel(widgetModifier, fullDetail = fullDetail)
-        "notes" -> NotesPanel(ui, widgetModifier, fullDetail = fullDetail)
         "timer" -> TimerPanel(ui, widgetModifier, fullDetail = fullDetail)
-        "news" -> FeedPanel(WidgetLayoutState.title("news").ifBlank { "Haberler • BBC Türkçe RSS" }, ui.live.newsFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("news") >= 110, fullDetail = fullDetail)
-        "sports" -> FeedPanel(WidgetLayoutState.title("sports").ifBlank { "Futbol • ESPN" }, ui.live.sportsFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("sports") >= 110, fullDetail = fullDetail)
-        "exchange" -> FeedPanel(WidgetLayoutState.title("exchange").ifBlank { "Döviz • EUR bazlı" }, ui.live.exchangeFeed, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("exchange") >= 110, fullDetail = fullDetail)
         "appcards" -> AppWidgetsPanel(ui, widgetModifier)
         "quran" -> QuranWidgetPanel(ui, widgetModifier, expanded = fullDetail || WidgetLayoutState.height("quran") >= 210)
         "continue" -> MediaPanel(ui, widgetModifier, editable = false)

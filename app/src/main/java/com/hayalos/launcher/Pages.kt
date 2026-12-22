@@ -1605,346 +1605,11 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }
         }
-        MarketPulsePanel()
     }
     }
 }
 
 
-@Composable
-fun MarketPulseDialog(onDismiss: () -> Unit) {
-    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Döviz", "Altın", "Kripto", "Borsa")
-    val accent = LocalTheme.current.hues.a
-    LaunchedEffect(refreshKey) {
-        val latest = runCatching {
-            withTimeout(35_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
-        }.getOrNull()
-        if (latest != null) { snapshot = latest; loadFailed = false } else loadFailed = true
-    }
-    val entries = when (selectedTab) {
-        0 -> snapshot?.forex.orEmpty()
-        1 -> snapshot?.gold.orEmpty()
-        2 -> snapshot?.crypto.orEmpty()
-        else -> snapshot?.stocks.orEmpty()
-    }
-    val subtitles = listOf("USD • EUR • GBP • CHF / TL", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • ilk 250 coin ve altcoin (piyasa değerine göre)", "Borsa İstanbul • canlı aktif BIST şirketleri")
-    HayalDialogFocusGuard("market_pulse_dialog")
-    val marketTheme = LocalTheme.current
-    val marketHighlight = if (marketTheme.light) Color.Black else Color.White
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.fillMaxWidth(.92f).widthIn(max = 920.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(themeColor(Color(0xF0182D3B), marketTheme), themeColor(Color(0xF0101D2B), marketTheme))))
-                .border(1.dp, accent.copy(alpha = .72f), RoundedCornerShape(24.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("PİYASA MERKEZİ", color = accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                    Text("Piyasa verileri • TL bazında", color = homeMuted(marketTheme), fontSize = 9.sp)
-                }
-                FocusBox(Modifier.minimumInteractiveComponentSize().size(34.dp), RoundedCornerShape(10.dp), onClick = onDismiss) { focused ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, "Kapat", tint = if (focused) homeInk(marketTheme) else accent, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                tabs.forEachIndexed { index, title ->
-                    FocusBox(Modifier.weight(1f).height(42.dp), RoundedCornerShape(12.dp),
-                        selected = selectedTab == index, onClick = { selectedTab = index }) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                            .background(if (selectedTab == index) accent.copy(alpha = .24f) else marketHighlight.copy(alpha = .045f))
-                            .border(if (selectedTab == index || focused) 1.2.dp else .6.dp,
-                                if (selectedTab == index || focused) accent else marketHighlight.copy(alpha = .10f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center) {
-                            Text(title, color = if (selectedTab == index || focused) accent else homeInk(marketTheme),
-                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-            Text(subtitles[selectedTab] + "  •  ${entries.size} kayıt", color = homeMuted(marketTheme), fontSize = 9.sp)
-            if (entries.isEmpty()) {
-                Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
-                    Text(if (loadFailed) "Piyasa verisi alınamadı. Yenile ile tekrar deneyin." else "Piyasa verileri yükleniyor…",
-                        color = homeMuted(marketTheme), fontSize = 11.sp, textAlign = TextAlign.Center)
-                }
-            } else {
-                Column(Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entries.forEach { quote -> MarketQuoteTile(quote, accent, Modifier.fillMaxWidth()) }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(snapshot?.let { "Son güncelleme: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) }
-                    ?: if (loadFailed) "Bağlantı kontrol edin" else "Bağlanıyor…", color = homeMuted(marketTheme), fontSize = 8.sp,
-                    modifier = Modifier.weight(1f))
-                FocusBox(Modifier.minimumInteractiveComponentSize().height(34.dp).width(94.dp), RoundedCornerShape(10.dp), onClick = { refreshKey++ }) { focused ->
-                    Row(Modifier.fillMaxSize().background(if (focused) accent.copy(alpha = .18f) else Color.Transparent),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Refresh, null, tint = accent, modifier = Modifier.size(13.dp))
-                        Text("YENİLE", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketPulsePanel() {
-    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
-    var groupIndex by remember { mutableIntStateOf(0) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    LaunchedEffect(refreshKey) {
-        while (true) {
-            val latest = runCatching {
-                withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
-            }.getOrNull()
-            if (latest != null) { snapshot = latest; loadFailed = false }
-            else loadFailed = true
-            delay(120_000L)
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (true) { delay(7_200L); groupIndex = (groupIndex + 1) % 3 }
-    }
-    val titles = listOf("ALTIN PİYASASI", "KRİPTO PİYASASI", "BORSA İSTANBUL")
-    val subtitles = listOf("Değerli metaller • TL bazında", "Önde gelen coinler • TL", "BIST şirketleri • son işlem fiyatı")
-    val panelTheme = LocalTheme.current
-    val panelInk = homeInk(panelTheme)
-    val panelMuted = homeMuted(panelTheme)
-    val panelHighlight = if (panelTheme.light) Color.Black else Color.White
-    val accent = when (groupIndex) {
-        0 -> if (panelTheme.light) Color(0xFF8C6200) else themeColor(Color(0xFFFFD36A), panelTheme)
-        1 -> if (panelTheme.light) Color(0xFF5D3FD3) else themeColor(Color(0xFFB99BFF), panelTheme)
-        else -> if (panelTheme.light) Color(0xFF1A5FB4) else themeColor(Color(0xFF79B8FF), panelTheme)
-    }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(themeColor(Color(0xF014202E), panelTheme), themeColor(Color(0xF00B1522), panelTheme), themeColor(Color(0xF01A1B2C), panelTheme))))
-            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("PİYASA RADARI", color = panelInk, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text(titles[groupIndex] + "  •  " + subtitles[groupIndex], color = accent, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (snapshot != null) "GÜNCEL VERİ" else if (loadFailed) "BAĞLANTI BEKLENİYOR" else "VERİ ALINIYOR",
-                    color = if (snapshot != null) (if (panelTheme.light) Color(0xFF146C3A) else themeColor(Color(0xFF80E0B1), panelTheme)) else (if (panelTheme.light) Color(0xFF9A5500) else themeColor(Color(0xFFFFC66D), panelTheme)), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                FocusBox(Modifier.minimumInteractiveComponentSize().height(24.dp).width(66.dp), RoundedCornerShape(7.dp), onClick = { refreshKey++ }) { focused ->
-                    Row(Modifier.fillMaxSize().background(if (focused) panelHighlight.copy(alpha = .12f) else Color.Transparent),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Refresh, "Piyasayı yenile", tint = accent, modifier = Modifier.size(11.dp))
-                        Text("YENİLE", color = accent, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("DÖVİZ KURLARI", color = if (panelTheme.light) Color(0xFF0E6B62) else themeColor(Color(0xFF74D6C5), panelTheme), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-            Spacer(Modifier.width(7.dp))
-            Text("USD • EUR • GBP • CHF / TL", color = panelMuted, fontSize = 7.sp)
-        }
-        Spacer(Modifier.height(6.dp))
-        val forexEntries = snapshot?.forex.orEmpty()
-        if (forexEntries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(12.dp)).background(panelHighlight.copy(alpha = .06f)),
-                contentAlignment = Alignment.Center) {
-                Text(if (loadFailed) "Döviz verisi alınamadı • bağlantı yeniden denenecek" else "Döviz kurları yükleniyor…",
-                    color = panelMuted, fontSize = 9.sp)
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                forexEntries.take(4).forEach { quote -> MarketQuoteTile(quote, if (panelTheme.light) Color(0xFF0E6B62) else themeColor(Color(0xFF74D6C5), panelTheme), Modifier.weight(1f)) }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Crossfade(targetState = groupIndex, animationSpec = tween(720), label = "market-group-fade") { active ->
-            val activeEntries = when (active) {
-                0 -> snapshot?.gold.orEmpty()
-                1 -> snapshot?.crypto.orEmpty()
-                else -> snapshot?.stocks.orEmpty()
-            }
-            if (activeEntries.isEmpty()) {
-                Box(Modifier.fillMaxWidth().height(66.dp), contentAlignment = Alignment.Center) {
-                    Text(if (loadFailed) "Piyasa verisine şu anda ulaşılamıyor. Yeniden denenecek." else "Güncel piyasa verileri yükleniyor…",
-                        color = panelMuted, fontSize = 10.sp, textAlign = TextAlign.Center)
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
-                }
-            }
-        }
-        Spacer(Modifier.height(7.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(3) { index ->
-                    Box(Modifier.width(if (index == groupIndex) 17.dp else 5.dp).height(4.dp).clip(CircleShape)
-                        .background(if (index == groupIndex) accent else panelHighlight.copy(alpha = 0.24f)))
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Text(snapshot?.let { "Son kontrol: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) } ?: "İnternet bağlantısı gerekir",
-                color = panelMuted, fontSize = 7.sp)
-        }
-    }
-}
-
-@Composable
-fun ForexRatesWidget(modifier: Modifier = Modifier, compact: Boolean = false) {
-    var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var marketIndex by remember { mutableIntStateOf(0) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(refreshKey) {
-        while (true) {
-            val latest = runCatching {
-                withTimeout(12_000L) { withContext(Dispatchers.IO) { fetchMarketSnapshot() } }
-            }.getOrNull()
-            if (latest != null) { snapshot = latest; failed = false }
-            else failed = true
-            delay(60_000L)
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(6_000L)
-            marketIndex = (marketIndex + 1) % 4
-        }
-    }
-
-    val titles = listOf("DÖVİZ KURLARI", "ALTIN PİYASASI", "KRİPTO / BITCOIN", "BORSA İSTANBUL")
-    val subtitles = listOf("USD • EUR • GBP • CHF", "Gram • Çeyrek • Ons", "Bitcoin • Ethereum • önde gelen coinler", "BIST hisse senetleri")
-    val entries = when (marketIndex) {
-        0 -> snapshot?.forex.orEmpty()
-        1 -> snapshot?.gold.orEmpty()
-        2 -> snapshot?.crypto.orEmpty()
-        else -> snapshot?.stocks.orEmpty()
-    }
-    val fxTheme = LocalTheme.current
-    val fxInk = homeInk(fxTheme)
-    val fxMuted = homeMuted(fxTheme)
-    val fxHighlight = if (fxTheme.light) Color.Black else Color.White
-    val accent = when (marketIndex) {
-        0 -> if (fxTheme.light) Color(0xFF0E6B62) else themeColor(Color(0xFF74D6C5), fxTheme)
-        1 -> if (fxTheme.light) Color(0xFF8C6200) else themeColor(Color(0xFFFFD36A), fxTheme)
-        2 -> if (fxTheme.light) Color(0xFF5D3FD3) else themeColor(Color(0xFFB99BFF), fxTheme)
-        else -> if (fxTheme.light) Color(0xFF1A5FB4) else themeColor(Color(0xFF79B8FF), fxTheme)
-    }
-
-    Column(
-        modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier)
-            .clip(RoundedCornerShape(if (compact) 13.dp else 16.dp))
-            .background(Brush.linearGradient(listOf(themeColor(Color(0xF0182D3B), fxTheme), themeColor(Color(0xF0101D2B), fxTheme))))
-            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(if (compact) 13.dp else 16.dp))
-            .padding(horizontal = if (compact) 9.dp else 12.dp, vertical = if (compact) 9.dp else 8.dp),
-        verticalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(6.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(titles[marketIndex], color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (snapshot != null) "● CANLI" else if (failed) "ÇEVRİMDIŞI" else "…",
-                    color = if (snapshot != null) (if (fxTheme.light) Color(0xFF146C3A) else themeColor(Color(0xFF80E0B1), fxTheme)) else (if (fxTheme.light) Color(0xFF9A5500) else themeColor(Color(0xFFFFC66D), fxTheme)), fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                FocusBox(Modifier.minimumInteractiveComponentSize().size(24.dp), CircleShape, onClick = { refreshKey++ }) { focused ->
-                    Box(Modifier.fillMaxSize().background(if (focused) fxHighlight.copy(alpha = .16f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Refresh, "Piyasayı yenile", tint = accent, modifier = Modifier.size(13.dp))
-                    }
-                }
-            }
-        }
-        Text(subtitles[marketIndex], color = fxMuted, fontSize = 6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Crossfade(targetState = marketIndex, animationSpec = tween(380), label = "forex-market-rotation") { active ->
-            val activeEntries = when (active) {
-                0 -> snapshot?.forex.orEmpty()
-                1 -> snapshot?.gold.orEmpty()
-                2 -> snapshot?.crypto.orEmpty()
-                else -> snapshot?.stocks.orEmpty()
-            }
-            if (activeEntries.isEmpty()) {
-                Box(Modifier.fillMaxWidth().height(if (compact) 60.dp else 48.dp), contentAlignment = Alignment.Center) {
-                    Text(if (failed) "Piyasa verisi alınamadı; yeniden denenecek" else "Veriler yükleniyor…",
-                        color = fxMuted, fontSize = 8.sp, textAlign = TextAlign.Center)
-                }
-            } else if (compact) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    activeEntries.take(4).forEach { quote ->
-                        Row(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(7.dp))
-                            .background(fxHighlight.copy(alpha = .06f)).padding(horizontal = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(quote.symbol.ifBlank { quote.name }, color = fxMuted, fontSize = 7.sp,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = fxInk, fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            Spacer(Modifier.width(4.dp))
-                            Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.1f%%", it) } ?: "—",
-                                color = when { quote.changePct == null -> fxMuted; quote.changePct >= 0 -> (if (fxTheme.light) Color(0xFF146C3A) else themeColor(Color(0xFF73D9A5), fxTheme)); else -> (if (fxTheme.light) Color(0xFFB3261E) else themeColor(Color(0xFFFF8585), fxTheme)) },
-                                fontSize = 6.sp, maxLines = 1)
-                        }
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    activeEntries.take(4).forEach { quote -> MarketQuoteTile(quote, accent, Modifier.weight(1f)) }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            repeat(4) { index ->
-                Box(Modifier.padding(horizontal = 2.dp).width(if (index == marketIndex) 13.dp else 4.dp)
-                    .height(3.dp).clip(CircleShape).background(if (index == marketIndex) accent else fxHighlight.copy(alpha = 0.25f)))
-            }
-            Spacer(Modifier.width(6.dp))
-            Text(snapshot?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it.fetchedAt)) + " • 6 sn" } ?: "Veri bekleniyor",
-                color = fxMuted, fontSize = 6.sp, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun MarketQuoteTile(quote: MarketQuote, accent: Color, modifier: Modifier = Modifier) {
-    val tileTheme = LocalTheme.current
-    val tileInk = homeInk(tileTheme)
-    val tileMuted = homeMuted(tileTheme)
-    val tileHighlight = if (tileTheme.light) Color.Black else Color.White
-    val changeColor = when {
-        quote.changePct == null -> tileMuted
-        quote.changePct >= 0.0 -> if (tileTheme.light) Color(0xFF146C3A) else themeColor(Color(0xFF73D9A5), tileTheme)
-        else -> if (tileTheme.light) Color(0xFFB3261E) else themeColor(Color(0xFFFF8585), tileTheme)
-    }
-    Column(modifier.height(72.dp).clip(RoundedCornerShape(13.dp))
-        .background(Brush.linearGradient(listOf(themeColor(Color(0xFF243448), tileTheme), themeColor(Color(0xFF172334), tileTheme))))
-        .border(1.dp, tileHighlight.copy(alpha = 0.08f), RoundedCornerShape(13.dp))
-        .padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(23.dp).clip(CircleShape).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
-                Text(quote.icon, color = accent, fontSize = if (quote.icon.length > 2) 7.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-            Spacer(Modifier.width(6.dp))
-            Column(Modifier.weight(1f)) {
-                Text(quote.name, color = tileInk, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(quote.symbol, color = tileMuted, fontSize = 7.sp, maxLines = 1)
-            }
-        }
-        Text(String.format(Locale("tr", "TR"), "%,.2f ₺", quote.price), color = tileInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        Text(quote.changePct?.let { String.format(Locale("tr", "TR"), "%+.2f%%", it) } ?: "Referans kur",
-            color = changeColor, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
 
 
 // ───────────────────────── Yedekleme ─────────────────────────
@@ -2501,6 +2166,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         0 -> emptyList()
         1 -> listOf(
             SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
+            SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve düzenle", "Aç") { ui.go("studio") },
+            SRow("Icon Studio", "Özel uygulama ve sistem simgelerini düzenle", "Aç") { ui.go("icons") },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) {
                 val prev = c.glass.intValue
                 undoStack.push("Panel şeffaflığı") { c.setInt("glass", c.glass, prev) }; undoRevision++
@@ -2548,11 +2215,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Namaz ve ezan ayarları", "Şehir, müezzin sesi ve vakit bildirimlerini düzenler", "Ayarla") { ui.go("prayer_settings") }
         ) + listOf(
             SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve görünümünü düzenle", "Aç") { ui.go("studio") },
-            SRow("Tüm widget içeriklerini büyüt", "19 widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt (%$widgetScalePercent)") {
+            SRow("Tüm widget içeriklerini büyüt", "${HayalWidgetKeys.size} widget'ın içerik ölçeğini birlikte %10 artırır; her kartın sınırları korunur", "Büyüt (%$widgetScalePercent)") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, 0.1f)
                 widgetScaleRevision++
             },
-            SRow("Tüm widget içeriklerini küçült", "19 widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült (%$widgetScalePercent)") {
+            SRow("Tüm widget içeriklerini küçült", "${HayalWidgetKeys.size} widget'ın içerik ölçeğini birlikte %10 azaltır; alt sınır %70'tir", "Küçült (%$widgetScalePercent)") {
                 WidgetLayoutState.adjustAllContentScales(ctx, activeTheme.id, -0.1f)
                 widgetScaleRevision++
             }
@@ -2698,12 +2365,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Varsayılan sahne", "Tema ve temel görünüm tercihlerini varsayılana döndürür", "Uygula") { c.applyPreset("default") },
             SRow("Çalışma sahnesi", "Saat, takvim, favoriler ve temel kısayolları öne çıkarır; eğlence akışlarını gizler", "Uygula") { c.applyPreset("work") },
             SRow("Aile sahnesi", "Hava durumu, takvim, namaz vakitleri ve Kur’an kartlarını birlikte açar", "Uygula") { c.applyPreset("family") },
-            SRow("Haber ve finans sahnesi", "Haber, spor ve döviz widget'larını tek ekranda toplar", "Uygula") { c.applyPreset("news") },
-            SRow("Spor sahnesi", "Spor sonuçları ve medya devam kartlarını öne çıkarır", "Uygula") { c.applyPreset("sports") },
             SRow("Müzik sahnesi", "Şu an çalıyor ve kaldığın yerden devam et kartlarını öne çıkarır", "Uygula") { c.applyPreset("music") },
-            SRow("Seyahat sahnesi", "Hava durumu, dünya saati ve takvim kartlarını öne çıkarır", "Uygula") { c.applyPreset("travel") },
+            SRow("Seyahat sahnesi", "Hava durumu ve takvim kartlarını öne çıkarır", "Uygula") { c.applyPreset("travel") },
             SRow("Odak sahnesi", "Hareketi ve dikkat dağıtan kartları azaltır; sade ana ekran bırakır", "Uygula") { c.applyPreset("focus") },
-            SRow("Okuma sahnesi", "Kur’an, kişisel not, takvim ve saat kartlarını birlikte gösterir", "Uygula") { c.applyPreset("reading") },
+            SRow("Okuma sahnesi", "Kur’an, takvim ve saat kartlarını birlikte gösterir", "Uygula") { c.applyPreset("reading") },
             SRow("Sunum sahnesi", "Büyük yazı, yüksek kontrastlı panel ve temiz ana ekran düzeni uygular", "Uygula") { c.applyPreset("presentation") },
         )
         7 -> (listOf(
@@ -2865,7 +2530,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Ayarları dışa aktar", "Seçtiğin kategorileri JSON dosyası olarak cihazında istediğin konuma kaydet", "Dosya oluştur") { backupExportLauncher.launch("HayalOS-Yedek.json") },
             SRow("Widget yerleşimini yedekle", "Widget boyutu, sırası, görünürlüğü ve tema yerleşimini yedeğe ekler", onOff(backupWidgets)) { toggleBackupOption("include_widgets", backupWidgets) },
             SRow("Namaz ve Kur'an ayarlarını yedekle", "Şehir, vakit ve ilgili tercihleri yedeğe ekler", onOff(backupPrayer)) { toggleBackupOption("include_prayer", backupPrayer) },
-            SRow("Haber ve RSS kaynaklarını yedekle", "Kullanıcının eklediği haber akışı kaynaklarını yedeğe ekler", onOff(backupFeeds)) { toggleBackupOption("include_feeds", backupFeeds) },
             SRow("Güncelleme tercihlerini yedekle", "Otomatik kontrol ve güncelleme tercihlerini yedeğe ekler", onOff(backupUpdates)) { toggleBackupOption("include_updates", backupUpdates) },
             SRow("Ana ekran ve kişiselleştirme ayarlarını yedekle", "Dock, raflar, üst menü, simge halkaları, kumanda odağı, bildirim görünümü ve HayTv Player tercihlerini yedeğe ekler", onOff(backupDock)) { toggleBackupOption("include_dock", backupDock) },
             SRow("Özel simgeleri yedekle", "Icon Studio ile kaydedilen simge görsellerini ve eşleştirmelerini yedeğe ekler", onOff(backupIcons)) { toggleBackupOption("include_icons", backupIcons) },
@@ -2891,12 +2555,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
                 if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
             ) { requestHayalOsHomeRole(ctx) },
-            SRow("Modüler özellik yönetimi", "Haber, spor, döviz, medya ve widget gruplarını aç veya kapat", "Yönet") { ui.go("modules") },
-            SRow("Haber ve spor yenileme aralığı", "Arka plan haber, spor ve döviz sorgularının bekleme süresini belirler", "${c.feedRefreshMinutes.intValue} dk") {
-                val steps = listOf(5, 10, 15, 30, 60)
-                val index = steps.indexOf(c.feedRefreshMinutes.intValue).coerceAtLeast(0)
-                c.setInt("feedRefreshMinutes", c.feedRefreshMinutes, steps[(index + 1) % steps.size])
-            },
+            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; Vosk, ML Kit çeviri ve OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Tarih ve saat", "Sistem saati, tarih, saat dilimi ve otomatik zaman ayarlarını açar", "Aç") { ui.system(Settings.ACTION_DATE_SETTINGS) },
@@ -2932,14 +2591,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             },
             SRow("İlk kurulum sihirbazı", "10 adımlı animasyonlu kurulum, donanım tanıma, izinler ve bileşen yöneticisini yeniden aç", "Başlat") { ui.go("setup") },
             SRow("İzinler ve sistem erişimleri", "Tüm Android izinlerini, destek durumlarını ve gizlilik açıklamalarını denetle", "Yönet") { ui.go("permissions") },
-            SRow("Modüler bileşen: Ses tanıma", "İsteğe bağlı çevrimdışı Vosk ses tanıma modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.SPEECH) },
-            SRow("Modüler bileşen: Çeviri motoru", "İsteğe bağlı çevrimdışı ML Kit çeviri modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.TRANSLATION)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.TRANSLATION) },
-            SRow("Modüler bileşen: Metin tanıma (OCR)", "İsteğe bağlı PDF/görsel metin okuma modülü", if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.OCR) },
-            SRow("Performance Lab", "RAM, açılış süresi ve performans profilini ölçer", "Aç") { ui.go("perf") },
+            SRow("Performance Lab ve sistem durumu", "RAM, açılış süresi, performans profili ve cihaz tanılama", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
-            SRow("Hakkımızda", "HayalOS'un amacı, sürümü ve temel özellikleri", "Görüntüle") { ui.go("about") },
-            SRow("İletişim ve geri bildirim", "Hata bildir, öneri gönder ve GitHub projesine ulaş", "Aç") { ui.go("contact") },
-            SRow("Sistem durumu", deviceName() + " • Android " + Build.VERSION.RELEASE, "Ayrıntılar") { ui.go("about") },
+            SRow("Hakkımızda, iletişim ve geri bildirim", deviceName() + " • Android " + Build.VERSION.RELEASE + " • Sürüm, hata bildirimi ve bağlantılar", "Aç") { ui.go("about") },
             SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
         )
         18 -> listOf(
@@ -2954,10 +2608,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val rows = rowsForTab(tab)
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
-            1 to 13, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
+            1 to 15, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
-            5 to 18, 6 to 15, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
-            10 to 12, 12 to 6, 13 to 18 + driveFiles.size, 14 to 32, 16 to 5, 18 to 2
+            5 to 18, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
+            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 26, 16 to 5, 18 to 2
         )
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
@@ -3918,17 +3572,22 @@ fun HayalAboutPage(onBack: () -> Unit) {
             GlassButton("CC BY 3.0 lisansı",Icons.Rounded.Info,Modifier.fillMaxWidth()){runCatching{legalContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://creativecommons.org/licenses/by/3.0/")))}}
         }
 
-        Panel(Modifier.fillMaxWidth(), "AÇIK KAYNAK VE KATKI") {
+        Panel(Modifier.fillMaxWidth(), "İLETİŞİM VE GERİ BİLDİRİM") {
             Text(
-                "Projenin kaynak kodunu, sürüm geçmişini ve geliştirme çalışmalarını GitHub deposunda inceleyebilirsin. Hata bildirimi ve geliştirme önerileri için İletişim bölümündeki bağlantıyı kullan.",
-                color = Ink.muted,
+                "Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını paylaş. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.",
+                color = Ink.text,
                 fontSize = 11.sp
+            )
+            Text(
+                "• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü",
+                color = Ink.muted,
+                fontSize = 10.sp
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }
                 }
-                GlassButton("Hata bildir", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
+                GlassButton("Hata bildir / öneri", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) }
                 }
             }
@@ -3938,14 +3597,5 @@ fun HayalAboutPage(onBack: () -> Unit) {
 
 @Composable
 fun HayalContactPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("İLETİŞİM", "Öneri, hata bildirimi ve proje bağlantıları", onBack)
-        Panel(Modifier.fillMaxWidth(), "Geri bildirim gönder") {
-            Text("Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını yaz. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.", color = Ink.text, fontSize = 12.sp)
-            GlassButton("GitHub hata bildirimi / öneri", Icons.Rounded.OpenInNew) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) } }
-            GlassButton("HayalOS kaynak kodu", Icons.Rounded.Code) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) } }
-        }
-        Panel(Modifier.fillMaxWidth(), "Bildirimde bulunurken") { Text("• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü", color = Ink.muted, fontSize = 11.sp) }
-    }
+    HayalAboutPage(onBack = onBack)
 }

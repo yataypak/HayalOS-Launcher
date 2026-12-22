@@ -133,6 +133,7 @@ dependencies {
     // Verify APK signer certificates directly; Android TV vendor PackageManager APIs can omit archive signatures.
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
+    implementation("com.google.android.gms:play-services-cast-framework:22.0.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // Nuvio-compatible JS plugin engine and its HTML/network bridge.

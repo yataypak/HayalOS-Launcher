@@ -219,7 +219,7 @@ class Hayal650SettingsAuditTest {
         assertEquals("Canli TV hatirlatma", reloaded.note.value)
         assertEquals("TESTTV", reloaded.brandName.value)
 
-        // 19 widget toggle'inin tamami kalici olarak acilip kapanmali
+        // Aktif widget toggle'larinin tamami kalici olarak acilip kapanmali
         HayalWidgetKeys.forEach { key ->
             cfg.setWidgetEnabled(key, false)
             assertFalse("Widget kapatilamadi: $key", widgetEnabled(cfg, key))
@@ -227,10 +227,10 @@ class Hayal650SettingsAuditTest {
             assertTrue("Widget acilamadi: $key", widgetEnabled(cfg, key))
         }
 
-        // Tum akilli sahneler uygulanmali; ardından "default" sahnesi bigText ve modulleri sifirlamali
+        // Tum akilli sahneler uygulanmali; ardından "default" sahnesi bigText ve aktif modulleri sifirlamali
         val scenes = listOf(
             "cinema", "game", "night", "minimal", "saver", "work", "family",
-            "news", "sports", "music", "travel", "focus", "reading", "presentation"
+            "music", "travel", "focus", "reading", "presentation"
         )
         scenes.forEach { scene -> cfg.applyPreset(scene) }
         assertTrue(cfg.bigText.value)
@@ -240,9 +240,9 @@ class Hayal650SettingsAuditTest {
         assertFalse(cfg.bigText.value)
         assertTrue(cfg.moduleLifestyle.value)
         assertTrue(cfg.modulePrayer.value)
-        assertTrue(cfg.moduleNews.value)
-        assertTrue(cfg.moduleSports.value)
-        assertTrue(cfg.moduleFinance.value)
+        assertFalse(cfg.moduleNews.value)
+        assertFalse(cfg.moduleSports.value)
+        assertFalse(cfg.moduleFinance.value)
         assertTrue(cfg.moduleMedia.value)
 
         // Tam reset varsayilanlara dondurmeli

@@ -426,7 +426,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
 
-    val feedRepository = remember { HayalFeedRepository(ctx) }
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
     LaunchedEffect(theme.id) {
         // Bozuk/uyumsuz bir widget tercihi uygulamanın açılışını durdurmasın.
@@ -513,50 +512,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             live.dockOrientation = DockOrientation.HORIZONTAL
         }
     }
-    // Her veri kaynağı kendi yenileme döngüsünde çalışır; bir RSS hatası diğer akışı durdurmaz.
-    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleNews.value) {
-        delay(1800)
-        while (cfg.moduleNews.value) {
-            try {
-                live.newsFeed = withContext(Dispatchers.IO) { feedRepository.news(cfg.feedRefreshMinutes.intValue) }
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                live.newsFeed = live.newsFeed.copy(error = "Haber kaynağına erişilemedi; yeniden denenecek.")
-            }
-            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
-        }
-    }
-    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleSports.value) {
-        delay(1800)
-        while (cfg.moduleSports.value) {
-            try {
-                live.sportsFeed = withContext(Dispatchers.IO) { feedRepository.sports(cfg.feedRefreshMinutes.intValue) }
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                live.sportsFeed = live.sportsFeed.copy(error = "Spor kaynağına erişilemedi; yeniden denenecek.")
-            }
-            delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
-        }
-    }
-    LaunchedEffect(feedRepository, cfg.feedRefreshMinutes.intValue, cfg.moduleFinance.value) {
-        if (cfg.moduleFinance.value) {
-            delay(900)
-            while (cfg.moduleFinance.value) {
-                try {
-                    live.exchangeFeed = withContext(Dispatchers.IO) {
-                        feedRepository.exchange(cfg.feedRefreshMinutes.intValue)
-                    }
-                } catch (cancel: kotlinx.coroutines.CancellationException) {
-                    throw cancel
-                } catch (_: Exception) {
-                    live.exchangeFeed = live.exchangeFeed.copy(error = "Döviz verisi alınamadı; yeniden denenecek.")
-                }
-                delay(cfg.feedRefreshMinutes.intValue.coerceIn(5, 60) * 60_000L)
-            }
-        }
-    }
+    // Haber, spor ve döviz arka plan sorgu döngüleri sistem temizliği kapsamında kaldırıldı.
 
     // Canlı veriler
     LaunchedEffect(Unit) {
@@ -1370,8 +1326,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     )
                 }
                 "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
-                "iptv" -> IptvPage(ui, onBack = { page = "home" })
-                "iptv_settings" -> IptvPage(ui, onBack = { page = "home" })
+                "iptv", "iptv_settings" -> HayTvPlayerPage(
+                    onBack = { pendingSharedMedia = ""; page = "home" },
+                    initialStreamUrl = pendingSharedMedia,
+                    onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
+                    onOpenHayCast = { page = "haycast" }
+                )
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
                 "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
                 "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }

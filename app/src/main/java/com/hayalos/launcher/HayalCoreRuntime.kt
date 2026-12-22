@@ -1425,7 +1425,7 @@ internal fun readExternalIntegrations(context: Context): ExternalIntegrationSnap
         playServicesInstalled = gmsInstalled,
         driveDirectOAuthConfigured = BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isNotBlank(),
         driveBackupSafEnabled = HayalCloudBackup.enabled(context),
-        castSdkBundled = false, // Resmi Cast SDK bu yapıda gömülü değil; Receiver ID BuildConfig.GOOGLE_CAST_RECEIVER_ID üzerinden okunur.
+        castSdkBundled = true,
         speechRecognitionAvailable = speechAvailable,
         voskComponentInstalled = voskInstalled,
         primaryAbi = abi

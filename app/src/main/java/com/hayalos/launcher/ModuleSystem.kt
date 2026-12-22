@@ -47,7 +47,7 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
         SRow("HayCast • Telefon ve yansıtma","Sunucu, röle, keşif ve ekran yakalamayı durdurur.",if(HayalSections.enabled(ctx,"cast"))"Açık" else "Kapalı"){HayalSections.set(ctx,"cast",!HayalSections.enabled(ctx,"cast"))},
         SRow(
             "Yaşam ve günlük araçlar",
-            "Saat, hava durumu, takvim, dünya saati, notlar ve zamanlayıcı widget'ları. Kapalıyken hava durumu ağı sorgulanmaz.",
+            "Saat, hava durumu, takvim ve zamanlayıcı widget'ları. Kapalıyken hava durumu ağı sorgulanmaz.",
             if (cfg.moduleLifestyle.value) "Açık" else "Kapalı"
         ) { cfg.setModuleEnabled("lifestyle", cfg.moduleLifestyle, !cfg.moduleLifestyle.value) },
         SRow(
@@ -56,37 +56,38 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
             if (cfg.modulePrayer.value) "Açık" else "Kapalı"
         ) { cfg.setModuleEnabled("prayer", cfg.modulePrayer, !cfg.modulePrayer.value) },
         SRow(
-            "Haber akışı",
-            "Haber RSS verileri ve haber widget'ı. Kapalıyken haber yenilemesi durur.",
-            if (cfg.moduleNews.value) "Açık" else "Kapalı"
-        ) { cfg.setModuleEnabled("news", cfg.moduleNews, !cfg.moduleNews.value) },
-        SRow(
-            "Spor akışı",
-            "Spor haberleri ve skor akışı. Kapalıyken spor yenilemesi durur.",
-            if (cfg.moduleSports.value) "Açık" else "Kapalı"
-        ) { cfg.setModuleEnabled("sports", cfg.moduleSports, !cfg.moduleSports.value) },
-        SRow(
-            "Finans ve döviz",
-            "Döviz kuru widget'ı ve kur verileri. Kapalıyken kur yenilemesi durur.",
-            if (cfg.moduleFinance.value) "Açık" else "Kapalı"
-        ) { cfg.setModuleEnabled("finance", cfg.moduleFinance, !cfg.moduleFinance.value) },
-        SRow(
             "Medya merkezi",
             "Şu an çalıyor ve kaldığın yerden devam et widget'ları. Kapalıyken MediaSession sorgusu durur.",
             if (cfg.moduleMedia.value) "Açık" else "Kapalı"
-        ) { cfg.setModuleEnabled("media", cfg.moduleMedia, !cfg.moduleMedia.value) }
+        ) { cfg.setModuleEnabled("media", cfg.moduleMedia, !cfg.moduleMedia.value) },
+        SRow(
+            "Bileşen: Ses tanıma (Vosk)",
+            "İsteğe bağlı çevrimdışı ses tanıma paketi. İndirilmedikçe RAM ve depolama kullanmaz.",
+            if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kur"
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.SPEECH) },
+        SRow(
+            "Bileşen: Çeviri motoru (ML Kit)",
+            "İsteğe bağlı çevrimdışı çeviri paketi. Yalnızca gerektiğinde indirilir.",
+            if (HayalComponents.isInstalled(ctx, HayalComponent.TRANSLATION)) "Kurulu" else "Kur"
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.TRANSLATION) },
+        SRow(
+            "Bileşen: Metin tanıma (OCR)",
+            "İsteğe bağlı PDF/görsel metin okuma paketi. Yalnızca gerektiğinde kurulur.",
+            if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur"
+        ) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) }
     )
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PageHeader("Modüler özellikler", "İhtiyacın olmayan özellikleri kapat", onBack)
+        PageHeader("Modül ve bileşen merkezi", "Modülleri aç/kapat ve isteğe bağlı bileşenleri yönet", onBack)
         Text(
-            "HayalOS Core her zaman açık kalır. Bölümü kapatmak girişini ve ona bağlı desteklenen arka plan işlerini durdurur. Modül kodu APK içinde kalır; uygulama verileri silinmez. Widget yerleşimleri ve tercihleri silinmez; modülü yeniden açtığında geri gelir.",
+            "HayalOS Core ve HayCast her zaman ana uygulamada hazır kalır. Bir bölümü kapatmak girişini ve arka plan işlerini durdurur; kullanıcı verileri silinmez. İsteğe bağlı bileşenler yalnızca sen kurduğunda yüklenir.",
             color = Ink.muted,
             fontSize = 11.sp
         )
         SettingsList(rows, Modifier.fillMaxSize().weight(1f))
     }
 }
+

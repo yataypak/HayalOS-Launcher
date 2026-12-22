@@ -28,4 +28,6 @@
 -keep class com.hayalos.launcher.HayalMediaDetail** { *; }
 -keep class com.hayalos.launcher.HayalMediaDetail**$** { *; }
 -keep class com.hayalos.launcher.ComposableSingletons$HayalMediaDetail** { *; }
+# Google Cast SDK instantiates OptionsProvider via reflection from AndroidManifest meta-data.
+-keep class com.hayalos.launcher.HayalCastOptionsProvider { *; }
 -keepattributes SourceFile,LineNumberTable,LocalVariableTable

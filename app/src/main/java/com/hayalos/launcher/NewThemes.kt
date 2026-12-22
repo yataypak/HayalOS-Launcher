@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.MenuBook
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -1076,8 +1079,10 @@ fun ControlRoomHome(ui: UiCtx) {
             GlassButton("Ana ekran", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { ui.go("home") }
             GlassButton("Ara", Icons.Rounded.Search, Modifier.fillMaxWidth()) { ui.go("search") }
             GlassButton("Kontrol merkezi", Icons.Rounded.Tune, Modifier.fillMaxWidth()) { ui.go("control") }
-            // Döviz kartı, menü ile ayarlar arasındaki tüm boşluğu kullanır.
-            ForexRatesWidget(Modifier.fillMaxWidth().weight(1f), compact = true)
+            GlassButton("HayPlayer", Icons.Rounded.LiveTv, Modifier.fillMaxWidth()) { ui.go("haytv") }
+            GlassButton("HayBook", Icons.Rounded.MenuBook, Modifier.fillMaxWidth()) { ui.go("haybook") }
+            GlassButton("HayCast", Icons.Rounded.Cast, Modifier.fillMaxWidth()) { ui.go("haycast") }
+            Spacer(Modifier.weight(1f))
             GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.fillMaxWidth()) { ui.go("settings") }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -1086,8 +1091,7 @@ fun ControlRoomHome(ui: UiCtx) {
                     Text("MERHABA", color = LocalTheme.current.hues.a, fontSize = 8.sp, letterSpacing = 2.5.sp)
                     Text(greeting(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 }
-                BreakingNewsTicker(ui, Modifier.weight(1f))
-                Spacer(Modifier.weight(0.2f))
+                Spacer(Modifier.weight(1f))
                 if (c.wClock.value) ClockBlock(ui, 28.sp, dateSize = 9.sp)
                 StatusIcons(ui)
             }

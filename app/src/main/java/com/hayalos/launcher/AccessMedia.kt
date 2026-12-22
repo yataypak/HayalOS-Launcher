@@ -341,7 +341,7 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Bluetooth tarama (BLUETOOTH_SCAN): ${SystemAccessState.NOT_REQUIRED.label}", color = Ink.muted, fontSize = 10.sp)
             Text("Yakındaki Wi-Fi cihazları (NEARBY_WIFI_DEVICES): ${SystemAccessState.NOT_REQUIRED.label}", color = Ink.muted, fontSize = 10.sp)
             Text("USB host desteği: ${if (report.usbSupported) SystemAccessState.GRANTED.label else SystemAccessState.UNSUPPORTED.label} (Bağlı: ${report.usbDeviceCount})", color = Ink.muted, fontSize = 10.sp)
-            Text("Google Cast / Chromecast: ${report.castState.label} • ${HayalCastProtocol.readiness().statusLabel}", color = stateColor(report.castState), fontSize = 10.sp)
+            Text("Google Cast / Chromecast: ${report.castState.label} • ${HayalCastProtocol.readiness(receiverAppId = HayalCastSender.effectiveReceiverAppId(), sdkBundled = true).statusLabel} (${HayalCastSender.receiverModeLabel()})", color = stateColor(report.castState), fontSize = 10.sp)
             Text("HayCast BLE köprüsü ve Bluetooth kumanda bağlantıları için kullanılır. Doğrudan tarama izni istenmez.", color = Ink.muted, fontSize = 10.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (report.bluetoothSupported && Build.VERSION.SDK_INT >= 31 && report.bluetoothState != SystemAccessState.GRANTED) {

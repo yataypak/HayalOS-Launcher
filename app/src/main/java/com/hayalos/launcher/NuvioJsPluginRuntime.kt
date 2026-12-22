@@ -80,24 +80,26 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
 
     private val gson: Gson = GsonBuilder().create()
 
-    private val httpClient = OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .proxy(java.net.Proxy.NO_PROXY)
-        .dispatcher(okhttp3.Dispatcher(
-            java.util.concurrent.Executors.newCachedThreadPool { runnable ->
-                Thread({
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    runnable.run()
-                }, "okhttp-plugin-worker").apply {
-                    isDaemon = true
+    private val httpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .proxy(java.net.Proxy.NO_PROXY)
+            .dispatcher(okhttp3.Dispatcher(
+                java.util.concurrent.Executors.newCachedThreadPool { runnable ->
+                    Thread({
+                        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                        runnable.run()
+                    }, "okhttp-plugin-worker").apply {
+                        isDaemon = true
+                    }
                 }
-            }
-        ))
-        .build()
+            ))
+            .build()
+    }
 
     // Pre-compiled regex for :contains() selector conversion
     private val containsRegex = Regex(""":contains\(["']([^"']+)["']\)""")
