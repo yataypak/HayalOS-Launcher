@@ -1,4 +1,7 @@
 import java.security.KeyStore
+import java.security.MessageDigest
+import java.net.URI
+import java.io.File
 import java.util.Base64
 
 plugins {
@@ -171,11 +174,11 @@ val prepareBundledSpeechModel by tasks.registering {
     doLast {
         val target = archive.get().asFile
         target.parentFile.mkdirs()
-        val temp = java.io.File(target.parentFile, "model.partial")
+        val temp = File(target.parentFile, "model.partial")
         val expected = "8c8d07cec1bce31add14967c16891c84152cdf76d391e33c08278119b9ea96e5"
         try {
-            val connection = java.net.URI("https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip").toURL().openConnection().apply { connectTimeout = 20000; readTimeout = 120000 }
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val connection = URI("https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip").toURL().openConnection().apply { connectTimeout = 20000; readTimeout = 120000 }
+            val digest = MessageDigest.getInstance("SHA-256")
             connection.getInputStream().use { input -> temp.outputStream().use { output ->
                 val buffer = ByteArray(65536)
                 var total = 0L

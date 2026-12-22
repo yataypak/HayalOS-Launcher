@@ -7,7 +7,6 @@ on:
       - "app/**"
       - "updater/**"
       - "component-api/**"
-      - "speechcomponent/**"
       - "ocrcomponent/**"
       - "translationcomponent/**"
       - "scripts/**"
