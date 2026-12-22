@@ -57,7 +57,8 @@ internal object HayalTrailerSupport {
                 candidate.copy(videoId = clean)
             }
             .sortedWith(
-                compareByDescending<TrailerCandidate> { it.official }
+                compareByDescending<TrailerCandidate> { it.source.equals("YouTube API", ignoreCase = true) }
+                    .thenByDescending { it.official }
                     .thenByDescending { it.language.startsWith("tr", ignoreCase = true) }
                     .thenByDescending { !it.isTeaser }
                     .thenByDescending { it.language.startsWith("en", ignoreCase = true) }
