@@ -172,7 +172,21 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         PageHeader("HayCast", "Kumanda, cihazlar, ekran paylaşımı ve dosyalar", onBack)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
-                runCatching { mediaPicker.launch(arrayOf("video/*", "audio/*")) }
+                runCatching {
+                    mediaPicker.launch(
+                        arrayOf(
+                            "video/*",
+                            "audio/*",
+                            "application/ogg",
+                            "audio/flac",
+                            "audio/x-wav",
+                            "audio/mp4",
+                            "audio/mpeg",
+                            "audio/aac",
+                            "audio/opus"
+                        )
+                    )
+                }
                     .onFailure { Toast.makeText(context, "Android dosya seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
             }, modifier = Modifier.weight(1f)) { Text("Video / müzik aç") }
             OutlinedButton(onClick = {
@@ -284,7 +298,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         ) {
             Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text("TV ile telefon farklı Wi-Fi ağlarında veya mobil internetteyken de bağlantı kurabilmek için HTTPS rölesi. QR kodu 10 dakika geçerlidir; her telefon/tablet ayrı istek ve izinlerle eşleştirilir.", color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp)
-            Text(relayStatus, color = if (relayRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Text(relayStatus, color = if (relayRunning) (if (theme.light) Color(0xFF146C3A) else Color(0xFF8FE0B0)) else homeInk(theme), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     HayTvPhoneRemote.enableRelay(context)
@@ -322,7 +336,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 "Önce HTTPS rölesini başlat, sonra telefon TV'yi BLE üzerinden keşfedebilir. Bağlantı adresi ve eşleştirme kodu yalnızca Bluetooth üzerinden şifreli eşleştirilmiş telefona verilir. BLE kumanda izni vermez; web oturumu yine TV'de ayrıca onaylanır. TV donanımı BLE peripheral yayınını desteklemelidir.",
                 color = homeMuted(theme), fontSize = 11.sp, lineHeight = 17.sp
             )
-            Text(bleStatus, color = if (bleRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Text(bleStatus, color = if (bleRunning) (if (theme.light) Color(0xFF146C3A) else Color(0xFF8FE0B0)) else homeInk(theme), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val needed = HayCastBleBridge.requiredRuntimePermissions()
@@ -383,7 +397,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     }
                 )
             }
-            Text(captureStatus, color = if (captureRunning) Color(0xFF8FE0B0) else Color(0xFFD4DFEF), fontSize = 12.sp)
+            Text(captureStatus, color = if (captureRunning) (if (theme.light) Color(0xFF146C3A) else Color(0xFF8FE0B0)) else homeInk(theme), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager

@@ -3783,27 +3783,34 @@ private fun HayTvPlayerSession.PlayerContent(
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.size(width = 58.dp, height = 42.dp).clip(RoundedCornerShape(7.dp))
                                         )
-                                    } else {
-                                        Box(Modifier.size(width = 58.dp, height = 42.dp).clip(RoundedCornerShape(7.dp))
-                                            .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
-                                            Text(if (extension in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")) "♫" else "▶",
-                                                color = HayPurpleBright, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    HayTvTextButton(
-                                        onClick = {
-                                            if (isImageFile) {
-                                                receivedPreviewImage = file
-                                            } else {
-                                                libraryDialog = false
-                                                mediaMode = "movie"
-                                                selectedSeries = null
-                                                player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file)))
-                                                player.prepare()
-                                                player.playWhenReady = true
-                                                controlsVisible = false
-                                            }
-                                        },
+                                     } else {
+                                         val isAudioFile = extension in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+                                         Box(Modifier.size(width = 58.dp, height = 42.dp).clip(RoundedCornerShape(7.dp))
+                                             .background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
+                                             Text(if (isAudioFile) "♫" else "▶",
+                                                 color = HayPurpleBright, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                         }
+                                     }
+                                     HayTvTextButton(
+                                         onClick = {
+                                             if (isImageFile) {
+                                                 receivedPreviewImage = file
+                                             } else {
+                                                 val isAudioFile = extension in setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+                                                 libraryDialog = false
+                                                 val displayTitle = file.name.substringAfter('-', file.name)
+                                                 val localEntry = IptvEntry(
+                                                     id = "haycast_file:${file.name}",
+                                                     name = displayTitle,
+                                                     streamUrl = android.net.Uri.fromFile(file).toString(),
+                                                     group = "HayCast Gelenler",
+                                                     kind = if (isAudioFile) "radio" else "movie",
+                                                     sourceId = "haycast-received"
+                                                 )
+                                                 openEntry(localEntry)
+                                                 controlsVisible = false
+                                             }
+                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Column(Modifier.fillMaxWidth()) {

@@ -3778,7 +3778,7 @@ private fun MosaicContentShelf(
     val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 52.dp else 76.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
     val shelfCategoryHeight = (if(homeTheme.isSignatureTheme()) { if(compact) 19.dp else 28.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
-    val shelfIcon = when (if (radioShelf && shelfAppearance.titleIcon !in 0..6) 6 else shelfAppearance.titleIcon) {
+    val shelfIcon = when (if (radioShelf && shelfAppearance.titleIcon !in 0..7) 6 else shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
         1 -> Icons.Rounded.LiveTv
         2 -> Icons.Rounded.AutoAwesome
@@ -3786,6 +3786,7 @@ private fun MosaicContentShelf(
         4 -> Icons.Rounded.PlayArrow
         5 -> Icons.Rounded.VideoLibrary
         6 -> Icons.Rounded.Radio
+        7 -> Icons.Rounded.Tv
         else -> when (categoryType) {
             "movie" -> Icons.Rounded.Movie
             "series" -> Icons.Rounded.AutoAwesome
@@ -3865,9 +3866,10 @@ private fun MosaicContentShelf(
                 .padding(horizontal = 4.dp, vertical = 5.dp)
         ) {
             // İç çerçeve, dış çerçeveyi bastırmadan derinlik verir.
+            val railHighlight = if (homeTheme.light) Color.Black else Color.White
             Box(
                 Modifier.fillMaxSize()
-                    .border(.7.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(7.dp))
+                    .border(.7.dp, railHighlight.copy(alpha = .13f), RoundedCornerShape(7.dp))
             )
             Box(
                 Modifier.align(Alignment.CenterStart).padding(vertical = 5.dp)
@@ -3877,7 +3879,7 @@ private fun MosaicContentShelf(
             Box(
                 Modifier.align(Alignment.CenterEnd).padding(vertical = 5.dp)
                     .width(1.dp).fillMaxHeight()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .26f), Color.Transparent)))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, railHighlight.copy(alpha = .26f), Color.Transparent)))
             )
             Column(
                 Modifier.fillMaxSize(),
@@ -3894,7 +3896,7 @@ private fun MosaicContentShelf(
                             ) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                         )
                         .border(if (shelfAppearance.iconBackground) 1.dp else 0.dp,
-                            if (shelfAppearance.iconBackground) Color.White.copy(alpha = .50f) else Color.Transparent, HayalCategoryRibbonShape()),
+                            if (shelfAppearance.iconBackground) railHighlight.copy(alpha = .50f) else Color.Transparent, HayalCategoryRibbonShape()),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -3987,6 +3989,7 @@ private fun MosaicContentShelf(
                     onLongClick = { categoryAppearanceTarget = categoryElementId to categoryLabel },
                     onClick = { selectedCategory = category }) { focused ->
                     val activeGradient = hayalRibbonBrush(homeTheme, categoryColor, focused)
+                    val chipInk = if (homeTheme.light && (!shelfAppearance.categoryBackground || homeTheme.isSignatureTheme() || homeTheme.isArtReferenceTheme())) homeInk(homeTheme) else Color.White
                     Box(
                         Modifier.fillMaxSize()
                             .shadow(0.dp, categoryElementShape)
@@ -3994,7 +3997,7 @@ private fun MosaicContentShelf(
                             .background(if (categoryAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(categoryAppearance.background), Color(categoryAppearance.background))) else if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
                                 if (focused) 1.7.dp else if (shelfAppearance.categoryOutline) 1.dp else 0.dp,
-                                if (focused) Color.White else if (shelfAppearance.categoryOutline) categoryColor.copy(alpha = 0.72f) else Color.Transparent,
+                                if (focused) chipInk else if (shelfAppearance.categoryOutline) categoryColor.copy(alpha = 0.72f) else Color.Transparent,
                                 categoryElementShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -4003,20 +4006,20 @@ private fun MosaicContentShelf(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (shelfAppearance.showCategoryDots && !homeTheme.isArtReferenceTheme()) {
                                 Box(Modifier.size(if (compact) 4.dp else 5.dp).clip(RoundedCornerShape(50))
-                                    .background(if (selected || focused) Color.White else categoryColor))
+                                    .background(if (selected || focused) chipInk else categoryColor))
                             }
-                            Text(categoryLabel, color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else if(homeTheme.isSignatureTheme()) homeInk(homeTheme) else if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else titleTextPalette[shelfAppearance.categoryTextColor],
+                            Text(categoryLabel, color = if (categoryAppearance.foreground != 0xFFFFFFFF.toInt()) Color(categoryAppearance.foreground) else if(homeTheme.isSignatureTheme()) homeInk(homeTheme) else if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else if (homeTheme.light && shelfAppearance.categoryTextColor == 9) chipInk else titleTextPalette[shelfAppearance.categoryTextColor],
                                 fontFamily = categoryFont,
                                 fontSize = categoryFontSize,
                                 fontWeight = if (selected || focused) FontWeight.Black else FontWeight.SemiBold,
                                 letterSpacing = if (glassTheme) .15.sp else .05.sp,
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                         }
-                        if(selected&&!focused) Box(Modifier.fillMaxWidth(.68f).height(2.dp).align(Alignment.BottomCenter).background(Color.White.copy(alpha=.75f)))
+                        if(selected&&!focused) Box(Modifier.fillMaxWidth(.68f).height(2.dp).align(Alignment.BottomCenter).background(chipInk.copy(alpha=.75f)))
                         if(!homeTheme.isSignatureTheme()) Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
                             .background(Brush.horizontalGradient(listOf(
-                                Color.White.copy(alpha = .04f), Color.White.copy(alpha = if (selected || focused) .42f else .18f),
-                                Color.White.copy(alpha = .04f)
+                                chipInk.copy(alpha = .04f), chipInk.copy(alpha = if (selected || focused) .42f else .18f),
+                                chipInk.copy(alpha = .04f)
                             ))))
                     }
                 }
@@ -4035,7 +4038,7 @@ private fun MosaicContentShelf(
                         .background(if (actionAppearance.background != 0x332A3548) Color(actionAppearance.background) else actionAccent.copy(alpha = if (glassTheme) .20f else .16f), actionShape)
                         .border(1.dp, if (focused) actionAccent else if (actionAppearance.border != 0x667E9AB8) Color(actionAppearance.border) else actionAccent.copy(alpha = .42f), actionShape)
                         .padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(actionLabel, color = if (focused) Color.White else Color(actionAppearance.foreground), fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = if (focused) homeInk(homeTheme) else if (actionAppearance.foreground == 0xFFFFFFFF.toInt() && homeTheme.light) homeInk(homeTheme) else Color(actionAppearance.foreground), fontSize = 6.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -4173,7 +4176,7 @@ private fun MosaicContentShelf(
                             )) {
                             if(item.kind=="live"){
                                 Column(Modifier.fillMaxSize().padding(horizontal=5.dp,vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha=.07f)),contentAlignment=Alignment.Center){
+                                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background((if (homeTheme.light) Color.Black else Color.White).copy(alpha=.07f)),contentAlignment=Alignment.Center){
                                         if(item.artwork.isNotBlank())AsyncImage(model=item.artwork,contentDescription=item.title,modifier=Modifier.fillMaxSize().padding(3.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                                         else Icon(Icons.Rounded.LiveTv,null,tint=homeFocus(homeTheme),modifier=Modifier.size(20.dp))
                                         if(previewFocused&&livePreviewUrl!=null)SilentLiveCardPreview(livePreviewUrl!!,Modifier.fillMaxSize())
@@ -4189,7 +4192,7 @@ private fun MosaicContentShelf(
                                     else -> if (item.kind == "live") androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop
                                 })
                             else Icon(if (item.kind == "live") Icons.Rounded.LiveTv else Icons.Rounded.Movie, null,
-                                tint = themeElementIconTint(if (iconPackCustomized) itemAppearance else itemAppearance.copy(iconPack = 0), Color.White.copy(alpha = .55f), cardAccent),
+                                tint = themeElementIconTint(if (iconPackCustomized) itemAppearance else itemAppearance.copy(iconPack = 0), homeInk(homeTheme).copy(alpha = .55f), cardAccent),
                                 modifier = Modifier.align(Alignment.Center).size(24.dp))
                             if (previewFocused && item.kind in setOf("live", "series") && livePreviewUrl != null) {
                                 SilentLiveCardPreview(livePreviewUrl!!, Modifier.fillMaxSize())
@@ -4243,14 +4246,14 @@ private fun MosaicContentShelf(
                                     }
                                 }
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth(.72f).padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) { if(homeTheme.light && item.artwork.isBlank()) homeInk(homeTheme) else Color(0xFFF4F6FA) } else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) { if(shelfAppearance.cardTextColor != 9) titleTextPalette[shelfAppearance.cardTextColor] else if(homeTheme.light && item.artwork.isBlank()) homeInk(homeTheme) else Color(0xFFF4F6FA) } else if (homeTheme.light && shelfAppearance.cardTextColor == 9 && item.artwork.isBlank()) homeInk(homeTheme) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().offset(y = ((itemAppearance.titlePositionY.coerceIn(0, 4) - 2) * 3).dp),
                                         textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleAlignment")) itemAppearance.titleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             } else if (item.kind != "live" || item.artwork.isBlank()) {
                                 Column(Modifier.align(when (itemAppearance.textPositionY.coerceIn(0, 2)) { 0 -> Alignment.TopStart; 1 -> Alignment.CenterStart; else -> Alignment.BottomStart }).fillMaxWidth().padding(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "textPadding")) listOf(3, 5, 7, 9, 12)[itemAppearance.textPadding.coerceIn(0, 4)].dp else 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) Color(0xFFF4F6FA) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "subtitleAlignment")) itemAppearance.subtitleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
+                                    Text(item.title, color = if (foregroundCustomized) Color(itemAppearance.foreground) else if (homeTheme.isArtReferenceTheme()) { if (item.artwork.isBlank()) homeInk(homeTheme) else Color.White } else if(homeTheme.isSignatureTheme()) { if(shelfAppearance.cardTextColor != 9) titleTextPalette[shelfAppearance.cardTextColor] else if(homeTheme.light && item.artwork.isBlank()) homeInk(homeTheme) else Color(0xFFF4F6FA) } else if (homeTheme.light && shelfAppearance.cardTextColor == 9 && item.artwork.isBlank()) homeInk(homeTheme) else titleTextPalette[shelfAppearance.cardTextColor], fontFamily = if (fontCustomized) themeElementFontFamily(itemAppearance) else if (homeTheme.isArtReferenceTheme() && shelfAppearance.fontFamily == 0) artTitleFont(homeTheme) else listOf(androidx.compose.ui.text.font.FontFamily.Default, androidx.compose.ui.text.font.FontFamily.SansSerif, androidx.compose.ui.text.font.FontFamily.Serif, androidx.compose.ui.text.font.FontFamily.Monospace, androidx.compose.ui.text.font.FontFamily.Cursive)[shelfAppearance.fontFamily.coerceIn(0, 4)], fontSize = if (textSizeCustomized || ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) listOf(7, 8, 9, 10, 11)[(if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "titleTextSize")) itemAppearance.titleTextSize else itemAppearance.textSize).coerceIn(0, 4)].sp else (if(homeTheme.isSignatureTheme()) 11.sp else 8.sp) * dimensionScale[shelfAppearance.cardTextSize], fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = when ((if (ThemeElementAppearancePrefs.isPropertyCustomized(shelfContext, LocalTheme.current.id, itemAppearanceKey, "subtitleAlignment")) itemAppearance.subtitleAlignment else itemAppearance.textAlignment).coerceIn(0, 2)) { 1 -> androidx.compose.ui.text.style.TextAlign.Center; 2 -> androidx.compose.ui.text.style.TextAlign.End; else -> androidx.compose.ui.text.style.TextAlign.Start },
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (cardLabel.isNotBlank() && item.artwork.isBlank()) {
                                         Box(

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.first
 object HayalBackup {
     private const val FORMAT = 1
     private val protectedKeys = setOf("pin_hash", "pin_salt")
-    private val appearancePreferenceFiles = listOf(
+    internal val appearancePreferenceFiles = listOf(
         "hayalos_unified_home",
         "hayalos_top_nav_buttons",
         "hayalos_top_menu_buttons",
@@ -21,12 +21,24 @@ object HayalBackup {
         "hayalos_shelf_title_appearance",
         "hayalos_shelf_category_labels",
         "hayalos_weather_appearance",
+        "hayalos_clock_appearance",
+        "hayalos_card_previews",
+        "hayalos_continue_shelf",
+        "hayalos_iptv_display",
+        "hayalos_profile",
+        "hayalos_app_center_layout",
+        "hayalos_backup_options",
+        "hayal_section_switches",
+        "hayal_media_detail_lists",
         "hayalos_side_dock",
         "hayalos_news_ticker",
         "hayalos_remote_focus",
         "hayalos_notifications",
         "hayalos_settings_ui",
         "hayalos_network_privacy",
+        "hayalos_control_room_profile",
+        "hayal_physical_keys",
+        "haybook_appearance",
         "haytv_player",
         "haytv_multiview"
     )

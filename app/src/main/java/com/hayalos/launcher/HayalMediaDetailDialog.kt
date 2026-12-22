@@ -85,6 +85,8 @@ internal fun HayalMediaDetailDialog(
     var trailerFullscreen by remember(activeMedia.id) { mutableStateOf(false) }
     var trailerSecond by remember(activeMedia.id, trailerId) { mutableFloatStateOf(0f) }
     var trailerRunning by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
+    var trailerUserPaused by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
+    var trailerEverStarted by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerMuted by remember(activeMedia.id) { mutableStateOf(false) }
     var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
 
@@ -135,6 +137,8 @@ internal fun HayalMediaDetailDialog(
         trailerRunning = false
         trailerLoading = false
         trailerPlaying = false
+        trailerUserPaused = false
+        trailerEverStarted = false
         trailerFullscreen = false
         trailerSecond = 0f
     }
@@ -161,6 +165,8 @@ internal fun HayalMediaDetailDialog(
         trailerReady = false
         trailerLoading = autoStart
         trailerRunning = false
+        trailerUserPaused = false
+        trailerEverStarted = false
         trailerSecond = 0f
         trailerPlayer = null
         trailerId = candidate.videoId
@@ -490,23 +496,27 @@ internal fun HayalMediaDetailDialog(
             trailerError = ""
             trailerReady = false
             trailerLoading = true
+            trailerUserPaused = false
+            trailerEverStarted = false
             trailerPlaying = true
         } else if (trailerRunning) {
+            trailerUserPaused = true
             runCatching { trailerPlayer?.pause() }
         } else {
+            trailerUserPaused = false
             runCatching { trailerPlayer?.play() }
         }
     }
 
     // Timeout guard for stuck BUFFERING / UNSTARTED trailers with auto-fallback.
-    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen) {
-        if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank()) return@LaunchedEffect
+    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused) {
+        if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused) return@LaunchedEffect
         if (!HayalTrailerSupport.isValidVideoId(trailerId)) {
             handleTrailerError("INVALID_VIDEO_ID")
             return@LaunchedEffect
         }
         val started = System.currentTimeMillis()
-        while (trailerPlaying && trailerError.isBlank() && !trailerRunning) {
+        while (trailerPlaying && trailerError.isBlank() && !trailerRunning && !trailerUserPaused) {
             delay(500L)
             if (HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
                 handleTrailerError("TIMEOUT")
@@ -522,6 +532,8 @@ internal fun HayalMediaDetailDialog(
             trailerRunning = false
             trailerPlaying = false
             trailerLoading = false
+            trailerUserPaused = false
+            trailerEverStarted = false
             trailerFullscreen = false
         }
     }
@@ -529,7 +541,7 @@ internal fun HayalMediaDetailDialog(
     @Composable
     fun trailerSurface(modifier: Modifier, fullscreen: Boolean) {
         val initialSecond = remember(trailerId, fullscreen, trailerRetryNonce) { trailerSecond }
-        val initialPlay = remember(trailerId, fullscreen, trailerRetryNonce) { true }
+        val initialPlay = remember(trailerId, fullscreen, trailerRetryNonce) { !trailerUserPaused }
         val validId = remember(trailerId) { HayalTrailerSupport.isValidVideoId(trailerId) }
         FocusBox(
             modifier = modifier,
@@ -547,19 +559,25 @@ internal fun HayalMediaDetailDialog(
                     trailerPlaying = true
                     trailerLoading = true
                     trailerReady = false
+                    trailerUserPaused = false
+                    trailerEverStarted = false
                     trailerError = ""
                 } else if (trailerError.isNotBlank()) {
                     if (HayalTrailerSupport.canRetryInline(trailerError)) {
                         trailerError = ""
                         trailerReady = false
                         trailerLoading = true
+                        trailerUserPaused = false
+                        trailerEverStarted = false
                         trailerRetryNonce++
                     } else {
                         HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
                     }
                 } else if (trailerRunning) {
+                    trailerUserPaused = true
                     trailerPlayer?.pause()
                 } else {
+                    trailerUserPaused = false
                     trailerPlayer?.play()
                 }
             },
@@ -591,8 +609,12 @@ internal fun HayalMediaDetailDialog(
                                 if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
                                     trailerRunning = playing
                                     if (playing) {
+                                        trailerEverStarted = true
+                                        trailerUserPaused = false
                                         trailerLoading = false
                                         trailerError = ""
+                                    } else if (trailerEverStarted && !trailerLoading) {
+                                        trailerUserPaused = true
                                     }
                                 }
                             },
@@ -620,12 +642,26 @@ internal fun HayalMediaDetailDialog(
                             muted = trailerMuted
                         )
                     }
-                    if (trailerLoading && !trailerRunning) {
+                    if (!trailerReady && trailerLoading && !trailerRunning && !trailerUserPaused) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.64f)), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CircularProgressIndicator(color = accent, modifier = Modifier.size(30.dp), strokeWidth = 2.5.dp)
                                 Text("Fragman yükleniyor…", color = Color.White, fontSize = 11.sp)
                             }
+                        }
+                    } else if (trailerReady && trailerLoading && !trailerRunning && !trailerUserPaused) {
+                        Row(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.Black.copy(alpha = 0.72f))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CircularProgressIndicator(color = accent, modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
+                            Text("Yükleniyor…", color = Color.White, fontSize = 10.sp)
                         }
                     }
                 } else {
@@ -817,8 +853,8 @@ internal fun HayalMediaDetailDialog(
                                 Column(
                                     mod
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.06f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                                        .background((if (theme.light) Color.Black else Color.White).copy(alpha = 0.06f))
+                                        .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                                         .padding(14.dp)
                                         .verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -849,8 +885,8 @@ internal fun HayalMediaDetailDialog(
                                 Column(
                                     mod
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.05f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                                        .background((if (theme.light) Color.Black else Color.White).copy(alpha = 0.05f))
+                                        .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                         .padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -895,7 +931,7 @@ internal fun HayalMediaDetailDialog(
                                                             when {
                                                                 focused -> accent.copy(alpha = 0.30f)
                                                                 p == current -> accent.copy(alpha = 0.16f)
-                                                                else -> Color.White.copy(alpha = 0.04f)
+                                                                else -> (if (theme.light) Color.Black else Color.White).copy(alpha = 0.04f)
                                                             }
                                                         )
                                                         .border(if (focused) 2.dp else 0.dp, accent, RoundedCornerShape(10.dp))
@@ -1051,7 +1087,7 @@ internal fun HayalMediaDetailDialog(
                                                 progress = { frac },
                                                 modifier = Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(999.dp)),
                                                 color = accent,
-                                                trackColor = Color.White.copy(alpha = 0.16f)
+                                                trackColor = (if (theme.light) Color.Black else Color.White).copy(alpha = 0.16f)
                                             )
                                             Text(
                                                 "%${(frac * 100).toInt()} izlendi",
@@ -1281,7 +1317,9 @@ internal fun HayalMediaDetailDialog(
                                                         "detail_trailer_mute"
                                                     ) { trailerMuted = !trailerMuted }
                                                     DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
-                                                        if (!trailerPlaying) trailerPlaying = true
+                                                        if (!trailerPlaying) {
+                                                            trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true
+                                                        }
                                                         trailerFullscreen = true
                                                     }
                                                     if (trailerPlaying) {
@@ -1303,7 +1341,7 @@ internal fun HayalMediaDetailDialog(
                                             Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 11.sp, lineHeight = 16.sp)
                                             if (HayalTrailerSupport.canRetryInline(trailerError)) {
                                                 DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
-                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerPlaying = true; trailerRetryNonce++
+                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true; trailerRetryNonce++
                                                 }
                                             }
                                         } else {
@@ -1332,7 +1370,9 @@ internal fun HayalMediaDetailDialog(
                                                 "detail_trailer_mute"
                                             ) { trailerMuted = !trailerMuted }
                                             DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
-                                                if (!trailerPlaying) trailerPlaying = true
+                                                if (!trailerPlaying) {
+                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true
+                                                }
                                                 trailerFullscreen = true
                                             }
                                             if (trailerPlaying) {

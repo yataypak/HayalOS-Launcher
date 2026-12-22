@@ -128,12 +128,26 @@ class MainActivity : ComponentActivity() {
         val menu=isHayalMenuKey(event)
         val backFallback=isHayalBackKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_BACK
         if(!keyDiagnosticsActive&&(event.keyCode==android.view.KeyEvent.KEYCODE_BACK||backFallback)){
+            val normalizedBack=if(backFallback) android.view.KeyEvent(event.downTime,event.eventTime,event.action,android.view.KeyEvent.KEYCODE_BACK,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source) else event
+            if(event.action==android.view.KeyEvent.ACTION_DOWN&&event.repeatCount==0){
+                HayalFocusHub.recordKeyEvent("Fiziksel",normalizedBack.keyCode,null)
+            }
             val key=event.deviceId to event.keyCode
-            if(event.action==android.view.KeyEvent.ACTION_DOWN){backKeysDown.add(key);return true}
-            if(event.action==android.view.KeyEvent.ACTION_UP){backKeysDown.remove(key);if(!event.isCanceled)onBackPressedDispatcher.onBackPressed();return true}
+            if(event.action==android.view.KeyEvent.ACTION_DOWN){
+                val handled=super.dispatchKeyEvent(normalizedBack)
+                if(!handled)backKeysDown.add(key) else backKeysDown.remove(key)
+                return true
+            }
+            if(event.action==android.view.KeyEvent.ACTION_UP){
+                val wasDown=backKeysDown.remove(key)
+                if(super.dispatchKeyEvent(normalizedBack))return true
+                if(wasDown&&!event.isCanceled)onBackPressedDispatcher.onBackPressed()
+                return true
+            }
+            return super.dispatchKeyEvent(normalizedBack)
         }
-        if((menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU)||backFallback){
-            val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,if(backFallback)android.view.KeyEvent.KEYCODE_BACK else android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
+        if(menu&&event.keyCode!=android.view.KeyEvent.KEYCODE_MENU){
+            val normalized=android.view.KeyEvent(event.downTime,event.eventTime,event.action,android.view.KeyEvent.KEYCODE_MENU,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
             return super.dispatchKeyEvent(normalized)
         }
         if(!keyDiagnosticsActive && event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0){
@@ -1083,7 +1097,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val menuHandler = rememberUpdatedState<(android.view.KeyEvent)->Boolean>({ event ->
         val appSwitch=event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH
         val isMenu=event.keyCode==android.view.KeyEvent.KEYCODE_MENU || event.keyCode==android.view.KeyEvent.KEYCODE_STEM_1 || appSwitch
-        if(page=="keytest" || (page=="haytv"&&HayTvRemoteActionBus.capturingKey)) false
+        val overlayActive = renaming != null || noteEdit || quick || sheet != null
+        val capturingKey = page=="haytv"&&HayTvRemoteActionBus.capturingKey
+        if(!LauncherMenuRoutingPolicy.shouldInterceptMenuAtActivity(page = page, overlayOpen = overlayActive, capturingKey = capturingKey, keyCode = event.keyCode)) false
         else {
             if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 && !event.isCanceled){
                 val now=SystemClock.elapsedRealtime()
