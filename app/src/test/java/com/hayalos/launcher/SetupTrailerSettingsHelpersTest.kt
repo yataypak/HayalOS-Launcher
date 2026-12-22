@@ -71,6 +71,18 @@ class SetupTrailerSettingsHelpersTest {
     }
 
     @Test
+    fun trailerFallbackUsesVerifiedEmbedsAndNeverRepeatsRejectedIds() {
+        val blocked = TrailerCandidate("12345678901", "tr", official = true, source = "TMDB")
+        val second = TrailerCandidate("01234567890", "tr", official = true, source = "TMDB")
+        val verified = TrailerCandidate("AbC_123-xyZ", "en", official = true, source = "YouTube API")
+        assertEquals(verified, HayalTrailerSupport.rankCandidates(listOf(blocked, second, verified)).first())
+        assertEquals(verified, HayalTrailerSupport.nextFallbackCandidate(blocked.videoId, setOf(blocked.videoId), listOf(blocked, second, verified)))
+        assertEquals(second, HayalTrailerSupport.nextFallbackCandidate(verified.videoId, setOf(blocked.videoId), listOf(blocked, second, verified)))
+        assertNull(HayalTrailerSupport.nextFallbackCandidate(second.videoId, setOf(blocked.videoId, verified.videoId), listOf(blocked, second, verified)))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("150"))
+    }
+
+    @Test
     fun trailerTimeoutBoundary() {
         assertFalse(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 5_000L))
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))
