@@ -126,7 +126,7 @@ internal object HayalComponentCatalog {
         remote: Map<HayalComponent, RemoteComponentInfo>,
         includeMargin: Boolean = false
     ): Long {
-        val sum = selected.sumOf { comp -> remote[comp]?.sizeBytes ?: 0L }
+        val sum = selected.filter { it in HayalComponent.optional }.sumOf { comp -> remote[comp]?.sizeBytes ?: 0L }
         return if (includeMargin && sum > 0L) sum + STORAGE_SAFETY_MARGIN_BYTES else sum
     }
 
@@ -173,7 +173,7 @@ internal object HayalComponentCatalog {
     fun filterPendingForQueue(
         selected: List<HayalComponent>,
         completed: Set<String>
-    ): List<HayalComponent> = selected.distinct().filter { it.name !in completed }
+    ): List<HayalComponent> = selected.distinct().filter { it in HayalComponent.optional && it.name !in completed }
 
     fun computeEtaSeconds(remainingBytes: Long, bytesPerSecond: Long): Long? {
         if (remainingBytes <= 0L) return 0L
@@ -204,7 +204,7 @@ internal object HayalComponentCatalog {
 
     fun saveSelection(context: Context, selected: Set<HayalComponent>) {
         context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet("selected", selected.map { it.name }.toSet()).apply()
+            .putStringSet("selected", selected.filter { it in HayalComponent.optional }.map { it.name }.toSet()).apply()
     }
 
     fun loadSelection(context: Context): Set<HayalComponent> {

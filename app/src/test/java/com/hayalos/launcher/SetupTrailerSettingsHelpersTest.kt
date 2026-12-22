@@ -92,7 +92,12 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals("2 KB", HayalComponentCatalog.formatBytesTr(2048L))
         assertEquals("10 sn", HayalComponentCatalog.formatEtaTr(10L))
         assertEquals("1 dk 5 sn", HayalComponentCatalog.formatEtaTr(65L))
-        assertEquals(5, HayalComponentCatalog.all().size)
+        assertEquals(setOf(HayalComponent.OCR, HayalComponent.TRANSLATION), HayalComponentCatalog.all().map { it.component }.toSet())
+        assertTrue(HayalComponent.SPEECH.bundled)
+        assertTrue(HayalComponent.PDF.bundled)
+        assertEquals(listOf(HayalComponent.OCR), HayalComponentCatalog.filterPendingForQueue(
+            listOf(HayalComponent.SPEECH, HayalComponent.PDF, HayalComponent.OCR), emptySet()
+        ))
     }
 
     @Test
@@ -178,11 +183,11 @@ class SetupTrailerSettingsHelpersTest {
             )
         )
         assertEquals(
-            15_000_000L,
+            5_000_000L,
             HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = false)
         )
         assertEquals(
-            15_000_000L + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES,
+            5_000_000L + HayalComponentCatalog.STORAGE_SAFETY_MARGIN_BYTES,
             HayalComponentCatalog.totalRequiredBytes(setOf(HayalComponent.SPEECH, HayalComponent.OCR), remote, includeMargin = true)
         )
         assertEquals(0L, HayalComponentCatalog.totalRequiredBytes(emptySet(), remote, includeMargin = true))
