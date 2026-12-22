@@ -40,7 +40,7 @@ on:
 
 # Main publication is serialized; branch and PR builds cannot cancel or queue ahead of it.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('hayalos-pr-{0}', github.event.pull_request.number) || ((github.ref == 'refs/heads/main' || inputs.publish) && 'hayalos-publish-main' || format('hayalos-build-{0}', github.ref)) }}
+  group: ${{ github.event_name == 'pull_request' && format('hayalos-apk-pr-{0}', github.event.pull_request.number) || ((github.ref == 'refs/heads/main' || inputs.publish) && 'hayalos-publish-main' || format('hayalos-build-{0}', github.ref)) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !inputs.publish) }}
 
 permissions:
