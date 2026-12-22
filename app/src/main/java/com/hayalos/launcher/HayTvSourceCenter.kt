@@ -139,7 +139,7 @@ internal fun HayTvSourceCenter(
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { firstSectionFocusRequester.requestFocus() } }
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
             Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17132A), Color(0xFF080A12), Color(0xFF090D17))))) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4F46A5)))), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.PlaylistAdd, null, tint = Color.White, modifier = Modifier.size(25.dp))
                     }
@@ -167,7 +167,7 @@ internal fun HayTvSourceCenter(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(5.dp))
                 when (section) {
                     "Nuvio JS" -> HayalNuvioSourcePanel(onPlayNuvio)
                     "Kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -252,38 +252,27 @@ internal fun HayTvSourceCenter(
                             }
                         }
                     }
-                    "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Hazır yayın katalogları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("Lisanslı içerik ve onay gerektiren harici dizinler. + ile ekle.", color = muted, fontSize = 11.sp)
+                    "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Column(Modifier.weight(1f)){
+                                Text("Hazır yayın katalogları",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                                Text("Eklemeden önce kaynak izinlerini kontrol et.",color=muted,fontSize=10.sp,maxLines=1)
                             }
-                            Icon(Icons.Rounded.Security, null, tint = Color(0xFF61D6B1), modifier = Modifier.size(22.dp))
+                            val (sourceSearchEditing, sourceSearchGate) = rememberTvKeyboardGate()
+                            OutlinedTextField(value=search,onValueChange={search=it},readOnly=!sourceSearchEditing,
+                                modifier=Modifier.weight(1f).then(sourceSearchGate),placeholder={Text("Kaynak ara…",color=muted,fontSize=11.sp)},
+                                leadingIcon={Icon(Icons.Rounded.Search,null,tint=muted)},trailingIcon={
+                                    if(search.isNotBlank())IconButton(onClick={search=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=muted)}
+                                },singleLine=true,colors=fieldColors)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik").forEach { item ->
-                                FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF5C3E9E), selectedLabelColor = Color.White, labelColor = muted))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                            listOf("Tümü","Türkiye","Uluslararası","Açık içerik").forEach{item->
+                                FilterChip(modifier=Modifier.hayTvFocusOutline(),selected=category==item,onClick={category=item},label={Text(item,fontSize=10.sp)},
+                                    colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF5C3E9E),selectedLabelColor=Color.White,labelColor=muted))
                             }
-                        }
-                        val (sourceSearchEditing, sourceSearchGate) = rememberTvKeyboardGate()
-                        OutlinedTextField(value = search, onValueChange = { search = it }, readOnly = !sourceSearchEditing, modifier = Modifier.fillMaxWidth().then(sourceSearchGate),
-                            placeholder = { Text("Kaynak veya kanal listesi ara…", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) }, singleLine = true,
-                            colors = fieldColors)
-                        TvTextEditActions(search, onValueChange = { search = it })
-                        Spacer(Modifier.height(9.dp))
-                        if(category=="Tümü"||category=="Türkiye"||category=="Uluslararası"){
-                            Text("Resmî yayıncı bağlantıları • kendi sayfasında açılır",color=muted,fontSize=11.sp)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                listOf("TRT canlı yayın" to "https://www.trt.net.tr/","TRT Radyo" to "https://radyo.trt.net.tr/","NASA Live" to "https://www.nasa.gov/live/").forEach{(title,link)->
-                                    HayTvTextButton(onClick={runCatching{uriHandler.openUri(link)}}){Text(title,color=accent,fontSize=11.sp)}
-                                }
-                            }
-                            Text("Yayıncıların kendi siteleri; HayPlayer akışına izinsiz aktarılmaz.",color=muted,fontSize=10.sp)
                         }
                         val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
-                        LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                             items(visible, key = { it.id }) { item ->
                                 var addFocused by remember(item.id) { mutableStateOf(false) }
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
@@ -306,7 +295,10 @@ internal fun HayTvSourceCenter(
                                     }
                                 }
                             }
-                            if (visible.isEmpty()) item { Text("Bu bölümde eşleşen kaynak bulunamadı.", color = muted, modifier = Modifier.padding(20.dp)) }
+                            if (visible.isEmpty()) item { Text("Bu bölümde eşleşen kaynak bulunamadı.", color = muted, modifier = Modifier.padding(16.dp)) }
+                            if(category!="Açık içerik")item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                listOf("TRT" to "https://www.trt.net.tr/","TRT Radyo" to "https://radyo.trt.net.tr/","NASA Live" to "https://www.nasa.gov/live/").forEach{(title,link)->HayTvTextButton(onClick={runCatching{uriHandler.openUri(link)}}){Text(title,color=accent,fontSize=11.sp)}}
+                            }}
                         }
                     }
                     else -> {

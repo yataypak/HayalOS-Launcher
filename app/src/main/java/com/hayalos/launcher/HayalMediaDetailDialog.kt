@@ -614,6 +614,17 @@ internal fun HayalMediaDetailDialog(
         }
     }
 
+    // YouTube may emit PAUSED after initial autoplay or a transient buffer change.
+    // Never restart after a user pause, focus loss, end or dialog closure.
+    LaunchedEffect(trailerPlaying,trailerReady,trailerRunning,trailerLoading,trailerUserPaused,trailerEnded,trailerId,trailerRetryNonce){
+        if(trailerPlaying&&trailerReady&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
+            delay(900)
+            if(trailerPlaying&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
+                if(requestTrailerFocus())runCatching{trailerPlayer?.play()}
+            }
+        }
+    }
+
     DisposableEffect(activeMedia.id) {
         onDispose {
             releaseTrailerFocus()
@@ -718,10 +729,7 @@ internal fun HayalMediaDetailDialog(
                                             trailerEnded = false
                                             trailerLoading = false
                                             trailerError = ""
-                                        } else if (trailerEverStarted && !trailerLoading && !trailerEnded) {
-                                            trailerUserPaused = true
-                                            releaseTrailerFocus()
-                                        }
+                                        } // Buffering and transient player pauses are not user pause requests.
                                     }
                                 }
                             },
