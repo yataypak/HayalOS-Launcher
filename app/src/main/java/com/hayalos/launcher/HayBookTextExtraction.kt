@@ -53,15 +53,18 @@ internal object HayBookTextExtraction {
                 val client = pdfExtractor ?: HayalBinding.pdfText(ctx).also { pdfExtractor = it }
                 val pdfFile = File(book.file)
                 require(pdfFile.isFile && pdfFile.length() <= 120L * 1024 * 1024) { "PDF dosyası okunamıyor veya boyut sınırı aşıldı." }
-                val pageTotal = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                    client.api.pageCount(it)
+                val sessionId = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    client.api.openDocument(it)
                 }
-                for (i in 0 until pageTotal) {
-                    coroutineContext.ensureActive()
-                    val embedded = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                        client.api.extractPage(it, i)
+                try {
+                    val pageTotal = client.api.pageCount(sessionId)
+                    for (i in 0 until pageTotal) {
+                        coroutineContext.ensureActive()
+                        val embedded = client.api.extractPage(sessionId, i)
+                        append(i, embedded)
                     }
-                    append(i, embedded)
+                } finally {
+                    runCatching { client.api.closeDocument(sessionId) }
                 }
             } else {
                 require(allowLatinOcr) { "Görsel kitap için Latin alfabesi OCR seçilmelidir." }

@@ -555,6 +555,13 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
     ): String {
         Log.d(TAG, "Fetch: $method $url bodyKind=$bodyKind")
         return try {
+            require(url.startsWith("https://", true) || url.startsWith("http://", true)) {
+                "Yalnızca HTTP(S) adreslerine izin verilir."
+            }
+            val parsedHost = runCatching { URL(url).host.orEmpty().lowercase().trim('[', ']') }.getOrDefault("")
+            require(parsedHost.isNotBlank() && !isRestrictedPluginHost(parsedHost)) {
+                "Yerel ağ veya sistem adresine erişim engellendi."
+            }
             val requestBytes = when (bodyKind) {
                 "base64" -> base64Decode(body)
                 "text" -> body.toByteArray(Charsets.UTF_8)
@@ -722,6 +729,21 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
             truncated = stream.read() != -1
         }
         return BoundedReadResult(out.toByteArray(), truncated)
+    }
+
+    private fun isRestrictedPluginHost(host: String): Boolean {
+        val h = host.lowercase().trim()
+        if (h == "localhost" || h.endsWith(".localhost") || h == "::1" || h == "0.0.0.0") return true
+        val parts = h.split('.')
+        if (parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }) {
+            val a = parts[0].toInt()
+            val b = parts[1].toInt()
+            if (a == 127 || a == 10 || a == 0) return true
+            if (a == 169 && b == 254) return true
+            if (a == 192 && b == 168) return true
+            if (a == 172 && b in 16..31) return true
+        }
+        return false
     }
 
     private fun parseUrl(urlString: String): String {

@@ -36,18 +36,26 @@ class QuickJsService : Service() {
         ): String {
             verifyCaller()
             require(pluginCode.isNotBlank() && pluginCode.length <= 512_000) { "Geçersiz eklenti kodu." }
-            val runtime = NuvioJsPluginRuntime(tmdbApiKey = tmdbApiKey)
+            val normalizedType = mediaType.trim().lowercase()
+            require(normalizedType in setOf("movie", "series", "tv")) { "Geçersiz medya türü: $mediaType" }
+            val cleanId = tmdbId.trim()
+            require(cleanId.isNotBlank() && cleanId.length <= 64) { "Geçersiz TMDB/IMDb kimliği." }
+            val runtime = NuvioJsPluginRuntime(tmdbApiKey = tmdbApiKey.take(256))
             val streams = runBlocking {
                 runtime.executePlugin(
                     code = pluginCode,
-                    tmdbId = tmdbId,
-                    mediaType = mediaType,
+                    tmdbId = cleanId,
+                    mediaType = normalizedType,
                     season = season.takeIf { it > 0 },
                     episode = episode.takeIf { it > 0 },
-                    scraperId = tmdbId.ifBlank { "nuvio" }
+                    scraperId = cleanId.ifBlank { "nuvio" }
                 )
             }
-            return gson.toJson(streams)
+            var encoded = gson.toJson(streams)
+            if (encoded.length > 512_000) {
+                encoded = gson.toJson(streams.take(20))
+            }
+            return encoded
         }
     }
 

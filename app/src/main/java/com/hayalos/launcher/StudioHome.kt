@@ -300,12 +300,12 @@ object WidgetLayoutState {
                     val widthKey = "width.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(widthKey)) (values[widthKey] as? Int)?.let {
                         customWidths[key] = true
-                        widths[key] = (if (key in setOf("news", "sports", "exchange") && it == 218) 520 else if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
+                        widths[key] = (if (key in setOf("prayer", "quran") && it == 218) 360 else if (key == "continue" && it == 218) 340 else it).coerceIn(80, 640)
                     }
                     val heightKey = "height.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(heightKey)) (values[heightKey] as? Int)?.let {
                         customHeights[key] = true
-                        heights[key] = (if (key in setOf("news", "sports", "exchange") && it == 86) 54 else if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
+                        heights[key] = (if (key in setOf("prayer", "quran") && it == 86) 160 else if (key == "continue" && it == 86) 116 else if (key == "appcards" && it == 86) 132 else it).coerceIn(50, 360)
                     }
                     val accentKey = "accent.${layoutScope(themeId)}.$key"
                     if (!prefs.contains(accentKey)) (values[accentKey] as? Int)?.let { accents[key] = it }
@@ -940,9 +940,9 @@ private fun StudioHomeContent(ui: UiCtx, onBack: () -> Unit) {
     val visible = WidgetLayoutState.order.filter { WidgetLayoutState.isVisible(it) && widgetEnabled(ui.cfg, it) }
     val categorizedVisible = visible.filter { key ->
         when (widgetCategory) {
-            "Bilgi" -> key in setOf("clock", "weather", "prayer", "quran", "calendar", "world", "news", "sports", "exchange")
+            "Bilgi" -> key in setOf("clock", "weather", "prayer", "quran", "calendar")
             "Medya" -> key in setOf("media", "continue", "recent", "favorites", "appcards")
-            "Araçlar" -> key in setOf("system", "quick", "analog", "notes", "timer")
+            "Araçlar" -> key in setOf("system", "quick", "analog", "timer")
             else -> true
         }
     }

@@ -33,7 +33,7 @@ class HayalOptionalComponentsTest {
     private fun assertInstalled(component: HayalComponent) {
         val pm = context.packageManager
         val info = pm.getPackageInfo(component.pkg, 0)
-        assertEquals(component.pkg, 1, info.versionCode)
+        assertEquals(component.pkg, component.requiredVersion.toInt(), info.versionCode)
         assertEquals("${component.pkg} / ${context.packageName}", android.content.pm.PackageManager.SIGNATURE_MATCH,
             pm.checkSignatures(context.packageName, component.pkg))
         assertTrue(component.title, HayalComponents.isInstalled(context, component))
@@ -79,12 +79,15 @@ class HayalOptionalComponentsTest {
                 file.outputStream().use { pdf.writeTo(it) }
             } finally { pdf.close() }
             HayalBinding.pdfText(context).use { binding ->
-                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
-                    assertEquals(1, binding.api.pageCount(it))
+                val session = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    binding.api.openDocument(it)
                 }
-                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
-                    assertTrue(binding.api.extractPage(it, 0).contains("HayalOS"))
-                }
+                try {
+                    assertEquals(1, binding.api.pageCount(session))
+                    assertTrue(binding.api.extractPage(session, 0).contains("HayalOS"))
+                    assertTrue(binding.api.extractPage(session, 0).contains("HayalOS"))
+                } finally { binding.api.closeDocument(session) }
+                assertTrue(runCatching { binding.api.pageCount(session) }.isFailure)
             }
         } finally { file.delete() }
     }

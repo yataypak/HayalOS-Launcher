@@ -42,6 +42,20 @@ def check(apk, expected):
         print(f"{apk.name} | {apk.stat().st_size/1e6:.3f} MB | WebRTC {rtc/1e6:.3f} MB | tekrar {duplicate} bayt")
 
 
+def check_optional_modules():
+    for module, lib in (("quickjscomponent", "libquickjs.so"), ("pdfcomponent", None)):
+        apk = Path(module) / "build/outputs/apk/release" / (module + "-release.apk")
+        if not apk.exists() and os.environ.get("SIGNED") != "true":
+            continue
+        assert apk.is_file(), apk
+        with ZipFile(apk) as archive:
+            names = set(archive.namelist())
+            if lib:
+                for abi in ABIS:
+                    assert f"lib/{abi}/{lib}" in names, (apk, abi)
+        print(f"{apk.name} | {apk.stat().st_size/1e6:.3f} MB")
+
+
 if __name__ == "__main__":
     debug = list((ROOT / "debug").glob("HayalOS-debug-*.apk"))
     assert len(debug) == 1
@@ -53,3 +67,5 @@ if __name__ == "__main__":
         check(ROOT / "release" / (prefix + ".apk"), ABIS)
         for abi in sorted(ABIS):
             check(ROOT / "release" / f"{prefix}-{abi}.apk", {abi})
+
+    check_optional_modules()

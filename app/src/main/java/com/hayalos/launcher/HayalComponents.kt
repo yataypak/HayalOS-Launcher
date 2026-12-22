@@ -31,19 +31,19 @@ internal enum class HayalComponent(val pkg: String, val title: String, val asset
     SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine"),
     PDF("com.hayalos.launcher.component.pdf", "PDF metin çıkarma (PDFBox)", "HayalOS-PDF.apk", "com.hayalos.components.pdf.PdfTextService"),
     QUICKJS("com.hayalos.launcher.component.quickjs", "Nuvio JS motoru (QuickJS)", "HayalOS-QuickJS.apk", "com.hayalos.components.quickjs.QuickJsService");
+    val requiredVersion: Long get() = if (this == PDF) 2L else 1L
     val bundled: Boolean get() = false
     companion object { val optional get() = entries.toList() }
 }
 
 internal object HayalComponents {
-    private const val ABI_VERSION = 1L
     private val loaders = mutableMapOf<String, ClassLoader>()
     private fun version(info: android.content.pm.PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
     fun isInstalled(context: Context, component: HayalComponent): Boolean = runCatching {
         val info = context.packageManager.getPackageInfo(component.pkg, 0)
-        version(info) == ABI_VERSION &&
+        version(info) == component.requiredVersion &&
             context.packageManager.checkSignatures(context.packageName, component.pkg) == PackageManager.SIGNATURE_MATCH
     }.getOrDefault(false)
 
@@ -147,7 +147,7 @@ internal object HayalComponents {
         }
         val info = context.packageManager.getPackageArchiveInfo(archive.absolutePath, 0)
             ?: error("Geçersiz bileşen APK'sı.")
-        check(info.packageName == component.pkg && version(info) == ABI_VERSION) { "Bileşen paketi veya sürümü uyumsuz." }
+        check(info.packageName == component.pkg && version(info) == component.requiredVersion) { "Bileşen paketi veya sürümü uyumsuz." }
         check(isAbiCompatible(archive)) { "Bileşen bu cihazın işlemci mimarisiyle (${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}) uyumlu değil." }
     }
 

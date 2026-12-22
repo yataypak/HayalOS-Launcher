@@ -78,7 +78,7 @@
 - [ ] İlk açılış izinleri ve bildirim izinlerinin açıklama/izin akışını doğrula.
 - [ ] Mi Box, Mi Stick, Google TV, Fire TV ve telefonda İzinler ve Sistem Erişimleri merkezi alternatif ayar yönlendirmelerini, 10 kategori filtresini, varsayılan launcher davranışını ve ayarlanabilir kumanda basış/tekrar süreleri ile profil JSON içe/dışa aktarımını gerçek cihazlarda doğrula.
 - [ ] Açık Uygulamalar ekranında kullanım süresi, korumalı sistem uygulaması uyarısı, çoklu seçim ve Performans Laboratuvarı (`Hafif`/`Dengeli`/`Yüksek kalite`) ile Coil önbellek/ses/HDR/ağ/odak/güvenli mod/anonim rapor panellerini gerçek cihazda doğrula.
-- [ ] Doğrudan Google Drive API v3 yedekleme (`drive.appdata`/`drive.file`) ve Google Cast SDK/Receiver için harici konsol yapılandırmalarını tamamla (`docs/MASTER_AUDIT_AND_CLOUD_SETUP.md`).
+- [ ] Doğrudan Google Drive API v3 yedekleme için Google Cloud Console üzerinde Android OAuth Client ID + SHA-1 (`HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID`) ve isteğe bağlı özel Google Cast Receiver (`HAYALOS_GOOGLE_CAST_RECEIVER_ID`) konsol yapılandırmalarını tamamla (`docs/MASTER_AUDIT_AND_CLOUD_SETUP.md`).
 - [ ] `AdhanPlaybackService` + HayPlayer + HayBook TTS arasında `HayalAudioFocusCoordinator` geçişlerini, önizleme profil kapatmasını (`SilentLiveCardPreview`), `LocalDisplayScale` TV overscan boşluklarını ve çökme sonrası Güvenli Başlangıç kurtarma / 30 sn temiz açılış sıfırlamasını gerçek cihazda test et.
 - [ ] Geliştirici odak HUD katmanında fiziksel ve HayCast yön/ses/kanal tuşlarının düşürülmeden çalıştığını, ayrık komut dedup sayacını, `HayalComponents` SHA-256/API/kurulum geçmişi ve `HayalBackgroundTasks` bayat kilit kurtarmasını cihaz üzerinde doğrula.
 - [ ] Bildirim merkezinde okundu/okunmadı rozeti, uygulama filtresi ve uygulama bazlı sessize alma davranışını gerçek bildirim dinleyici bağlantısıyla test et.
@@ -105,8 +105,8 @@
 
 ## Öncelik
 
-1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması.
-2. HayTv Player: oynatma, EPG, kumanda/dokunmatik ve gerçek kaynak testleri.
+1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v65 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
+2. HayTv Player: oynatma, EPG, Nuvio QuickJS eklenti IPC akışı, kumanda/dokunmatik ve gerçek kaynak testleri.
 3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.
 5. Ayarlar: eksik ve çalışmayan kontroller.
@@ -117,6 +117,6 @@
 
 Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır.
 
-- [ ] İsteğe bağlı imzalı ses tanıma paketinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/Libretro/OpenVPN yerel kütüphanelerinin kalmadığını ölç.
+- [ ] İsteğe bağlı imzalı ses tanıma, çeviri, OCR, PDF (`HayalOS-PDF.apk`) ve QuickJS (`HayalOS-QuickJS.apk`) paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/PDFBox/QuickJS yerel kütüphanelerinin kalmadığını cihazda ölç.
 
 - [ ] Birleştirilmiş ABI/isteğe bağlı motorlar, JP2 JPEG2000 R8 bağımlılığı ve açık depo anahtarsız güncelleme akışını CI + fiziksel cihazlarda doğrula; eski depo ve imza sistemini geri getirme.

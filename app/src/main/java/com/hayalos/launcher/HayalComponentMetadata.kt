@@ -79,6 +79,7 @@ internal object HayalComponentCatalog {
             sections = "HayBook PDF metin çıkarma ve sesli okuma dönüşümü",
             requiredPermissions = "Ek Android izni gerektirmez (yalnız seçilen PDF okunur)",
             privacyNote = "PDF dosyaları cihazda işlenir; sunucuya gönderilmez.",
+            versionLabel = "v2 (PDF oturum protokolü)",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
         HayalComponent.QUICKJS -> ComponentDescriptor(

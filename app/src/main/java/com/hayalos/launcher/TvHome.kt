@@ -4896,11 +4896,6 @@ private fun ArtReferenceSidebar(ui: UiCtx, theme: AppTheme, modifier: Modifier =
                     Text("Hava Durumu",color=homeInk(theme),fontFamily=artTitleFont(theme),fontSize=9.sp)
                     CompactFiveDayWeatherStrip(ui,91.dp,onClick={widgetDetail="weather"})
                 }
-                if(widgetEnabled(ui.cfg,"exchange")) {
-                    FocusBox(Modifier.fillMaxWidth().height(56.dp),RoundedCornerShape(6.dp),bareSurface=true,onClick={widgetDetail="exchange"},onLongClick=onMenuEdit) { _ ->
-                        StudioWidget("exchange",ui,Modifier.fillMaxSize())
-                    }
-                }
                 val profilePrefs=context.getSharedPreferences("hayalos_profile",0)
                 ProfileAvatarButton(profilePrefs.getString("image",null),profilePrefs.getString("name","Profilim")?:"Profilim",32.dp,0){ui.go("settings")}
             }
