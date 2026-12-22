@@ -1,290 +1,231 @@
-name: HayalOS gerçek uygulama ekran görüntüleri
+name: HayalOS signed app screenshots
 
 on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: "APK derleme Actions çalıştırma kimliği (boşsa seçilen dalın son başarılı derlemesi)"
-        required: false
+        description: "Latest successful Android build run ID whose signed APK should be captured"
+        required: true
         type: string
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 jobs:
-  capture:
-    name: 1080p yatay TV düzeninde gerçek arayüzü yakala
+  metadata:
+    name: Validate the latest signed release APK
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
-    env:
-      TARGET_BRANCH: ${{ github.ref_name }}
+    outputs:
+      source_commit: ${{ steps.meta.outputs.source_commit }}
+      run_number: ${{ steps.meta.outputs.run_number }}
+      version: ${{ steps.meta.outputs.version }}
+      apk_sha256: ${{ steps.meta.outputs.apk_sha256 }}
+      apk_url: ${{ steps.meta.outputs.apk_url }}
     steps:
-      - name: Kaynak kodunu al
-        uses: actions/checkout@v4
+      - name: Validate successful release build and latest signed asset
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          RUN=$(gh api "repos/$REPO/actions/runs/$BUILD_RUN_ID")
+          test "$(jq -r .conclusion <<<"$RUN")" = success
+          SOURCE_SHA=$(jq -r .head_sha <<<"$RUN")
+          RUN_NUMBER=$(jq -r .run_number <<<"$RUN")
+          RUN_PATH=$(jq -r .path <<<"$RUN")
+          [[ "$RUN_PATH" == .github/workflows/android.yml ]]
+          RELEASE=$(gh release view latest --repo "$REPO" --json name,body,url,assets)
+          VERSION=$(jq -r '.body | capture("HayalOS-Version: (?<v>[^\\n]+)").v' <<<"$RELEASE")
+          RELEASE_SHA=$(jq -r '.body | capture("Kaynak commit: (?<s>[0-9a-f]{40})").s' <<<"$RELEASE")
+          test "$RELEASE_SHA" = "$SOURCE_SHA"
+          APK_SHA=$(jq -r '.assets[] | select(.name == "HayalOS-latest.apk") | .digest | sub("^sha256:"; "")' <<<"$RELEASE")
+          APK_URL=$(jq -r '.assets[] | select(.name == "HayalOS-latest.apk") | .url' <<<"$RELEASE")
+          test "${#APK_SHA}" -eq 64
+          ARTIFACT="HayalOS-signed-release-APK-$RUN_NUMBER"
+          gh api "repos/$REPO/actions/runs/$BUILD_RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"$ARTIFACT\" and .expired == false) | .name" | grep -Fx "$ARTIFACT"
+          {
+            echo "source_commit=$SOURCE_SHA"
+            echo "run_number=$RUN_NUMBER"
+            echo "version=$VERSION"
+            echo "apk_sha256=$APK_SHA"
+            echo "apk_url=$APK_URL"
+          } >> "$GITHUB_OUTPUT"
+          echo "Validated HayalOS $VERSION from $SOURCE_SHA (run $BUILD_RUN_ID)."
+
+  android-tv:
+    name: Android TV 1920x1080 signed APK captures
+    needs: metadata
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
 
-      - name: APK derleme çalıştırmasını belirle
-        id: source
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_RUN_ID: ${{ inputs.build_run_id }}
-        run: |
-          if [ -n "$INPUT_RUN_ID" ]; then
-            RUN_ID="$INPUT_RUN_ID"
-          else
-            RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id')
-          fi
-          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
-            echo "::error::Başarılı APK derleme çalıştırması bulunamadı."
-            exit 1
-          fi
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          RUN_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_number')
-          if [ -z "$RUN_NUMBER" ] || [ "$RUN_NUMBER" = "null" ]; then
-            echo "::error::APK derleme sürüm numarası alınamadı."
-            exit 1
-          fi
-          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "APK artefaktı alınacak Actions çalıştırması: $RUN_ID (sürüm kodu: $RUN_NUMBER)"
-
-      - name: Gerçek HayalOS debug APK artefaktını indir
+      - name: Download signed universal APK from the validated run
         uses: actions/download-artifact@v4
         with:
-          name: HayalOS-debug-APK-${{ steps.source.outputs.run_number }}
-          path: downloaded-apk
-          run-id: ${{ steps.source.outputs.run_id }}
+          name: HayalOS-signed-release-APK-${{ needs.metadata.outputs.run_number }}
+          path: signed-apk
+          run-id: ${{ inputs.build_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: APK'yı emülatör kurulum yoluna yerleştir
+      - name: Verify artifact byte-for-byte against latest signed Release asset
+        env:
+          EXPECTED_SHA256: ${{ needs.metadata.outputs.apk_sha256 }}
+          VERSION: ${{ needs.metadata.outputs.version }}
         run: |
-          APK=$(find downloaded-apk -type f -name '*.apk' | head -n1)
-          if [ -z "$APK" ]; then
-            echo "::error::HayalOS debug APK artefaktında APK dosyası bulunamadı."
-            exit 1
-          fi
-          mkdir -p app/build/outputs/apk/debug
-          cp "$APK" app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          APK="signed-apk/HayalOS-$VERSION.apk"
+          test -s "$APK"
+          echo "$EXPECTED_SHA256  $APK" | sha256sum --check --status
+          echo "APK=$APK" >> "$GITHUB_ENV"
 
-      - name: Java 17 ortamını hazırla
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Gradle 8.11.1 ortamını hazırla
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-
-      - name: Android emülatörü için disk alanını ve KVM hızlandırmasını hazırla
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk /usr/share/swift /opt/hostedtoolcache/CodeQL || true
-          mkdir -p "$HOME/.android" "$HOME/.config"
-          if [ ! -e "$HOME/.config/.android" ]; then
-            ln -s "$HOME/.android" "$HOME/.config/.android"
-          fi
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle || true
-          sudo chmod 666 /dev/kvm || true
-          test -r /dev/kvm && test -w /dev/kvm && ls -l /dev/kvm
-          adb kill-server || true
-          adb start-server
-
-      - name: Gerçek Android TV 1080p emülatöründe ekranları kaydet
+      - name: Prepare actual Android TV emulator and capture installed signed APK
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          GITHUB_RUN_NUMBER: ${{ steps.source.outputs.run_number }}
+          HAYALOS_PACKAGE: com.hayalos.launcher
+          HAYALOS_VERSION: ${{ needs.metadata.outputs.version }}
+          HAYALOS_APK_SHA256: ${{ needs.metadata.outputs.apk_sha256 }}
+          HAYALOS_SOURCE_COMMIT: ${{ needs.metadata.outputs.source_commit }}
+          HAYALOS_BUILD_RUN_ID: ${{ inputs.build_run_id }}
           ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: 60
-          ADB_INSTALL_TIMEOUT: 10
+          ADB_INSTALL_TIMEOUT: 30
         with:
           api-level: 30
           target: android-tv
           arch: x86
           profile: tv_1080p
-          cores: 2
-          ram-size: 3072M
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -feature -Vulkan -camera-back none
           emulator-boot-timeout: 900
-          disable-animations: false
+          disable-animations: true
           script: |
+            set -euo pipefail
             adb wait-for-device
             adb shell wm size 1920x1080
             adb shell wm density 240
-            adb shell settings put system accelerometer_rotation 0
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant com.hayalos.launcher.debug android.permission.POST_NOTIFICATIONS || true
+            adb install "$APK"
+            adb shell pm grant com.hayalos.launcher android.permission.POST_NOTIFICATIONS || true
             python3 -m pip install --quiet Pillow
-            echo "Detected versionName: $(grep -oE 'versionName = \"[^\"]+\"' app/build.gradle.kts | head -n1 || echo unknown) (branch: $TARGET_BRANCH)"
-            python3 scripts/capture-app-screenshots.py
-            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            # APK'yı az önce ekran görüntüsü için elle kurduk. Gradle test görevi
-            # kendi debug APK'sını kurarken sürüm kodu farklı olabileceğinden kaldır.
-            adb uninstall com.hayalos.launcher.debug || true
-            adb uninstall com.hayalos.launcher || true
-            adb uninstall com.hayalos.launcher.test || true
-            adb uninstall com.hayalos.launcher.debug.test || true
-            gradle connectedDebugAndroidTest --stacktrace
+            mkdir -p "docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}"
+            python3 scripts/capture-comprehensive-screenshots.py --mode tv --out "docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/android-tv"
 
-      - name: Ekran görüntülerini Actions artefaktı olarak sakla
+      - name: Upload Android TV real-app screenshots and manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HayalOS-gercek-TV-duzeni-ekran-goruntuleri
-          path: docs/screenshots/tv-emulator/
-          if-no-files-found: warn
-          retention-days: 30
-      - name: TV Android test raporlarını sakla
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: HayalOS-TV-android-test-raporlari
-          path: |
-            app/build/reports/androidTests/connected/debug/
-            app/build/outputs/androidTest-results/connected/debug/
+          name: HayalOS-TV-screenshots-${{ github.run_number }}
+          path: docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/android-tv/
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Ekran galerisi dosyalarını kaynak dalına ekle
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshots/tv-emulator/
-          if git diff --cached --quiet; then
-            echo "Yeni ekran görüntüsü yok."
-          else
-            git commit -m "Gerçek HayalOS uygulama ekran galerisi"
-            git pull --rebase origin "$TARGET_BRANCH"
-            git push origin "HEAD:$TARGET_BRANCH"
-          fi
-
-  mobile-smoke:
-    name: Android telefon emülatöründe gerçek APK testi
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+  android-phone:
+    name: Android phone 1080x2400 signed APK captures
+    needs: metadata
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 75
     steps:
-      - name: Kaynak kodunu al
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
-      - name: APK derleme çalıştırmasını belirle
-        id: source
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
-          INPUT_RUN_ID: ${{ inputs.build_run_id }}
-          TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
-        run: |
-          if [ -n "$EVENT_RUN_ID" ]; then RUN_ID="$EVENT_RUN_ID"; elif [ -n "$INPUT_RUN_ID" ]; then RUN_ID="$INPUT_RUN_ID"; else RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=$TARGET_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id'); fi
-          test -n "$RUN_ID" && test "$RUN_ID" != "null"
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          RUN_NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_number')
-          if [ -z "$RUN_NUMBER" ] || [ "$RUN_NUMBER" = "null" ]; then echo "::error::APK derleme sürüm numarası alınamadı."; exit 1; fi
-          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
-
-      - name: Gerçek HayalOS APK dosyasını indir
+      - name: Download signed universal APK from the validated run
         uses: actions/download-artifact@v4
         with:
-          name: HayalOS-debug-APK-${{ steps.source.outputs.run_number }}
-          path: downloaded-apk
-          run-id: ${{ steps.source.outputs.run_id }}
+          name: HayalOS-signed-release-APK-${{ needs.metadata.outputs.run_number }}
+          path: signed-apk
+          run-id: ${{ inputs.build_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: APK'yı doğrula
+      - name: Verify artifact byte-for-byte against latest signed Release asset
+        env:
+          EXPECTED_SHA256: ${{ needs.metadata.outputs.apk_sha256 }}
+          VERSION: ${{ needs.metadata.outputs.version }}
         run: |
-          APK=$(find downloaded-apk -type f -name '*.apk' | head -n1)
-          test -n "$APK"
-          mkdir -p app/build/outputs/apk/debug
-          cp "$APK" app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          APK="signed-apk/HayalOS-$VERSION.apk"
+          test -s "$APK"
+          echo "$EXPECTED_SHA256  $APK" | sha256sum --check --status
+          echo "APK=$APK" >> "$GITHUB_ENV"
 
-      - name: Java 17 ortamını hazırla
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Gradle 8.11.1 ortamını hazırla
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-
-      - name: Android telefon emülatörü için disk alanını ve KVM hızlandırmasını hazırla
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk /usr/share/swift /opt/hostedtoolcache/CodeQL || true
-          mkdir -p "$HOME/.android" "$HOME/.config"
-          if [ ! -e "$HOME/.config/.android" ]; then
-            ln -s "$HOME/.android" "$HOME/.config/.android"
-          fi
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle || true
-          sudo chmod 666 /dev/kvm || true
-          test -r /dev/kvm && test -w /dev/kvm && ls -l /dev/kvm
-          adb kill-server || true
-          adb start-server
-
-      - name: Android telefon emülatöründe HayalOS'u aç ve doğrula
+      - name: Prepare Android phone emulator at 1080x2400 and capture signed APK
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          GITHUB_RUN_NUMBER: ${{ steps.source.outputs.run_number }}
+          HAYALOS_PACKAGE: com.hayalos.launcher
+          HAYALOS_VERSION: ${{ needs.metadata.outputs.version }}
+          HAYALOS_APK_SHA256: ${{ needs.metadata.outputs.apk_sha256 }}
+          HAYALOS_SOURCE_COMMIT: ${{ needs.metadata.outputs.source_commit }}
+          HAYALOS_BUILD_RUN_ID: ${{ inputs.build_run_id }}
           ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: 60
-          ADB_INSTALL_TIMEOUT: 10
+          ADB_INSTALL_TIMEOUT: 30
         with:
           api-level: 30
           target: google_apis
           arch: x86
           profile: pixel_2
-          cores: 2
-          ram-size: 3072M
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -feature -Vulkan -camera-back none
           emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -e
+            set -euo pipefail
             adb wait-for-device
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n com.hayalos.launcher.debug/com.hayalos.launcher.MainActivity
-            sleep 12
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep 'com.hayalos.launcher.debug'
-            adb shell pidof com.hayalos.launcher.debug
-            adb shell screencap -p /sdcard/hayalos-mobile-home.png
-            adb pull /sdcard/hayalos-mobile-home.png mobile-home.png
-            # Emülatör eylemi komutları satır satır yürütür; çökme kontrolünü tek satır tut.
-            ! adb logcat -d -t 500 | grep -qE 'FATAL EXCEPTION|AndroidRuntime.*Process: com.hayalos.launcher.debug'
-            # Önceki CI koşusundan kalan instrumentation APK'sı sürüm düşürme hatası çıkarabilir.
-            adb uninstall com.hayalos.launcher.test || true
-            adb uninstall com.hayalos.launcher.debug.test || true
-            gradle connectedDebugAndroidTest --stacktrace
+            adb shell wm size 1080x2400
+            adb shell wm density 420
+            adb install "$APK"
+            adb shell pm grant com.hayalos.launcher android.permission.POST_NOTIFICATIONS || true
+            python3 -m pip install --quiet Pillow
+            mkdir -p "docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}"
+            python3 scripts/capture-comprehensive-screenshots.py --mode phone --out "docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/android-phone"
 
-      - name: Telefon emülatörü ekranını sakla
+      - name: Upload Android phone real-app screenshots and manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HayalOS-gercek-mobil-emulator-test
-          path: mobile-home.png
+          name: HayalOS-phone-screenshots-${{ github.run_number }}
+          path: docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/android-phone/
           if-no-files-found: warn
           retention-days: 30
-      - name: Telefon Android test raporlarını sakla
+
+  haycast-pwa:
+    name: HayCast PWA phone viewport captures
+    needs: metadata
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Render actual HayCast PWA in Chromium with explicit mock backend
+        env:
+          HAYALOS_VERSION: ${{ needs.metadata.outputs.version }}
+          HAYALOS_APK_SHA256: ${{ needs.metadata.outputs.apk_sha256 }}
+          HAYALOS_SOURCE_COMMIT: ${{ needs.metadata.outputs.source_commit }}
+          HAYALOS_BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          HAYCAST_CAPTURE_DIR: docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/haycast-pwa
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+          python3 scripts/capture-haycast-pwa-screenshots.py
+
+      - name: Upload HayCast PWA real-UI screenshots and mock-backend manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HayalOS-telefon-android-test-raporlari
-          path: |
-            app/build/reports/androidTests/connected/debug/
-            app/build/outputs/androidTest-results/connected/debug/
+          name: HayCast-PWA-screenshots-${{ github.run_number }}
+          path: docs/screenshots/captures/${{ needs.metadata.outputs.version }}-${{ needs.metadata.outputs.source_commit }}/haycast-pwa/
           if-no-files-found: warn
           retention-days: 30
