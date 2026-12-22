@@ -778,6 +778,11 @@ private fun HayTvPlayerSession.PlayerContent(
 
     val currentChannel = channels.getOrNull(channelIndex)
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
+    LaunchedEffect(entryPlaybackKey) {
+        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}
+        scheduleRights=false
+        recordPlanProgram=null
+    }
     var externalSubtitle by remember(entryPlaybackKey) { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
     var subtitleResumePosition by remember(entryPlaybackKey) { mutableStateOf<Long?>(null) }
     val latestSubtitleKey = rememberUpdatedState(entryPlaybackKey)
@@ -3303,7 +3308,7 @@ private fun HayTvPlayerSession.PlayerContent(
             recordingMeta=HayRecordingMeta(currentChannel?.kind.orEmpty(),selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate)
             recordVodDialog=false;beginRecording(7200);recordFocusPulse++
         }){Text("Kaydet")}},dismissButton={HayTvTextButton(onClick={recordVodDialog=false}){Text("Vazgeç")}})
-        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false},title={Text("Zamanlı kayıt • "+(currentChannel?.name.orEmpty()))},text={
+        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null},title={Text("Zamanlı kayıt • "+(currentChannel?.name.orEmpty()))},text={
             LaunchedEffect(Unit){
                 val fmt=SimpleDateFormat("HH:mm",Locale.getDefault())
                 if(recordStartText.isBlank())recordStartText=fmt.format(Date(System.currentTimeMillis()+60000L))
@@ -3358,7 +3363,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val start:Long?;val end:Long?
             when(recordPlanMode){
-                "EPG"->{start=recordPlanProgram?.startMillis?.coerceAtLeast(now);end=recordPlanProgram?.endMillis}
+                "EPG"->{val program=recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now};start=program?.startMillis?.coerceAtLeast(now);end=program?.endMillis}
                 "Saat"->{val offset=if(recordTomorrow)1 else 0;start=parseClock(recordStartText,offset);val sameDay=parseClock(recordEndText,offset);end=if(start!=null&&sameDay!=null&&sameDay<start)parseClock(recordEndText,offset+1)else sameDay}
                 else->{start=now+recordDelay*60000L;end=start+recordDuration*60000L}
             }
@@ -3370,18 +3375,18 @@ private fun HayTvPlayerSession.PlayerContent(
                 val channel=currentChannel
                 if(channel==null||localTimeshiftSource?.type=="stalker"||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil."}
                 else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,channel.name,actualStart,end)){
-                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false
+                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false;recordPlanProgram=null
                     android.widget.Toast.makeText(context,"Arka plan kayıt planı kaydedildi.",android.widget.Toast.LENGTH_LONG).show()
                 }else recordPlanError="Başka bir kayıt planı var veya plan oluşturulamadı. Kayıtlarım bölümünü kontrol et."
             }
             else{
-                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false
+                recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false;recordPlanProgram=null
                 recordingLimit=((end-actualStart)/1000L).toInt()
                 recordWallEnd=if(recordPlanMode=="Hızlı")0L else end
                 if(actualStart<=now+1000L)beginRecording(recordingLimit)else{recordScheduledAt=android.os.SystemClock.elapsedRealtime()+(actualStart-now);scheduleRemaining=((actualStart-now+999L)/1000L).toInt()}
                 recordFocusPulse++
             }
-        }){Text("Kaydı planla")}},dismissButton={HayTvTextButton(onClick={recordPlanDialog=false;recordPlanError="";scheduleRights=false}){Text("Vazgeç")}})
+        }){Text("Kaydı planla")}},dismissButton={HayTvTextButton(onClick={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null}){Text("Vazgeç")}})
         if (recordingsDialog) HayTvAlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
             LaunchedEffect(recordings.size,recordingDelete){if(recordings.isNotEmpty()&&recordingDelete==null){withFrameNanos{};runCatching{recordListFocus.requestFocus()}}}
             LaunchedEffect(Unit){
