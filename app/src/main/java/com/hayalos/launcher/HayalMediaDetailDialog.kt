@@ -87,6 +87,7 @@ internal fun HayalMediaDetailDialog(
     var trailerRunning by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerUserPaused by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerEverStarted by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
+    var trailerEnded by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerMuted by remember(activeMedia.id) { mutableStateOf(false) }
     var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
 
@@ -132,13 +133,51 @@ internal fun HayalMediaDetailDialog(
         }?.takeIf { it.positionMs > 10_000L && it.durationMs > 30_000L }
     }
 
+    fun releaseTrailerFocus() {
+        HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PREVIEW)
+    }
+
+    fun requestTrailerFocus(): Boolean {
+        if (trailerMuted) return true
+        val granted = HayalAudioFocusCoordinator.request(
+            context = ctx,
+            owner = HayalAudioFocusCoordinator.Owner.PREVIEW,
+            transient = false,
+            onPause = {
+                trailerUserPaused = true
+                trailerRunning = false
+                runCatching { trailerPlayer?.pause() }
+            },
+            onDuck = { gain ->
+                trailerPlayer?.let { yt ->
+                    runCatching { yt.setVolume((gain * 100f).toInt().coerceIn(0, 100)) }
+                }
+            }
+        )
+        if (!granted) {
+            Toast.makeText(ctx, "Ses odağı alınamadı. Fragmanı sessiz oynatabilirsiniz.", Toast.LENGTH_SHORT).show()
+        }
+        return granted
+    }
+
+    fun toggleTrailerMute() {
+        val nextMuted = !trailerMuted
+        if (!nextMuted && trailerRunning && !requestTrailerFocus()) {
+            return
+        }
+        trailerMuted = nextMuted
+        if (nextMuted) releaseTrailerFocus()
+    }
+
     fun stopTrailer() {
+        releaseTrailerFocus()
         runCatching { trailerPlayer?.pause() }
         trailerRunning = false
         trailerLoading = false
         trailerPlaying = false
         trailerUserPaused = false
         trailerEverStarted = false
+        trailerEnded = false
         trailerFullscreen = false
         trailerSecond = 0f
     }
@@ -161,12 +200,14 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun selectTrailerCandidate(candidate: TrailerCandidate, autoStart: Boolean = true) {
+        if (!autoStart) releaseTrailerFocus()
         trailerError = ""
         trailerReady = false
         trailerLoading = autoStart
         trailerRunning = false
         trailerUserPaused = false
         trailerEverStarted = false
+        trailerEnded = false
         trailerSecond = 0f
         trailerPlayer = null
         trailerId = candidate.videoId
@@ -176,9 +217,11 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun handleTrailerError(code: String) {
+        releaseTrailerFocus()
         trailerLoading = false
         trailerReady = false
         trailerRunning = false
+        trailerEnded = false
         val normalized = HayalTrailerSupport.normalizeErrorCode(code)
         failedTrailerIds = failedTrailerIds + trailerId
         if (trailerPlaying && HayalTrailerSupport.shouldTryNextCandidate(normalized)) {
@@ -485,38 +528,83 @@ internal fun HayalMediaDetailDialog(
         }
     }
 
+    fun replayTrailer() {
+        if (!requestTrailerFocus()) return
+        trailerError = ""
+        trailerEnded = false
+        trailerUserPaused = false
+        trailerEverStarted = false
+        trailerSecond = 0f
+        val active = trailerPlayer
+        if (active != null && trailerPlaying) {
+            trailerLoading = true
+            runCatching {
+                active.seekTo(0f)
+                active.play()
+            }.onFailure {
+                trailerReady = false
+                trailerRetryNonce++
+            }
+        } else {
+            trailerReady = false
+            trailerLoading = true
+            trailerPlaying = true
+            trailerRetryNonce++
+        }
+    }
+
+    fun retryTrailer() {
+        if (!requestTrailerFocus()) return
+        trailerError = ""
+        trailerReady = false
+        trailerLoading = true
+        trailerUserPaused = false
+        trailerEverStarted = false
+        trailerEnded = false
+        trailerSecond = 0f
+        trailerPlaying = true
+        trailerRetryNonce++
+    }
+
     fun seekTrailerBy(deltaSec: Float) {
         val target = (trailerSecond + deltaSec).coerceAtLeast(0f)
         trailerSecond = target
+        trailerEnded = false
         runCatching { trailerPlayer?.seekTo(target) }
     }
 
     fun toggleTrailerPlayback() {
-        if (!trailerPlaying) {
+        if (trailerEnded) {
+            replayTrailer()
+        } else if (!trailerPlaying) {
+            if (!requestTrailerFocus()) return
             trailerError = ""
             trailerReady = false
             trailerLoading = true
             trailerUserPaused = false
             trailerEverStarted = false
+            trailerEnded = false
             trailerPlaying = true
         } else if (trailerRunning) {
             trailerUserPaused = true
+            releaseTrailerFocus()
             runCatching { trailerPlayer?.pause() }
         } else {
+            if (!requestTrailerFocus()) return
             trailerUserPaused = false
             runCatching { trailerPlayer?.play() }
         }
     }
 
     // Timeout guard for stuck BUFFERING / UNSTARTED trailers with auto-fallback.
-    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused) {
-        if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused) return@LaunchedEffect
+    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused, trailerEnded) {
+        if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused || trailerEnded) return@LaunchedEffect
         if (!HayalTrailerSupport.isValidVideoId(trailerId)) {
             handleTrailerError("INVALID_VIDEO_ID")
             return@LaunchedEffect
         }
         val started = System.currentTimeMillis()
-        while (trailerPlaying && trailerError.isBlank() && !trailerRunning && !trailerUserPaused) {
+        while (trailerPlaying && trailerError.isBlank() && !trailerRunning && !trailerUserPaused && !trailerEnded) {
             delay(500L)
             if (HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
                 handleTrailerError("TIMEOUT")
@@ -527,6 +615,7 @@ internal fun HayalMediaDetailDialog(
 
     DisposableEffect(activeMedia.id) {
         onDispose {
+            releaseTrailerFocus()
             runCatching { trailerPlayer?.pause() }
             trailerPlayer = null
             trailerRunning = false
@@ -534,6 +623,7 @@ internal fun HayalMediaDetailDialog(
             trailerLoading = false
             trailerUserPaused = false
             trailerEverStarted = false
+            trailerEnded = false
             trailerFullscreen = false
         }
     }
@@ -541,7 +631,7 @@ internal fun HayalMediaDetailDialog(
     @Composable
     fun trailerSurface(modifier: Modifier, fullscreen: Boolean) {
         val initialSecond = remember(trailerId, fullscreen, trailerRetryNonce) { trailerSecond }
-        val initialPlay = remember(trailerId, fullscreen, trailerRetryNonce) { !trailerUserPaused }
+        val initialPlay = remember(trailerId, fullscreen, trailerRetryNonce) { !trailerUserPaused && !trailerEnded }
         val validId = remember(trailerId) { HayalTrailerSupport.isValidVideoId(trailerId) }
         FocusBox(
             modifier = modifier,
@@ -555,28 +645,29 @@ internal fun HayalMediaDetailDialog(
                     handleTrailerError("INVALID_VIDEO_ID")
                     return@FocusBox
                 }
-                if (!trailerPlaying) {
+                if (trailerEnded) {
+                    replayTrailer()
+                } else if (!trailerPlaying) {
+                    if (!requestTrailerFocus()) return@FocusBox
                     trailerPlaying = true
                     trailerLoading = true
                     trailerReady = false
                     trailerUserPaused = false
                     trailerEverStarted = false
+                    trailerEnded = false
                     trailerError = ""
                 } else if (trailerError.isNotBlank()) {
                     if (HayalTrailerSupport.canRetryInline(trailerError)) {
-                        trailerError = ""
-                        trailerReady = false
-                        trailerLoading = true
-                        trailerUserPaused = false
-                        trailerEverStarted = false
-                        trailerRetryNonce++
+                        retryTrailer()
                     } else {
                         HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
                     }
                 } else if (trailerRunning) {
                     trailerUserPaused = true
+                    releaseTrailerFocus()
                     trailerPlayer?.pause()
                 } else {
+                    if (!requestTrailerFocus()) return@FocusBox
                     trailerUserPaused = false
                     trailerPlayer?.play()
                 }
@@ -602,19 +693,34 @@ internal fun HayalMediaDetailDialog(
                                 trailerReady = true
                                 trailerPlayer = it
                                 if (trailerMuted) it.mute() else it.unMute()
+                                if (initialPlay && !trailerMuted && !requestTrailerFocus()) {
+                                    trailerUserPaused = true
+                                    runCatching { it.pause() }
+                                }
                             },
                             onPlayerError = { handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
                                 if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
-                                    trailerRunning = playing
-                                    if (playing) {
-                                        trailerEverStarted = true
-                                        trailerUserPaused = false
-                                        trailerLoading = false
-                                        trailerError = ""
-                                    } else if (trailerEverStarted && !trailerLoading) {
+                                    if (playing && !trailerMuted &&
+                                        HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PREVIEW &&
+                                        !requestTrailerFocus()
+                                    ) {
                                         trailerUserPaused = true
+                                        trailerRunning = false
+                                        runCatching { surfacePlayer?.pause() }
+                                    } else {
+                                        trailerRunning = playing
+                                        if (playing) {
+                                            trailerEverStarted = true
+                                            trailerUserPaused = false
+                                            trailerEnded = false
+                                            trailerLoading = false
+                                            trailerError = ""
+                                        } else if (trailerEverStarted && !trailerLoading && !trailerEnded) {
+                                            trailerUserPaused = true
+                                            releaseTrailerFocus()
+                                        }
                                     }
                                 }
                             },
@@ -639,8 +745,30 @@ internal fun HayalMediaDetailDialog(
                                 }
                                 surfacePlayer = null
                             },
-                            muted = trailerMuted
+                            muted = trailerMuted,
+                            onEnded = {
+                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                    trailerRunning = false
+                                    trailerLoading = false
+                                    trailerEnded = true
+                                    trailerUserPaused = false
+                                    releaseTrailerFocus()
+                                }
+                            }
                         )
+                    }
+                    if (trailerEnded) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)).background(accent.copy(alpha = 0.92f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Replay, "Tekrar oynat", tint = Color(0xFF0A0D12), modifier = Modifier.size(30.dp))
+                                }
+                                Text("Tekrar oynat", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                     if (!trailerReady && trailerLoading && !trailerRunning && !trailerUserPaused) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.64f)), contentAlignment = Alignment.Center) {
@@ -1288,13 +1416,16 @@ internal fun HayalMediaDetailDialog(
                                                     Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 12.sp, lineHeight = 17.sp)
                                                     if (HayalTrailerSupport.canRetryInline(trailerError)) {
                                                         DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
-                                                            trailerError = ""; trailerReady = false; trailerLoading = true; trailerPlaying = true; trailerRetryNonce++
+                                                            retryTrailer()
                                                         }
                                                     }
                                                 } else {
                                                     Text(
-                                                        if (trailerPlaying) "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
-                                                        else "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir.",
+                                                        when {
+                                                            trailerEnded -> "Fragman bitti • Tekrar oynatabilirsiniz"
+                                                            trailerPlaying -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            else -> "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir."
+                                                        },
                                                         color = homeMuted(theme),
                                                         fontSize = 12.sp
                                                     )
@@ -1306,8 +1437,16 @@ internal fun HayalMediaDetailDialog(
                                                 ) {
                                                     DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
                                                     DetailTransportButton(
-                                                        if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                        if (trailerRunning) "Fragmanı duraklat" else "Fragmanı sürdür",
+                                                        when {
+                                                            trailerEnded -> Icons.Rounded.Replay
+                                                            trailerRunning -> Icons.Rounded.Pause
+                                                            else -> Icons.Rounded.PlayArrow
+                                                        },
+                                                        when {
+                                                            trailerEnded -> "Tekrar oynat"
+                                                            trailerRunning -> "Fragmanı duraklat"
+                                                            else -> "Fragmanı sürdür"
+                                                        },
                                                         "detail_trailer_toggle"
                                                     ) { toggleTrailerPlayback() }
                                                     DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "detail_trailer_fwd") { seekTrailerBy(10f) }
@@ -1315,10 +1454,11 @@ internal fun HayalMediaDetailDialog(
                                                         if (trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
                                                         if (trailerMuted) "Sesi aç" else "Sessiz",
                                                         "detail_trailer_mute"
-                                                    ) { trailerMuted = !trailerMuted }
+                                                    ) { toggleTrailerMute() }
                                                     DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
                                                         if (!trailerPlaying) {
-                                                            trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true
+                                                            if (!requestTrailerFocus()) return@DetailTransportButton
+                                                            trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerEnded = false; trailerPlaying = true
                                                         }
                                                         trailerFullscreen = true
                                                     }
@@ -1341,13 +1481,16 @@ internal fun HayalMediaDetailDialog(
                                             Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 11.sp, lineHeight = 16.sp)
                                             if (HayalTrailerSupport.canRetryInline(trailerError)) {
                                                 DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
-                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true; trailerRetryNonce++
+                                                    retryTrailer()
                                                 }
                                             }
                                         } else {
                                             Text(
-                                                if (trailerPlaying) "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
-                                                else "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir.",
+                                                when {
+                                                    trailerEnded -> "Fragman bitti • Tekrar oynatabilirsiniz"
+                                                    trailerPlaying -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                    else -> "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir."
+                                                },
                                                 color = homeMuted(theme),
                                                 fontSize = 11.sp
                                             )
@@ -1359,8 +1502,16 @@ internal fun HayalMediaDetailDialog(
                                         ) {
                                             DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
                                             DetailTransportButton(
-                                                if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                if (trailerRunning) "Fragmanı duraklat" else "Fragmanı sürdür",
+                                                when {
+                                                    trailerEnded -> Icons.Rounded.Replay
+                                                    trailerRunning -> Icons.Rounded.Pause
+                                                    else -> Icons.Rounded.PlayArrow
+                                                },
+                                                when {
+                                                    trailerEnded -> "Tekrar oynat"
+                                                    trailerRunning -> "Fragmanı duraklat"
+                                                    else -> "Fragmanı sürdür"
+                                                },
                                                 "detail_trailer_toggle"
                                             ) { toggleTrailerPlayback() }
                                             DetailTransportButton(Icons.Rounded.Forward10, "10 saniye ileri", "detail_trailer_fwd") { seekTrailerBy(10f) }
@@ -1368,10 +1519,11 @@ internal fun HayalMediaDetailDialog(
                                                 if (trailerMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
                                                 if (trailerMuted) "Sesi aç" else "Sessiz",
                                                 "detail_trailer_mute"
-                                            ) { trailerMuted = !trailerMuted }
+                                            ) { toggleTrailerMute() }
                                             DetailTransportButton(Icons.Rounded.Fullscreen, "Tam ekran", "detail_trailer_fs") {
                                                 if (!trailerPlaying) {
-                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerPlaying = true
+                                                    if (!requestTrailerFocus()) return@DetailTransportButton
+                                                    trailerError = ""; trailerReady = false; trailerLoading = true; trailerUserPaused = false; trailerEverStarted = false; trailerEnded = false; trailerPlaying = true
                                                 }
                                                 trailerFullscreen = true
                                             }
@@ -1630,16 +1782,15 @@ internal fun HayalMediaDetailDialog(
             trailerId = trailerId,
             trailerError = trailerError,
             trailerRunning = trailerRunning,
+            trailerEnded = trailerEnded,
             trailerMuted = trailerMuted,
             trailerSecond = trailerSecond,
             candidates = trailerCandidates,
             onSelectCandidate = { selectTrailerCandidate(it, autoStart = true) },
-            onRetry = {
-                trailerError = ""; trailerReady = false; trailerLoading = true; trailerPlaying = true; trailerRetryNonce++
-            },
+            onRetry = { retryTrailer() },
             onTogglePlay = { toggleTrailerPlayback() },
             onSeekBy = { seekTrailerBy(it) },
-            onToggleMute = { trailerMuted = !trailerMuted },
+            onToggleMute = { toggleTrailerMute() },
             onOpenYouTube = { HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl) },
             onExitFullscreen = { trailerFullscreen = false },
             surface = { mod, fs -> trailerSurface(mod, fs) }

@@ -34,6 +34,7 @@ internal fun DetailFullscreenTrailerDialog(
     trailerId: String,
     trailerError: String,
     trailerRunning: Boolean,
+    trailerEnded: Boolean = false,
     trailerMuted: Boolean,
     trailerSecond: Float,
     candidates: List<TrailerCandidate>,
@@ -111,8 +112,16 @@ internal fun DetailFullscreenTrailerDialog(
                 ) {
                     DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "full_trailer_rew", onDarkSurface = true) { onSeekBy(-10f) }
                     DetailTransportButton(
-                        if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        if (trailerRunning) "Duraklat" else "Oynat",
+                        when {
+                            trailerEnded -> Icons.Rounded.Replay
+                            trailerRunning -> Icons.Rounded.Pause
+                            else -> Icons.Rounded.PlayArrow
+                        },
+                        when {
+                            trailerEnded -> "Tekrar oynat"
+                            trailerRunning -> "Duraklat"
+                            else -> "Oynat"
+                        },
                         "full_trailer_toggle",
                         onDarkSurface = true
                     ) { onTogglePlay() }

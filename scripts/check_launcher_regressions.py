@@ -554,8 +554,13 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_player_audio_focus_preserves_user_volume(self):
         player = source("HayTvPlayer.kt")
         self.assertIn("if (muted) 0f else (volume * audioFocusGain).coerceIn(0f, 1f)", player)
-        self.assertEqual(4, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
-        self.assertEqual(4, player.count("onPause = { pauseForAudioFocus(player) }"))
+        self.assertIn("fun requestPlayerFocus(player: ExoPlayer, notifyOnDeny: Boolean = true): Boolean", player)
+        self.assertIn("if (!granted)", player)
+        self.assertIn("if (muted || effective <= 0f) yt.mute() else yt.unMute()", player)
+        self.assertIn("yt.setVolume((effective * 100f).toInt().coerceIn(0, 100))", player)
+        self.assertEqual(2, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
+        self.assertEqual(2, player.count("onPause = { pauseForAudioFocus(player) }"))
+        self.assertGreaterEqual(player.count("requestPlayerFocus(player"), 5)
         self.assertNotIn("player.volume = gain", player)
         self.assertIn("runCatching { youtubePlayer?.pause() }", player)
 

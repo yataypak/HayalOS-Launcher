@@ -3920,7 +3920,8 @@ internal fun YouTubeStreamSurface(
     mutedPreview: Boolean = false,
     onPlayerReleased: () -> Unit = {},
     muted: Boolean = false,
-    onPlayerStateChanged: (PlayerConstants.PlayerState) -> Unit = {}
+    onPlayerStateChanged: (PlayerConstants.PlayerState) -> Unit = {},
+    onEnded: () -> Unit = {}
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val readyCallback by rememberUpdatedState(onPlayerReady)
@@ -3932,6 +3933,7 @@ internal fun YouTubeStreamSurface(
     val releasedCallback by rememberUpdatedState(onPlayerReleased)
     val currentMuted by rememberUpdatedState(muted || mutedPreview)
     val rawStateCallback by rememberUpdatedState(onPlayerStateChanged)
+    val endedCallback by rememberUpdatedState(onEnded)
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
     if (cleanId == null) {
         LaunchedEffect(videoId) {
@@ -3945,6 +3947,11 @@ internal fun YouTubeStreamSurface(
     key(cleanId, lifecycleOwner, autoPlay, mutedPreview) {
         var player by remember { mutableStateOf<YouTubePlayer?>(null) }
         var released by remember { mutableStateOf(false) }
+        LaunchedEffect(currentMuted, player) {
+            player?.let { active ->
+                runCatching { if (currentMuted) active.mute() else active.unMute() }
+            }
+        }
         AndroidView(
             modifier = surfaceModifier,
             factory = { viewContext ->
@@ -3976,6 +3983,7 @@ internal fun YouTubeStreamSurface(
                     initialize(object : AbstractYouTubePlayerListener() {
                         private var playing = false
                         private var lastSample = -1
+                        private var sawPlaybackOrCue = false
 
                         override fun onReady(youTubePlayer: YouTubePlayer) {
                             if (released) return
@@ -3984,7 +3992,10 @@ internal fun YouTubeStreamSurface(
                             val safeStart = startSecond.coerceAtLeast(0f)
                             if (currentMuted) youTubePlayer.mute() else youTubePlayer.unMute()
                             if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
-                            else youTubePlayer.cueVideo(cleanId, safeStart)
+                            else {
+                                sawPlaybackOrCue = true
+                                youTubePlayer.cueVideo(cleanId, safeStart)
+                            }
                         }
 
                         override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) {
@@ -4017,10 +4028,25 @@ internal fun YouTubeStreamSurface(
                         override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
                             if (released) return
                             rawStateCallback(state)
-                            if (mutedPreview && state == PlayerConstants.PlayerState.ENDED) {
-                                youTubePlayer.mute()
-                                youTubePlayer.seekTo(0f)
-                                youTubePlayer.play()
+                            if (state == PlayerConstants.PlayerState.PLAYING ||
+                                state == PlayerConstants.PlayerState.PAUSED ||
+                                state == PlayerConstants.PlayerState.VIDEO_CUED ||
+                                state == PlayerConstants.PlayerState.ENDED
+                            ) {
+                                sawPlaybackOrCue = true
+                            }
+                            if (state == PlayerConstants.PlayerState.ENDED) {
+                                if (mutedPreview) {
+                                    youTubePlayer.mute()
+                                    youTubePlayer.seekTo(0f)
+                                    youTubePlayer.play()
+                                } else {
+                                    playing = false
+                                    loadingCallback(false)
+                                    stateCallback(false)
+                                    endedCallback()
+                                    return
+                                }
                             }
                             val isPlaying = state == PlayerConstants.PlayerState.PLAYING
                             playing = isPlaying
@@ -4028,7 +4054,7 @@ internal fun YouTubeStreamSurface(
                                 android.util.Log.i("HayTrailer", "state=${state.name}")
                             }
                             val isLoading = state == PlayerConstants.PlayerState.BUFFERING ||
-                                state == PlayerConstants.PlayerState.UNSTARTED
+                                (state == PlayerConstants.PlayerState.UNSTARTED && !sawPlaybackOrCue)
                             loadingCallback(isLoading)
                             stateCallback(isPlaying)
                         }

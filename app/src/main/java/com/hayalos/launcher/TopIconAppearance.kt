@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -34,11 +39,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -170,6 +178,129 @@ object TopIconAppearancePrefs {
     fun clearCache() { cache.clear(); loaded.clear() }
 }
 
+private fun outlinedVariantOf(icon: ImageVector): ImageVector? = when (icon) {
+    Icons.Rounded.Home -> Icons.Outlined.Home
+    Icons.Rounded.Search -> Icons.Outlined.Search
+    Icons.Rounded.Settings -> Icons.Outlined.Settings
+    Icons.Rounded.Tv -> Icons.Outlined.Tv
+    Icons.Rounded.LiveTv -> Icons.Outlined.LiveTv
+    Icons.Rounded.Apps -> Icons.Outlined.Apps
+    Icons.Rounded.GridView -> Icons.Outlined.GridView
+    Icons.Rounded.MenuBook -> Icons.Outlined.MenuBook
+    Icons.Rounded.SportsEsports -> Icons.Outlined.SportsEsports
+    Icons.Rounded.Wifi -> Icons.Outlined.Wifi
+    Icons.Rounded.VolumeUp -> Icons.Outlined.VolumeUp
+    Icons.Rounded.Brightness6 -> Icons.Outlined.Brightness6
+    Icons.Rounded.Notifications -> Icons.Outlined.Notifications
+    Icons.Rounded.Palette -> Icons.Outlined.Palette
+    Icons.Rounded.Star -> Icons.Outlined.Star
+    Icons.Rounded.Favorite -> Icons.Outlined.FavoriteBorder
+    Icons.Rounded.PlayArrow -> Icons.Outlined.PlayArrow
+    Icons.Rounded.Movie -> Icons.Outlined.Movie
+    Icons.Rounded.MusicNote -> Icons.Outlined.MusicNote
+    Icons.Rounded.Public -> Icons.Outlined.Public
+    Icons.Rounded.Info -> Icons.Outlined.Info
+    Icons.Rounded.History -> Icons.Outlined.History
+    Icons.Rounded.Bookmark -> Icons.Outlined.BookmarkBorder
+    Icons.Rounded.Download -> Icons.Outlined.Download
+    Icons.Rounded.Cast -> Icons.Outlined.Cast
+    Icons.Rounded.Person -> Icons.Outlined.Person
+    Icons.Rounded.AccountCircle -> Icons.Outlined.AccountCircle
+    Icons.Rounded.Dashboard -> Icons.Outlined.Dashboard
+    Icons.Rounded.Refresh -> Icons.Outlined.Refresh
+    Icons.Rounded.Sync -> Icons.Outlined.Sync
+    Icons.Rounded.Tune -> Icons.Outlined.Tune
+    Icons.Rounded.Lock -> Icons.Outlined.Lock
+    Icons.Rounded.Bluetooth -> Icons.Outlined.Bluetooth
+    Icons.Rounded.PowerSettingsNew -> Icons.Outlined.PowerSettingsNew
+    Icons.Rounded.AutoAwesome -> Icons.Outlined.AutoAwesome
+    Icons.Rounded.WaterDrop -> Icons.Outlined.WaterDrop
+    else -> null
+}
+
+/**
+ * Renders an icon with a distinct visual style corresponding to [TopIconAppearance.iconStyle]:
+ * 0 = Dolu (filled), 1 = İnce (outlined / hairline ring), 2 = Kalın (bold multi-pass stroke),
+ * 3 = Yumuşak (soft translucent halo circle).
+ */
+@Composable
+fun StyledTopIcon(
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    style: Int,
+    size: Dp,
+    rotation: Float = 0f,
+    modifier: Modifier = Modifier
+) {
+    when (style.coerceIn(0, 3)) {
+        1 -> { // İnce: genuine outlined variant when available, otherwise hairline ring.
+            val outlined = outlinedVariantOf(icon)
+            if (outlined != null) {
+                Icon(
+                    imageVector = outlined,
+                    contentDescription = contentDescription,
+                    tint = tint.copy(alpha = tint.alpha * 0.90f),
+                    modifier = modifier.size(size * 0.96f).rotate(rotation)
+                )
+            } else {
+                Box(
+                    modifier = modifier
+                        .size(size * 1.12f)
+                        .border(0.9.dp, tint.copy(alpha = tint.alpha * 0.58f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = tint.copy(alpha = tint.alpha * 0.85f),
+                        modifier = Modifier.size(size * 0.78f).rotate(rotation)
+                    )
+                }
+            }
+        }
+        2 -> { // Kalın: heavy offset silhouette layers behind the crisp foreground icon.
+            val strokeColor = tint.copy(alpha = tint.alpha * 0.55f)
+            val iconSize = size * 1.06f
+            Box(
+                modifier = modifier.size(iconSize).rotate(rotation),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = strokeColor, modifier = Modifier.size(iconSize).offset(x = (-0.65).dp))
+                Icon(icon, null, tint = strokeColor, modifier = Modifier.size(iconSize).offset(x = 0.65.dp))
+                Icon(icon, null, tint = strokeColor, modifier = Modifier.size(iconSize).offset(y = (-0.65).dp))
+                Icon(icon, null, tint = strokeColor, modifier = Modifier.size(iconSize).offset(y = 0.65.dp))
+                Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(iconSize))
+            }
+        }
+        3 -> { // Yumuşak: soft translucent halo circle with gentle inner border.
+            Box(
+                modifier = modifier
+                    .size(size * 1.24f)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.16f))
+                    .border(0.8.dp, tint.copy(alpha = 0.28f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = tint.copy(alpha = tint.alpha * 0.92f),
+                    modifier = Modifier.size(size * 0.78f).rotate(rotation)
+                )
+            }
+        }
+        else -> { // Dolu: standard filled icon.
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = modifier.size(size).rotate(rotation)
+            )
+        }
+    }
+}
+
 @Composable
 fun TopIconAppearanceDialog(
     iconKey: String,
@@ -228,9 +359,31 @@ fun TopIconAppearanceDialog(
                 .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
                 .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.outlineColor(context, iconKey, Color(0xFF75D8FF)) else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val previewStyleAlpha = TopIconAppearancePrefs.styleAlpha(context, iconKey)
-                    val previewStyleScale = TopIconAppearancePrefs.styleScale(context, iconKey)
-                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White).copy(alpha = previewStyleAlpha), fontSize = ((12 + a.size * 3) * previewStyleScale).sp)
+                    val previewTint = TopIconAppearancePrefs.tint(context, iconKey, Color.White)
+                    if (a.customGlyph.isNotBlank()) {
+                        val previewStyleAlpha = TopIconAppearancePrefs.styleAlpha(context, iconKey)
+                        val previewStyleScale = TopIconAppearancePrefs.styleScale(context, iconKey)
+                        val glyphModifier = when (a.iconStyle.coerceIn(0, 3)) {
+                            3 -> Modifier.clip(CircleShape).background(previewTint.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp)
+                            else -> Modifier
+                        }
+                        Text(
+                            a.customGlyph,
+                            color = previewTint.copy(alpha = previewStyleAlpha),
+                            fontSize = ((12 + a.size * 3) * previewStyleScale).sp,
+                            fontWeight = when (a.iconStyle) { 1 -> FontWeight.Light; 2 -> FontWeight.Black; else -> FontWeight.Normal },
+                            modifier = glyphModifier.rotate(a.rotation.toFloat())
+                        )
+                    } else {
+                        StyledTopIcon(
+                            icon = Icons.Rounded.AutoAwesome,
+                            contentDescription = title,
+                            tint = previewTint,
+                            style = a.iconStyle,
+                            size = (14 + a.size * 3).dp,
+                            rotation = a.rotation.toFloat()
+                        )
+                    }
                     if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
                 }
             }

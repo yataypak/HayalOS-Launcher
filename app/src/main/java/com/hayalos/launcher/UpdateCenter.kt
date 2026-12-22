@@ -336,7 +336,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         } else if (pendingInstall || (installState == "permission_required" && pendingApkReady)) {
                             val message = HayalUpdaterEngine.launchPendingInstall(context)
                             installMessage = message
-                            installState = prefs.getString("install_state", "awaiting_confirmation").orEmpty()
+                            installState = prefs.getString("install_state", "failed").orEmpty()
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         } else {
                             installing = true

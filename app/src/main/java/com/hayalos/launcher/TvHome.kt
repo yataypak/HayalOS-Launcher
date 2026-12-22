@@ -1371,10 +1371,14 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
             if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = TopIconAppearancePrefs.tint(context, iconKey, iconTint),
                 fontSize = (if (tiny) 18 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey),
                 fontFamily = themeElementFontFamily(elementAppearance))
-            else Icon(icon, contentDescription = label,
-                tint = (if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint)).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(context, iconKey)) },
-                modifier = Modifier.size((if (tiny) 18.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
-                    .rotate(appearance.rotation.toFloat()))
+            else StyledTopIcon(
+                icon = icon,
+                contentDescription = label,
+                tint = if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint),
+                style = appearance.iconStyle,
+                size = (if (tiny) 18.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey),
+                rotation = appearance.rotation.toFloat()
+            )
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
                 .clip(RoundedCornerShape(2.dp)).background(hues.a))
         }
@@ -4409,10 +4413,14 @@ private fun HayalTopNavItem(
                     painter = androidx.compose.ui.res.painterResource(brandIcon), contentDescription = label,
                     tint = Color.Unspecified, modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat())
-                ) else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = (if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent)).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(context, iconKey)) },
-                    modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale)
-                        .rotate(iconAppearance.rotation.toFloat()))
+                ) else StyledTopIcon(
+                    icon = if (suStyle) Icons.Rounded.WaterDrop else icon,
+                    contentDescription = null,
+                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent),
+                    style = iconAppearance.iconStyle,
+                    size = (if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale,
+                    rotation = iconAppearance.rotation.toFloat()
+                )
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
                     modifier = Modifier.align(Alignment.TopEnd).size(if (ultraCompact) 8.dp else 10.dp))
             }
@@ -4617,10 +4625,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                                     color = searchTint.copy(alpha = searchTint.alpha * TopIconAppearancePrefs.styleAlpha(homeContext, "search")),
                                     fontSize = (if (ultraTiny) 20 else 26).sp * searchScale
                                 )
-                                else Icon(
-                                    Icons.Rounded.Search, null,
-                                    tint = (if (focused) Color.White else searchTint).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(homeContext, "search")) },
-                                    modifier = Modifier.size((if (ultraTiny) 16.dp else 19.dp) * searchScale).rotate(searchAppearance.rotation.toFloat())
+                                else StyledTopIcon(
+                                    icon = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = if (focused) Color.White else searchTint,
+                                    style = searchAppearance.iconStyle,
+                                    size = (if (ultraTiny) 16.dp else 19.dp) * searchScale,
+                                    rotation = searchAppearance.rotation.toFloat()
                                 )
                                 if (!ultraTiny && searchAppearance.labelVisible && !searchAppearance.iconOnly) {
                                     Text(searchAppearance.customLabel.ifBlank { "ARA" }, color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -4773,7 +4784,15 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                             val iconModifier = Modifier.size(size).rotate(appearance.rotation.toFloat())
                                 .then(if(appearance.ring) Modifier.border(1.dp,tint,androidx.compose.foundation.shape.CircleShape) else Modifier)
                             if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph,color=tint.copy(alpha=tint.alpha*TopIconAppearancePrefs.styleAlpha(context,appearanceKey)),fontSize=size.value.sp)
-                            else Icon(icon,label,tint=(if(focused) homeFocus(theme) else tint).let{c->c.copy(alpha=c.alpha*TopIconAppearancePrefs.styleAlpha(context,appearanceKey))},modifier=iconModifier)
+                            else StyledTopIcon(
+                                icon = icon,
+                                contentDescription = label,
+                                tint = if (focused) homeFocus(theme) else tint,
+                                style = appearance.iconStyle,
+                                size = size,
+                                rotation = appearance.rotation.toFloat(),
+                                modifier = if (appearance.ring) Modifier.border(1.dp, tint, androidx.compose.foundation.shape.CircleShape) else Modifier
+                            )
                             if(!tiny && appearance.labelVisible && !appearance.iconOnly) Text(appearance.customLabel.ifBlank{label},color=homeInk(theme),fontSize=if(compact) 10.sp else 14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                     }

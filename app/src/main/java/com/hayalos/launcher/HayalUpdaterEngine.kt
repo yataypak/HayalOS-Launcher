@@ -173,7 +173,12 @@ internal object HayalUpdaterEngine {
                 }
                 is InstallResult.Failure -> {
                     val message = "APK doğrulandı ancak Android kurulum ekranı açılamadı: " + result.message
-                    prefs.edit().putString("install_state", "failed").putString("install_message", message).apply()
+                    prefs.edit()
+                        .remove("install_confirmation_intent")
+                        .remove("install_session_id")
+                        .putString("install_state", "failed")
+                        .putString("install_message", message)
+                        .apply()
                     message
                 }
             }
@@ -280,7 +285,7 @@ internal object HayalUpdaterEngine {
                     val message = "APK indirildi ve doğrulandı. Kurmak için Ayarlar bölümünden HayalOS'a APK yükleme izni ver, ardından Güncelle düğmesine bas."
                     prefs.edit().putString("install_state", "permission_required")
                         .putString("install_message", message).apply()
-                    HayalUpdateManager.recordHistory(context, release, "awaiting_confirmation", message, 100)
+                    HayalUpdateManager.recordHistory(context, release, "permission_required", message, 100)
                     return@withContext message
                 }
 
@@ -294,11 +299,16 @@ internal object HayalUpdaterEngine {
                         message
                     }
                     is InstallResult.Failure -> {
-                        // APK is verified already: preserve it so a retry only reopens the installer.
+                        // APK is verified already: preserve pending_apk_path so manual retry avoids re-downloading,
+                        // but never mark installer launch failure as awaiting_confirmation.
                         val message = "APK doğrulandı ancak Android kurulum ekranı açılamadı: " + result.message + " Güncelle düğmesine tekrar bas."
-                        prefs.edit().putString("install_state", "awaiting_confirmation")
-                            .putString("install_message", message).apply()
-                        HayalUpdateManager.recordHistory(context, release, "awaiting_confirmation", message, 100)
+                        prefs.edit()
+                            .remove("install_confirmation_intent")
+                            .remove("install_session_id")
+                            .putString("install_state", "failed")
+                            .putString("install_message", message)
+                            .apply()
+                        HayalUpdateManager.recordHistory(context, release, "failed", message, 100)
                         message
                     }
                 }

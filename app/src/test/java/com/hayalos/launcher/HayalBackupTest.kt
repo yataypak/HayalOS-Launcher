@@ -28,4 +28,50 @@ class HayalBackupTest {
         assertFalse("haytv_source_consent_v2" in included)
         assertFalse("hayalos_advanced" in included)
     }
+
+    @Test
+    fun sensitiveKeyFilteringExcludesPinsTokensAndSecrets() {
+        val sensitiveKeys = listOf(
+            "pin_hash",
+            "pin_salt",
+            "pin_failed_attempts",
+            "pin_lock_until",
+            "pin_max_attempts",
+            "pin_lock_seconds",
+            "parental_pin_hash",
+            "parental_pin_salt",
+            "tmdb_read_token",
+            "device_secret",
+            "pairing_key",
+            "pairing_token",
+            "auth_token",
+            "refresh_token",
+            "access_token",
+            "session_token",
+            "client_secret",
+            "oauth_state",
+            "api_key",
+            "youtube_api_key",
+            "private_key",
+            "password",
+            "iptv_password"
+        )
+        sensitiveKeys.forEach { key ->
+            assertTrue("Expected sensitive key to be excluded: $key", HayalBackup.isSensitiveKey(key))
+        }
+
+        val safeKeys = listOf(
+            "theme_id",
+            "dock_rows",
+            "clock_size",
+            "player_aspect_mode",
+            "subtitle_text_size",
+            "nav_haybook_iconStyle",
+            "fav",
+            "opened_book123"
+        )
+        safeKeys.forEach { key ->
+            assertFalse("Expected normal setting to be preserved: $key", HayalBackup.isSensitiveKey(key))
+        }
+    }
 }

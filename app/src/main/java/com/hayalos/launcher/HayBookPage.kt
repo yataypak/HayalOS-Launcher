@@ -837,7 +837,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     val voiceVerification=remember(busy){HayBookVoiceDownload.lastVerificationSummary(ctx)}
                     if(voiceVerification!=null)Text("Son doğrulama: "+voiceVerification,color=BookGold,fontSize=11.sp)
                     Text("Çevrimdışı Türkçe DFKI motoru resmî Sherpa paketinden HTTPS üzerinden indirilir; SHA-256 özeti ve APK imzası doğrulanır. Android kurulum onayı gerekir.",color=BookMuted,fontSize=11.sp)
-                    Text("Okuma konumu, yer işaretleri, notlar ve favoriler HayalOS yedeklemesi ile otomatik olarak eşitlenir.",color=BookMuted,fontSize=11.sp)
+                    Text("Okuma konumu, yer işaretleri, notlar ve favoriler HayalOS yedek dosyalarına (ve yapılandırıldığında bulut yedeğine) otomatik dahil edilir.",color=BookMuted,fontSize=11.sp)
                     BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
                     BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
                 }

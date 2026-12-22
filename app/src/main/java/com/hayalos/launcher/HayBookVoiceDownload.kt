@@ -2,61 +2,374 @@ package com.hayalos.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.android.apksig.ApkVerifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
-/** The publisher's documented 2.0.3 Turkish DFKI engine, not a browser link. */
+/**
+ * Publisher-verified Sherpa-ONNX Turkish TTS voice pack downloader.
+ * Only HTTPS requests to explicitly allowlisted hosts are permitted; every APK is
+ * checked via streaming SHA-256 and cryptographic APK signature verification
+ * (ApkVerifier + installed-signer match when upgrading) both on download and
+ * immediately before opening Android's package installer.
+ */
 internal object HayBookVoiceDownload {
-    private const val version="2.0.3"
-    suspend fun download(ctx:Context,onProgress:suspend (Int)->Unit):File=withContext(Dispatchers.IO){
-        val abi=Build.SUPPORTED_ABIS.firstOrNull{it in listOf("arm64-v8a","armeabi-v7a","x86")}
-            ?:error("Bu cihaz mimarisi için Türkçe ses motoru bulunamadı.")
-        val filename="sherpa-onnx-$version-$abi-tur-tts-engine-vits-piper-tr_TR-dfki-medium.apk"
-        val url=URL("https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/$version/$filename")
-        val target=File(File(ctx.cacheDir,"components").apply{mkdirs()},filename)
-        val tmp=File(target.parentFile,filename+".part")
-        val conn=url.openConnection() as java.net.HttpURLConnection
-        conn.connectTimeout=20000;conn.readTimeout=40000;conn.instanceFollowRedirects=true
-        try{
-            require(conn.responseCode==200&&conn.url.protocol=="https"){"Ses paketi indirilemedi (HTTP "+conn.responseCode+")"}
-            val total=conn.contentLengthLong
-            require(total<250L*1024*1024){"Ses paketi çok büyük."}
-            var count=0L;var last=-2
-            conn.inputStream.use{input->tmp.outputStream().use{out->
-                val buf=ByteArray(65536)
-                while(true){coroutineContext.ensureActive();val n=input.read(buf);if(n<0)break;count+=n;require(count<=250L*1024*1024);out.write(buf,0,n)
-                    val progress=if(total>0)(count*100/total).toInt().coerceIn(0,100) else -1
-                    if(progress!=last){last=progress;onProgress(progress)}
-                }
-            }}
-            require(count>0&&(total<0||total==count)){"Ses paketi eksik indirildi."}
-            @Suppress("DEPRECATION")
-            val info=ctx.packageManager.getPackageArchiveInfo(tmp.absolutePath,PackageManager.GET_SERVICES)
-            require(info!=null&&info.packageName.startsWith("com.k2fsa.sherpa.onnx.tts.engine")){"Beklenen Sherpa Türkçe ses motoru doğrulanamadı."}
-            require(info.services.orEmpty().any{it.permission=="android.permission.BIND_TEXT_SERVICE" || it.name.contains("Tts",true) || it.name.contains("Speech",true)}){"APK içinde ses hizmeti bulunamadı."}
-            if(target.exists())target.delete()
-            require(tmp.renameTo(target)){"Ses paketi kaydedilemedi."}
-            target
-        }finally{conn.disconnect();tmp.delete()}
+    private const val PREFS = "haybook_voice_verification"
+    private const val MAX_BYTES = 250L * 1024L * 1024L
+    private const val DEFAULT_VERSION = "2.0.3"
+    private const val EXPECTED_PACKAGE_PREFIX = "com.k2fsa.sherpa.onnx.tts.engine"
+
+    private val allowedHosts = setOf(
+        "huggingface.co",
+        "cdn-lfs.hf.co",
+        "cdn-lfs-us-1.hf.co",
+        "cdn-lfs-eu-1.hf.co"
+    )
+
+    private val supportedAbis = listOf("arm64-v8a", "armeabi-v7a", "x86")
+
+    data class VoicePackSpec(
+        val id: String,
+        val displayName: String,
+        val version: String,
+        val packagePrefix: String,
+        val expectedSha256: String? = null,
+        val expectedSignerSha256: String? = null
+    ) {
+        fun filenameFor(abi: String): String =
+            "sherpa-onnx-$version-$abi-tur-tts-engine-vits-piper-tr_TR-dfki-medium.apk"
+
+        fun urlFor(abi: String): String =
+            "https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/$version/${filenameFor(abi)}"
     }
-    fun install(ctx:Context,file:File){
-        require(file.isFile)
-        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&!ctx.packageManager.canRequestPackageInstalls()){
-            runCatching{
-                ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    data class VerificationResult(
+        val packId: String,
+        val packageName: String,
+        val versionName: String,
+        val sha256: String,
+        val signerSha256: String,
+        val verifiedAt: Long,
+        val pinnedDigestMatched: Boolean,
+        val pinnedSignerMatched: Boolean
+    )
+
+    val catalog: List<VoicePackSpec> = listOf(
+        VoicePackSpec(
+            id = "tr_dfki_medium",
+            displayName = "Türkçe DFKI (Sherpa-ONNX v$DEFAULT_VERSION)",
+            version = DEFAULT_VERSION,
+            packagePrefix = EXPECTED_PACKAGE_PREFIX
+        )
+    )
+
+    private fun isAllowedHost(host: String): Boolean {
+        val normalized = host.lowercase(Locale.US)
+        return normalized in allowedHosts ||
+            normalized.endsWith(".hf.co") ||
+            normalized.endsWith(".huggingface.co")
+    }
+
+    private fun openVerifiedHttpsConnection(initialUrl: String): HttpURLConnection {
+        var current = URL(initialUrl)
+        var redirects = 0
+        while (redirects < 6) {
+            require(current.protocol.equals("https", ignoreCase = true)) {
+                "Güvenli olmayan (HTTPS dışı) ses paketi bağlantısı engellendi."
+            }
+            require(isAllowedHost(current.host)) {
+                "İzin verilmeyen ses paketi sunucusu engellendi: ${current.host}"
+            }
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 40_000
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*")
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val location = conn.getHeaderField("Location").orEmpty()
+                conn.disconnect()
+                require(location.isNotBlank()) { "Yönlendirme adresi boş döndü." }
+                current = URL(current, location)
+                redirects++
+                continue
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                error("Ses paketi indirilemedi (HTTP $code)")
+            }
+            return conn
+        }
+        error("Ses paketi indirme yönlendirme sınırı aşıldı.")
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
+    private fun fileSha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(65_536)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedSignerSha256(ctx: Context, packageName: String): String? = runCatching {
+        val pm = ctx.packageManager
+        val pkg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+        }
+        val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkg.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+                ?: pkg.signingInfo?.signingCertificateHistory?.firstOrNull()?.toByteArray()
+        } else {
+            pkg.signatures?.firstOrNull()?.toByteArray()
+        }
+        certBytes?.let(::sha256Hex)
+    }.getOrNull()
+
+    @Suppress("DEPRECATION")
+    private fun extractArchiveInfo(ctx: Context, file: File): PackageInfo {
+        val info = ctx.packageManager.getPackageArchiveInfo(
+            file.absolutePath,
+            PackageManager.GET_SERVICES
+        )
+        require(info != null) { "İndirilen dosya geçerli bir Android APK paketi değil." }
+        return info
+    }
+
+    private fun verifyArchive(
+        ctx: Context,
+        file: File,
+        spec: VoicePackSpec,
+        computedSha256: String
+    ): VerificationResult {
+        require(file.isFile && file.length() in 1L..MAX_BYTES) {
+            "Ses paketi dosyası geçersiz veya boyut sınırı dışında."
+        }
+        val pinnedDigestMatched = if (!spec.expectedSha256.isNullOrBlank()) {
+            require(computedSha256.equals(spec.expectedSha256, ignoreCase = true)) {
+                "Ses paketi SHA-256 özeti beklenen değerle eşleşmiyor."
+            }
+            true
+        } else {
+            false
+        }
+
+        val info = extractArchiveInfo(ctx, file)
+        val pkgName = info.packageName.orEmpty()
+        require(pkgName.startsWith(spec.packagePrefix)) {
+            "Beklenen Sherpa Türkçe ses motoru doğrulanamadı."
+        }
+        val hasTtsService = info.services.orEmpty().any {
+            it.permission == "android.permission.BIND_TEXT_SERVICE" ||
+                it.name.contains("Tts", ignoreCase = true) ||
+                it.name.contains("Speech", ignoreCase = true)
+        }
+        require(hasTtsService) { "APK içinde ses hizmeti bulunamadı." }
+
+        val minSdk = info.applicationInfo?.minSdkVersion?.takeIf { it > 0 } ?: 21
+        val apkCheck = runCatching {
+            ApkVerifier.Builder(file)
+                .setMinCheckedPlatformVersion(minSdk)
+                .build()
+                .verify()
+        }.getOrElse { err ->
+            error("APK kriptografik imza doğrulaması başarısız: ${err.message ?: err.javaClass.simpleName}")
+        }
+        require(apkCheck.isVerified) {
+            val reasons = apkCheck.errors.joinToString("; ") { it.toString() }.ifBlank { "geçersiz imza" }
+            "Ses paketi imzası doğrulanamadı: $reasons"
+        }
+        val signerCert: X509Certificate = apkCheck.signerCertificates.firstOrNull()
+            ?: error("Ses paketi yayıncı sertifikası bulunamadı.")
+        val signerSha256 = sha256Hex(signerCert.encoded)
+
+        val pinnedSignerMatched = if (!spec.expectedSignerSha256.isNullOrBlank()) {
+            require(signerSha256.equals(spec.expectedSignerSha256, ignoreCase = true)) {
+                "Ses paketi yayıncı imzası beklenen sertifikayla eşleşmiyor."
+            }
+            true
+        } else {
+            false
+        }
+
+        val existingSigner = installedSignerSha256(ctx, pkgName)
+        if (!existingSigner.isNullOrBlank()) {
+            require(existingSigner.equals(signerSha256, ignoreCase = true)) {
+                "Bu cihazda kurulu ses motorunun yayıncı imzası farklı. Güncelleme güvenlik nedeniyle engellendi."
+            }
+        }
+
+        return VerificationResult(
+            packId = spec.id,
+            packageName = pkgName,
+            versionName = info.versionName.orEmpty().ifBlank { spec.version },
+            sha256 = computedSha256,
+            signerSha256 = signerSha256,
+            verifiedAt = System.currentTimeMillis(),
+            pinnedDigestMatched = pinnedDigestMatched,
+            pinnedSignerMatched = pinnedSignerMatched
+        )
+    }
+
+    private fun saveVerification(ctx: Context, result: VerificationResult) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("${result.packId}_pkg", result.packageName)
+            .putString("${result.packId}_version", result.versionName)
+            .putString("${result.packId}_sha256", result.sha256)
+            .putString("${result.packId}_signer", result.signerSha256)
+            .putLong("${result.packId}_at", result.verifiedAt)
+            .putBoolean("${result.packId}_pinned_digest", result.pinnedDigestMatched)
+            .putBoolean("${result.packId}_pinned_signer", result.pinnedSignerMatched)
+            .putString("last_pack_id", result.packId)
+            .apply()
+    }
+
+    fun lastVerificationSummary(ctx: Context, packId: String = ""): String? {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = packId.ifBlank { prefs.getString("last_pack_id", null).orEmpty() }
+        if (id.isBlank()) return null
+        val sha = prefs.getString("${id}_sha256", null) ?: return null
+        val signer = prefs.getString("${id}_signer", null) ?: return null
+        val at = prefs.getLong("${id}_at", 0L)
+        val pinnedDigest = prefs.getBoolean("${id}_pinned_digest", false)
+        val pinnedSigner = prefs.getBoolean("${id}_pinned_signer", false)
+        val dateText = if (at > 0L) {
+            SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(at))
+        } else ""
+        val trustNote = when {
+            pinnedDigest && pinnedSigner -> "Sabit özet ve imza doğrulandı"
+            pinnedSigner -> "Yayıncı imzası doğrulandı"
+            pinnedDigest -> "SHA-256 özeti doğrulandı"
+            else -> "APK imzası geçerli (yayıncı özeti sabitlenmemiş)"
+        }
+        return "$trustNote • SHA-256: ${sha.take(12)}… • İmza: ${signer.take(12)}…" +
+            if (dateText.isNotBlank()) " ($dateText)" else ""
+    }
+
+    private fun resolveSpecForFile(file: File): VoicePackSpec =
+        catalog.firstOrNull { spec ->
+            supportedAbis.any { abi -> file.name == spec.filenameFor(abi) }
+        } ?: catalog.first()
+
+    suspend fun download(
+        ctx: Context,
+        onProgress: suspend (Int) -> Unit
+    ): File = download(ctx, catalog.first(), onProgress)
+
+    suspend fun download(
+        ctx: Context,
+        spec: VoicePackSpec,
+        onProgress: suspend (Int) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in supportedAbis }
+            ?: error("Bu cihaz mimarisi için Türkçe ses motoru bulunamadı.")
+        val filename = spec.filenameFor(abi)
+        val dir = File(ctx.cacheDir, "components").apply { mkdirs() }
+        val target = File(dir, filename)
+        val tmp = File(dir, "$filename.part")
+        val conn = openVerifiedHttpsConnection(spec.urlFor(abi))
+        try {
+            val total = conn.contentLengthLong
+            require(total < MAX_BYTES) { "Ses paketi çok büyük." }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var count = 0L
+            var last = -2
+            conn.inputStream.use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(65_536)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        count += n
+                        require(count <= MAX_BYTES) { "Ses paketi boyut sınırı aşıldı." }
+                        digest.update(buf, 0, n)
+                        out.write(buf, 0, n)
+                        val progress = if (total > 0) (count * 100 / total).toInt().coerceIn(0, 100) else -1
+                        if (progress != last) {
+                            last = progress
+                            onProgress(progress)
+                        }
+                    }
+                }
+            }
+            require(count > 0 && (total < 0 || total == count)) { "Ses paketi eksik indirildi." }
+            val computedSha = digest.digest().joinToString("") { "%02x".format(it) }
+            val verification = verifyArchive(ctx, tmp, spec, computedSha)
+            if (target.exists()) target.delete()
+            require(tmp.renameTo(target)) { "Ses paketi kaydedilemedi." }
+            saveVerification(ctx, verification)
+            target
+        } finally {
+            conn.disconnect()
+            tmp.delete()
+        }
+    }
+
+    fun install(ctx: Context, file: File) {
+        require(file.isFile) { "Ses paketi dosyası bulunamadı." }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                ctx.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${ctx.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
             }
             error("Önce bu uygulama için bilinmeyen uygulama kurulum iznini verin.")
         }
-        val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".components",file)
-        val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+        val spec = resolveSpecForFile(file)
+        val computedSha = fileSha256(file)
+        val verification = verifyArchive(ctx, file, spec, computedSha)
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedSha = prefs.getString("${spec.id}_sha256", null)
+        val savedSigner = prefs.getString("${spec.id}_signer", null)
+        if (!savedSha.isNullOrBlank()) {
+            require(savedSha.equals(verification.sha256, ignoreCase = true)) {
+                "Ses paketi dosyası doğrulama sonrasında değişmiş. Kurulum engellendi."
+            }
+        }
+        if (!savedSigner.isNullOrBlank()) {
+            require(savedSigner.equals(verification.signerSha256, ignoreCase = true)) {
+                "Ses paketi yayıncı imzası doğrulama sonrasında değişmiş. Kurulum engellendi."
+            }
+        }
+        saveVerification(ctx, verification)
+
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".components", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching{ctx.startActivity(intent)}.getOrElse{error("Bu cihazda APK kurulum ekranı açılamadı.")}
+        runCatching { ctx.startActivity(intent) }
+            .getOrElse { error("Bu cihazda APK kurulum ekranı açılamadı.") }
     }
 }

@@ -459,7 +459,14 @@ private class HayTvPlayerSession(
     var playerClockText by mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
 
     fun applyPlayerVolume(player: ExoPlayer) {
-        player.volume = if (muted) 0f else (volume * audioFocusGain).coerceIn(0f, 1f)
+        val effective = if (muted) 0f else (volume * audioFocusGain).coerceIn(0f, 1f)
+        player.volume = effective
+        youtubePlayer?.let { yt ->
+            runCatching {
+                if (muted || effective <= 0f) yt.mute() else yt.unMute()
+                yt.setVolume((effective * 100f).toInt().coerceIn(0, 100))
+            }
+        }
     }
 
     fun updateAudioFocusGain(player: ExoPlayer, gain: Float) {
@@ -470,6 +477,27 @@ private class HayTvPlayerSession(
     fun pauseForAudioFocus(player: ExoPlayer) {
         runCatching { player.playWhenReady = false; player.pause() }
         runCatching { youtubePlayer?.pause() }
+        youtubeIsPlaying = false
+        isPlaying = false
+    }
+
+    fun requestPlayerFocus(player: ExoPlayer, notifyOnDeny: Boolean = true): Boolean {
+        updateAudioFocusGain(player, 1f)
+        val granted = HayalAudioFocusCoordinator.request(
+            context = context,
+            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
+            transient = false,
+            onPause = { pauseForAudioFocus(player) },
+            onDuck = { gain -> updateAudioFocusGain(player, gain) }
+        )
+        if (!granted) {
+            playbackRequested = false
+            pauseForAudioFocus(player)
+            if (notifyOnDeny) {
+                playbackError = "Ses odağı alınamadı. Başka bir ses uygulaması etkin olabilir."
+            }
+        }
+        return granted
     }
 }
 
@@ -479,13 +507,7 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
     val originalScreenBrightness = remember(context) { playerActivity?.window?.attributes?.screenBrightness ?: -1f }
     val playerLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(playerLifecycleOwner, player) {
-        HayalAudioFocusCoordinator.request(
-            context = context,
-            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
-            transient = false,
-            onPause = { pauseForAudioFocus(player) },
-            onDuck = { gain -> updateAudioFocusGain(player, gain) }
-        )
+        requestPlayerFocus(player, notifyOnDeny = false)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
@@ -496,17 +518,12 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
                 }
                 Lifecycle.Event.ON_START -> {
                     if (playbackRequested && player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED) {
-                        updateAudioFocusGain(player, 1f)
-                        HayalAudioFocusCoordinator.request(
-                            context = context,
-                            owner = HayalAudioFocusCoordinator.Owner.PLAYER,
-                            transient = false,
-                            onPause = { pauseForAudioFocus(player) },
-                            onDuck = { gain -> updateAudioFocusGain(player, gain) }
-                        )
-                        runCatching {
-                            if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                            player.playWhenReady = true
+                        if (requestPlayerFocus(player)) {
+                            runCatching {
+                                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                                applyPlayerVolume(player)
+                                player.playWhenReady = true
+                            }
                         }
                     }
                 }
@@ -966,19 +983,20 @@ private fun HayTvPlayerSession.PlayerContent(
     }
     fun activePlayerIsPlaying(): Boolean = if (youtubeVideoId != null) youtubeIsPlaying else player.isPlaying
     fun playActivePlayer() {
-        playbackRequested = true
         if (HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
-            updateAudioFocusGain(player, 1f)
-            HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
-                onPause = { pauseForAudioFocus(player) },
-                onDuck = { gain -> updateAudioFocusGain(player, gain) })
+            if (!requestPlayerFocus(player)) return
         }
+        playbackRequested = true
+        playbackError = ""
+        applyPlayerVolume(player)
         if (youtubeVideoId != null) { youtubePlayer?.play(); youtubeIsPlaying = true } else player.play()
     }
     fun pauseActivePlayer() {
         playbackRequested = false
         reconnectJob?.cancel(); reconnectJob = null
+        HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
         if (youtubeVideoId != null) { youtubePlayer?.pause(); youtubeIsPlaying = false } else player.pause()
+        isPlaying = false
     }
     LaunchedEffect(allEntries) {
         HayTvPhoneRemote.updateContentCatalog(context,
@@ -2696,10 +2714,30 @@ private fun HayTvPlayerSession.PlayerContent(
             YouTubeStreamSurface(
                 videoId = youtubeVideoId,
                 autoPlay = IptvPreferences.autoPlay(context),
-                onPlayerReady = { active -> youtubePlayer = active },
+                muted = muted,
+                onPlayerReady = { active ->
+                    youtubePlayer = active
+                    applyPlayerVolume(player)
+                    if (IptvPreferences.autoPlay(context) &&
+                        HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER &&
+                        !requestPlayerFocus(player)
+                    ) {
+                        runCatching { active.pause() }
+                    }
+                },
                 onPlayerError = { message -> youtubePlaybackError = "YouTube oynatma hatası: $message" },
                 onTap = { controlsVisible = !controlsVisible },
-                onPlayingChanged = { playing -> youtubeIsPlaying = playing; isPlaying = playing },
+                onPlayingChanged = { playing ->
+                    if (playing && HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER && !requestPlayerFocus(player)) {
+                        runCatching { youtubePlayer?.pause() }
+                        youtubeIsPlaying = false
+                        isPlaying = false
+                    } else {
+                        youtubeIsPlaying = playing
+                        isPlaying = playing
+                        if (playing) applyPlayerVolume(player)
+                    }
+                },
                 onCurrentSecond = { second -> youtubeCurrentSecond = second; position = (second * 1000f).toLong() }
             )
             if (youtubePlaybackError.isNotBlank()) {
