@@ -1,7 +1,4 @@
 import java.security.KeyStore
-import java.security.MessageDigest
-import java.net.URI
-import java.io.File
 import java.util.Base64
 
 plugins {
@@ -103,18 +100,13 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     sourceSets["main"].java.srcDir(rootProject.file("component-api/src/main/java"))
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/voskAssets"))
     sourceSets["main"].aidl.srcDir(rootProject.file("component-api/src/main/aidl"))
     buildFeatures { compose = true; buildConfig = true; aidl = true }
     packaging {
         resources {
             excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**")
         }
-        jniLibs {
-            useLegacyPackaging = true
-            // JNA also ships obsolete ABIs which the other native engines do not support.
-            excludes += setOf("**/armeabi/libjnidispatch.so", "**/mips/libjnidispatch.so", "**/mips64/libjnidispatch.so")
-        }
+        jniLibs { useLegacyPackaging = true }
     }
 }
 
@@ -144,8 +136,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.0.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("com.alphacephei:vosk-android:0.3.47")
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // Nuvio QuickJS plugin engine is moved to optional :quickjscomponent APK to reduce base APK size.
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -153,8 +144,7 @@ dependencies {
     implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-    implementation("io.github.michaldvorak-gemalto:jp2-android:1.0.5")
+    // PDFBox and JP2 JPEG2000 decoder are moved to optional :pdfcomponent APK; basic PDF viewing uses Android PdfRenderer.
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
@@ -171,32 +161,3 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
-
-val prepareBundledSpeechModel by tasks.registering {
-    val archive = layout.buildDirectory.file("generated/voskAssets/vosk-model-small-tr-0.3.zip")
-    outputs.file(archive)
-    doLast {
-        val target = archive.get().asFile
-        target.parentFile.mkdirs()
-        val temp = File(target.parentFile, "model.partial")
-        val expected = "8c8d07cec1bce31add14967c16891c84152cdf76d391e33c08278119b9ea96e5"
-        try {
-            val connection = URI("https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip").toURL().openConnection().apply { connectTimeout = 20000; readTimeout = 120000 }
-            val digest = MessageDigest.getInstance("SHA-256")
-            connection.getInputStream().use { input -> temp.outputStream().use { output ->
-                val buffer = ByteArray(65536)
-                var total = 0L
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    total += n
-                    check(total <= 64L * 1024 * 1024)
-                    digest.update(buffer, 0, n); output.write(buffer, 0, n)
-                }
-            } }
-            check(digest.digest().joinToString("") { "%02x".format(it) } == expected) { "Türkçe ses modeli SHA-256 uyuşmuyor." }
-            temp.copyTo(target, overwrite = true)
-        } finally { temp.delete() }
-    }
-}
-tasks.named("preBuild") { dependsOn(prepareBundledSpeechModel) }

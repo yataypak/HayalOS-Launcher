@@ -28,7 +28,7 @@ internal data class LiveTvPluginRepoInspection(
 )
 
 /**
- * CloudStream depo kayıt ve manifest doğrulama katmanı.
+ * CloudStream/Nuvio depo kayıt ve manifest doğrulama katmanı.
  *
  * Bu sınıf yalnızca depo belgelerini keşfeder/doğrular ve cihazda saklar.
  * Sağlayıcı JavaScript veya CS3/DEX kodunu çalıştırmaz; bunun için ayrı,
@@ -60,10 +60,26 @@ internal object LiveTvPluginRepositories {
             "https://raw.githubusercontent.com/admknight/CloudstreamExtensions/master/repo.json",
             "admknight", "Geniş topluluk deposu • güncel eklenti listesi"
         ),
-
-
-
-
+        LiveTvPluginRepository(
+            "nuvio-tr", "Nuvio • PT Türkçe sağlayıcıları", "NUVIO JS",
+            "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/manifest.json",
+            "ptnuvio-js", "Türkçe Nuvio JavaScript sağlayıcı manifesti"
+        ),
+        LiveTvPluginRepository(
+            "nuvio-onrcv", "Nuvio • Türkçe sağlayıcılar", "NUVIO JS",
+            "https://raw.githubusercontent.com/onrcvndev/nuvio-plugin-tr/main/manifest.json",
+            "onrcvndev/nuvio-plugin-tr", "Bağımsız Türkçe Nuvio JavaScript sağlayıcıları"
+        ),
+        LiveTvPluginRepository(
+            "nuvio-mo7", "Nuvio • Topluluk sağlayıcıları", "NUVIO JS",
+            "https://raw.githubusercontent.com/mo7AmMeD64/nuvio-plugins/main/manifest.json",
+            "mo7AmMeD64", "Bağımsız Nuvio JavaScript sağlayıcı deposu"
+        ),
+        LiveTvPluginRepository(
+            "nuvio-vinicius", "Nuvio • Çoklu dil sağlayıcıları", "NUVIO JS",
+            "https://raw.githubusercontent.com/viniciusss100/nuvio-plugins/main/manifest.json",
+            "viniciusss100", "Topluluk tarafından paylaşılan çok dilli Nuvio sağlayıcı manifesti"
+        ),
         LiveTvPluginRepository(
             "nuvio-cs3", "PT Nuvio • CloudStream CS3", "CLOUDSTREAM / CS3",
             "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/repo.json",
@@ -168,6 +184,7 @@ internal object LiveTvPluginRepositories {
             "cspr" to featured.first { it.id == "cloudstream-official" }.address,
             "0094" to featured.first { it.id == "cloudstream-official" }.address,
             "ptnuvio" to featured.first { it.id == "nuvio-cs3" }.address,
+            "ptnuvio-js" to featured.first { it.id == "nuvio-tr" }.address,
             "ptmy53" to featured.first { it.id == "nuvio-cs3" }.address,
             "admknight" to featured.first { it.id == "cloudstream-mega" }.address,
             "yek5353" to featured.first { it.id == "cloudstream-tr" }.address,
@@ -178,6 +195,14 @@ internal object LiveTvPluginRepositories {
             input.split('/').all { it.matches(Regex("[A-Za-z0-9_.-]+")) }
         ) {
             val (owner, repository) = input.split('/')
+            if (owner.equals("ptmy53", true) &&
+                repository.equals("nuvio-plugins", true)
+            ) {
+                return listOf(
+                    "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/manifest.json",
+                    "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/repo.json"
+                )
+            }
             return githubCandidates(owner, repository)
         }
 
@@ -312,7 +337,14 @@ internal object LiveTvPluginRepositories {
         val detail: String
 
         when {
-            json?.has("scrapers") == true -> throw IllegalArgumentException("JavaScript sağlayıcı motoru kaldırıldı.")
+            json?.has("scrapers") == true -> {
+                platform = "NUVIO JS"
+                format = "Nuvio manifest.json"
+                count = json.optJSONArray("scrapers")?.length() ?: 0
+                require(count > 0) { "Nuvio manifest dosyasında sağlayıcı bulunamadı." }
+                name = json.optString("name").ifBlank { "Nuvio sağlayıcı deposu" }
+                detail = "$count JavaScript sağlayıcı kaydı bulundu. Çalıştırmak için Nuvio uyumlu JS motoru gerekir."
+            }
             json?.has("pluginLists") == true -> {
                 platform = "CLOUDSTREAM / CS3"
                 format = "CloudStream repo.json"
@@ -328,6 +360,13 @@ internal object LiveTvPluginRepositories {
                 name = json.optString("name").ifBlank { "CloudStream eklenti dizini" }
                 detail = "$count eklenti kaydı bulundu. CS3/DEX motoru gerekir."
             }
+            json?.has("version") == true && json.has("scrapers") -> {
+                platform = "NUVIO JS"
+                format = "Nuvio manifest.json"
+                count = json.optJSONArray("scrapers")?.length() ?: 0
+                name = json.optString("name").ifBlank { "Nuvio sağlayıcı deposu" }
+                detail = "$count JavaScript sağlayıcı kaydı bulundu."
+            }
             array != null -> {
                 platform = if (path.contains("repo", true) || path.contains("plugin", true))
                     "CLOUDSTREAM DİZİNİ" else "TOPLULUK DİZİNİ"
@@ -336,7 +375,7 @@ internal object LiveTvPluginRepositories {
                 name = "Topluluk depo dizini"
                 detail = "$count kayıtlı depo/eklenti girdisi bulundu."
             }
-            else -> throw IllegalArgumentException("Desteklenen CloudStream depo biçimi tanınmadı.")
+            else -> throw IllegalArgumentException("Desteklenen CloudStream veya Nuvio depo biçimi tanınmadı.")
         }
 
         val discovered = if (array != null) {

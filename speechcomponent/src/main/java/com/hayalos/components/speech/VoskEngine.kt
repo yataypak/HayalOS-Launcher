@@ -11,6 +11,8 @@ import org.vosk.android.SpeechService
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URL
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
@@ -20,6 +22,7 @@ import java.util.zip.ZipInputStream
  */
 class VoskEngine : SpeechEngine {
     companion object {
+        private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip"
         private const val MODEL_FOLDER = "vosk-model-small-tr-0.3"
     }
 
@@ -36,8 +39,33 @@ class VoskEngine : SpeechEngine {
             val staging = File(context.filesDir, "su-vosk-staging")
             staging.deleteRecursively()
             archive.delete()
-            context.assets.open("vosk-model-small-tr-0.3.zip").use { input -> FileOutputStream(archive).use { output -> input.copyTo(output) } }
-            onProgress(60)
+            val connection = URL(MODEL_URL).openConnection().apply {
+                connectTimeout = 15000
+                readTimeout = 60000
+            }
+            val total = connection.contentLengthLong
+            require(total <= 64L * 1024 * 1024) { "Türkçe ses modeli boyut sınırını aşıyor." }
+            val digest = MessageDigest.getInstance("SHA-256")
+            BufferedInputStream(connection.getInputStream()).use { input ->
+                FileOutputStream(archive).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var read: Int
+                    var copied = 0L
+                    while (input.read(buffer).also { read = it } >= 0) {
+                        if (read == 0) continue
+                        copied += read
+                        require(copied <= 64L * 1024 * 1024) { "Türkçe ses modeli boyut sınırını aşıyor." }
+                        digest.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                        if (total > 0) onProgress(((copied * 100) / total).toInt().coerceIn(0, 100))
+                    }
+                }
+            }
+            val expected = "8c8d07cec1bce31add14967c16891c84152cdf76d391e33c08278119b9ea96e5"
+            if (digest.digest().joinToString("") { "%02x".format(it) } != expected) {
+                archive.delete()
+                error("Türkçe ses modeli SHA-256 uyuşmuyor.")
+            }
             staging.mkdirs()
             ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
                 while (true) {

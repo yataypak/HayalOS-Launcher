@@ -288,8 +288,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         reader = source("HayBookPage.kt")
         service = Path(__file__).resolve().parents[1] / "ocrcomponent/src/main/java/com/hayalos/components/ocr/OcrService.kt"
         self.assertIn("TextRecognizerOptions.DEFAULT_OPTIONS", service.read_text())
-        self.assertIn("PDFTextStripper", extract)
-        for marker in ("PDDocument.load", "HayalBinding.ocr(ctx)", "client.api.readPage", "bitmap.recycle()", "saveExtracted"):
+        pdf_service = Path(__file__).resolve().parents[1] / "pdfcomponent/src/main/java/com/hayalos/components/pdf/PdfTextService.kt"
+        self.assertIn("PDFTextStripper", pdf_service.read_text())
+        self.assertNotIn("PDDocument.load", extract)
+        for marker in ("HayalComponent.PDF", "HayalBinding.pdfText(ctx)", "HayalBinding.ocr(ctx)", "client.api.readPage", "bitmap.recycle()", "saveExtracted"):
             self.assertIn(marker, extract)
         self.assertIn("extractReadableBook()", reader)
         self.assertIn("HayBookTextExtraction.createReadableCopy", reader)

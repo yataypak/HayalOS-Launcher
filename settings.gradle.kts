@@ -26,4 +26,5 @@ rootProject.name = "HayalOS"
 include(":app")
 include(":updater")
 
-include(":translationcomponent", ":ocrcomponent")
+include(":speechcomponent")
+include(":translationcomponent", ":ocrcomponent", ":pdfcomponent", ":quickjscomponent")

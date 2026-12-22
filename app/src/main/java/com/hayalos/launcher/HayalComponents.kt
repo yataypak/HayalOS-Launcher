@@ -29,9 +29,10 @@ internal enum class HayalComponent(val pkg: String, val title: String, val asset
     OCR("com.hayalos.launcher.component.ocr", "Metin tanıma (OCR)", "HayalOS-OCR.apk", "com.hayalos.components.ocr.OcrService"),
     TRANSLATION("com.hayalos.launcher.component.translation", "Çeviri", "HayalOS-Ceviri.apk", "com.hayalos.components.translation.TranslationService"),
     SPEECH("com.hayalos.launcher.component.speech", "Ses tanıma", "HayalOS-Ses-Tanima.apk", "com.hayalos.components.speech.VoskEngine"),
-    PDF("com.hayalos.launcher.component.pdf", "PDF metin çıkarma (PDFBox)", "HayalOS-PDF.apk", "com.hayalos.components.pdf.PdfTextService");
-    val bundled: Boolean get() = this == SPEECH || this == PDF
-    companion object { val optional get() = entries.filter { it == OCR || it == TRANSLATION } }
+    PDF("com.hayalos.launcher.component.pdf", "PDF metin çıkarma (PDFBox)", "HayalOS-PDF.apk", "com.hayalos.components.pdf.PdfTextService"),
+    QUICKJS("com.hayalos.launcher.component.quickjs", "Nuvio JS motoru (QuickJS)", "HayalOS-QuickJS.apk", "com.hayalos.components.quickjs.QuickJsService");
+    val bundled: Boolean get() = false
+    companion object { val optional get() = entries.toList() }
 }
 
 internal object HayalComponents {
@@ -40,7 +41,7 @@ internal object HayalComponents {
     private fun version(info: android.content.pm.PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
-    fun isInstalled(context: Context, component: HayalComponent): Boolean = if(component.bundled) true else if(component !in HayalComponent.optional) false else runCatching {
+    fun isInstalled(context: Context, component: HayalComponent): Boolean = runCatching {
         val info = context.packageManager.getPackageInfo(component.pkg, 0)
         version(info) == ABI_VERSION &&
             context.packageManager.checkSignatures(context.packageName, component.pkg) == PackageManager.SIGNATURE_MATCH
@@ -55,10 +56,9 @@ internal object HayalComponents {
         }
         return Class.forName(component.entry, true, loader).getDeclaredConstructor().newInstance()
     }
-    fun speech(context: Context): SpeechEngine = com.hayalos.components.speech.VoskEngine()
+    fun speech(context: Context): SpeechEngine = load(context, HayalComponent.SPEECH) as SpeechEngine
 
     fun openInstaller(context: Context, component: HayalComponent) {
-        if(component !in HayalComponent.optional) return
         context.startActivity(Intent(context, ComponentInstallActivity::class.java)
             .putExtra("component", component.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -126,7 +126,7 @@ internal object HayalComponents {
         context.getSharedPreferences("hayal_component_history", Context.MODE_PRIVATE)
             .getString("entries", "").orEmpty().lines().filter { it.isNotBlank() }
 
-    internal fun openUninstaller(context: Context, component: HayalComponent): Boolean = if(component !in HayalComponent.optional) false else runCatching {
+    internal fun openUninstaller(context: Context, component: HayalComponent): Boolean = runCatching {
         context.startActivity(
             Intent(Intent.ACTION_DELETE, Uri.parse("package:${component.pkg}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

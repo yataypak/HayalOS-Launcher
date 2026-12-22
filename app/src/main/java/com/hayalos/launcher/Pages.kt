@@ -2689,7 +2689,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
                 if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
             ) { requestHayalOsHomeRole(ctx) },
-            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; yerleşik ses/PDF ve isteğe bağlı çeviri/OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
+            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; ses, PDF, QuickJS, çeviri ve OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Tarih ve saat", "Sistem saati, tarih, saat dilimi ve otomatik zaman ayarlarını açar", "Aç") { ui.system(Settings.ACTION_DATE_SETTINGS) },
@@ -3380,7 +3380,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         ),
         "HayBook kitaplık, okuma ve sınavlar" to listOf(
             "Üst menüdeki HayBook sekmesinden kişisel e-kitap kitaplığına, okuma geçmişine, sesli okumaya ve çeviri/sözlük araçlarına ulaş.",
-            "Vosk ses tanıma ve PDF metin çıkarma hazırdır. İsteğe bağlı çeviri ve OCR Ayarlar üzerinden kurulabilir."
+            "İsteğe bağlı ses tanıma, PDF, QuickJS, çeviri ve OCR bileşenleri Ayarlar üzerinden kurulabilir."
         ),
         "HayCast PWA telefon kumandası" to listOf(
             "HayCast ile telefon tarayıcısından QR kodu okutarak tam ekran dokunmatik kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.",
@@ -3661,6 +3661,7 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "PDF metin çıkarma (PDFBox)" to if (HayalComponents.isInstalled(context, HayalComponent.PDF)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
+                "Nuvio JS motoru (QuickJS)" to if (HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
             ).forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {

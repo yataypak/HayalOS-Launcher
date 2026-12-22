@@ -36,7 +36,7 @@ jobs:
       - name: Prepare debug keystore if missing
         run: bash scripts/ensure_debug_keystore.sh debug.keystore debug.keystore.base64
       - name: JVM tests and instrumentation compilation
-        run: gradle --no-daemon --console=plain -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :ocrcomponent:assembleDebug :translationcomponent:assembleDebug
+        run: gradle --no-daemon --console=plain -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :ocrcomponent:assembleDebug :translationcomponent:assembleDebug :speechcomponent:assembleDebug :pdfcomponent:assembleDebug :quickjscomponent:assembleDebug
       - name: Test APK ve bileşen imzalarını eşleştir
         shell: bash
         run: |
@@ -46,7 +46,7 @@ jobs:
           }
           expected=$(certificate app/build/outputs/apk/debug/app-debug.apk)
           [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-          for module in translationcomponent ocrcomponent; do
+          for module in translationcomponent ocrcomponent speechcomponent pdfcomponent quickjscomponent; do
             actual=$(certificate "$module/build/outputs/apk/debug/$module-debug.apk")
             echo "$module: $actual"
             test "$actual" = "$expected"
@@ -82,6 +82,9 @@ jobs:
           script: |
             adb install -r translationcomponent/build/outputs/apk/debug/translationcomponent-debug.apk
             adb install -r ocrcomponent/build/outputs/apk/debug/ocrcomponent-debug.apk
+            adb install -r speechcomponent/build/outputs/apk/debug/speechcomponent-debug.apk
+            adb install -r pdfcomponent/build/outputs/apk/debug/pdfcomponent-debug.apk
+            adb install -r quickjscomponent/build/outputs/apk/debug/quickjscomponent-debug.apk
             gradle --no-daemon --console=plain -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.optionalComponents=true
       - name: Android testlerinde atlama olmadığını denetle
         run: |
@@ -106,6 +109,9 @@ jobs:
             updater/build/reports/lint-results-*
             translationcomponent/build/reports/lint-results-*
             ocrcomponent/build/reports/lint-results-*
+            speechcomponent/build/reports/lint-results-*
+            pdfcomponent/build/reports/lint-results-*
+            quickjscomponent/build/reports/lint-results-*
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
           if-no-files-found: ignore

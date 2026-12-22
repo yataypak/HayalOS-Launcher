@@ -60,7 +60,7 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
             "Şu an çalıyor ve kaldığın yerden devam et widget'ları. Kapalıyken MediaSession sorgusu durur.",
             if (cfg.moduleMedia.value) "Açık" else "Kapalı"
         ) { cfg.setModuleEnabled("media", cfg.moduleMedia, !cfg.moduleMedia.value) },
-        SRow("Ses tanıma (Vosk)", "Türkçe çevrimdışı motor ana APK içinde hazır.", "Yerleşik") { },
+        SRow("Bileşen: Ses tanıma (Vosk)", "İsteğe bağlı Türkçe çevrimdışı motor.", if (HayalComponents.isInstalled(ctx, HayalComponent.SPEECH)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.SPEECH) },
         SRow(
             "Bileşen: Çeviri motoru (ML Kit)",
             "İsteğe bağlı çevrimdışı çeviri paketi. Yalnızca gerektiğinde indirilir.",
@@ -71,7 +71,8 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
             "İsteğe bağlı PDF/görsel metin okuma paketi. Yalnızca gerektiğinde kurulur.",
             if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur"
         ) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) },
-        SRow("PDF metin çıkarma (PDFBox)", "Ana APK içinde hazır; yalnızca kullanım sırasında çalışır.", "Yerleşik") { }
+        SRow("Bileşen: PDF metin çıkarma", "İsteğe bağlı PDFBox motoru.", if (HayalComponents.isInstalled(ctx, HayalComponent.PDF)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.PDF) },
+        SRow("Bileşen: Nuvio JS motoru (QuickJS)", "İsteğe bağlı JavaScript motoru; eklenti çalıştırma ayrı kullanıcı onayı gerektirir.", if (HayalComponents.isInstalled(ctx, HayalComponent.QUICKJS)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.QUICKJS) }
     )
 
     Column(

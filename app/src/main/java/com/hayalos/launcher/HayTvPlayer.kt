@@ -4257,7 +4257,10 @@ private fun HayTvPlayerSession.PlayerContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     HayTvTextButton(onClick = {
                         if (captionEnabled) { captionEnabled = false; captionStatus = "Canlı altyazı durduruldu." }
-                        else if (!HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) {
+                        else if (!HayalComponents.isInstalled(context, HayalComponent.SPEECH)) {
+                            captionStatus = "Ses tanıma bileşenini kurduktan sonra Başlat'a bas."
+                            HayalComponents.openInstaller(context, HayalComponent.SPEECH)
+                        } else if (!HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) {
                             captionStatus = "Çeviri bileşenini kurduktan sonra Başlat'a bas."
                             HayalComponents.openInstaller(context, HayalComponent.TRANSLATION)
                         } else if (captionPermissionGranted) captionEnabled = true

@@ -1,7 +1,9 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import com.hayalos.components.api.IOcr
+import com.hayalos.components.api.IPdfText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -18,6 +20,7 @@ internal object HayBookTextExtraction {
         var recognized = 0
         var size = 0
         var recognizer: HayalBinding<IOcr>? = null
+        var pdfExtractor: HayalBinding<IPdfText>? = null
         try {
             suspend fun append(index: Int, embedded: String) {
                 coroutineContext.ensureActive()
@@ -42,16 +45,22 @@ internal object HayBookTextExtraction {
                 onProgress(index + 1, original.count)
             }
             if (book.format == "pdf") {
-                com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx.applicationContext)
-                val pdfFile=File(book.file)
+                if (!HayalComponents.isInstalled(ctx, HayalComponent.PDF)) {
+                    withContext(Dispatchers.Main) { HayalComponents.openInstaller(ctx, HayalComponent.PDF) }
+                    error("PDF metin çıkarma (PDFBox) bileşenini kurduktan sonra metin çıkarmayı yeniden başlat.")
+                }
+                val client = pdfExtractor ?: HayalBinding.pdfText(ctx).also { pdfExtractor = it }
+                val pdfFile = File(book.file)
                 require(pdfFile.isFile && pdfFile.length() <= 120L * 1024 * 1024) { "PDF dosyası okunamıyor veya boyut sınırı aşıldı." }
-                com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdfFile,com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()).use { document ->
-                    val stripper=com.tom_roush.pdfbox.text.PDFTextStripper().apply{sortByPosition=true}
-                    for(i in 0 until document.numberOfPages){
-                        coroutineContext.ensureActive()
-                        stripper.startPage=i+1;stripper.endPage=i+1
-                        append(i,stripper.getText(document).orEmpty().take(200_000))
+                val pageTotal = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    client.api.pageCount(it)
+                }
+                for (i in 0 until pageTotal) {
+                    coroutineContext.ensureActive()
+                    val embedded = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                        client.api.extractPage(it, i)
                     }
+                    append(i, embedded)
                 }
             } else {
                 require(allowLatinOcr) { "Görsel kitap için Latin alfabesi OCR seçilmelidir." }
@@ -61,6 +70,7 @@ internal object HayBookTextExtraction {
             output
         } finally {
             recognizer?.close()
+            pdfExtractor?.close()
         }
     }
 

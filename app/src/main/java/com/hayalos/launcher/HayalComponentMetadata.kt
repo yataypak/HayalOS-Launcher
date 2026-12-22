@@ -51,7 +51,7 @@ internal object HayalComponentCatalog {
     fun descriptor(component: HayalComponent): ComponentDescriptor = when (component) {
         HayalComponent.SPEECH -> ComponentDescriptor(
             component = component,
-            description = "Çevrimdışı Türkçe ses tanıma (Vosk) motoru. Türkçe model ile ana APK içinde hazır gelir.",
+            description = "Çevrimdışı Türkçe ses tanıma (Vosk) motoru. Temel APK'yı küçük tutmak için ayrı imzalı modül olarak sunulur.",
             sections = "HayBook sesli sınav, sesli arama ve erişilebilir komutlar",
             requiredPermissions = "Mikrofon (yalnız kullanım anında)",
             privacyNote = "Ses kaydı cihazda yerel işlenir; sunucuya gönderilmez.",
@@ -81,9 +81,17 @@ internal object HayalComponentCatalog {
             privacyNote = "PDF dosyaları cihazda işlenir; sunucuya gönderilmez.",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
+        HayalComponent.QUICKJS -> ComponentDescriptor(
+            component = component,
+            description = "Nuvio uyumlu JavaScript sağlayıcı eklentilerini çalıştırmak için isteğe bağlı QuickJS motoru.",
+            sections = "HayPlayer Nuvio JS eklenti depoları",
+            requiredPermissions = "İnternet (yalnız eklenti çalıştırıldığında)",
+            privacyNote = "Aynı imzalı ayrı APK olarak yalnızca talep edildiğinde çalışır.",
+            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
+        )
     }
 
-    fun all(): List<ComponentDescriptor> = HayalComponent.optional.map(::descriptor)
+    fun all(): List<ComponentDescriptor> = HayalComponent.entries.map(::descriptor)
 
     /**
      * Fetches real APK size, SHA-256 digest, tag and timestamp from the official GitHub Release.
@@ -103,7 +111,7 @@ internal object HayalComponentCatalog {
                     val obj = assets.optJSONObject(i) ?: continue
                     val name = obj.optString("name")
                     val state = obj.optString("state")
-                    val comp = HayalComponent.optional.firstOrNull { it.asset == name } ?: continue
+                    val comp = HayalComponent.entries.firstOrNull { it.asset == name } ?: continue
                     if (state != "uploaded") continue
                     val digest = obj.optString("digest").removePrefix("sha256:").lowercase(Locale.ROOT)
                     val size = obj.optLong("size", 0L)
@@ -126,7 +134,7 @@ internal object HayalComponentCatalog {
         remote: Map<HayalComponent, RemoteComponentInfo>,
         includeMargin: Boolean = false
     ): Long {
-        val sum = selected.filter { it in HayalComponent.optional }.sumOf { comp -> remote[comp]?.sizeBytes ?: 0L }
+        val sum = selected.sumOf { comp -> remote[comp]?.sizeBytes ?: 0L }
         return if (includeMargin && sum > 0L) sum + STORAGE_SAFETY_MARGIN_BYTES else sum
     }
 
@@ -173,7 +181,7 @@ internal object HayalComponentCatalog {
     fun filterPendingForQueue(
         selected: List<HayalComponent>,
         completed: Set<String>
-    ): List<HayalComponent> = selected.distinct().filter { it in HayalComponent.optional && it.name !in completed }
+    ): List<HayalComponent> = selected.distinct().filter { it.name !in completed }
 
     fun computeEtaSeconds(remainingBytes: Long, bytesPerSecond: Long): Long? {
         if (remainingBytes <= 0L) return 0L
@@ -204,13 +212,13 @@ internal object HayalComponentCatalog {
 
     fun saveSelection(context: Context, selected: Set<HayalComponent>) {
         context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet("selected", selected.filter { it in HayalComponent.optional }.map { it.name }.toSet()).apply()
+            .putStringSet("selected", selected.map { it.name }.toSet()).apply()
     }
 
     fun loadSelection(context: Context): Set<HayalComponent> {
         val saved = context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE)
             .getStringSet("selected", emptySet()).orEmpty()
-        return saved.mapNotNull { name -> runCatching { HayalComponent.valueOf(name) }.getOrNull() }.filter { it in HayalComponent.optional }.toSet()
+        return saved.mapNotNull { name -> runCatching { HayalComponent.valueOf(name) }.getOrNull() }.toSet()
     }
 
     fun markCompleted(context: Context, component: HayalComponent) {
@@ -223,7 +231,7 @@ internal object HayalComponentCatalog {
     fun completedSet(context: Context): Set<String> =
         context.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE)
             .getStringSet("completed", emptySet()).orEmpty().filter { name ->
-                val component = HayalComponent.optional.firstOrNull { it.name == name }
+                val component = HayalComponent.entries.firstOrNull { it.name == name }
                 component != null && File(context.cacheDir, "components/${component.asset}").let { it.isFile && it.length() > 0L }
             }.toSet()
 

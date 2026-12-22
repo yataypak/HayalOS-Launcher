@@ -20,14 +20,13 @@ class HayalOptionalComponentsTest {
             zip.entries().asSequence().filter { it.name.startsWith("lib/") }
                 .map { it.name.substringAfterLast('/') }.toSet()
         }
-        for (name in listOf("liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so")) {
+        for (name in listOf("libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so", "libovpnexec.so", "libovpnutil.so")) {
             assertFalse("Optional or removed library bundled: $name", name in names)
         }
         assertFalse("libtranslate_jni.so" in names)
         assertFalse("libmlkit_google_ocr_pipeline.so" in names)
-        assertTrue("libvosk.so" in names)
-        assertTrue("libjnidispatch.so" in names)
-        assertTrue(context.assets.list("").orEmpty().contains("vosk-model-small-tr-0.3.zip"))
+        assertFalse("libquickjs.so" in names)
+        assertFalse(context.assets.list("").orEmpty().contains("vosk-model-small-tr-0.3.zip"))
         assertTrue("HayCast must remain built in", "libjingle_peerconnection_so.so" in names)
     }
 
@@ -41,7 +40,7 @@ class HayalOptionalComponentsTest {
     }
 
     @Test fun installedSameSignerComponentsCanLoad() {
-        assertTrue(HayalComponents.isInstalled(context,HayalComponent.SPEECH))
+        assertInstalled(HayalComponent.SPEECH)
         val speech = HayalComponents.speech(context)
         assertEquals("com.hayalos.components.speech.VoskEngine", speech.javaClass.name)
         Class.forName("org.vosk.LibVosk", true, speech.javaClass.classLoader)
@@ -64,6 +63,30 @@ class HayalOptionalComponentsTest {
         ZipFile(info.sourceDir).use { apk ->
             assertTrue(library, apk.entries().asSequence().any { it.name.endsWith("/$library") })
         }
+    }
+
+    @Test fun pdfAndQuickJsAreSeparateSignedServices() {
+        assertInstalled(HayalComponent.PDF)
+        verifyEngine(HayalComponent.QUICKJS, "libquickjs.so")
+        HayalBinding.quickJs(context).use { assertTrue(it.api.engineVersion().startsWith("quickjs-")) }
+        val file = java.io.File.createTempFile("pdf-test-", ".pdf", context.cacheDir)
+        try {
+            val pdf = android.graphics.pdf.PdfDocument()
+            try {
+                val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 200, 1).create())
+                page.canvas.drawText("HayalOS PDF", 20f, 60f, Paint().apply { textSize = 20f })
+                pdf.finishPage(page)
+                file.outputStream().use { pdf.writeTo(it) }
+            } finally { pdf.close() }
+            HayalBinding.pdfText(context).use { binding ->
+                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    assertEquals(1, binding.api.pageCount(it))
+                }
+                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use {
+                    assertTrue(binding.api.extractPage(it, 0).contains("HayalOS"))
+                }
+            }
+        } finally { file.delete() }
     }
 
     @Test fun translationServiceReportsSupportedLanguages() {

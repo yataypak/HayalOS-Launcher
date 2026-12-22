@@ -9,6 +9,9 @@ on:
       - "component-api/**"
       - "translationcomponent/**"
       - "ocrcomponent/**"
+      - "speechcomponent/**"
+      - "pdfcomponent/**"
+      - "quickjscomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -24,6 +27,9 @@ on:
       - "component-api/**"
       - "translationcomponent/**"
       - "ocrcomponent/**"
+      - "speechcomponent/**"
+      - "pdfcomponent/**"
+      - "quickjscomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -160,6 +166,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hayalos-components"
           cp ocrcomponent/build/outputs/apk/release/ocrcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk"
           cp translationcomponent/build/outputs/apk/release/translationcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk"
+          cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
+          cp pdfcomponent/build/outputs/apk/release/pdfcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk"
+          cp quickjscomponent/build/outputs/apk/release/quickjscomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-QuickJS.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
@@ -168,6 +177,9 @@ jobs:
           done
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk" | grep -F "package: name='com.hayalos.launcher.component.ocr'"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk" | grep -F "package: name='com.hayalos.launcher.component.translation'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk" | grep -F "package: name='com.hayalos.launcher.component.pdf'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-QuickJS.apk" | grep -F "package: name='com.hayalos.launcher.component.quickjs'"
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 
       - uses: actions/upload-artifact@v4
@@ -422,7 +434,7 @@ jobs:
           set -euo pipefail
           TAG="hayalos-components-v1"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Çeviri ve OCR. Ayrı APK dosyaları, HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
+            gh release create "$TAG" "$RUNNER_TEMP/hayalos-components/"*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "HayalOS İsteğe Bağlı Bileşenler v1" --notes "Ses tanıma, PDF, QuickJS, çeviri ve OCR. Ayrı APK dosyaları, HayalOS imzası ve ABI sürümü doğrulanır. Yalnızca kullanıcı istediğinde kurulur."
           else
             for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
               ASSET="$(basename "$APK")"
