@@ -153,18 +153,113 @@ object HayalBackup {
         }.toMap()
     }
 
+    internal fun itemIdentityKey(page: Int, offset: Int, extra: String): String =
+        "$page:$offset:${extra.hashCode().toUInt().toString(16)}"
+
+    internal fun mergeTombstonedItems(
+        localItems: List<Pair<String, String>>,
+        incomingItems: List<Pair<String, String>>,
+        localDel: Set<String>,
+        incomingDel: Set<String>
+    ): Pair<List<String>, Set<String>> {
+        val delMap = linkedMapOf<String, Long>()
+        (localDel + incomingDel).forEach { entry ->
+            val idx = entry.lastIndexOf('|')
+            if (idx > 0) {
+                val k = entry.substring(0, idx)
+                val ts = entry.substring(idx + 1).toLongOrNull() ?: 0L
+                delMap[k] = maxOf(delMap[k] ?: 0L, ts)
+            }
+        }
+        val mergedItems = linkedMapOf<String, String>()
+        localItems.forEach { (k, raw) ->
+            if (k !in delMap) mergedItems[k] = raw
+        }
+        incomingItems.forEach { (k, raw) ->
+            if (k !in delMap && !mergedItems.containsKey(k)) mergedItems[k] = raw
+        }
+        val boundedDels = delMap.entries.sortedByDescending { it.value }.take(500)
+            .map { "${it.key}|${it.value}" }.toSet()
+        return mergedItems.values.toList() to boundedDels
+    }
+
+    internal fun mergeFavoritesWithTombstones(
+        current: Map<String, Any>,
+        incoming: Map<String, Any>
+    ): Triple<Set<String>, Map<String, Long>, Map<String, Boolean>> {
+        val currentFavs = (current["favorites"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+        val incomingFavs = (incoming["favorites"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+        val ids = mutableSetOf<String>().apply {
+            addAll(currentFavs)
+            addAll(incomingFavs)
+            (current.keys + incoming.keys).forEach { key ->
+                when {
+                    key.startsWith("fav_ts_") -> add(key.removePrefix("fav_ts_"))
+                    key.startsWith("fav_del_") -> add(key.removePrefix("fav_del_"))
+                }
+            }
+        }
+        val mergedFavs = mutableSetOf<String>()
+        val mergedTs = mutableMapOf<String, Long>()
+        val mergedDel = mutableMapOf<String, Boolean>()
+        ids.forEach { id ->
+            val localTs = (current["fav_ts_$id"] as? Number)?.toLong() ?: 0L
+            val backupTs = (incoming["fav_ts_$id"] as? Number)?.toLong() ?: 0L
+            val localDelExplicit = current["fav_del_$id"] as? Boolean
+            val backupDelExplicit = incoming["fav_del_$id"] as? Boolean
+            val localPresent = localDelExplicit?.not() ?: (id in currentFavs)
+            val backupPresent = backupDelExplicit?.not() ?: (id in incomingFavs)
+            val (winnerPresent, winnerTs) = when {
+                backupTs > localTs -> backupPresent to backupTs
+                localTs > backupTs -> localPresent to localTs
+                localDelExplicit == true || backupDelExplicit == true -> false to localTs
+                else -> (localPresent || backupPresent) to localTs
+            }
+            if (winnerPresent) mergedFavs.add(id)
+            if (winnerTs > 0L) mergedTs[id] = winnerTs
+            if (localDelExplicit != null || backupDelExplicit != null || winnerTs > 0L) {
+                mergedDel[id] = !winnerPresent
+            }
+        }
+        return Triple(mergedFavs, mergedTs, mergedDel)
+    }
+
+    private fun parseNotesRaw(raw: Any?): List<Pair<String, String>> = runCatching {
+        val text = raw as? String ?: return emptyList()
+        val arr = JSONArray(text)
+        (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            val key = itemIdentityKey(obj.optInt("p"), obj.optInt("o"), obj.optString("t").trim())
+            key to obj.toString()
+        }
+    }.getOrDefault(emptyList())
+
+    private fun parseMarksRaw(raw: Any?): List<Pair<String, String>> = runCatching {
+        val text = raw as? String ?: return emptyList()
+        val arr = JSONArray(text)
+        (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            val key = itemIdentityKey(obj.optInt("p"), obj.optInt("o"), obj.optLong("a").toString())
+            key to obj.toString()
+        }
+    }.getOrDefault(emptyList())
+
+    private fun encodeJsonArrayStrings(items: List<String>): String {
+        val arr = JSONArray()
+        items.forEach { raw -> runCatching { arr.put(JSONObject(raw)) } }
+        return arr.toString()
+    }
+
     private fun mergeHayBookSync(
         current: Map<String, Any>,
         incoming: Map<String, Any>
     ): Map<String, Any> {
         val safeIncoming = filterSafe(incoming).filterKeys { it != "books" }
         val result = current.toMutableMap()
-        val prefixes = listOf(
-            "page_", "offset_", "audio_", "opens_", "opened_", "updated_",
-            "marks_", "notes_", "age_", "language_", "genre_"
-        )
+        val lwwPrefixes = listOf("page_", "offset_", "audio_", "opens_", "opened_", "updated_", "age_", "language_", "genre_")
+        val allPrefixes = lwwPrefixes + listOf("marks_", "marks_del_", "notes_", "notes_del_")
         val bookIds = (current.keys + safeIncoming.keys).mapNotNull { key ->
-            prefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) }
+            allPrefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) }
         }.toSet()
 
         fun bookTimestamp(map: Map<String, Any>, id: String): Long = maxOf(
@@ -176,7 +271,7 @@ object HayalBackup {
             val localAt = bookTimestamp(current, id)
             val backupAt = bookTimestamp(safeIncoming, id)
             val useBackup = backupAt >= localAt
-            prefixes.forEach { prefix ->
+            lwwPrefixes.forEach { prefix ->
                 val fullKey = "$prefix$id"
                 val backupValue = safeIncoming[fullKey]
                 if (useBackup && backupValue != null) {
@@ -185,13 +280,35 @@ object HayalBackup {
                     result[fullKey] = backupValue
                 }
             }
+
+            // Always union-merge notes and marks with tombstones so no note added on either device is lost.
+            val (mergedNotes, mergedNoteDels) = mergeTombstonedItems(
+                localItems = parseNotesRaw(current["notes_$id"]),
+                incomingItems = parseNotesRaw(safeIncoming["notes_$id"]),
+                localDel = (current["notes_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                incomingDel = (safeIncoming["notes_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+            )
+            if (mergedNotes.isNotEmpty() || current.containsKey("notes_$id") || safeIncoming.containsKey("notes_$id")) {
+                result["notes_$id"] = encodeJsonArrayStrings(mergedNotes)
+            }
+            if (mergedNoteDels.isNotEmpty()) result["notes_del_$id"] = mergedNoteDels
+
+            val (mergedMarks, mergedMarkDels) = mergeTombstonedItems(
+                localItems = parseMarksRaw(current["marks_$id"]),
+                incomingItems = parseMarksRaw(safeIncoming["marks_$id"]),
+                localDel = (current["marks_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                incomingDel = (safeIncoming["marks_del_$id"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+            )
+            if (mergedMarks.isNotEmpty() || current.containsKey("marks_$id") || safeIncoming.containsKey("marks_$id")) {
+                result["marks_$id"] = encodeJsonArrayStrings(mergedMarks)
+            }
+            if (mergedMarkDels.isNotEmpty()) result["marks_del_$id"] = mergedMarkDels
         }
 
-        val currentFavs = (current["favorites"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
-        val incomingFavs = (safeIncoming["favorites"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
-        if (currentFavs.isNotEmpty() || incomingFavs.isNotEmpty()) {
-            result["favorites"] = currentFavs + incomingFavs
-        }
+        val (mergedFavs, mergedFavTs, mergedFavDel) = mergeFavoritesWithTombstones(current, safeIncoming)
+        result["favorites"] = mergedFavs
+        mergedFavTs.forEach { (id, ts) -> result["fav_ts_$id"] = ts }
+        mergedFavDel.forEach { (id, deleted) -> result["fav_del_$id"] = deleted }
 
         val incomingLast = safeIncoming["last"] as? String
         if (!incomingLast.isNullOrBlank()) {
@@ -205,6 +322,19 @@ object HayalBackup {
 
         return result
     }
+
+    /** Merges only HayBook sync metadata from a decrypted backup without modifying launcher settings. */
+    fun restoreHayBookSyncOnly(context: Context, source: String): Boolean = runCatching {
+        require(source.isNotBlank() && source.length <= 5 * 1024 * 1024)
+        val root = JSONObject(source)
+        require(root.optString("application") == "com.hayalos.launcher")
+        require(root.optInt("format", -1) == FORMAT)
+        val haybookSync = root.optJSONObject("haybookSync")?.let(::decode)?.let(::filterSafe) ?: return@runCatching true
+        val haybookPrefs = context.getSharedPreferences(HAYBOOK_PREFS, Context.MODE_PRIVATE)
+        val currentHayBook = snapshotPrefs(haybookPrefs)
+        val mergedHayBook = mergeHayBookSync(currentHayBook, haybookSync)
+        replaceNonSensitive(haybookPrefs, mergedHayBook, skipKeys = setOf("books"))
+    }.getOrDefault(false)
 
     fun create(
         context: Context,

@@ -152,6 +152,39 @@ internal object HayalCloudBackup {
         WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC);WorkManager.getInstance(ctx).cancelUniqueWork(MANUAL)
         uri?.let{runCatching{ctx.contentResolver.releasePersistableUriPermission(Uri.parse(it),Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)}}
     }
+    @Synchronized fun pullAndMergeLatest(ctx:Context):Boolean {
+        val p=prefs(ctx);if(!enabled(ctx))return true
+        return runCatching {
+            val tree=Uri.parse(p.getString("tree","").orEmpty())
+            val password=unwrap(p.getString("secret","").orEmpty())
+            val children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
+            val projection=arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+            )
+            var newestDocId:String?=null
+            var newestTime=-1L
+            ctx.contentResolver.query(children,projection,null,null,null)?.use{cursor->
+                while(cursor.moveToNext()){
+                    val name=cursor.getString(1).orEmpty()
+                    if(name.startsWith("HayalOS-")&&name.endsWith(".json")){
+                        val modified=cursor.getLong(2)
+                        if(modified>newestTime){
+                            newestTime=modified
+                            newestDocId=cursor.getString(0)
+                        }
+                    }
+                }
+            }
+            val docId=newestDocId ?: return@runCatching true
+            val docUri=DocumentsContract.buildDocumentUriUsingTree(tree,docId)
+            val raw=readBounded(ctx,docUri)
+            if(!encrypted(raw))return@runCatching false
+            val plain=decrypt(raw,password)
+            HayalBackup.restoreHayBookSyncOnly(ctx,plain)
+        }.getOrDefault(false)
+    }
     @Synchronized fun write(ctx:Context):Boolean {
         val p=prefs(ctx);if(!enabled(ctx))return true
         if(!HayalBackgroundTasks.tryStart("cloud_backup", TaskKind.BACKUP))return false
@@ -186,6 +219,7 @@ internal object HayalCloudBackup {
 }
 class HayalCloudBackupWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
     override suspend fun doWork():Result=withContext(Dispatchers.IO){
+        HayalCloudBackup.pullAndMergeLatest(applicationContext)
         if(HayalCloudBackup.write(applicationContext))Result.success() else if(runAttemptCount<3)Result.retry() else Result.failure()
     }
 }

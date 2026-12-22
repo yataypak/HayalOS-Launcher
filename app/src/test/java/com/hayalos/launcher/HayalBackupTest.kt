@@ -101,4 +101,47 @@ class HayalBackupTest {
         assertFalse("tmdb_read_token" in removed)
         assertFalse("iptv_password" in removed)
     }
+
+    @Test
+    fun deletedFavoriteDoesNotResurrectWhenMergedWithOlderBackup() {
+        val current = mapOf<String, Any>(
+            "favorites" to setOf("book_b"),
+            "fav_ts_book_a" to 2000L,
+            "fav_del_book_a" to true,
+            "fav_ts_book_b" to 1500L,
+            "fav_del_book_b" to false
+        )
+        val incomingOlder = mapOf<String, Any>(
+            "favorites" to setOf("book_a", "book_c"),
+            "fav_ts_book_a" to 1000L,
+            "fav_del_book_a" to false,
+            "fav_ts_book_c" to 1200L,
+            "fav_del_book_c" to false
+        )
+        val (merged, _, _) = HayalBackup.mergeFavoritesWithTombstones(current, incomingOlder)
+        assertFalse("Deleted favorite must not resurrect", "book_a" in merged)
+        assertTrue("book_b" in merged)
+        assertTrue("book_c" in merged)
+    }
+
+    @Test
+    fun notesUnionMergeKeepsBothDevicesAndRespectsDeletions() {
+        val keyA = HayalBackup.itemIdentityKey(1, 10, "Note from A")
+        val keyB = HayalBackup.itemIdentityKey(2, 20, "Note from B")
+        val keyDeleted = HayalBackup.itemIdentityKey(3, 30, "Deleted note")
+
+        val (mergedItems, mergedDels) = HayalBackup.mergeTombstonedItems(
+            localItems = listOf(keyA to "{\"p\":1,\"o\":10,\"t\":\"Note from A\"}"),
+            incomingItems = listOf(
+                keyB to "{\"p\":2,\"o\":20,\"t\":\"Note from B\"}",
+                keyDeleted to "{\"p\":3,\"o\":30,\"t\":\"Deleted note\"}"
+            ),
+            localDel = setOf("$keyDeleted|5000"),
+            incomingDel = emptySet()
+        )
+        assertTrue(mergedItems.any { it.contains("Note from A") })
+        assertTrue(mergedItems.any { it.contains("Note from B") })
+        assertFalse(mergedItems.any { it.contains("Deleted note") })
+        assertTrue(mergedDels.any { it.startsWith("$keyDeleted|") })
+    }
 }
