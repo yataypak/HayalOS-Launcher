@@ -36,6 +36,10 @@ internal object HayTvRecordingStorage {
     }
     suspend fun copyToTree(ctx:Context,address:String,id:String)=withContext(Dispatchers.IO){
         if(address.isBlank())return@withContext
+        if(address.startsWith(HayTvDriveRecording.PREFIX)){
+            HayTvDriveRecording.copy(ctx,address.removePrefix(HayTvDriveRecording.PREFIX),id)
+            return@withContext
+        }
         val tree=Uri.parse(address);val r=ctx.contentResolver
         require(tree.scheme=="content"&&DocumentsContract.isTreeUri(tree)&&r.persistedUriPermissions.any{it.uri==tree&&it.isWritePermission}){"Hedef yazma izni geçersiz."}
         val local=find(ctx,id)?:error("Yerel kayıt bulunamadı.")

@@ -732,6 +732,39 @@ private fun HayTvPlayerSession.PlayerContent(
     val playerLifecycleOwner = LocalLifecycleOwner.current
     PlayerAudioLifecycle(player)
 
+    var driveRecordAccount by remember { mutableStateOf("") }
+    val recordDriveConsent=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
+        if(result.resultCode==android.app.Activity.RESULT_OK&&recordTargetMode=="Bulut"){
+            val token=runCatching{com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data).accessToken}.getOrNull()
+            if(!token.isNullOrBlank()&&driveRecordAccount.isNotBlank()){recordTargetUri=HayTvDriveRecording.PREFIX+driveRecordAccount;recordTargetError=""}
+            else{recordTargetUri="";recordTargetError="Google Drive izni doğrulanamadı."}
+        }else{recordTargetUri="";recordTargetError="Google Drive izni verilmedi."}
+    }
+    val recordDrivePicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+        val name=result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+        val type=result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE).orEmpty()
+        if(result.resultCode==android.app.Activity.RESULT_OK&&type=="com.google"&&name.isNotBlank()&&recordTargetMode=="Bulut"){
+            driveRecordAccount=name
+            com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(HayTvDriveRecording.authorization(name))
+                .addOnSuccessListener{auth->
+                    if(recordTargetMode=="Bulut"&&driveRecordAccount==name){
+                        if(auth.hasResolution()){
+                            val pending=auth.pendingIntent
+                            if(pending!=null)runCatching{recordDriveConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(pending.intentSender).build())}.onFailure{recordTargetError="Google izin ekranı açılamadı."}
+                            else recordTargetError="Google izin ekranı bulunamadı."
+                        }else if(!auth.accessToken.isNullOrBlank()){recordTargetUri=HayTvDriveRecording.PREFIX+name;recordTargetError=""}
+                        else recordTargetError="Google Drive erişimi alınamadı."
+                    }
+                }.addOnFailureListener{recordTargetUri="";recordTargetError="Google Drive yetkilendirmesi başarısız."}
+        }else{recordTargetUri="";recordTargetError="Google hesabı seçilmedi."}
+    }
+    fun chooseRecordingDrive(){
+        recordTargetUri="";recordTargetError=""
+        if(BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isBlank()){recordTargetError="Google Cloud OAuth yapılandırması eksik.";return}
+        runCatching{
+            recordDrivePicker.launch(android.accounts.AccountManager.newChooseAccountIntent(null,null,arrayOf("com.google"),null,null,null,null))
+        }.onFailure{recordTargetError="Google hesap seçici bu cihazda açılamadı."}
+    }
     val recordTargetPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
         if(uri!=null){
             val result=runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)}
@@ -3436,15 +3469,15 @@ private fun HayTvPlayerSession.PlayerContent(
                     listOf("Cihaz","USB","Bulut").forEach{target->
                         HayPlayerKey(null,target,34.dp,Modifier.weight(1f),selected=recordTargetMode==target){
                             recordTargetMode=target;recordTargetUri="";recordTargetError=""
-                            if(target!="Cihaz")runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
+                            if(target=="Bulut")chooseRecordingDrive() else if(target=="USB")runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
                         }
                     }
                 }
                 if(recordTargetMode!="Cihaz"){
-                    HayPlayerKey(Icons.Rounded.FolderOpen,if(recordTargetUri.isBlank())"Hedef klasör seç" else "Hedef klasör seçildi • değiştir",36.dp,Modifier.fillMaxWidth()){
-                        runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
+                    HayPlayerKey(Icons.Rounded.FolderOpen,if(recordTargetMode=="Bulut"){if(recordTargetUri.isBlank())"Google Drive hesabı seç" else "Google Drive hesabı seçildi • değiştir"}else if(recordTargetUri.isBlank())"Hedef klasör seç" else "Hedef klasör seçildi • değiştir",36.dp,Modifier.fillMaxWidth()){
+                        if(recordTargetMode=="Bulut")chooseRecordingDrive() else runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
                     }
-                    Text("Kayıt cihazda hazırlanır, bitince seçili klasöre aktarılır. Bulut eşitlemesi sağlayıcıya bağlıdır; yerel kopya korunur.",fontSize=11.sp,color=HayTextMuted)
+                    Text("Kayıt cihazda hazırlanır; bitince USB klasörüne veya seçilen Google Drive hesabına aktarılır. Yerel kopya korunur.",fontSize=11.sp,color=HayTextMuted)
                 }
                 if(recordTargetError.isNotBlank())Text(recordTargetError,color=Color(0xFFFFA099),fontSize=11.sp)
                 HayPlayerKey(null,if(backgroundRecordPlan)"Arka plan kaydı: Açık" else "Arka plan kaydı: Kapalı",36.dp,Modifier.fillMaxWidth(),selected=backgroundRecordPlan){backgroundRecordPlan=!backgroundRecordPlan}
@@ -3474,7 +3507,7 @@ private fun HayTvPlayerSession.PlayerContent(
             if(actualStart==null||end==null||start==null||start<now-60000L||end-actualStart !in 60000L..7200000L){recordPlanError="Geçerli bir başlangıç ve bitiş seç. Kayıt süresi 1–120 dakika olmalı."}
             else if(!scheduleRights){recordPlanError="Kayıt hakkını onaylamalısın."}
             else if(!canRecord||entryPlaybackKey in lockedChannelKeys||!mayPlaySelectedEntry){recordPlanError="Bu yayın kayıt için uygun değil."}
-            else if(recordTargetMode!="Cihaz"&&recordTargetUri.isBlank()){recordPlanError="USB veya bulut hedef klasörünü seç."}
+            else if(recordTargetMode!="Cihaz"&&recordTargetUri.isBlank()){recordPlanError="USB klasörünü veya Google Drive hesabını seç."}
             else if(currentChannel?.kind=="episode"&&(recordSeason.isBlank()||recordEpisode.isBlank())){recordPlanError="Sezon ve bölüm bilgisi gerekli."}
             else if(backgroundRecordPlan){
                 val channel=currentChannel
