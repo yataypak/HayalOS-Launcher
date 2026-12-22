@@ -21,6 +21,8 @@ internal object HayalTrailerRepository {
 /** Yalnızca kart odaktayken/üzerindeyken sessiz fragman oynatır; ayrılınca view serbest bırakılır. */
 @Composable
 internal fun SilentYouTubeTrailerPreview(videoId: String, modifier: Modifier = Modifier) {
+    // A detail dialog or another app owns focus. Dispose the muted WebView as well.
+    if (!androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused) return
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) } ?: return
     val token = remember(cleanId) { Any() }
     androidx.compose.runtime.LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }

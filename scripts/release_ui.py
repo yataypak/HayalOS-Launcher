@@ -25,12 +25,12 @@ def tree():
     return ElementTree.fromstring(shell("cat", path))
 
 
-def locate(root, labels, picker=False):
+def locate(root, labels, picker=False, *, package=PACKAGE):
     if root is None:
         return None
     for n in root.iter("node"):
         pkg = n.get("package", "")
-        if not (pkg in ("com.android.documentsui", "com.google.android.documentsui") if picker else pkg == PACKAGE):
+        if not (pkg in ("com.android.documentsui", "com.google.android.documentsui") if picker else pkg == package):
             continue
         if n.get("enabled") != "true":
             continue
@@ -49,6 +49,14 @@ def wait(*labels, tap=False, picker=False, timeout=45):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         root = tree()
+        # Android 13 shows a one-time navigation tutorial above immersive apps.
+        # Only acknowledge this named system tip, never permissions or security prompts.
+        if locate(root, ("Viewing full screen",), package="android"):
+            ok = locate(root, ("Got it",), package="android")
+            if ok:
+                shell("input", "tap", *ok)
+                time.sleep(.6)
+                continue
         point = locate(root, labels, picker)
         if point:
             if tap:
@@ -81,6 +89,28 @@ def home():
     wait("HayCast")
 
 
+def scroll_to(*labels, tap=False, attempts=5):
+    """Scroll inside the current application window, never over a system prompt."""
+    for attempt in range(attempts):
+        root = tree()
+        point = locate(root, labels)
+        if point:
+            if tap:
+                shell("input", "tap", *point)
+                time.sleep(.6)
+            return
+        if root is None:
+            continue
+        node = next((n for n in root.iter("node") if n.get("package") == PACKAGE), None)
+        if node is None:
+            break
+        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        x = left + (right-left)*2//3
+        y = top + (bottom-top)*3//4
+        shell("input", "swipe", x, y, x, (top+bottom)//2, 420)
+    raise RuntimeError(f"Kaydırma sonrası bulunamadı: {labels}")
+
+
 def open_detail(kind, title):
     home()
     time.sleep(3)
@@ -96,7 +126,7 @@ def open_detail(kind, title):
                     continue
                 shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
                 wait(title)
-                wait("Oynat", "Devam et", "Yayın yerini ara")
+                scroll_to("Oynat", "Devam et", "Yayın yerini ara")
                 return
         if attempt in (0, 3, 6):
             time.sleep(5)

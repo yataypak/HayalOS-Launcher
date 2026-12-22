@@ -263,19 +263,53 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
 def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
     ui.open_detail(kind, title)
     pid = assert_process_alive(kind)
+
+    def events():
+        if ui.shell("pidof", PACKAGE, check=False) != pid:
+            raise RuntimeError(f"{title} oynatıcı işlemi değişti")
+        return adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"]).stdout
+
+    def control(label: str, expected: str):
+        count = events().count(expected)
+        ui.scroll_to(label, tap=True)
+        deadline = time.monotonic() + 18
+        while time.monotonic() < deadline:
+            if events().count(expected) > count:
+                return
+            time.sleep(.5)
+        raise RuntimeError(f"{title} • {label} oynatıcı tarafından doğrulanamadı")
+
     ui.wait("Fragman", tap=True, timeout=75)
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
-        log = adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"]).stdout
+        log = events()
         times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
-        if len(times) >= 3 and times[-1] - times[0] >= 2:
-            print(log, flush=True)
-            save_screenshot(output_dir, "trailer-" + kind)
-            ui.shell("input", "keyevent", "KEYCODE_BACK")
-            ui.wait("HayPlayer")
-            return
+        if len(set(times)) >= 3 and times[-1] - times[0] >= 2:
+            break
         time.sleep(1)
-    raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+    else:
+        raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+    save_screenshot(output_dir, "trailer-" + kind)
+    control("Fragmanı duraklat", "state=PAUSED")
+    control("Fragmanı sürdür", "state=PLAYING")
+    control("10 saniye ileri", "position change=forward")
+    control("10 saniye geri", "position change=rewind")
+    # The Android player exposes no volume callback. Assert the UI state only.
+    ui.scroll_to("Sessiz", tap=True)
+    ui.wait("Sesi aç", tap=True)
+    ui.wait("Sessiz")
+    control("Tam ekran", "state=PLAYING")
+    ui.wait("Tam ekrandan çık")
+    save_screenshot(output_dir, "fullscreen-" + kind)
+    control("Tam ekrandan çık", "state=PLAYING")
+    count = events().count("released")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait("HayPlayer")
+    time.sleep(2)
+    log = events()
+    if log.count("released") <= count or "state=PLAYING" in log.rsplit("released", 1)[-1]:
+        raise RuntimeError(f"{title} detayından çıkıldığında oynatıcı kapanmadı")
+    print(log, flush=True)
 
 
 def main() -> int:

@@ -54,18 +54,24 @@ import java.util.Locale
     action:()->Unit
 ){
     val theme=LocalTheme.current;val accent=theme.hues.a
-    val name = label.ifBlank {
-        when (focusKey) {
-            "detail_favorite" -> if (selected) "Favorilerden çıkar" else "Favorilere ekle"
-            "detail_watchlist" -> if (selected) "Listeden çıkar" else "İzleme listesine ekle"
-            "detail_close" -> "Kapat"
-            "detail_info" -> "İçerik bilgisi"
-            else -> if (icon == Icons.Rounded.SwapHoriz) "Kaynak seç" else "Kaydet"
+    val name = when (focusKey) {
+        "trailer_rewind" -> "10 saniye geri"
+        "trailer_forward" -> "10 saniye ileri"
+        "trailer_stop" -> "Fragmanı kapat"
+        "trailer_toggle" -> if (label == "Oynat") "Fragmanı sürdür" else "Fragmanı duraklat"
+        else -> label.ifBlank {
+            when (focusKey) {
+                "detail_favorite" -> if (selected) "Favorilerden çıkar" else "Favorilere ekle"
+                "detail_watchlist" -> if (selected) "Listeden çıkar" else "İzleme listesine ekle"
+                "detail_close" -> "Kapat"
+                "detail_info" -> "İçerik bilgisi"
+                else -> if (icon == Icons.Rounded.SwapHoriz) "Kaynak seç" else "Kaydet"
+            }
         }
     }
     val ink = if (primary && accent.luminance() > .37f) Color.Black else if (primary) Color.White else homeInk(theme)
     FocusBox(
-        modifier.heightIn(min=40.dp).then(if (label.isBlank()) Modifier.semantics { contentDescription = name } else Modifier),
+        modifier.heightIn(min=40.dp).then(if (name != label) Modifier.semantics { contentDescription = name } else Modifier),
         RoundedCornerShape(9.dp),
         bareSurface=true,
         scaleOnFocus=false,
@@ -286,12 +292,15 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     // Watch every buffering interval, including stalls after a successful start.
     LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerLoading, trailerRunning) {
         if (!trailerPlaying || trailerError.isNotBlank() || (!trailerLoading && trailerReady && !trailerRunning)) return@LaunchedEffect
-        val before = trailerSecond
-        delay(HayalTrailerSupport.DEFAULT_TIMEOUT_MS)
-        if (trailerLoading || !trailerReady || (trailerRunning && trailerSecond == before)) {
-            trailerLoading = false
-            trailerError = "TIMEOUT"
-        }
+        do {
+            val before = trailerSecond
+            delay(HayalTrailerSupport.DEFAULT_TIMEOUT_MS)
+            if (trailerLoading || !trailerReady || (trailerRunning && trailerSecond == before)) {
+                trailerLoading = false
+                trailerError = "TIMEOUT"
+                break
+            }
+        } while (trailerRunning)
     }
     fun stopTrailer() {
         trailerPlayer?.pause()
@@ -320,9 +329,10 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
     }
     @Composable fun trailerControls(fullscreen: Boolean) {
         val player = trailerPlayer
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             if (player != null) {
-                DetailButton(if(trailerRunning)"Duraklat" else "Oynat", if(trailerRunning)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.width(106.dp)) {
+                DetailButton(if(trailerRunning)"Duraklat" else "Oynat", if(trailerRunning)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,Modifier.width(106.dp),focusKey="trailer_toggle") {
                     if(trailerRunning)player.pause() else player.play()
                 }
                 DetailButton("10 sn",Icons.Rounded.Replay10,Modifier.width(80.dp),focusKey="trailer_rewind") { player.seekTo((trailerSecond-10f).coerceAtLeast(0f)) }
@@ -367,14 +377,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                             onPlayerReleased={if(fullscreen==trailerFullscreen){trailerPlayer=null;trailerReady=false;trailerRunning=false}}
                         )
                     }
-                    if(trailerLoading&&!trailerRunning){
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.62f)),contentAlignment=Alignment.Center){
-                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                CircularProgressIndicator(color=accent,modifier=Modifier.size(28.dp),strokeWidth=2.5.dp)
-                                Text("Fragman yükleniyor…",color=Color.White,fontSize=10.sp)
-                            }
-                        }
-                    }
+
                 }else{
                     AsyncImage("https://i.ytimg.com/vi/"+trailerId+"/hqdefault.jpg","Fragman",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.38f)),contentAlignment=Alignment.Center){
@@ -569,6 +572,9 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
                                     }
                                 if(!trailerFullscreen){
                                     trailerSurface(Modifier.widthIn(max=if(trailerPlaying)680.dp else 360.dp).fillMaxWidth().aspectRatio(16f/9f).focusRequester(trailerFocus),false)
+                                    if (trailerLoading && !trailerRunning) {
+                                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
+                                    }
                                     if(trailerPlaying)trailerControls(false)
                                 }
                             }
@@ -648,6 +654,7 @@ private fun detailSourceKey(m:MosaicMediaEntry)=listOf(m.sourceId,m.sourceItemId
             Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                 trailerSurface(Modifier.aspectRatio(16f/9f).focusRequester(fullFocus),true)
             }
+            if (trailerLoading && !trailerRunning) LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent)
             trailerControls(true)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)

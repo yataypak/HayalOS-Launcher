@@ -7,14 +7,14 @@ import shutil
 from pathlib import Path
 
 target = Path("app/src/main/assets/guide/captures")
-screens = ["home", "movie", "series", "hayplayer", "haybook", "haycast", "settings", "apps"]
+screens = ["home", "movie", "series", "hayplayer", "haybook", "haycast", "settings", "apps", "search", "recent", "guide", "permissions"]
 screens += [f"kurulum-{step:02}" for step in range(1, 11)]
 manifest = []
 hashes = set()
 for device in ("tv", "phone"):
     source = Path("gallery/gallery-" + device)
     rows = json.loads((source / "screenshots.json").read_text())
-    names = screens + (["pwa"] if device == "phone" else [])
+    names = screens + (["pwa", "pwa-keyboard"] if device == "phone" else [])
     files = {name + ".webp" for name in names}
     if len(rows) != len(files) or {r["file"] for r in rows} != files:
         raise ValueError(f"Eksik veya yinelenen ekran ({device})")

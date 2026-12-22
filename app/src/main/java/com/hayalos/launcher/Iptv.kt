@@ -3993,6 +3993,10 @@ internal fun YouTubeStreamSurface(
                         override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
                             if (released) return
                             if (embeddedTrailer && !mutedPreview && playing && second.toInt() != lastSample) {
+                                if (lastSample >= 0 && kotlin.math.abs(second.toInt() - lastSample) >= 6) {
+                                    val direction = if (lastSample < second) "forward" else "rewind"
+                                    android.util.Log.i("HayTrailer", "position change=$direction")
+                                }
                                 lastSample = second.toInt()
                                 if (lastSample in 1..6) android.util.Log.i("HayTrailer", "playing second=$lastSample")
                             }
@@ -4008,6 +4012,9 @@ internal fun YouTubeStreamSurface(
                             }
                             val isPlaying = state == PlayerConstants.PlayerState.PLAYING
                             playing = isPlaying
+                            if (embeddedTrailer && !mutedPreview && (isPlaying || state == PlayerConstants.PlayerState.PAUSED)) {
+                                android.util.Log.i("HayTrailer", "state=${state.name}")
+                            }
                             val isLoading = state == PlayerConstants.PlayerState.BUFFERING ||
                                 state == PlayerConstants.PlayerState.UNSTARTED
                             loadingCallback(isLoading)
@@ -4023,6 +4030,7 @@ internal fun YouTubeStreamSurface(
                 player?.pause()
                 lifecycleOwner.lifecycle.removeObserver(view)
                 view.release()
+                if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "released")
                 player = null
                 releasedCallback()
             },
