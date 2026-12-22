@@ -109,8 +109,9 @@ internal object HayalPackageInstall {
             setSize(prepared.apks.sumOf{it.length()})
             if(Build.VERSION.SDK_INT>=31)setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
         }
-        val id=installer.createSession(params)
+        var id=-1
         try{
+            id=installer.createSession(params)
             installer.openSession(id).use{session->
                 for((index,file) in prepared.apks.withIndex()){
                     coroutineContext.ensureActive()
@@ -126,7 +127,7 @@ internal object HayalPackageInstall {
                 val flags=PendingIntent.FLAG_UPDATE_CURRENT or if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0
                 session.commit(PendingIntent.getBroadcast(context,id,callback,flags).intentSender)
             }
-        }catch(error:Throwable){runCatching{installer.abandonSession(id)};throw error}
+        }catch(error:Throwable){if(id>=0)runCatching{installer.abandonSession(id)};throw error}
         finally{prepared.folder.deleteRecursively()}
     }
 }

@@ -933,6 +933,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var access by remember { mutableStateOf(false) }
     var closeTarget by remember { mutableStateOf<TvApp?>(null) }
     var toolsTarget by remember { mutableStateOf<TvApp?>(null) }
+    var restartTarget by remember { mutableStateOf<TvApp?>(null) }
     var exportTarget by remember { mutableStateOf<Pair<String,Boolean>?>(null) }
     var exporting by remember { mutableStateOf(false) }
     var preparedPackage by remember { mutableStateOf<HayalPreparedPackage?>(null) }
@@ -1184,7 +1185,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     GlassButton(if(packageBusy)"Paket hazırlanıyor…" else "APK / APK arşivi yükle",Icons.Rounded.Add,Modifier.weight(1f)){
                         if(!packageBusy){
-                            if(!ctx.packageManager.canRequestPackageInstalls())openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,helpOnFailure="HayalOS için bilinmeyen kaynak yükleme iznini aç.")
+                            if(!ctx.packageManager.canRequestPackageInstalls())openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,packageUri=true,helpOnFailure="HayalOS için bilinmeyen kaynak yükleme iznini aç.")
                             else runCatching{packagePicker.launch(arrayOf("*/*"))}.onFailure{packageStatus="Dosya seçici açılamadı."}
                         }
                     }
@@ -1329,6 +1330,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     Text("APK boyutu: "+android.text.format.Formatter.formatFileSize(ctx,files.sumOf{it.length()}))
                     Text("Uygulama bilgileri ekranından izinleri, önbelleği ve depolamayı Android'in izin verdiği ölçüde yönetebilirsin.",fontSize=12.sp)
                     TextButton(onClick={toolsTarget=null;openAppInfo(app.pkg)}){Text("İzinler / depolama / önbellek")}
+                    if(bridgeReady&&app.pkg !in protectedPackages&&!app.system&&appStates[app.pkg]==true)TextButton(onClick={toolsTarget=null;restartTarget=app}){Text("Uygulamayı yeniden başlat")}
                     TextButton(enabled=files.isNotEmpty()&&!exporting,onClick={
                         val split=files.size>1;exportTarget=app.pkg to split;toolsTarget=null
                         runCatching{if(split)splitsExport.launch(app.pkg+".zip")else apkExport.launch(app.pkg+".apk")}.onFailure{exportTarget=null;Toast.makeText(ctx,"Dosya seçici açılamadı.",Toast.LENGTH_SHORT).show()}
@@ -1339,6 +1341,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     }){Text("Android ile kaldır")}
                 }
             },confirmButton={TextButton(onClick={toolsTarget=null}){Text("Kapat")}})
+        }
+        restartTarget?.let{app->
+            AlertDialog(onDismissRequest={restartTarget=null},title={Text("Yeniden başlat")},text={Text(app.label+" önce zorla durdurulacak, ardından yeniden açılacak. Kaydedilmemiş veriler kaybolabilir.")},
+                confirmButton={TextButton(onClick={restartTarget=null;scope.launch{
+                    val stopped=withContext(Dispatchers.IO){HayalShizukuAccess.forceStop(ctx,app.pkg)}
+                    if(stopped){if(!launchPkg(ctx,app.pkg))Toast.makeText(ctx,"Durduruldu ancak uygulama yeniden açılamadı.",Toast.LENGTH_LONG).show()}
+                    else Toast.makeText(ctx,"Durdurma doğrulanmadı; yeniden başlatılmadı.",Toast.LENGTH_LONG).show()
+                    revision++
+                }}){Text("Yeniden başlat")}},dismissButton={TextButton(onClick={restartTarget=null}){Text("Vazgeç")}})
         }
         freezeTarget?.let{(app,enable)->
             AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+(if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir."))},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
