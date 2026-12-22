@@ -256,8 +256,46 @@ internal data class IptvEntry(
     val portalEpisodeNumber: String = ""
 )
 
+/** Verified filenames from https://www.tvlogo.org/turkey/; remote references, not bundled artwork. */
+private object HayalTurkeyChannelLogos {
+    private fun key(raw: String): String = java.text.Normalizer.normalize(
+        raw.lowercase(Locale.ROOT).replace('ı', 'i'), java.text.Normalizer.Form.NFD
+    ).replace(Regex("\\p{Mn}+"), "").filter { it.isLetterOrDigit() }
+
+    private val files = listOf(
+        "24", "360", "a-haber", "a-news", "a-para", "a-spor", "a2", "ada-tv",
+        "agro-tv", "akit-tv", "aksu-tv", "altas-tv", "atv-avrupa", "atv", "bengu-turk", "berat-tv",
+        "beyaz-tv", "beykent-tv", "bloomberg-ht", "brt-1", "brt-2", "bursaspor-tv", "cay-tv", "cem-tv",
+        "ciftci-tv", "cnn-turk", "diyanet-tv", "dost-tv", "dream-turk", "ege-tv", "ekoturk", "euro-d",
+        "euro-star", "fenerbahce-tv", "flash-tv", "galatasaray-tv", "gaziantep-olay-tv", "guneydogu-tv", "haber-global", "haberturk",
+        "halk-tv", "kanal-15", "kanal-16", "kanal-23", "kanal-26", "kanal-33", "kanal-42", "kanal-58",
+        "kanal-7-avrupa", "kanal-7", "kanal-avrupa", "kanal-b", "kanal-d", "kanal-ege", "kanal-firat", "kanal-t",
+        "kanal-urfa", "kanal-v", "kanal-z", "kardelen-tv", "kocaeli-tv", "kon-tv", "kral-pop", "kral-tv",
+        "krt", "lalegul-tv", "line-tv", "manisa-tv", "mavi-karadeniz", "milyon-tv", "minika-cocuk", "minika-go",
+        "now", "ntv", "power-tv", "powerturk", "rehber-tv", "rumeli-tv", "s-sport-2", "s-sport-plus",
+        "s-sport", "semerkand-tv", "show-max", "show", "show-turk", "spor-smart-hd", "sports-tv", "star-tv",
+        "tarim-turk", "tarim-tv", "tatlises-tv", "tay-tv", "tbmm-tv", "tek-rumeli", "tele1", "tempo-tv",
+        "teve2", "tgrt-belgesel", "tgrt-eu", "tgrt-haber", "tjk-tv", "trt-1", "trt-2", "trt-3",
+        "trt-4k", "trt-arabi", "trt-avaz", "trt-belgesel", "trt-cocuk", "trt-haber", "trt-kurdi", "trt-muzik",
+        "trt-spor", "trt-spor-yildiz", "trt-turk", "trt-world", "turk-haber", "tv-35", "tv-den", "tv-kayseri",
+        "tv1", "tv100", "tv264", "tv4", "tv5", "tv52", "tv8-int", "tv8",
+        "tv85", "tvnet"
+    ).associateBy(::key)
+    private val aliases = mapOf("showtv" to "show", "startv" to "star-tv", "star" to "star-tv",
+        "nowtv" to "now", "trtspor2" to "trt-spor-yildiz", "trtspor2hd" to "trt-spor-yildiz",
+        "tv8bucuk" to "tv85", "teve2tv" to "teve2", "kanaldtv" to "kanal-d")
+    fun url(entry: IptvEntry): String? {
+        if (entry.kind != "live" || hayRadioKind(entry.kind, entry.group, entry.sourceId, url = entry.streamUrl)) return null
+        val raw = key(entry.name)
+        val stripped = raw.removeSuffix("fullhd").removeSuffix("fhd").removeSuffix("uhd").removeSuffix("hd").removeSuffix("sd")
+        val slug = files[raw] ?: aliases[raw] ?: files[stripped] ?: aliases[stripped] ?: return null
+        return "https://www.tvlogo.org/turkey/$slug-tr.png"
+    }
+}
+
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
 internal fun hayChannelLogoUrl(entry: IptvEntry): String {
+    HayalTurkeyChannelLogos.url(entry)?.let { return it }
     entry.logo.trim().takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }?.let { return it }
     val normalized = java.text.Normalizer.normalize(entry.name.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
