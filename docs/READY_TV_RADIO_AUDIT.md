@@ -34,3 +34,8 @@ Bunların hiçbirinin HayalOS'a özel yazılı entegrasyon izni bu kayıtta doğ
 - Sonraki aşama: yayıncı onaylı ayrı hazır katalog, sürümlü imza/geri çekme, gerçek ağ ve cihaz sağlığı testleri; ilk kare/ses başlangıcı ve kanal geçiş p50/p95, yeniden tamponlama ve bitrate raporları. Hiçbir DRM, coğrafi kısıt ya da ücretli erişim atlatılmaz.
 
 İş takibi: https://github.com/yataypak/HayalOS-Launcher/issues/9
+
+## Ek önbellek ve oynatma düzeltmeleri
+
+- Kullanıcı onayı bulunan hazır dizinler ana sayfanın mevcut 12 saatlik yenileme akışına bağlanır. Ağ hatasında yedi güne kadar son keşif önbelleği korunur; bu süre yayın izni veya yayın sağlığı garantisi değildir.
+- Ses odağı verilmediyse medya başlatılmaz. Radyo için eski film devam konumu uygulanmaz. Yeniden tamponlama sırasında ilk oynatma ilerlemesi örneği sıfırlanır.

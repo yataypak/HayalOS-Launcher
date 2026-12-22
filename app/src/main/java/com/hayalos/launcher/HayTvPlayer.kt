@@ -1952,20 +1952,15 @@ private fun HayTvPlayerSession.PlayerContent(
             .build()
         player.setMediaItem(mediaItem)
         player.prepare()
-        if (item.kind != "live" && archiveSelection == null) {
+        if (item.kind in setOf("movie", "episode") && archiveSelection == null) {
             val resumeAt = subtitleResumePosition ?: prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
             if (subtitleResumePosition != null || resumeAt > 15_000L) player.seekTo(resumeAt)
             subtitleResumePosition = null
         }
         player.setPlaybackSpeed(playbackSpeed)
         val shouldPlay = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        if (shouldPlay && HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
-            updateAudioFocusGain(player, 1f)
-            HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
-                onPause = { pauseForAudioFocus(player) },
-                onDuck = { gain -> updateAudioFocusGain(player, gain) })
-        }
-        player.playWhenReady = shouldPlay
+        val focusGranted = shouldPlay && (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PLAYER || requestPlayerFocus(player))
+        player.playWhenReady = focusGranted
     }
     LaunchedEffect(entryPlaybackKey) { lastResumeSavedBucket = -1L }
     LaunchedEffect(entryPlaybackKey,position,duration,isPlaying) {
@@ -2442,6 +2437,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val active = playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && player.playWhenReady
             if (active && player.playbackState == Player.STATE_BUFFERING) {
                 readySince = 0L
+                initialPosition = null
                 if (bufferingSince == 0L) bufferingSince = now
                 if (now - bufferingSince >= 25_000L) {
                     latestRecovery.value()

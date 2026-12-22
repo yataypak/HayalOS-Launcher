@@ -782,7 +782,8 @@ object IptvHomeContentRepository {
                     val loaded = try {
                         if(source.id != BUILTIN_CINEMETA_ID) {
                             val cached = IptvVault.readCatalog(appContext,source,CATALOG_REFRESH_INTERVAL_MS)
-                            if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
+                            if (TurkiyeCatalog.includes(source)) loadHayTvEntries(appContext, source, preferCache = false)
+                            else if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
                         } else IptvRepository.loadPublicHomeCatalogue(source.copy(timeoutSeconds = 8))
                     } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                       catch(_: Exception) { emptyList() }
@@ -4181,13 +4182,18 @@ internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, pref
         val local = IptvRepository.load(context, source)
         if (!HayTvSourceConsent.accepted(context,source.address,source.type)) return local
         return withContext(Dispatchers.IO) {
-            val extra = if (preferCache) IptvVault.readCatalog(context,source,86_400_000L)
-            else try {
-                IptvRepository.load(context,source,refresh=true).also {
-                    if (it.isNotEmpty()) IptvVault.saveCatalog(context,source,it)
-                }
+            // Preserve the last discovery result during temporary network failures.
+            // Discovery is not a signed/authorized publisher catalogue; refresh stays opt-in.
+            val cached = IptvVault.readCatalog(context,source,7L * 86_400_000L)
+            val extra = if (preferCache) cached else try {
+                val fresh = IptvRepository.load(context,source,refresh=true)
+                val usable = fresh.filter { HayTvReadyStreamPolicy.clean(listOf(it.streamUrl) + it.alternateUrls).isNotEmpty() }
+                if (usable.isNotEmpty()) {
+                    IptvVault.saveCatalog(context,source,usable)
+                    usable
+                } else cached
             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-              catch (_: Exception) { emptyList() }
+              catch (_: Exception) { cached }
             TurkiyeCatalog.merge(local,extra)
         }
     }
