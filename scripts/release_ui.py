@@ -25,39 +25,80 @@ def tree():
     return ElementTree.fromstring(shell("cat", path))
 
 
-def locate(root, labels, picker=False, *, package=PACKAGE):
+DETAIL_HEADERS = {
+    "movie": ("HayalOS • Film", "HayalOS  •  Film"),
+    "series": ("HayalOS • Dizi", "HayalOS  •  Dizi"),
+    "live": ("HayalOS • Canlı TV", "HayalOS  •  Canlı TV"),
+}
+
+
+def _norm(value):
+    return re.sub(r"\s+", " ", (value or "")).strip().casefold()
+
+
+def detail_headers(kind, title=""):
+    headers = DETAIL_HEADERS.get(kind)
+    if headers:
+        return headers
+    return (title,) if title else ()
+
+
+def _is_effectively_clickable(node, parent_of, target_pkg):
+    cur = node
+    while cur is not None:
+        if target_pkg and cur.get("package", "") != target_pkg:
+            break
+        if cur.get("clickable") == "true":
+            return True
+        cur = parent_of.get(cur)
+    return False
+
+
+def locate(root, labels, picker=False, *, package=PACKAGE, prefer_clickable=False):
     if root is None:
         return None
+    wanted = {_norm(label): idx for idx, label in enumerate(labels) if label}
+    parent_of = {child: parent for parent in root.iter("node") for child in parent} if prefer_clickable else {}
+    best = None
+    best_rank = None
     for n in root.iter("node"):
         pkg = n.get("package", "")
         if not (pkg in ("com.android.documentsui", "com.google.android.documentsui") if picker else pkg == package):
             continue
         if n.get("enabled") != "true":
             continue
-        values = {n.get(attr, "").strip().casefold() for attr in ("text", "content-desc")}
-        if not any(label.casefold() in values for label in labels):
+        values = {_norm(n.get(attr, "")) for attr in ("text", "content-desc")}
+        matched = [wanted[v] for v in values if v in wanted]
+        if not matched:
             continue
         bounds = list(map(int, re.findall(r"-?\d+", n.get("bounds", ""))))
         if len(bounds) == 4:
             x, y, right, bottom = bounds
             if right > x >= 0 and bottom > y >= 0:
-                return ((x + right) // 2, (y + bottom) // 2)
-    return None
+                clickable = _is_effectively_clickable(n, parent_of, pkg) if prefer_clickable else True
+                rank = (0 if clickable else 1, min(matched))
+                if best_rank is None or rank < best_rank:
+                    best_rank = rank
+                    best = ((x + right) // 2, (y + bottom) // 2)
+                    if rank == (0, 0):
+                        return best
+    return best
 
 
-def wait(*labels, tap=False, picker=False, timeout=45):
+def wait(*labels, tap=False, picker=False, timeout=45, prefer_clickable=None):
     deadline = time.monotonic() + timeout
+    use_clickable = tap if prefer_clickable is None else prefer_clickable
     while time.monotonic() < deadline:
         root = tree()
         # Android 13 shows a one-time navigation tutorial above immersive apps.
         # Only acknowledge this named system tip, never permissions or security prompts.
         if locate(root, ("Viewing full screen",), package="android"):
-            ok = locate(root, ("Got it",), package="android")
+            ok = locate(root, ("Got it",), package="android", prefer_clickable=True)
             if ok:
                 shell("input", "tap", *ok)
                 time.sleep(.6)
                 continue
-        point = locate(root, labels, picker)
+        point = locate(root, labels, picker, prefer_clickable=use_clickable)
         if point:
             if tap:
                 shell("input", "tap", *point)
@@ -79,7 +120,7 @@ def choose_media_file(filename, kind):
         pass
     # Some DocumentsUI versions keep the previous media filter when reopened.
     root = tree()
-    chip = locate(root, ("Audio", "Ses", "Music", "Müzik") if kind == "audio" else ("Videos", "Videolar"), picker=True)
+    chip = locate(root, ("Audio", "Ses", "Music", "Müzik") if kind == "audio" else ("Videos", "Videolar"), picker=True, prefer_clickable=True)
     if chip:
         shell("input", "tap", *chip)
         try:
@@ -118,7 +159,7 @@ def scroll_to(*labels, tap=False, attempts=5):
     """Scroll inside the current application window, never over a system prompt."""
     for attempt in range(attempts + 1):
         root = tree()
-        point = locate(root, labels)
+        point = locate(root, labels, prefer_clickable=tap)
         if point:
             if tap:
                 shell("input", "tap", *point)
@@ -140,6 +181,7 @@ def open_detail(kind, title):
     home()
     time.sleep(3)
     w, h = map(int, re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1])
+    headers = detail_headers(kind, title)
     for attempt in range(14):
         root = tree()
         if root is not None:
@@ -150,7 +192,7 @@ def open_detail(kind, title):
                 if y2-y1 < 35 or x2-x1 < 35:
                     continue
                 shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
-                wait(title)
+                wait(*headers)
                 scroll_to("Oynat", "Devam et", "Yayın yerini ara")
                 return
         if attempt in (0, 3, 6):

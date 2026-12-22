@@ -576,5 +576,45 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("android.permission.FOREGROUND_SERVICE_DATA_SYNC", manifest)
         self.assertIn("androidx.work.impl.foreground.SystemForegroundService", manifest)
 
+    def test_release_ui_open_detail_matches_current_header_and_prefers_clickable(self):
+        import sys
+        from xml.etree import ElementTree
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import release_ui as ui
+
+        detail_src = source("HayalMediaDetailDialog.kt")
+        self.assertIn('text = "HayalOS  •  " + if (live) "Canlı TV" else if (isSeries) "Dizi" else "Film"', detail_src)
+        self.assertIn("wait(*headers)", (Path(scripts_dir) / "release_ui.py").read_text(encoding="utf-8"))
+
+        home_tree = ElementTree.fromstring(
+            '<hierarchy><node package="com.hayalos.launcher" enabled="true" text="FİLM" bounds="[0,0][100,40]"/>'
+            '<node package="com.hayalos.launcher" enabled="true" text="DİZİ" bounds="[120,0][220,40]"/></hierarchy>'
+        )
+        self.assertIsNone(ui.locate(home_tree, ui.detail_headers("movie", "FİLM")))
+        self.assertIsNone(ui.locate(home_tree, ui.detail_headers("series", "DİZİ")))
+
+        detail_tree = ElementTree.fromstring(
+            '<hierarchy>'
+            '<node package="com.hayalos.launcher" enabled="true" text="HayalOS  •  Film" bounds="[10,10][260,50]"/>'
+            '<node package="com.hayalos.launcher" enabled="true" clickable="false" text="Fragman" bounds="[10,60][110,90]"/>'
+            '<node package="com.hayalos.launcher" enabled="true" clickable="true" bounds="[10,120][180,170]">'
+            '<node package="com.hayalos.launcher" enabled="true" clickable="false" text="Fragman" bounds="[20,130][170,160]"/>'
+            '</node>'
+            '<node package="com.hayalos.launcher" enabled="true" clickable="true" bounds="[200,120][360,220]">'
+            '<node package="com.hayalos.launcher" enabled="true" clickable="false" content-desc="Fragmanı oynat" bounds="[250,150][310,200]"/>'
+            '</node>'
+            '</hierarchy>'
+        )
+        self.assertEqual(ui.locate(detail_tree, ui.detail_headers("movie", "FİLM")), (135, 30))
+        self.assertEqual(ui.locate(detail_tree, ("Fragman",), prefer_clickable=True), (95, 145))
+        self.assertEqual(ui.locate(detail_tree, ("Fragmanı oynat", "Fragman"), prefer_clickable=True), (280, 175))
+
+        series_tree = ElementTree.fromstring(
+            '<hierarchy><node package="com.hayalos.launcher" enabled="true" text="HayalOS  •  Dizi" bounds="[10,10][260,50]"/></hierarchy>'
+        )
+        self.assertEqual(ui.locate(series_tree, ui.detail_headers("series", "DİZİ")), (135, 30))
+
 if __name__ == "__main__":
     unittest.main()
