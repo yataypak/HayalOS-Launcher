@@ -564,8 +564,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("if (!granted)", player)
         self.assertIn("if (muted || effective <= 0f) yt.mute() else yt.unMute()", player)
         self.assertIn("yt.setVolume((effective * 100f).toInt().coerceIn(0, 100))", player)
-        self.assertEqual(2, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
-        self.assertEqual(2, player.count("onPause = { pauseForAudioFocus(player) }"))
+        # One shared focus request, used by initial playback and recovery.
+        self.assertEqual(1, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
+        self.assertEqual(1, player.count("onPause = { pauseForAudioFocus(player) }"))
+        self.assertIn("val focusGranted = shouldPlay && (HayalAudioFocusCoordinator.currentOwner()", player)
+        self.assertIn("player.playWhenReady = focusGranted", player)
+        self.assertIn("player.playWhenReady = false\n        player.setMediaItem(mediaItem)", player)
+        recovery = player.split("fun recoverPlayback()", 1)[1].split("LaunchedEffect(playbackStatsDialog", 1)[0]
+        self.assertIn("|| requestPlayerFocus(player)", recovery)
         self.assertGreaterEqual(player.count("requestPlayerFocus(player"), 5)
         self.assertNotIn("player.volume = gain", player)
         self.assertIn("runCatching { youtubePlayer?.pause() }", player)

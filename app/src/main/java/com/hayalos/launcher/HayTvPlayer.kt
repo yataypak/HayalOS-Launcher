@@ -1950,6 +1950,9 @@ private fun HayTvPlayerSession.PlayerContent(
             .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
+        // The previous channel may have been playing. Do not inherit its playWhenReady
+        // before the new media has passed lifecycle and audio-focus checks.
+        player.playWhenReady = false
         player.setMediaItem(mediaItem)
         player.prepare()
         if (item.kind in setOf("movie", "episode") && archiveSelection == null) {
@@ -2385,7 +2388,8 @@ private fun HayTvPlayerSession.PlayerContent(
         playbackError = "Yeniden bağlanılıyor ($attempt/3)…"
         reconnectJob = scope.launch {
             delay(attempt * 1500L)
-            if (currentChannelIdForRetry.value == itemKey && latestPlaybackRequested.value && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            if (currentChannelIdForRetry.value == itemKey && latestPlaybackRequested.value && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PLAYER || requestPlayerFocus(player))) {
                 if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
                 else if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
                 player.prepare()
