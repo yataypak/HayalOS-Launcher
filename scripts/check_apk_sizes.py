@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ABIS = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
 FORBIDDEN = {"libvosk.so", "libjnidispatch.so", "liblibretrodroid.so", "libopenvpn.so",
-             "libovpnexec.so", "libovpnutil.so", "libtranslate_jni.so", "libmlkit_google_ocr_pipeline.so"}
+             "libovpnexec.so", "libovpnutil.so", "libtranslate_jni.so", "libmlkit_google_ocr_pipeline.so", "libquickjs.so"}
 ROOT = Path("app/build/outputs/apk")
 
 
@@ -25,7 +25,6 @@ def check(apk, expected):
             info = archive.getinfo(f"lib/{abi}/libjingle_peerconnection_so.so")
             assert info.compress_type == ZIP_DEFLATED
             rtc += info.compress_size
-            assert f"lib/{abi}/libquickjs.so" in libs
         groups = {}
         for entry in archive.infolist():
             if entry.file_size > 0:
