@@ -24,6 +24,28 @@ class SetupTrailerSettingsHelpersTest {
     }
 
     @Test
+    fun trailerUrlRejectsWrongHostAndOverlongId() {
+        val id = "dQw4w9WgXcQ"
+        listOf(
+            "https://youtu.be/$id?t=5",
+            "https://www.youtube.com/watch?v=$id&list=test",
+            "https://m.youtube.com/shorts/$id",
+            "https://www.youtube-nocookie.com/embed/$id",
+            "youtu.be/$id"
+        ).forEach { assertEquals(id, HayalTrailerSupport.cleanVideoId(it)) }
+        listOf(
+            "https://example.org/watch?v=$id",
+            "https://notyoutube.com/embed/$id",
+            "https://youtube.com.example.org/watch?v=$id",
+            "https://youtu.be/${id}A",
+            "https://www.youtube.com/watch?v=${id}A",
+            "https://www.youtube.com/playlist?list=$id",
+            "https://youtube.com@example.org/watch?v=$id",
+            "ftp://youtu.be/$id"
+        ).forEach { assertNull(it, HayalTrailerSupport.cleanVideoId(it)) }
+    }
+
+    @Test
     fun trailerErrorMappingAndRetryEligibility() {
         assertFalse(HayalTrailerSupport.canRetryInline("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"))
         assertFalse(HayalTrailerSupport.canRetryInline("VIDEO_NOT_FOUND"))
