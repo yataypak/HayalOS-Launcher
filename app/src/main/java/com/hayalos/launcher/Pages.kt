@@ -111,7 +111,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -268,7 +267,7 @@ fun SettingsList(
     val settingsSection = "settings_list_${LocalFocusSection.current}"
     val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size, itemIds = rows.map { it.title })
     LazyColumn(
-        modifier = modifier.focusRestorer().focusGroup(),
+        modifier = modifier.focusGroup(),
         state = listState,
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
@@ -766,7 +765,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         if (list.isNotEmpty()) LazyVerticalGrid(
-            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->
@@ -1229,7 +1228,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val columns = if (!grid) 1 else if (maxWidth >= 850.dp) 4 else if (maxWidth >= 540.dp) 3 else 2
                 val recentGridState = rememberHayalLazyGridState("recent_grid_${grid}_$activeTab", displayList.size, displayList.map { it.pkg })
-                LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
+                LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
                     items(displayList.size, key = { displayList[it].pkg }) { idx ->
                         val app = displayList[idx]
                         val evidence = evidenceMap[app.pkg] ?: AppRuntimeEvidence.STOPPED
@@ -1470,7 +1469,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 Text("Uygulama adının bir bölümünü deneyebilirsin.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
             }
         } else LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            columns = GridCells.Adaptive(120.dp), modifier = Modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
             items(results, key = { it.pkg }) { app ->
@@ -1547,7 +1546,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     CompositionLocalProvider(LocalFocusSection provides "notif") {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         PageHeader("Bildirim merkezi", "${list.size} bildirim • $unreadCount okunmadı • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack)
-        LazyRow(state = notifActionsState, modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(state = notifActionsState, modifier = Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { GlassButton("Tümünü okundu say", Icons.Rounded.DoneAll) { HayalNotificationListener.markAllRead(); stateVersion++ } }
             item { GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList(); stateVersion++ } }
             item { GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
@@ -1640,7 +1639,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         if (visibleList.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = homeMuted(theme), fontSize = 12.sp)
-        LazyColumn(state = notifListState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(state = notifListState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(visibleList.size, key = { visibleList[it].key }) { nIdx ->
                 val n = visibleList[nIdx]
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
@@ -2893,7 +2892,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp).testTag("settings-groups")
-                    .focusRestorer().focusGroup()
+                    .focusGroup()
             ) {
                 items(settingsGroups.size) { index ->
                     val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
@@ -2914,7 +2913,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
                     ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
-                    LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
                             val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
                             SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index, Modifier.testTag("settings-group-$index").fillMaxWidth().height(43.dp)) {
@@ -2935,7 +2934,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp).testTag("settings-tabs")
-                    .focusRestorer().focusGroup()
+                    .focusGroup()
             ) {
                 items(displayedSubcategories.size) { index ->
                     val (targetTab, title) = displayedSubcategories[index]
@@ -3205,7 +3204,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
                 if (customShelfCards.isNotEmpty()) {
                     Text("Eklenen kartlar", color = hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(customShelfCards, key = { it.id }) { card ->
                             Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(dlgFill.copy(alpha = .045f)).padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -3265,7 +3264,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (mediaFeedApps.isEmpty()) {
                     Text("Başlatılabilir uygulama bulunamadı.", color = feedMuted, fontSize = 10.sp)
                 } else {
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(mediaFeedApps, key = { it.packageName }) { app ->
                             val checked = mediaFeedSelection == null || app.packageName in mediaFeedSelection.orEmpty()
                             FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(9.dp), onClick = {

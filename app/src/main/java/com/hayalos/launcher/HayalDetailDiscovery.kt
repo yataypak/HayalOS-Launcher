@@ -88,9 +88,10 @@ internal object HayalDetailDiscovery {
                 it.api.prepare("en", "tr", false)
                 it.api.translate("en", "tr", text.take(4000))
             }
+            if(value.isBlank()||value.trim()==text.trim())return@withContext ""
             if(translated.size>100)translated.clear()
             translated[text]=value;value
-        }catch(e:Exception){""}
+        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}catch(e:Exception){""}
     }
     /** Read actual track metadata from the selected, authorized source without starting playback. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

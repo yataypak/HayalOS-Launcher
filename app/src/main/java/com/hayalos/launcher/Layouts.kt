@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
@@ -65,7 +64,7 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
     if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
         LazyRow(
-            Modifier.focusRestorer().focusGroup(),
+            Modifier.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(visible, key = { it }) { key ->

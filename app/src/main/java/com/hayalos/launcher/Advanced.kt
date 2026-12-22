@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
@@ -1144,7 +1143,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             onDismissRequest = { remoteComboDialog = false },
             title = { Text("İki tuş kombinasyonu") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(comboPairs) { combo ->
                         val action = advanced.remoteComboAction(combo.first, combo.second)
                         val actionLabel = availableRemoteActions.firstOrNull { it.first == action }?.second ?: "Komut seç"
@@ -1164,7 +1163,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             onDismissRequest = { remoteComboActionTarget = null },
             title = { Text("Kombinasyon komutu seç") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(availableRemoteActions) { item ->
                         GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
                             selected = advanced.remoteComboAction(pair.first, pair.second) == item.first) {
@@ -1183,7 +1182,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
         onDismissRequest = { remoteProfileDialog = false },
         title = { Text("Kumanda modelini seç") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(remoteProfiles) { profile ->
                     GlassButton(profile.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(), selected = advanced.remoteProfile() == profile.first) {
                         advanced.setRemoteProfile(profile.first)
@@ -1201,7 +1200,7 @@ fun AdvancedCenterPage(ui: UiCtx, all: List<TvApp>, onBack: () -> Unit, initialS
             onDismissRequest = { remoteActionTarget = null },
             title = { Text("Tuş komutu seç") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(availableRemoteActions) { item ->
                         GlassButton(item.second, Icons.Rounded.Tune, Modifier.fillMaxWidth(),
                             selected = when (target.second) {

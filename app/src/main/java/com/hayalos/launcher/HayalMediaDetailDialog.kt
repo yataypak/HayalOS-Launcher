@@ -312,11 +312,12 @@ internal fun HayalMediaDetailDialog(
         extraProviders = HayalMediaDetailMetadata.watchHub(activeMedia.kind, imdb)
     }
 
-    LaunchedEffect(activeMedia.id, metadata?.description, metadata?.synopsisLanguage) {
-        translatedSynopsis = ""
-        val details = metadata ?: return@LaunchedEffect
-        if (details.synopsisLanguage != "tr" && details.description.isNotBlank()) {
-            translatedSynopsis = HayalDetailDiscovery.turkishSynopsis(ctx, details.description, details.synopsisLanguage)
+    val synopsisSource=metadata?.description.orEmpty().ifBlank{activeMedia.description.ifBlank{chosen.description}}
+    val synopsisLanguage=metadata?.synopsisLanguage.orEmpty().ifBlank{if(synopsisSource.any{it in "çğıöşüÇĞİÖŞÜ"})"tr" else "en"}
+    LaunchedEffect(activeMedia.id,synopsisSource,synopsisLanguage) {
+        translatedSynopsis=""
+        if(synopsisSource.isNotBlank()){
+            translatedSynopsis=if(synopsisLanguage=="tr")synopsisSource else HayalDetailDiscovery.turkishSynopsis(ctx,synopsisSource,synopsisLanguage)
         }
     }
 
@@ -497,7 +498,7 @@ internal fun HayalMediaDetailDialog(
     val backdrop = metadata?.backdrop.orEmpty().ifBlank { poster }
     val actors = extraActors.ifEmpty { metadata?.cast.orEmpty() }
         .ifEmpty { activeMedia.cast.split(',').map { it.trim() }.filter { it.isNotBlank() }.map { DetailActor(it) } }
-    val description = translatedSynopsis.ifBlank { metadata?.description.orEmpty().ifBlank { activeMedia.description.ifBlank { chosen.description } } }
+    val description = if(synopsisLanguage=="tr")synopsisSource else translatedSynopsis
 
     fun play() {
         stopTrailer()
@@ -1188,7 +1189,7 @@ internal fun HayalMediaDetailDialog(
                                         )
                                     }
                                     Text(
-                                        description.ifBlank { if (lookupDone) "Konu bilgisi bulunamadı." else "İçerik bilgileri yükleniyor…" },
+                                        description.ifBlank { if (lookupDone && synopsisSource.isNotBlank()) "Türkçe konu bilgisi henüz alınamadı. Çeviri bileşenini ve ağ bağlantısını kontrol et." else if(lookupDone) "Konu bilgisi bulunamadı." else "Türkçe içerik bilgileri yükleniyor…" },
                                         color = homeInk(theme).copy(alpha = 0.88f),
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
