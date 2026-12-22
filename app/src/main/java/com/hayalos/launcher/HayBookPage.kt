@@ -222,12 +222,13 @@ internal class BookSpeech(private val ctx:Context,enginePackage:String,private v
         generation++
         val end=endExclusive.coerceIn(base,text.length)
         if(end<=base)return false
-        HayalAudioFocusCoordinator.request(
+        val focusGranted=HayalAudioFocusCoordinator.request(
             context = ctx,
             owner = HayalAudioFocusCoordinator.Owner.HAYBOOK_TTS,
             transient = false,
             onPause = { handler.post { stop() } }
         )
+        if(!focusGranted){status="Ses odağı alınamadı; diğer ses kaynağını durdurup tekrar dene.";return false}
         val result=t.speak(text.substring(base,end),TextToSpeech.QUEUE_FLUSH,null,generation.toString())==TextToSpeech.SUCCESS
         if(!result){HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_TTS);status="Seslendirme başlatılamadı"}
         return result
@@ -833,7 +834,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     BookKey("Çeviri dil paketlerini indir",Icons.Rounded.Download,Modifier.fillMaxWidth()){dialog="Dil paketleri"}
                     BookKey("Cihaz ses verilerini yükle",Icons.Rounded.Download,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply{if(enginePackage.isNotBlank())setPackage(enginePackage)})}.onFailure{error="Bu ses motoru kurulum ekranı sunmuyor."}}
                     BookKey("Türkçe DFKI • indir ve kur",Icons.Rounded.Download,Modifier.fillMaxWidth()){downloadTurkishVoice()}
-                    Text("Çevrimdışı Türkçe DFKI motoru resmî Sherpa paketinden doğrudan indirilir. Android kurulum onayı gerekir. Kurulum sonrasında Ses motoru listesinden seçilebilir.",color=BookMuted,fontSize=11.sp)
+                    val voiceVerification=remember(busy){HayBookVoiceDownload.lastVerificationSummary(ctx)}
+                    if(voiceVerification!=null)Text("Son doğrulama: "+voiceVerification,color=BookGold,fontSize=11.sp)
+                    Text("Çevrimdışı Türkçe DFKI motoru resmî Sherpa paketinden HTTPS üzerinden indirilir; SHA-256 özeti ve APK imzası doğrulanır. Android kurulum onayı gerekir.",color=BookMuted,fontSize=11.sp)
+                    Text("Okuma konumu, yer işaretleri, notlar ve favoriler HayalOS yedeklemesi ile otomatik olarak eşitlenir.",color=BookMuted,fontSize=11.sp)
                     BookKey("Sistem ses ayarları",Icons.Rounded.Settings,Modifier.fillMaxWidth()){runCatching{ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{error="Bu cihazda ses ayarları ekranı bulunamadı."}}
                     BookKey(if(autoRead)"Sonraki sayfaya otomatik geç" else "Otomatik geçiş kapalı",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth(),autoRead){autoRead=!autoRead}
                 }
@@ -899,13 +903,22 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }
     LaunchedEffect(foreground,playing){
         if(foreground&&playing){
-            HayalAudioFocusCoordinator.request(
+            val mainHandler=android.os.Handler(android.os.Looper.getMainLooper())
+            val granted=HayalAudioFocusCoordinator.request(
                 context=ctx,
                 owner=HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO,
-                onPause={playing=false},
-                onDuck={vol->player.volume=vol.coerceIn(0f,1f)}
+                onPause={mainHandler.post{player.playWhenReady=false;playing=false}},
+                onDuck={vol->mainHandler.post{player.volume=vol.coerceIn(0f,1f)}}
             )
-            player.playWhenReady=true
+            if(granted){
+                audioError=""
+                player.volume=1f
+                player.playWhenReady=true
+            }else{
+                audioError="Ses odağı alınamadı; diğer ses kaynağını durdurup tekrar dene."
+                player.playWhenReady=false
+                playing=false
+            }
         }else{
             player.playWhenReady=false
             HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO)

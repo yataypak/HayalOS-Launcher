@@ -1423,9 +1423,9 @@ internal fun readExternalIntegrations(context: Context): ExternalIntegrationSnap
     val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "bilinmiyor" }
     return ExternalIntegrationSnapshot(
         playServicesInstalled = gmsInstalled,
-        driveDirectOAuthConfigured = false, // Google Cloud OAuth istemci kimliği projede tanımlı değil.
+        driveDirectOAuthConfigured = BuildConfig.GOOGLE_DRIVE_OAUTH_CLIENT_ID.isNotBlank(),
         driveBackupSafEnabled = HayalCloudBackup.enabled(context),
-        castSdkBundled = false, // Resmi Cast SDK + Receiver App ID bu yapıda gömülü değil; HayCast kullanılıyor.
+        castSdkBundled = false, // Resmi Cast SDK bu yapıda gömülü değil; Receiver ID BuildConfig.GOOGLE_CAST_RECEIVER_ID üzerinden okunur.
         speechRecognitionAvailable = speechAvailable,
         voskComponentInstalled = voskInstalled,
         primaryAbi = abi

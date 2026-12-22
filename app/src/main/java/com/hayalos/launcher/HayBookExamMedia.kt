@@ -61,13 +61,20 @@ internal fun hayExamVisualQuestions():List<HayExamQuestion>{
     }
     fun startVideoPlayback(fromBeginning:Boolean=false){
         val v=video?:return
-        HayalAudioFocusCoordinator.request(
+        val mainHandler=android.os.Handler(android.os.Looper.getMainLooper())
+        val granted=HayalAudioFocusCoordinator.request(
             context=ctx,
             owner=HayalAudioFocusCoordinator.Owner.HAYBOOK_AUDIO,
             transient=false,
-            onPause={video?.pause();playing=false},
-            onDuck={level->runCatching{mediaPlayerRef?.setVolume(level,level)}}
+            onPause={mainHandler.post{video?.pause();playing=false}},
+            onDuck={level->mainHandler.post{runCatching{mediaPlayerRef?.setVolume(level,level)}}}
         )
+        if(!granted){
+            videoError="Ses odağı alınamadı; diğer ses kaynağını durdurup tekrar dene."
+            playing=false
+            return
+        }
+        videoError=""
         if(fromBeginning)v.seekTo(0)
         runCatching{mediaPlayerRef?.setVolume(1f,1f)}
         v.start()

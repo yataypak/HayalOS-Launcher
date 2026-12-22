@@ -12,6 +12,8 @@ val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
 val hayalSigningReady = listOf("HAYALOS_KEYSTORE_PATH", "HAYALOS_STORE_PASSWORD", "HAYALOS_KEY_ALIAS", "HAYALOS_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
 val googleDriveAndroidClientId = System.getenv("HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID")
     ?: providers.gradleProperty("HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID").orNull.orEmpty()
+val googleCastReceiverId = System.getenv("HAYALOS_GOOGLE_CAST_RECEIVER_ID")
+    ?: providers.gradleProperty("HAYALOS_GOOGLE_CAST_RECEIVER_ID").orNull.orEmpty()
 
 android {
     namespace = "com.hayalos.launcher"
@@ -24,6 +26,7 @@ android {
         versionCode = 9 + (ciRunNumber?.toIntOrNull() ?: 0)
         versionName = "4.4.0"
         buildConfigField("String", "GOOGLE_DRIVE_OAUTH_CLIENT_ID", "\"${googleDriveAndroidClientId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "GOOGLE_CAST_RECEIVER_ID", "\"${googleCastReceiverId.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
