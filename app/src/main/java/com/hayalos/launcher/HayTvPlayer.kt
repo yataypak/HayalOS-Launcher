@@ -3464,8 +3464,8 @@ private fun HayTvPlayerSession.PlayerContent(
                 if(recordTargetError.isNotBlank())Text(recordTargetError,color=Color(0xFFFFA099),fontSize=11.sp)
                 HayPlayerKey(null,if(backgroundRecordPlan)"Arka plan kaydı: Açık" else "Arka plan kaydı: Kapalı",36.dp,Modifier.fillMaxWidth(),selected=backgroundRecordPlan){backgroundRecordPlan=!backgroundRecordPlan}
                 HayPlayerKey(null,if(scheduleRights)"Kayıt hakkım var ✓" else "Kayıt hakkım olduğunu onaylıyorum",36.dp,Modifier.fillMaxWidth(),selected=scheduleRights){scheduleRights=!scheduleRights}
-                Text(if(backgroundRecordPlan)"Player kapansa da Android planı saklar. Uyku, ağ ve pil kısıtları başlangıcı geciktirebilir." else "Bu seçenek yalnız Player açık ve aynı kanal seçiliyken çalışır.",fontSize=11.sp,color=HayTextMuted)
-                Text("Yalnız kayıt izni bulunan şifresiz yayınlar. Sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
+                Text(if(backgroundRecordPlan)"En fazla 20 plan, aynı anda 4 arka plan kaydı. Android uyku, ağ ve pil kısıtları başlangıcı geciktirebilir." else "Bu seçenek yalnız Player açık ve aynı içerik seçiliyken çalışır.",fontSize=11.sp,color=HayTextMuted)
+                Text("Yalnız kayıt izni bulunan şifresiz yayınlar. Kayıt başına sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
                 if(recordPlanError.isNotBlank())Text(recordPlanError,color=Color(0xFFFFA099),fontSize=12.sp)
             }
         },confirmButton={HayTvTextButton(onClick={
@@ -3474,6 +3474,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 val parts=text.split(':');if(parts.size!=2)return null
                 val hour=parts[0].toIntOrNull()?:return null;val minute=parts[1].toIntOrNull()?:return null
                 if(hour !in 0..23||minute !in 0..59)return null
+                if(!recordPlanDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return null
                 val format=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{isLenient=false}
                 val date=runCatching{format.parse(recordPlanDate)}.getOrNull()?:return null
                 return java.util.Calendar.getInstance().apply{timeInMillis=date.time;add(java.util.Calendar.DATE,dayOffset);set(java.util.Calendar.HOUR_OF_DAY,hour);set(java.util.Calendar.MINUTE,minute);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
@@ -3494,7 +3495,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 val channel=currentChannel
                 if(channel==null||localTimeshiftSource==null||localTimeshiftSource.type in setOf("stalker","stremio")||channel.sourceId in setOf("nuvio-session","external-share","haycast-received","haytv-recording")||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil. Şimdi kaydet ve arka planı kapat seçeneğini kullan."}
                 else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,
-                    if(recordPlanMode=="EPG")recordPlanProgram?.title?:channel.name else channel.name,actualStart,end,
+                    if(recordPlanMode=="EPG")recordPlanProgram?.title?:channel.name else if(recordPlanMode=="Hızlı"&&channel.kind=="live")currentProgram?.title?:channel.name else channel.name,actualStart,end,
                     HayRecordingMeta(channel.kind,selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate,channel.name),channel.seriesId,recordTargetUri,recordTargetMode)){
                     scheduleStatus=HayTvScheduledRecording.status(context);recordPlans=HayTvScheduledRecording.plans(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false;recordPlanProgram=null
                     android.widget.Toast.makeText(context,"Arka plan kayıt planı kaydedildi.",android.widget.Toast.LENGTH_LONG).show()
@@ -3503,7 +3504,7 @@ private fun HayTvPlayerSession.PlayerContent(
             else if(recordingActive||recordScheduledAt>0L){recordPlanError="Mevcut yerel kayıt devam ediyor. Ek kayıt için arka plan kaydını seç."}
             else if(canVodRecord&&actualStart>now+1000L){recordPlanError="Film/dizi zamanlı kaydı için arka plan seçeneği gerekli."}
             else{
-                localRecordTitle=if(recordPlanMode=="EPG")recordPlanProgram?.title.orEmpty() else currentChannel?.name.orEmpty()
+                localRecordTitle=if(recordPlanMode=="EPG")recordPlanProgram?.title.orEmpty() else if(recordPlanMode=="Hızlı"&&currentChannel?.kind=="live")currentProgram?.title?:currentChannel?.name.orEmpty() else currentChannel?.name.orEmpty()
                 recordingMeta=HayRecordingMeta(currentChannel?.kind.orEmpty(),selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate,currentChannel?.name.orEmpty())
                 localRecordTarget=recordTargetUri
                 recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false;recordPlanProgram=null
