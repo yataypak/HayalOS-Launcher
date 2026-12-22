@@ -246,5 +246,17 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals("en", parsed[2].language)
         assertTrue(parsed[2].isTeaser)
     }
+
+    @Test
+    fun posterTitleMatchRejectsShortSubstringsAndAcceptsCloseMatches() {
+        assertEquals(100, HayalPosterRepository.titleMatchScore("matrix", "matrix"))
+        assertEquals(0, HayalPosterRepository.titleMatchScore("up", "supernatural"))
+        assertEquals(0, HayalPosterRepository.titleMatchScore("it", "titanic"))
+        assertEquals(0, HayalPosterRepository.titleMatchScore("dark", "darker"))
+        assertEquals(0, HayalPosterRepository.titleMatchScore("lost", "almostfamous"))
+        assertEquals(0, HayalPosterRepository.titleMatchScore("matrix", "thematrixreloadedandmore"))
+        assertTrue(HayalPosterRepository.titleMatchScore("matrix", "thematrix") >= 80)
+        assertTrue(HayalPosterRepository.titleMatchScore("breakingbad", "breakingbadtr") >= 80)
+    }
 }
 

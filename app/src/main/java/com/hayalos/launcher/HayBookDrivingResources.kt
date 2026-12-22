@@ -59,7 +59,7 @@ internal fun drivingOfficialUrl(address:String):Boolean=runCatching{
     val u=java.net.URI(address);val host=u.host.orEmpty().lowercase(java.util.Locale.ROOT)
     u.scheme=="https"&&u.userInfo==null&&(u.port==-1||u.port==443)&&listOf("meb.gov.tr","eba.gov.tr","saglik.gov.tr","kgm.gov.tr").any{host==it||host.endsWith("."+it)}
 }.getOrDefault(false)
-private fun openDriving(ctx:Context,url:String):Boolean=drivingOfficialUrl(url)&&runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)));true}.getOrDefault(false)
+private fun openDriving(ctx:Context,url:String):Boolean=drivingOfficialUrl(url)&&runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));true}.getOrDefault(false)
 internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
     require(drivingOfficialUrl(source.url))
     val response=Jsoup.connect(source.url).timeout(12000).maxBodySize(2_000_000).followRedirects(false).userAgent("HayalOS HayBook/1.0").execute()

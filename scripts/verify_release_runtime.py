@@ -284,37 +284,50 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
             time.sleep(.5)
         raise RuntimeError(f"{title} • {label} oynatıcı tarafından doğrulanamadı")
 
-    ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
-    deadline = time.monotonic() + 25
-    while time.monotonic() < deadline:
+    def save_trailer_diagnostics(reason: str) -> None:
+        try:
+            diag = adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"], check=False).stdout
+            (output_dir / f"trailer-{kind}-diagnostics.txt").write_text(diag, encoding="utf-8")
+            print(f"[trailer-diag {kind}] {reason}\n{diag[-8000:]}", flush=True)
+        except Exception as diag_err:
+            print(f"[trailer-diag {kind}] logcat read failed: {diag_err}", flush=True)
+
+    try:
+        ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            log = events()
+            times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
+            if len(set(times)) >= 3 and max(times) - min(times) >= 2:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+        save_screenshot(output_dir, "trailer-" + kind)
+        control("Fragmanı duraklat", "state=PAUSED")
+        control("Fragmanı sürdür", "state=PLAYING")
+        control("10 saniye ileri", "position change=forward")
+        time.sleep(1.5)
+        control("10 saniye geri", "position change=rewind")
+        # The Android player exposes no volume callback. Assert the UI state only.
+        ui.scroll_to("Sessiz", tap=True)
+        ui.wait("Sesi aç", tap=True)
+        ui.wait("Sessiz")
+        control("Tam ekran", "state=PLAYING")
+        ui.wait("Tam ekrandan çık")
+        save_screenshot(output_dir, "fullscreen-" + kind)
+        control("Tam ekrandan çık", "state=PLAYING")
+        count = events().count("released")
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait("HayPlayer")
+        time.sleep(2)
         log = events()
-        times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
-        if len(set(times)) >= 3 and times[-1] - times[0] >= 2:
-            break
-        time.sleep(1)
-    else:
-        raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
-    save_screenshot(output_dir, "trailer-" + kind)
-    control("Fragmanı duraklat", "state=PAUSED")
-    control("Fragmanı sürdür", "state=PLAYING")
-    control("10 saniye ileri", "position change=forward")
-    control("10 saniye geri", "position change=rewind")
-    # The Android player exposes no volume callback. Assert the UI state only.
-    ui.scroll_to("Sessiz", tap=True)
-    ui.wait("Sesi aç", tap=True)
-    ui.wait("Sessiz")
-    control("Tam ekran", "state=PLAYING")
-    ui.wait("Tam ekrandan çık")
-    save_screenshot(output_dir, "fullscreen-" + kind)
-    control("Tam ekrandan çık", "state=PLAYING")
-    count = events().count("released")
-    ui.shell("input", "keyevent", "KEYCODE_BACK")
-    ui.wait("HayPlayer")
-    time.sleep(2)
-    log = events()
-    if log.count("released") <= count or "state=PLAYING" in log.rsplit("released", 1)[-1]:
-        raise RuntimeError(f"{title} detayından çıkıldığında oynatıcı kapanmadı")
-    print(log, flush=True)
+        if log.count("released") <= count or "state=PLAYING" in log.rsplit("released", 1)[-1]:
+            raise RuntimeError(f"{title} detayından çıkıldığında oynatıcı kapanmadı")
+        print(log, flush=True)
+    except Exception as exc:
+        save_trailer_diagnostics(str(exc))
+        raise
 
 
 def main() -> int:

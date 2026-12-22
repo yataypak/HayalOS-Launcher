@@ -116,7 +116,7 @@ def home():
 
 def scroll_to(*labels, tap=False, attempts=5):
     """Scroll inside the current application window, never over a system prompt."""
-    for attempt in range(attempts):
+    for attempt in range(attempts + 1):
         root = tree()
         point = locate(root, labels)
         if point:
@@ -124,7 +124,7 @@ def scroll_to(*labels, tap=False, attempts=5):
                 shell("input", "tap", *point)
                 time.sleep(.6)
             return
-        if root is None:
+        if attempt == attempts or root is None:
             continue
         node = next((n for n in root.iter("node") if n.get("package") == PACKAGE), None)
         if node is None:

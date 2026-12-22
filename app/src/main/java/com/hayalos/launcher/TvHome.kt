@@ -372,7 +372,7 @@ private fun CompactStatusChip(
             leading(focused)
             if (!iconOnly) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(label, color = if (focused) hues.a else themeColor(Color(0xFF90A2B9), LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(value, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, color = homeInk(LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -431,11 +431,11 @@ private fun CompactFiveDayWeatherStrip(ui: UiCtx, width: androidx.compose.ui.uni
                     if (weatherAppearance.customGlyph.isNotBlank()) Text(weatherAppearance.customGlyph, color = TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), fontSize = 17.sp * TopIconAppearancePrefs.scale(context, "weather"))
                     else AnimatedWeatherGlyph(weather.code, TopIconAppearancePrefs.tint(context, "weather", if (glassTheme) hues.c else Color(0xFFFFD36F)), Modifier.size(17.dp * TopIconAppearancePrefs.scale(context, "weather")).rotate(weatherAppearance.rotation.toFloat()), windy = (weather?.wind ?: 0) >= 25)
                     Column {
-                        Text("HAVA", color = Color(0xFFBFC8D4), fontSize = 6.sp)
-                        Text("${weather.temp}°C", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("HAVA", color = homeMuted(LocalTheme.current), fontSize = 6.sp)
+                        Text("${weather.temp}°C", color = homeInk(LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    Text(if (ui.live.weatherFailed) "Hava verisi yok" else "Hava yükleniyor", color = Color.White, fontSize = 7.sp, maxLines = 1)
+                    Text(if (ui.live.weatherFailed) "Hava verisi yok" else "Hava yükleniyor", color = homeInk(LocalTheme.current), fontSize = 7.sp, maxLines = 1)
                 }
             }
         }
@@ -2966,7 +2966,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         sourceId = item.sourceId, sourceItemId = item.id)
                 } + customCards.filter { it.kind == "live" }
 
-                val missing = (recent + movies.take(12) + series.take(12))
+                val missing = (recent + movies.take(15) + series.take(15))
                     .filter { it.artwork.isBlank() && it.kind in setOf("movie", "series", "media", "tv") }
                     .distinctBy { it.id }.take(32)
                 val posters = missing.map { item ->
@@ -3004,20 +3004,29 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     }
 
     val featuredItems = remember(movieItems, seriesItems, preferredGenres, watchedTitles) {
-        val candidates = (movieItems + seriesItems)
-            .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+        val interleaved = buildList {
+            val maxLen = maxOf(movieItems.size, seriesItems.size)
+            for (i in 0 until maxLen) {
+                movieItems.getOrNull(i)?.let { add(it) }
+                seriesItems.getOrNull(i)?.let { add(it) }
+            }
+        }.distinctBy { it.title.trim().lowercase(Locale.ROOT) }
         if (preferredGenres.isEmpty()) {
-            candidates.sortedByDescending { it.timestamp }.take(15)
+            interleaved.sortedWith(
+                compareByDescending<MosaicMediaEntry> { it.artwork.isNotBlank() }
+                    .thenByDescending { it.timestamp }
+            ).take(15)
         } else {
-            val unseen = candidates.filter { it.title.trim().lowercase(Locale.ROOT) !in watchedTitles }
-            val pool = unseen.ifEmpty { candidates }
+            val unseen = interleaved.filter { it.title.trim().lowercase(Locale.ROOT) !in watchedTitles }
+            val pool = unseen.ifEmpty { interleaved }
             pool.sortedWith(
-                compareByDescending<MosaicMediaEntry> { item ->
-                    val metadata = item.genres.lowercase(Locale.ROOT)
-                    preferredGenres.fold(0) { score, genre ->
-                        score + if (metadata.contains(genre)) 1 else 0
-                    }
-                }.thenByDescending { it.timestamp }
+                compareByDescending<MosaicMediaEntry> { it.artwork.isNotBlank() }
+                    .thenByDescending { item ->
+                        val metadata = item.genres.lowercase(Locale.ROOT)
+                        preferredGenres.fold(0) { score, genre ->
+                            score + if (metadata.contains(genre)) 1 else 0
+                        }
+                    }.thenByDescending { it.timestamp }
             ).take(15)
         }
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -378,9 +379,25 @@ internal fun hayalRibbonBrush(theme: AppTheme, accent: Color, active: Boolean, v
 @Composable
 internal fun ArtMaterialScope(theme: AppTheme, video: Boolean, content: @Composable () -> Unit) {
     if (theme.isSignatureTheme()) {
-        val scheme = if (theme.light && !video) androidx.compose.material3.lightColorScheme(primary=homeFocus(theme),onPrimary=Color.White,secondary=theme.hues.c,onSecondary=Color.White,background=tvThemeBackground(theme.id).base,onBackground=homeInk(theme),surface=homePanel(theme),onSurface=homeInk(theme),surfaceVariant=tvThemeBackground(theme.id).base,onSurfaceVariant=homeMuted(theme),outline=homeCardOutline(theme),outlineVariant=theme.border2)
-        else androidx.compose.material3.darkColorScheme(primary=if(theme.light) Color(0xFFB8DCF5) else homeFocus(theme),onPrimary=Color(0xFF102332),secondary=theme.hues.c,onSecondary=Color(0xFF192331),background=if(video) Color.Black else tvThemeBackground(theme.id).base,onBackground=if(video) Color.White else homeInk(theme),surface=hayalSurface(theme,video),onSurface=if(video) Color.White else homeInk(theme),surfaceVariant=hayalSurface(theme,video),onSurfaceVariant=if(video) Color(0xFFD0DCE7) else homeMuted(theme),outline=homeCardOutline(theme),outlineVariant=theme.border2)
-        androidx.compose.material3.MaterialTheme(colorScheme=scheme,content=content)
+        fun onColor(bg: Color): Color = if (bg.luminance() > 0.52f) Color(0xFF102030) else Color.White
+        val focusPrimary = if (theme.light && video) Color(0xFFB8DCF5) else homeFocus(theme)
+        val scheme = if (theme.light && !video) androidx.compose.material3.lightColorScheme(
+            primary = focusPrimary, onPrimary = onColor(focusPrimary),
+            secondary = theme.hues.c, onSecondary = onColor(theme.hues.c),
+            background = tvThemeBackground(theme.id).base, onBackground = homeInk(theme),
+            surface = homePanel(theme), onSurface = homeInk(theme),
+            surfaceVariant = tvThemeBackground(theme.id).base, onSurfaceVariant = homeMuted(theme),
+            outline = homeCardOutline(theme), outlineVariant = theme.border2
+        ) else androidx.compose.material3.darkColorScheme(
+            primary = focusPrimary, onPrimary = onColor(focusPrimary),
+            secondary = theme.hues.c, onSecondary = onColor(theme.hues.c),
+            background = if (video) Color.Black else tvThemeBackground(theme.id).base,
+            onBackground = if (video) Color.White else homeInk(theme),
+            surface = hayalSurface(theme, video), onSurface = if (video) Color.White else homeInk(theme),
+            surfaceVariant = hayalSurface(theme, video), onSurfaceVariant = if (video) Color(0xFFD0DCE7) else homeMuted(theme),
+            outline = homeCardOutline(theme), outlineVariant = theme.border2
+        )
+        androidx.compose.material3.MaterialTheme(colorScheme = scheme, content = content)
         return
     }
     if (!theme.isArtReferenceTheme()) { content(); return }

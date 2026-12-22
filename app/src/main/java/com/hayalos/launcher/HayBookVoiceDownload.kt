@@ -48,8 +48,15 @@ internal object HayBookVoiceDownload {
     }
     fun install(ctx:Context,file:File){
         require(file.isFile)
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&!ctx.packageManager.canRequestPackageInstalls()){
+            runCatching{
+                ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            error("Önce bu uygulama için bilinmeyen uygulama kurulum iznini verin.")
+        }
         val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".components",file)
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching{ctx.startActivity(intent)}.getOrElse{error("Bu cihazda APK kurulum ekranı açılamadı.")}
     }
 }

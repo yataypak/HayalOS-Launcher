@@ -226,7 +226,7 @@ object HayalPosterRepository {
             else -> listOf("movie", "series")
         }
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val key = "poster_v2_" + kind + "_" + normalized.hashCode()
+        val key = "poster_v3_" + kind + "_" + normalized.hashCode()
         val now = System.currentTimeMillis()
         val savedAt = prefs.getLong(key + "_at", 0L)
         val cached = prefs.getString(key, null)
@@ -273,10 +273,10 @@ object HayalPosterRepository {
 
     private fun searchItunes(title: String, normalized: String, kinds: List<String>): String? {
         val term = java.net.URLEncoder.encode(title, Charsets.UTF_8.name())
-        val entities = if (kinds == listOf("series")) {
-            listOf("tvShow", "tvSeason", "movie")
-        } else {
-            listOf("movie", "tvShow", "tvSeason")
+        val entities = when (kinds) {
+            listOf("series") -> listOf("tvShow", "tvSeason")
+            listOf("movie") -> listOf("movie")
+            else -> listOf("movie", "tvShow", "tvSeason")
         }
         for (entity in entities) {
             val url = "https://itunes.apple.com/search?term=" + term + "&entity=" + entity + "&limit=15&country=tr"
@@ -333,11 +333,19 @@ object HayalPosterRepository {
             .replace(Regex("[^\\p{L}\\p{N}]"), "")
     }
 
-    private fun titleMatchScore(query: String, candidate: String): Int {
+    internal fun titleMatchScore(query: String, candidate: String): Int {
         if (query.isBlank() || candidate.isBlank()) return 0
         if (query == candidate) return 100
-        if (candidate.startsWith(query) || query.startsWith(candidate)) return 88
-        if (candidate.contains(query) || query.contains(candidate)) return 82
+        val shortLen = minOf(query.length, candidate.length)
+        val longLen = maxOf(query.length, candidate.length)
+        val ratio = shortLen.toDouble() / longLen.toDouble()
+        if (shortLen < 5 || ratio < 0.60) return 0
+        if (candidate.startsWith(query) || query.startsWith(candidate)) {
+            return (82 + (ratio * 12).toInt()).coerceIn(82, 95)
+        }
+        if (candidate.contains(query) || query.contains(candidate)) {
+            return (78 + (ratio * 12).toInt()).coerceIn(78, 90)
+        }
         return 0
     }
 }

@@ -13,7 +13,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -37,7 +40,16 @@ import kotlinx.coroutines.*
     LaunchedEffect(remote,wiki,submitted,lang,page,refresh){if(remote){status="Katalog okunuyor…";online=emptyList();try{val result=withContext(Dispatchers.IO){if(wiki)HayBookDiscovery.wikiSearch(submitted,page)else HayBookDiscovery.online(submitted,lang,page)};online=result.first;count=result.second;status=if(online.isEmpty())"Bu sayfada indirilebilir metin bulunamadı." else ""}catch(c:CancellationException){throw c}catch(e:Exception){status="Çevrimiçi katalog açılamadı. "+e.message.orEmpty().take(100)}}}
     Text("Ücretsiz kitap keşfi • "+local.size+" yerel katalog kaydı",color=gold,fontSize=13.sp)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Hazır katalog",Icons.Rounded.LibraryBooks,Modifier.weight(1f),!remote){remote=false;page=1};BookKey("Türkçe Vikikaynak",Icons.Rounded.MenuBook,Modifier.weight(1f),remote&&wiki){remote=true;wiki=true;page=1};BookKey("Dünya kitapları",Icons.Rounded.Public,Modifier.weight(1f),remote&&!wiki){remote=true;wiki=false;page=1}}
-    OutlinedTextField(query,{query=it.take(120);if(!remote)page=1},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text("Kitap / yazar ara",fontSize=10.sp)},textStyle=TextStyle(color=ink,fontSize=12.sp))
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it.take(120); if (!remote) page = 1 },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Kitap / yazar ara", fontSize = 10.sp) },
+        textStyle = TextStyle(color = ink, fontSize = 12.sp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { submitted = query.trim(); page = 1; refresh++ })
+    )
     if(remote){if(!wiki)listOf("Türkçe","Tümü","İngilizce","Arapça","Almanca","Fransızca","İspanyolca").forEach{v->BookKey(v,Icons.Rounded.Language,Modifier.fillMaxWidth(),v==lang){lang=v;page=1}};BookKey("Ara",Icons.Rounded.Search,Modifier.fillMaxWidth()){submitted=query.trim();page=1;refresh++};Text((if(wiki)"Vikikaynak" else "Gutendex")+" • sonuç: "+count,color=muted,fontSize=11.sp)}
     else {val categories=listOf("Tümü")+local.map{it.category}.distinct().sorted();categories.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.weight(1f),category==v){category=v;page=1}}}}}
     val filtered=local.sortedBy{if(it.language=="tr")0 else 1}.filter{(category=="Tümü"||it.category==category)&&(query.isBlank()||(it.title+" "+it.author).contains(query,true))}

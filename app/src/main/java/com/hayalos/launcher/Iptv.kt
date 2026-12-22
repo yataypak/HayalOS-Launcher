@@ -3997,12 +3997,19 @@ internal fun YouTubeStreamSurface(
                         override fun onCurrentSecond(youTubePlayer: YouTubePlayer, second: Float) {
                             if (released) return
                             if (embeddedTrailer && !mutedPreview && playing && second.toInt() != lastSample) {
-                                if (lastSample >= 0 && kotlin.math.abs(second.toInt() - lastSample) >= 6) {
-                                    val direction = if (lastSample < second) "forward" else "rewind"
-                                    android.util.Log.i("HayTrailer", "position change=$direction")
+                                val currentSec = second.toInt()
+                                if (lastSample >= 0) {
+                                    val delta = currentSec - lastSample
+                                    when {
+                                        delta >= 6 -> android.util.Log.i("HayTrailer", "position change=forward")
+                                        delta <= -6 || (delta <= -2 && currentSec <= 1) ->
+                                            android.util.Log.i("HayTrailer", "position change=rewind")
+                                    }
                                 }
-                                lastSample = second.toInt()
-                                if (lastSample in 1..6) android.util.Log.i("HayTrailer", "playing second=$lastSample")
+                                lastSample = currentSec
+                                if (currentSec in 1..15 || (currentSec > 15 && currentSec % 5 == 0)) {
+                                    android.util.Log.i("HayTrailer", "playing second=$currentSec")
+                                }
                             }
                             secondCallback(second)
                         }
