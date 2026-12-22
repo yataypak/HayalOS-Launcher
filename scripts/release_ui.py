@@ -20,9 +20,12 @@ def tree():
     # A failed dump must never leave a previous screen available for matching.
     path = "/sdcard/hayalos-window.xml"
     result = shell("uiautomator", "dump", path, check=False)
-    if "dumped to" not in result:
+    print("UI dump", result[:100], flush=True)
+    if not result:
         return None
-    return ElementTree.fromstring(shell("cat", path))
+    root = ElementTree.fromstring(shell("cat", path))
+    print([(n.get("package"), (n.get("text") or n.get("content-desc"))[:50]) for n in root.iter("node") if n.get("text") or n.get("content-desc")][:15],flush=True)
+    return root
 
 
 def locate(root, labels, picker=False):

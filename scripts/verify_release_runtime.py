@@ -201,7 +201,7 @@ def save_screenshot(output_dir: Path, name: str) -> None:
         if not version:
             raise RuntimeError("APK sürümü okunamadı")
         dest.with_suffix(".json").write_text(json.dumps({
-            "version": version.group(1), "commit": os.environ.get("GITHUB_SHA") or run(["git","rev-parse","HEAD"]).stdout.strip(),
+            "version": version.group(1), "commit": os.environ["APK_COMMIT"] or run(["git","rev-parse","HEAD"]).stdout.strip(),
             "capturedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "file": dest.name, "sha256": hashlib.sha256(result.stdout).hexdigest()
         }, indent=2))
