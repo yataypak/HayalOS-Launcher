@@ -32,3 +32,9 @@
 -keep class org.vosk.** { *; }
 -keep class com.sun.jna.** { *; }
 -keep class com.gemalto.jp2.** { *; }
+
+# JNA's desktop window helpers reference AWT. Vosk uses only the Android JNI path.
+-dontwarn java.awt.Component
+-dontwarn java.awt.GraphicsEnvironment
+-dontwarn java.awt.HeadlessException
+-dontwarn java.awt.Window
