@@ -2692,13 +2692,16 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             },
             update = { view ->
-                view.player = player
-                view.resizeMode = when (aspect) {
+                if (view.player !== player) view.player = player
+                val desiredResize = when (aspect) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
-                view.requestLayout()
+                if (view.resizeMode != desiredResize) {
+                    view.resizeMode = desiredResize
+                    view.requestLayout()
+                }
                 view.subtitleView?.apply {
                     setApplyEmbeddedStyles(false)
                     setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleTextSize)

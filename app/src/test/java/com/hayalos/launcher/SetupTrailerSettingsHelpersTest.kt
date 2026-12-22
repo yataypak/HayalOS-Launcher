@@ -202,5 +202,27 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals("clock", HayalSettingsCatalog.appearanceKeyForTopIcon("clock"))
         assertEquals("qr", HayalSettingsCatalog.appearanceKeyForTopIcon("qr"))
     }
+
+    @Test
+    fun parseTrailerCandidatesDistinguishesLanguageAndRejectsUnrelatedVideos() {
+        val sampleHtml = """
+            {"videoId":"trOff123456","title":{"runs":[{"text":"The Lost World Resmi Türkçe Fragman"}]}}
+            {"videoId":"enOff123456","title":{"runs":[{"text":"The Lost World Official Trailer"}]}}
+            {"videoId":"badFan12345","title":{"runs":[{"text":"The Lost World Fan Made Trailer"}]}}
+            {"videoId":"badStop1234","title":{"runs":[{"text":"The Secret Garden Official Trailer"}]}}
+            {"videoId":"teasEn12345","title":{"runs":[{"text":"The Lost World Official Teaser"}]}}
+        """.trimIndent()
+        val parsed = HayalTrailerRepository.parseCandidates(sampleHtml, "The Lost World", "tr")
+        assertEquals(listOf("trOff123456", "enOff123456", "teasEn12345"), parsed.map { it.videoId })
+        assertEquals("tr", parsed[0].language)
+        assertTrue(parsed[0].official)
+        assertFalse(parsed[0].isTeaser)
+        // English trailer returned under a Turkish query must NOT be mislabeled as Turkish
+        assertEquals("en", parsed[1].language)
+        assertTrue(parsed[1].official)
+        assertFalse(parsed[1].isTeaser)
+        assertEquals("en", parsed[2].language)
+        assertTrue(parsed[2].isTeaser)
+    }
 }
 

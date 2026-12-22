@@ -57,17 +57,23 @@ internal fun DetailFullscreenTrailerDialog(
             withFrameNanos {}
             fullFocus.safeRequest()
         }
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
+            val aspect = 16f / 9f
+            val availableWidth = maxWidth
+            val availableHeight = maxHeight
+            val fitsByHeight = availableWidth / availableHeight > aspect
+            val videoModifier = if (fitsByHeight) {
+                Modifier.fillMaxHeight().aspectRatio(aspect)
+            } else {
+                Modifier.fillMaxWidth().aspectRatio(aspect)
+            }
             surface(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .focusRequester(fullFocus),
+                videoModifier.focusRequester(fullFocus),
                 true
             )
             Column(

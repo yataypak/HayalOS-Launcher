@@ -28,13 +28,24 @@ internal object HayalTrailerRepository {
     private const val PREFS = "hayalos_trailer_cache_v2"
     private const val CACHE_MS = 6L * 60L * 60L * 1000L
     private const val MISS_CACHE_MS = 30L * 60L * 1000L
-    private val REJECT_TOKENS = listOf(
+    private val REJECT_PATTERNS = listOf(
         "reaction", "review", "recap", "parody", "fan made", "fan-made", "fanmade",
         "concept", "explained", "ending", "inceleme", "ozet", "teori", "tepki",
-        "breakdown", "soundtrack", "ost ", "full movie", "tam film", "tek parca"
-    )
+        "breakdown", "soundtrack", "ost", "full movie", "tam film", "tek parca"
+    ).map { Regex("\\b${Regex.escape(it)}\\b") }
 
-    private fun extractCandidates(html: String, title: String, preferredLang: String): List<TrailerCandidate> {
+    private fun isTurkishTitle(rawTitle: String, normTitle: String): Boolean {
+        val lower = rawTitle.lowercase(Locale.forLanguageTag("tr-TR"))
+        return normTitle.contains("fragman") ||
+            normTitle.contains("turkce") ||
+            normTitle.contains("dublaj") ||
+            normTitle.contains("altyazili") ||
+            normTitle.contains("tanitim") ||
+            normTitle.contains("resmi") ||
+            lower.any { it in "çğıöşü" }
+    }
+
+    internal fun parseCandidates(html: String, title: String, preferredLang: String): List<TrailerCandidate> {
         val normTitle = HayalMediaDetailMetadata.normalized(title)
         val stopWords = setOf("the", "and", "for", "with", "from", "that", "this", "bir", "ile", "icin", "gibi", "daha", "cok", "ama", "der", "das", "die", "les", "des", "los", "las", "del", "una", "uno")
         val rawWords = normTitle.split(' ').filter { it.length >= 2 }
@@ -44,33 +55,43 @@ internal object HayalTrailerRepository {
         val titlePattern = Regex("\"title\"\\s*:\\s*\\{\\s*\"runs\"\\s*:\\s*\\[\\s*\\{\\s*\"text\"\\s*:\\s*\"([^\"]{2,160})\"")
         val found = mutableListOf<TrailerCandidate>()
         val seen = mutableSetOf<String>()
-        for (match in idPattern.findAll(html).take(60)) {
+        val matches = idPattern.findAll(html).take(60).toList()
+        for ((index, match) in matches.withIndex()) {
             val videoId = match.groupValues[1]
             if (!seen.add(videoId)) continue
-            val start = (match.range.first - 600).coerceAtLeast(0)
-            val end = (match.range.last + 2200).coerceAtMost(html.length)
-            val window = html.substring(start, end)
-            val rawVideoTitle = titlePattern.find(window)?.groupValues?.getOrNull(1).orEmpty()
+            val nextStart = matches.getOrNull(index + 1)?.range?.first ?: html.length
+            val afterEnd = minOf(match.range.last + 2200, nextStart, html.length)
+            val afterWindow = html.substring(match.range.first, afterEnd)
+            val beforeStart = (match.range.first - 600).coerceAtLeast(
+                matches.getOrNull(index - 1)?.range?.last?.plus(1) ?: 0
+            )
+            val beforeWindow = html.substring(beforeStart, match.range.first)
+            val rawVideoTitle = (titlePattern.find(afterWindow) ?: titlePattern.find(beforeWindow))
+                ?.groupValues?.getOrNull(1).orEmpty()
                 .replace("\\\"", "\"")
                 .replace("\\u0026", "&")
-            val normVideoTitle = HayalMediaDetailMetadata.normalized(rawVideoTitle.ifBlank { window.take(400) })
+                .replace("\\u0027", "'")
+                .replace("\\/", "/")
+            val normVideoTitle = HayalMediaDetailMetadata.normalized(rawVideoTitle.ifBlank { afterWindow.take(400) })
             val looksTrailer = normVideoTitle.contains("fragman") ||
                 normVideoTitle.contains("trailer") ||
                 normVideoTitle.contains("teaser") ||
                 normVideoTitle.contains("tanitim")
             if (!looksTrailer) continue
-            if (REJECT_TOKENS.any { normVideoTitle.contains(it) }) continue
+            if (REJECT_PATTERNS.any { it.containsMatchIn(normVideoTitle) }) continue
             if (titleWords.isNotEmpty() && titleWords.count { normVideoTitle.contains(it) } < minMatches) continue
-            val isTurkish = preferredLang == "tr" ||
-                normVideoTitle.contains("fragman") ||
-                normVideoTitle.contains("turkce") ||
-                normVideoTitle.contains("dublaj") ||
-                normVideoTitle.contains("altyazili")
+            val isTurkish = isTurkishTitle(rawVideoTitle, normVideoTitle)
             val isOfficial = normVideoTitle.contains("resmi") || normVideoTitle.contains("official")
-            val isTeaser = normVideoTitle.contains("teaser") && !normVideoTitle.contains("fragman") && !normVideoTitle.contains("trailer")
+            val isTeaser = (normVideoTitle.contains("teaser") || normVideoTitle.contains("tanitim")) &&
+                !normVideoTitle.contains("fragman") && !normVideoTitle.contains("trailer")
+            val resolvedLang = when {
+                isTurkish -> "tr"
+                normVideoTitle.contains("official") || normVideoTitle.contains("trailer") -> "en"
+                else -> preferredLang.ifBlank { "en" }
+            }
             found += TrailerCandidate(
                 videoId = videoId,
-                language = if (isTurkish) "tr" else preferredLang.ifBlank { "en" },
+                language = resolvedLang,
                 title = rawVideoTitle.ifBlank { if (isTurkish) "Türkçe Fragman" else "Official Trailer" },
                 official = isOfficial,
                 source = "YouTube",
@@ -93,7 +114,7 @@ internal object HayalTrailerRepository {
             if (connection.responseCode !in 200..299) emptyList()
             else {
                 val html = connection.inputStream.bufferedReader().use { it.readText() }
-                extractCandidates(html, title, preferredLang)
+                parseCandidates(html, title, preferredLang)
             }
         } catch (_: Exception) {
             emptyList()
@@ -119,13 +140,15 @@ internal object HayalTrailerRepository {
         if (cached != null && now - savedAt in 0..(if (cached == "!") MISS_CACHE_MS else CACHE_MS)) {
             if (cached == "!") return emptyList()
             return cached.split('\n').mapNotNull { line ->
-                val parts = line.split('|', limit = 4)
+                val parts = line.split('|', limit = 5)
                 val id = HayalTrailerSupport.cleanVideoId(parts.getOrNull(0).orEmpty()) ?: return@mapNotNull null
+                val hasTeaserField = parts.size >= 5
                 TrailerCandidate(
                     videoId = id,
                     language = parts.getOrNull(1).orEmpty(),
                     official = parts.getOrNull(2) == "1",
-                    title = parts.getOrNull(3).orEmpty(),
+                    isTeaser = hasTeaserField && parts.getOrNull(3) == "1",
+                    title = parts.getOrNull(if (hasTeaserField) 4 else 3).orEmpty(),
                     source = "YouTube"
                 )
             }
@@ -143,7 +166,7 @@ internal object HayalTrailerRepository {
         val ranked = HayalTrailerSupport.rankCandidates(candidates).take(6)
         runCatching {
             val encodedCache = if (ranked.isEmpty()) "!" else ranked.joinToString("\n") {
-                "${it.videoId}|${it.language}|${if (it.official) "1" else "0"}|${it.title.replace('|', ' ').replace('\n', ' ').take(90)}"
+                "${it.videoId}|${it.language}|${if (it.official) "1" else "0"}|${if (it.isTeaser) "1" else "0"}|${it.title.replace('|', ' ').replace('\n', ' ').take(90)}"
             }
             prefs.edit().putString(key, encodedCache).putLong(key + "_at", now).apply()
         }

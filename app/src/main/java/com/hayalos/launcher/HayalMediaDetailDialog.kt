@@ -1062,7 +1062,7 @@ internal fun HayalMediaDetailDialog(
                                     }
                                     if (wide) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -1263,7 +1263,11 @@ internal fun HayalMediaDetailDialog(
                                                         fontSize = 12.sp
                                                     )
                                                 }
-                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
                                                     DetailTransportButton(Icons.Rounded.Replay10, "10 saniye geri", "detail_trailer_rew") { seekTrailerBy(-10f) }
                                                     DetailTransportButton(
                                                         if (trailerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -1289,6 +1293,11 @@ internal fun HayalMediaDetailDialog(
                                     } else {
                                         if (!trailerFullscreen) {
                                             trailerSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f).focusRequester(trailerFocus), false)
+                                        } else {
+                                            Box(
+                                                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black),
+                                                contentAlignment = Alignment.Center
+                                            ) { Text("Tam ekranda oynatılıyor", color = Color.White, fontSize = 12.sp) }
                                         }
                                         if (trailerError.isNotBlank()) {
                                             Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 11.sp, lineHeight = 16.sp)
