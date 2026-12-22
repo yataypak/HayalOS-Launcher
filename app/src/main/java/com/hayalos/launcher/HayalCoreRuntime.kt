@@ -1199,6 +1199,7 @@ internal fun Modifier.hayalRememberFocus(
 internal object HayalAudioFocusCoordinator {
     enum class Owner { PLAYER, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
 
+    private var focusGeneration = 0L
     private var activeOwner: Owner? = null
     private var activeRequest: AudioFocusRequest? = null
     private var activePauseCallback: (() -> Unit)? = null
@@ -1228,11 +1229,23 @@ internal object HayalAudioFocusCoordinator {
             else -> AudioAttributes.CONTENT_TYPE_MUSIC
         }
         val focusGain = if (transient) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK else AudioManager.AUDIOFOCUS_GAIN
+        val generation = ++focusGeneration
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> onPause()
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> onDuck(0.25f)
-                AudioManager.AUDIOFOCUS_GAIN -> onDuck(1.0f)
+            synchronized(this) {
+                // Abandoned requests can still deliver queued callbacks. Never let an old
+                // owner pause or duck the newly selected player.
+                if (generation == focusGeneration && activeOwner == owner) {
+                    when (change) {
+                        AudioManager.AUDIOFOCUS_LOSS -> {
+                            val pause = activePauseCallback
+                            abandonInternal(am)
+                            pause?.invoke()
+                        }
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> activePauseCallback?.invoke()
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> activeDuckCallback?.invoke(0.25f)
+                        AudioManager.AUDIOFOCUS_GAIN -> activeDuckCallback?.invoke(1.0f)
+                    }
+                }
             }
         }
         val req = AudioFocusRequest.Builder(focusGain)
@@ -1266,6 +1279,7 @@ internal object HayalAudioFocusCoordinator {
     fun currentOwner(): Owner? = activeOwner
 
     private fun abandonInternal(am: AudioManager) {
+        ++focusGeneration
         activeRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
         activeOwner = null
         activeRequest = null

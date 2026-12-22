@@ -115,19 +115,20 @@ class SettingsScreenAuditTest {
                     val count = counts.getValue(tab)
                     repeat(count) { row ->
                         list.performScrollToIndex(row)
-                        val node = screen.onNodeWithTag("settings-row-$row")
-                            .assertIsDisplayed().assertIsEnabled().assertHasClickAction()
+                        val node = screen.onNode(hasTestTag("settings-row-$row") and hasAnyAncestor(hasTestTag("settings-tab-$tab")))
+                            .performScrollTo().assertIsDisplayed().assertIsEnabled().assertHasClickAction()
                         val text = node.fetchSemanticsNode().config[SemanticsProperties.Text]
                         assertTrue("Sekme $tab, satır $row", text.first().text.isNotBlank())
                         assertTrue(seen.add(tab to row))
                         val title = text.first().text
                         when {
                             title in routes -> {
-                                val before = actions.size
+                                val before = screen.runOnIdle { actions.size }
                                 node.performClick()
-                                screen.waitUntil(timeoutMillis = 5000) { actions.size >= before + 1 }
-                                assertEquals(title, before + 1, actions.size)
-                                assertEquals(title, routes.getValue(title), actions.last())
+                                screen.runOnIdle {
+                                    assertEquals("Sekme $tab, satır $row, işlem: $title", before + 1, actions.size)
+                                    assertEquals(title, routes.getValue(title), actions.last())
+                                }
                             }
                             tab in 19..21 || (tab == 1 && row in listOf(1,2,5,6,7)) ->
                                 verifyChangeAndUndo(node, title)
@@ -143,7 +144,7 @@ class SettingsScreenAuditTest {
                 }
             }
             assertEquals(655, seen.size)
-            assertEquals(routes.size, actions.size)
+            screen.runOnIdle { assertEquals(routes.size, actions.size) }
         } finally {
             SettingsCenterStore.setViewMode(context, oldMode)
             SettingsPresentationPrefs.setShowDescriptions(context, descriptions)

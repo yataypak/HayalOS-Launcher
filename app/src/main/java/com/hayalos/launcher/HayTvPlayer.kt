@@ -945,6 +945,11 @@ private fun HayTvPlayerSession.PlayerContent(
     fun activePlayerIsPlaying(): Boolean = if (youtubeVideoId != null) youtubeIsPlaying else player.isPlaying
     fun playActivePlayer() {
         playbackRequested = true
+        if (HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
+            HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
+                onPause = { runCatching { player.pause() }; runCatching { youtubePlayer?.pause() } },
+                onDuck = { gain -> runCatching { player.volume = gain } })
+        }
         if (youtubeVideoId != null) { youtubePlayer?.play(); youtubeIsPlaying = true } else player.play()
     }
     fun pauseActivePlayer() {
@@ -1810,7 +1815,13 @@ private fun HayTvPlayerSession.PlayerContent(
             subtitleResumePosition = null
         }
         player.setPlaybackSpeed(playbackSpeed)
-        player.playWhenReady = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val shouldPlay = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (shouldPlay && HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
+            HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
+                onPause = { runCatching { player.pause() } },
+                onDuck = { gain -> runCatching { player.volume = gain } })
+        }
+        player.playWhenReady = shouldPlay
     }
     LaunchedEffect(entryPlaybackKey) { lastResumeSavedBucket = -1L }
     LaunchedEffect(entryPlaybackKey,position,duration,isPlaying) {

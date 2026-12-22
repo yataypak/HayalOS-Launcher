@@ -275,13 +275,13 @@ fun SettingsList(
             val r = rows[i]
             FocusBox(
                 Modifier.fillMaxWidth().testTag("settings-row-$i")
-                    .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value }
-                    .then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                    .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value },
                 RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
                 scaleOnFocus = false,
                 focusKey = "setting_row",
                 contentId = r.title,
                 focusIndex = i,
+                focusRequester = if (i == 0) firstFocus else null,
                 onClick = r.onClick
             ) { f ->
                 Row(

@@ -258,6 +258,9 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
             print(log, flush=True)
             return
         time.sleep(1)
+    diagnostics = adb(["logcat", "-d", "--pid", pid, "-s", "HayPlayer:I"]).stdout
+    (output_dir / f"haycast-{kind}-diagnostics.txt").write_text(diagnostics, encoding="utf-8")
+    print(diagnostics[-16000:], flush=True)
     save_screenshot(output_dir, "haycast-" + kind + "-failed")
     raise RuntimeError(f"{kind}: en az iki saniye ilerleme doğrulanamadı")
 
@@ -281,7 +284,7 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
             time.sleep(.5)
         raise RuntimeError(f"{title} • {label} oynatıcı tarafından doğrulanamadı")
 
-    ui.wait("Fragman", tap=True, timeout=75)
+    ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
         log = events()
@@ -345,6 +348,7 @@ def main() -> int:
         raise RuntimeError("Kurulu uygulamanın verilerine dokunulmadı. Boş emülatör gerekli.")
     logcat_text = ""
     failure_message = ""
+    stage_failures: list[str] = []
     steps_passed: list[str] = []
 
     with tempfile.TemporaryDirectory(prefix="hayalos_media_") as tmp:
@@ -364,15 +368,34 @@ def main() -> int:
             assert_process_alive("HayPlayer")
             save_screenshot(output_dir, "hayplayer")
             steps_passed.append("HayPlayer via main menu")
+            # Run all independent stages even if one fails. Any failure still blocks publication.
             for kind in ("video", "audio"):
-                file = assets[kind]
-                push_and_index_media(file, f"/sdcard/Download/{file.name}",
-                                     f"content://media/external/{kind}/media")
-                verify_picker(kind, file, output_dir)
-                steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
+                try:
+                    file = assets[kind]
+                    push_and_index_media(file, f"/sdcard/Download/{file.name}",
+                                         f"content://media/external/{kind}/media")
+                    verify_picker(kind, file, output_dir)
+                    steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
+                except Exception as exc:
+                    stage_failures.append(f"HayCast {kind}: {exc}")
+                    print(f"[failed] {stage_failures[-1]}", flush=True)
+                    try:
+                        save_screenshot(output_dir, f"failure-{kind}")
+                    except Exception as capture_error:
+                        print(capture_error, flush=True)
             for kind, title in (("movie", "FİLM"), ("series", "DİZİ")):
-                verify_trailer(kind, title, output_dir)
-                steps_passed.append(f"HayPlayer {kind} trailer + playback")
+                try:
+                    verify_trailer(kind, title, output_dir)
+                    steps_passed.append(f"HayPlayer {kind} trailer + playback")
+                except Exception as exc:
+                    stage_failures.append(f"{title} fragman: {exc}")
+                    print(f"[failed] {stage_failures[-1]}", flush=True)
+                    try:
+                        save_screenshot(output_dir, f"failure-{kind}")
+                    except Exception as capture_error:
+                        print(capture_error, flush=True)
+            if stage_failures:
+                raise RuntimeError("; ".join(stage_failures))
         except Exception as exc:  # noqa: BLE001
             failure_message = str(exc)
             try:
@@ -399,6 +422,7 @@ def main() -> int:
         return 1
 
     if failure_message:
+        (output_dir / "failed-stages.txt").write_text("Başarılı: " + ", ".join(steps_passed) + "\nHatalar: " + failure_message + "\n", encoding="utf-8")
         print(f"::error::Release runtime test failed: {failure_message}", flush=True)
         return 1
 
