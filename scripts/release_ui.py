@@ -20,20 +20,17 @@ def tree():
     # A failed dump must never leave a previous screen available for matching.
     path = "/sdcard/hayalos-window.xml"
     result = shell("uiautomator", "dump", path, check=False)
-    print("UI dump", result[:100], flush=True)
-    if not result:
+    if "dumped to" not in result:
         return None
-    root = ElementTree.fromstring(shell("cat", path))
-    print([(n.get("package"), (n.get("text") or n.get("content-desc"))[:50]) for n in root.iter("node") if n.get("text") or n.get("content-desc")][:15],flush=True)
-    return root
+    return ElementTree.fromstring(shell("cat", path))
 
 
-def locate(root, labels, picker=False):
+def locate(root, labels, picker=False, *, package=PACKAGE):
     if root is None:
         return None
     for n in root.iter("node"):
         pkg = n.get("package", "")
-        if not (pkg in ("com.android.documentsui", "com.google.android.documentsui") if picker else pkg == PACKAGE):
+        if not (pkg in ("com.android.documentsui", "com.google.android.documentsui") if picker else pkg == package):
             continue
         if n.get("enabled") != "true":
             continue
@@ -52,6 +49,14 @@ def wait(*labels, tap=False, picker=False, timeout=45):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         root = tree()
+        # Android 13 shows a one-time navigation tutorial above immersive apps.
+        # Only acknowledge this named system tip, never permissions or security prompts.
+        if locate(root, ("Viewing full screen",), package="android"):
+            ok = locate(root, ("Got it",), package="android")
+            if ok:
+                shell("input", "tap", *ok)
+                time.sleep(.6)
+                continue
         point = locate(root, labels, picker)
         if point:
             if tap:
