@@ -46,6 +46,18 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Hazır TV ve radyo katalog denetimi
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_audit_ready_catalog.py'
+          python3 scripts/audit_ready_catalog.py --report "${{ runner.temp }}/ready-catalog-audit.json"
+      - name: Katalog denetim raporunu sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ready-catalog-audit
+          path: ${{ runner.temp }}/ready-catalog-audit.json
+          if-no-files-found: warn
+
       - name: Prepare debug keystore if missing
         run: bash scripts/ensure_debug_keystore.sh debug.keystore debug.keystore.base64
 

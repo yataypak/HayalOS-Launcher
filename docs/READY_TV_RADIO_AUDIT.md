@@ -39,3 +39,9 @@ Bunların hiçbirinin HayalOS'a özel yazılı entegrasyon izni bu kayıtta doğ
 
 - Kullanıcı onayı bulunan hazır dizinler ana sayfanın mevcut 12 saatlik yenileme akışına bağlanır. Ağ hatasında yedi güne kadar son keşif önbelleği korunur; bu süre yayın izni veya yayın sağlığı garantisi değildir.
 - Ses odağı verilmediyse medya başlatılmaz. Radyo için eski film devam konumu uygulanmaz. Yeniden tamponlama sırasında ilk oynatma ilerlemesi örneği sıfırlanır.
+
+## Makine tarafından okunabilir izin kaydı ve CI denetimi
+
+`docs/ready_broadcast_rights.json` başlangıçta boş tutulur; gerçek yazılı izin belgesi olmadan onay kaydı oluşturulmaz. Her izin, yayın kimliği ve tam akış adresinin SHA-256 özetiyle eşleştirilir. Alanlar: channel_id, stream_sha256, status, publisher, scopes, territories, evidence_url, reviewed_on, expires_on. Gömülü oynatma için embedded_playback kapsamı ve TR bölgesi gerekir. Logo, EPG, kayıt gibi haklar ayrıca incelenir. Geri çekilmiş, süresi dolmuş veya kapsam dışı kayıt onaylı sayılmaz.
+
+PR doğrulamasında `scripts/audit_ready_catalog.py` bağlantı biçimini ve belge durumunu ayrı ayrı raporlar. Raporda akış adresleri/oturum verisi yer almaz, ağ isteği yapılmaz. Bu adım mevcut topluluk kataloğunu otomatik olarak lisanslı yapmaz ve gerçek cihaz oynatma testinin yerine geçmez. TRT kullanım koşulları: https://www.trt.net.tr/kurumsal/kullanim-kosullari ; Radio Browser alan tanımları: https://docs.radio-browser.info/ ; Media3 oynatma analitiği: https://developer.android.com/media/media3/exoplayer/analytics .
