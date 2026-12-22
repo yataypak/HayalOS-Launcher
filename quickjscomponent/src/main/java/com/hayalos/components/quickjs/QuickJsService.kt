@@ -40,7 +40,7 @@ class QuickJsService : Service() {
             require(normalizedType in setOf("movie", "series", "tv")) { "Geçersiz medya türü: $mediaType" }
             val cleanId = tmdbId.trim()
             require(cleanId.isNotBlank() && cleanId.length <= 64) { "Geçersiz TMDB/IMDb kimliği." }
-            val runtime = NuvioJsPluginRuntime(tmdbApiKey = tmdbApiKey.take(256))
+            val runtime = NuvioJsPluginRuntime(tmdbApiKey = "")
             val streams = runBlocking {
                 runtime.executePlugin(
                     code = pluginCode,

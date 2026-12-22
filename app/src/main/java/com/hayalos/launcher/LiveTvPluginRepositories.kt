@@ -503,9 +503,11 @@ internal object LiveTvPluginRepositories {
             "Nuvio JS motoru (QuickJS) kurulu değil."
         }
         val cleanId = tmdbId.trim()
-        require(cleanId.isNotBlank() && cleanId.length <= 64) { "Geçerli bir TMDB veya IMDb kimliği gir." }
+        require(scraper.enabled) { "Bu sağlayıcı devre dışı." }
+        require(cleanId.matches(Regex("(?:tt[0-9]{5,12}|[0-9]{1,12})"))) { "Geçerli bir TMDB veya IMDb kimliği gir." }
         val cleanType = mediaType.trim().lowercase().let { if (it == "tv") "series" else it }
-        require(cleanType in setOf("movie", "series", "tv")) { "Medya türü movie veya series olmalıdır." }
+        require(cleanType in setOf("movie", "series") && cleanType in scraper.supportedTypes) { "Bu medya türü sağlayıcı tarafından desteklenmiyor." }
+        if (cleanType == "series") require((season ?: 0) > 0 && (episode ?: 0) > 0) { "Sezon ve bölüm gerekli." }
         val code = fetchText(scraper.scriptUrl)
         require(code.isNotBlank() && code.length <= 512_000) {
             "Eklenti betiği boş veya 512 KB sınırını aşıyor."
@@ -517,10 +519,12 @@ internal object LiveTvPluginRepositories {
                 cleanType,
                 season ?: 0,
                 episode ?: 0,
-                tmdbApiKey.trim()
+                "" // Never transfer the app\u0027s metadata credentials to third-party scripts.
             )
         }
-        parseResolvedStreams(rawResult, scraper.name)
+        parseResolvedStreams(rawResult, scraper.name).filter { stream ->
+            stream.streamUrl.startsWith("https://", true) && stream.headers.isEmpty() && HayCastMediaResolver.isPublicDestination(stream.streamUrl)
+        }.take(50)
     }
 
     internal fun parseResolvedStreams(rawJson: String, fallbackProvider: String): List<NuvioResolvedStream> {
@@ -568,7 +572,9 @@ internal object LiveTvPluginRepositories {
         mediaTitle: String,
         mediaType: String,
         itemId: String,
-        poster: String = ""
+        poster: String = "",
+        season: Int? = null,
+        episode: Int? = null
     ): IptvEntry {
         val kind = when (mediaType.lowercase()) {
             "series", "tv" -> "episode"
@@ -578,8 +584,10 @@ internal object LiveTvPluginRepositories {
             .filter { it.isNotBlank() }
             .joinToString(" • ")
         return IptvEntry(
-            id = "nuvio:${stream.provider.hashCode()}:${stream.streamUrl.hashCode()}",
+            id = "nuvio:${stream.provider.hashCode()}:${itemId}:${season ?: 0}:${episode ?: 0}:${stream.streamUrl.hashCode()}",
             name = mediaTitle.ifBlank { stream.title },
+            seriesId = if (kind == "episode") "nuvio:$itemId" else "",
+            portalEpisodeNumber = if (kind == "episode") "S${season ?: 0}E${episode ?: 0}" else "",
             streamUrl = stream.streamUrl,
             group = stream.provider.ifBlank { "Nuvio JS" },
             logo = poster,

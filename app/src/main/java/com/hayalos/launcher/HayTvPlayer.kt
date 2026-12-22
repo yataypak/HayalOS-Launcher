@@ -2517,7 +2517,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     playbackError = ""
                 }
                 if (playbackState == Player.STATE_READY && player.playWhenReady && latestReadyPlaybackAllowed.value) {
-                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording") }?.let { item ->
+                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording", "nuvio-session") }?.let { item ->
                         val key = item.sourceId + "|" + item.id
                         prefs.edit().putString("last_successful_entry", key).apply()
                     }
@@ -3318,7 +3318,16 @@ private fun HayTvPlayerSession.PlayerContent(
                     sourceCenterVisible = false
                     sourceDialog = true
                 },
-                onDeleteSource = { item -> deleteSourceId = item.id }
+                onDeleteSource = { item -> deleteSourceId = item.id },
+                onPlayPlugin = { resolved ->
+                    val entry = resolved.copy(sourceId = "nuvio-session")
+                    allEntries = allEntries.filterNot { it.sourceId == "nuvio-session" } + entry
+                    selectedSeries = null
+                    sourceCenterVisible = false
+                    sourceError = ""
+                    controlsVisible = true
+                    openEntry(entry)
+                }
             )
         }
         portalTestReport?.let { report ->

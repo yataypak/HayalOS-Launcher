@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 private data class HayTvReadySource(
     val id: String, val title: String, val subtitle: String, val group: String,
@@ -102,10 +103,17 @@ internal fun HayTvSourceCenter(
     error: String,
     onSelectSource: (IptvSource) -> Unit,
     onEditSource: (IptvSource) -> Unit,
-    onDeleteSource: (IptvSource) -> Unit
+    onDeleteSource: (IptvSource) -> Unit,
+    onPlayPlugin: (IptvEntry) -> Unit = {}
 ) {
     var section by remember { mutableStateOf("Kaynaklar") }
     val context = LocalContext.current
+    val pluginScope = rememberCoroutineScope()
+    var pluginAddress by remember { mutableStateOf("") }
+    var pluginBusy by remember { mutableStateOf(false) }
+    var pluginMessage by remember { mutableStateOf("") }
+    var pluginRepos by remember { mutableStateOf(LiveTvPluginRepositories.read(context)) }
+    var pluginResolver by remember { mutableStateOf<LiveTvPluginRepository?>(null) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     val firstSectionFocusRequester = remember { FocusRequester() }
@@ -150,7 +158,7 @@ internal fun HayTvSourceCenter(
                     HayTvIconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code, "JS Eklentileri" to Icons.Rounded.Extension).forEach { (label, icon) ->
                         val selected = section == label
                         var focused by remember(label) { mutableStateOf(false) }
                         Row(Modifier.then(if (label == "Kaynaklar") Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
@@ -299,6 +307,43 @@ internal fun HayTvSourceCenter(
                             }}
                         }
                     }
+                    "JS Eklentileri" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Kullanıcıya ait Nuvio JavaScript depoları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Yalnızca güvenilir, kullanma hakkına sahip olduğun HTTPS manifestlerini ekle. Depoyu incelemek betik çalıştırmaz. Eklentiler ayrı QuickJS bileşeninde açık onayınla çalışır.", color = muted, fontSize = 12.sp)
+                        val (pluginEditing, pluginGate) = rememberTvKeyboardGate()
+                        OutlinedTextField(value = pluginAddress, onValueChange = { pluginAddress = it }, readOnly = !pluginEditing, modifier = Modifier.fillMaxWidth().then(pluginGate), label = { Text("Nuvio manifest HTTPS adresi") }, singleLine = true, colors = fieldColors)
+                        TvTextEditActions(pluginAddress, onValueChange = { pluginAddress = it })
+                        HayTvTextButton(enabled = !pluginBusy && pluginAddress.startsWith("https://", true), onClick = {
+                            val input = pluginAddress.trim()
+                            pluginBusy = true
+                            pluginMessage = ""
+                            pluginScope.launch {
+                                try {
+                                    val inspection = LiveTvPluginRepositories.inspect(input)
+                                    require(inspection.repository.platform == "NUVIO JS") { "Bu belge Nuvio JavaScript manifesti değil." }
+                                    LiveTvPluginRepositories.save(context, inspection.repository)
+                                    pluginRepos = LiveTvPluginRepositories.read(context)
+                                    pluginMessage = "Manifest kaydedildi; henüz kod çalıştırılmadı."
+                                } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                catch (e: Exception) { pluginMessage = "Manifest doğrulanamadı: " + (e.message ?: "Bilinmeyen hata") }
+                                finally { pluginBusy = false }
+                            }
+                        }) { Text(if (pluginBusy) "İnceleniyor…" else "Manifesti doğrula ve kaydet") }
+                        if (pluginMessage.isNotBlank()) Text(pluginMessage, color = muted, fontSize = 11.sp)
+                        pluginRepos.filter { it.platform == "NUVIO JS" }.forEach { repo ->
+                            Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(repo.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(repo.address, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                HayTvTextButton(onClick = {
+                                    if (HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) pluginResolver = repo
+                                    else HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
+                                }) { Text("Akış ara") }
+                                HayTvTextButton(onClick = { LiveTvPluginRepositories.remove(context, repo.id); pluginRepos = LiveTvPluginRepositories.read(context) }) { Text("Kaldır") }
+                            }
+                        }
+                    }
                     else -> {
                         val isXtream = section == "Xtream"
                         val isStalker = section == "Stalker / MAC"
@@ -404,6 +449,10 @@ internal fun HayTvSourceCenter(
                 }
             }
         }
+    }
+
+    pluginResolver?.let { repo ->
+        NuvioStreamResolverDialog(repository = repo, accent = accent, onPlay = { entry -> pluginResolver = null; onPlayPlugin(entry) }, onDismiss = { pluginResolver = null })
     }
 
     pending?.let { item ->

@@ -88,6 +88,7 @@ internal object HayalComponentCatalog {
             sections = "HayPlayer Nuvio JS eklenti depoları",
             requiredPermissions = "İnternet (yalnız eklenti çalıştırıldığında)",
             privacyNote = "Aynı imzalı ayrı APK olarak yalnızca talep edildiğinde çalışır.",
+            versionLabel = "v2 (güvenli ağ protokolü)",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
     }
