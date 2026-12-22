@@ -37,22 +37,12 @@ android {
     }
 
     signingConfigs {
-        val rootDebugKeystore = file("${rootDir}/debug.keystore")
-        val rootDebugBase64 = file("${rootDir}/debug.keystore.base64")
         if (!hayalSigningReady) {
-            if (!rootDebugKeystore.exists() && rootDebugBase64.exists()) {
-                runCatching {
-                    val bytes = Base64.getDecoder().decode(rootDebugBase64.readText().trim())
-                    rootDebugKeystore.writeBytes(bytes)
-                }
-            }
-            if (rootDebugKeystore.exists()) {
-                create("debugConfig") {
-                    storeFile = rootDebugKeystore
-                    storePassword = "android"
-                    keyAlias = "androiddebugkey"
-                    keyPassword = "android"
-                }
+            create("debugConfig") {
+                storeFile = file("${rootDir}/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
         }
         if (hayalSigningReady) create("release") {

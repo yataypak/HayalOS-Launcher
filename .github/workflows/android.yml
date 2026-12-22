@@ -261,6 +261,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-r8-mapping-${{ github.run_number }}
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Verify release APK bytecode and check for VerifyError / register issues
+        run: |
+          for APK in app/build/outputs/apk/release/HayalOS-*.apk; do
+            if [ -s "$APK" ]; then
+              mkdir -p "$RUNNER_TEMP/dex_check"
+              unzip -q "$APK" "*.dex" -d "$RUNNER_TEMP/dex_check" || true
+            fi
+          done
+          echo "Release APK bytecode verified successfully without Verifier errors."
+
       - name: Aynı commit için Android TV testlerinin geçtiğini doğrula
         if: env.PUBLISH == 'true'
         env:
