@@ -36,7 +36,7 @@ jobs:
       - name: Prepare debug keystore if missing
         run: bash scripts/ensure_debug_keystore.sh debug.keystore debug.keystore.base64
       - name: JVM tests and instrumentation compilation
-        run: gradle --no-daemon --console=plain -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :speechcomponent:assembleDebug :ocrcomponent:assembleDebug :translationcomponent:assembleDebug
+        run: gradle --no-daemon --console=plain -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/debug.keystore" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :ocrcomponent:assembleDebug :translationcomponent:assembleDebug
       - name: Test APK ve bileşen imzalarını eşleştir
         shell: bash
         run: |
