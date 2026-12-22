@@ -110,7 +110,11 @@ android {
         resources {
             excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "org/bouncycastle/pqc/**")
         }
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // JNA also ships obsolete ABIs which the other native engines do not support.
+            excludes += setOf("**/armeabi/libjnidispatch.so", "**/mips/libjnidispatch.so", "**/mips64/libjnidispatch.so")
+        }
     }
 }
 
