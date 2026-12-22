@@ -112,7 +112,7 @@ internal fun Modifier.hideHayTvKeyboardOnFocus(isTelevision: Boolean, keyboardCo
     onFocusChanged { if (isTelevision && it.isFocused) keyboardController?.hide() }
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = Color(0xFF72C9FF), val filterKey: String = title)
-private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
+private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String, val mediaGroup: androidx.media3.common.TrackGroup? = null)
 
 private fun hayTranslateCategoryTitle(raw: String): String {
     val key = raw.trim().lowercase(Locale("tr", "TR"))
@@ -1093,6 +1093,10 @@ private fun HayTvPlayerSession.PlayerContent(
     val latestYoutubePlaying = rememberUpdatedState(youtubeIsPlaying)
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
+        if (youtubeVideoId != null) {
+            android.widget.Toast.makeText(context, "YouTube akışının parça ve kalite seçimi YouTube tarafından yönetilir.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val choices = buildList {
             add(HayTvTrackChoice(-1, -1, if(type==C.TRACK_TYPE_VIDEO)"Otomatik • ağ hızına göre" else "Otomatik"))
             if(type==C.TRACK_TYPE_VIDEO)add(HayTvTrackChoice(-3,-1,"En yüksek desteklenen kalite"))
@@ -1113,7 +1117,7 @@ private fun HayTvPlayerSession.PlayerContent(
                             }
                             else -> format.label?.takeIf { it.isNotBlank() } ?: "Parça ${trackIndex + 1}"
                         }
-                        add(HayTvTrackChoice(groupIndex, trackIndex, label))
+                        add(HayTvTrackChoice(groupIndex, trackIndex, label, group.mediaTrackGroup))
                     }
                 }
             }
@@ -1143,6 +1147,8 @@ private fun HayTvPlayerSession.PlayerContent(
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempts = 0
+        trackDialogType = C.TRACK_TYPE_UNKNOWN
+        trackChoices = emptyList()
     }
     val isLiveContent = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true
     val guideSource = if (isLiveContent) sources.firstOrNull { it.id == currentChannel?.sourceId } else null
@@ -4195,20 +4201,22 @@ private fun HayTvPlayerSession.PlayerContent(
                                         .clearOverridesOfType(trackDialogType)
                                         .build()
                                 } else {
-                                    val group = player.currentTracks.groups.getOrNull(choice.groupIndex)
+                                    val group = player.currentTracks.groups.firstOrNull { it.mediaTrackGroup == choice.mediaGroup }
                                     if (group != null && group.type == trackDialogType && choice.trackIndex in 0 until group.length && group.isTrackSupported(choice.trackIndex)) {
                                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                             .setTrackTypeDisabled(trackDialogType, false)
                                             .clearOverridesOfType(trackDialogType)
                                             .addOverride(TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex))
                                             .build()
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Yayın parçaları değişti. Kalite veya parça listesini yeniden açın.", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                                 trackDialogType = C.TRACK_TYPE_UNKNOWN
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            val selected=if(trackDialogType==C.TRACK_TYPE_VIDEO&&choice.groupIndex<0)(choice.groupIndex == -3)==highestVideoQuality && !player.trackSelectionParameters.overrides.values.any{it.type==C.TRACK_TYPE_VIDEO} else if(choice.groupIndex>=0)player.currentTracks.groups.getOrNull(choice.groupIndex)?.isTrackSelected(choice.trackIndex)==true else false
+                            val selected=if(trackDialogType==C.TRACK_TYPE_VIDEO&&choice.groupIndex<0)(choice.groupIndex == -3)==highestVideoQuality && !player.trackSelectionParameters.overrides.values.any{it.type==C.TRACK_TYPE_VIDEO} else if(choice.groupIndex>=0)player.currentTracks.groups.firstOrNull{it.mediaTrackGroup==choice.mediaGroup}?.let{choice.trackIndex in 0 until it.length && it.isTrackSelected(choice.trackIndex)}==true else false
                             Text((if(selected)"✓ " else "")+choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
                         }
                     }
