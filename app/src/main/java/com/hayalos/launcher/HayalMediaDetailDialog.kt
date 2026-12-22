@@ -522,6 +522,7 @@ internal fun HayalMediaDetailDialog(
             trailerRunning = false
             trailerPlaying = false
             trailerLoading = false
+            trailerFullscreen = false
         }
     }
 
@@ -574,10 +575,12 @@ internal fun HayalMediaDetailDialog(
             ) {
                 if (trailerPlaying && trailerError.isBlank() && validId) {
                     key(trailerId, fullscreen, trailerRetryNonce) {
+                        var surfacePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
                         YouTubeStreamSurface(
                             videoId = trailerId,
                             autoPlay = initialPlay,
                             onPlayerReady = {
+                                surfacePlayer = it
                                 trailerReady = true
                                 trailerPlayer = it
                                 if (trailerMuted) it.mute() else it.unMute()
@@ -585,21 +588,34 @@ internal fun HayalMediaDetailDialog(
                             onPlayerError = { handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
-                                trailerRunning = playing
-                                if (playing) {
-                                    trailerLoading = false
-                                    trailerError = ""
+                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                    trailerRunning = playing
+                                    if (playing) {
+                                        trailerLoading = false
+                                        trailerError = ""
+                                    }
                                 }
                             },
-                            onCurrentSecond = { trailerSecond = it },
+                            onCurrentSecond = {
+                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                    trailerSecond = it
+                                }
+                            },
                             embeddedTrailer=true,
                             startSecond=initialSecond,
                             onFullscreenRequest = { trailerFullscreen = !fullscreen },
-                            onLoadingChanged = { trailerLoading = it },
+                            onLoadingChanged = {
+                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                    trailerLoading = it
+                                }
+                            },
                             onPlayerReleased = {
-                                trailerPlayer = null
-                                trailerReady = false
-                                trailerRunning = false
+                                if (surfacePlayer != null && trailerPlayer === surfacePlayer) {
+                                    trailerPlayer = null
+                                    trailerReady = false
+                                    trailerRunning = false
+                                }
+                                surfacePlayer = null
                             },
                             muted = trailerMuted
                         )
@@ -1179,7 +1195,7 @@ internal fun HayalMediaDetailDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        DetailSection("Fragman", HayalTrailerSupport.languageDisplayTurkish(trailerLanguage))
+                                        DetailSection("Fragman", HayalTrailerSupport.languageDisplayTurkish(trailerLanguage), Modifier.weight(1f).padding(end = 8.dp))
                                         DetailButton(
                                             "YouTube'da aç",
                                             Icons.Rounded.OpenInNew,
@@ -1327,7 +1343,7 @@ internal fun HayalMediaDetailDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    DetailSection("İzleme kaynakları", "${sources.size}")
+                                    DetailSection("İzleme kaynakları", "${sources.size}", Modifier.weight(1f).padding(end = 8.dp))
                                     if (!live) {
                                         DetailButton(
                                             label = if (catalogScanning) "Taranıyor…" else "Yeniden tara",
@@ -1372,7 +1388,7 @@ internal fun HayalMediaDetailDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        DetailSection("Bölümler", "${seasons.size} sezon")
+                                        DetailSection("Bölümler", "${seasons.size} sezon", Modifier.weight(1f).padding(end = 8.dp))
                                         DetailButton("Tümünü aç", Icons.Rounded.List, Modifier.widthIn(min = 122.dp), focusKey = "detail_eps_all") {
                                             showEpisodes = true
                                         }
@@ -1410,7 +1426,7 @@ internal fun HayalMediaDetailDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    DetailSection("Oyuncular", if (actors.isNotEmpty()) "${actors.size}" else "")
+                                    DetailSection("Oyuncular", if (actors.isNotEmpty()) "${actors.size}" else "", Modifier.weight(1f).padding(end = 8.dp))
                                     if (actors.isNotEmpty()) {
                                         DetailButton("Tüm kadro", Icons.Rounded.People, Modifier.widthIn(min = 122.dp), focusKey = "detail_all_cast") {
                                             showCast = true

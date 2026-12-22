@@ -77,6 +77,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
             if (mime.startsWith("video/") || mime.startsWith("audio/") || HayBookLibrary.isBookUri(context,uri)) onOpenMedia(uri.toString())
             else runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Dosyayı aç")) }

@@ -99,6 +99,7 @@ internal fun DetailFullscreenTrailerDialog(
                     }
                 }
                 Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

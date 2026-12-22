@@ -1214,8 +1214,8 @@ internal object HayalAudioFocusCoordinator {
         onDuck: (Float) -> Unit = {}
     ): Boolean {
         val am = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
-        if (activeOwner != null && activeOwner != owner) {
-            runCatching { activePauseCallback?.invoke() }
+        if (activeOwner != null) {
+            if (activeOwner != owner) runCatching { activePauseCallback?.invoke() }
             abandonInternal(am)
         }
         val usage = when (owner) {

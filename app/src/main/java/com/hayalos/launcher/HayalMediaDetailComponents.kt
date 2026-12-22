@@ -200,9 +200,10 @@ internal fun DetailTag(label: String, gold: Boolean = false) {
 }
 
 @Composable
-internal fun DetailSection(title: String, subtitle: String = "") {
+internal fun DetailSection(title: String, subtitle: String = "", modifier: Modifier = Modifier) {
     val theme = LocalTheme.current
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -211,14 +212,18 @@ internal fun DetailSection(title: String, subtitle: String = "") {
             color = homeInk(theme),
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.2).sp
+            letterSpacing = (-0.2).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         if (subtitle.isNotBlank()) {
             Text(
                 subtitle,
                 color = homeMuted(theme),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

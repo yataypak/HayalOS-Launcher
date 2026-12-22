@@ -2220,7 +2220,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var settingsQuickFilter by rememberSaveable { mutableStateOf("all") }
     val undoStack = remember { SettingsUndoStack() }
     var undoRevision by remember { mutableIntStateOf(0) }
-    var catalogRevision by remember { mutableIntStateOf(0) }
+    var catalogRevision19 by remember { mutableIntStateOf(0) }
+    var catalogRevision20 by remember { mutableIntStateOf(0) }
+    var catalogRevision21 by remember { mutableIntStateOf(0) }
+    var activeUndoToast by remember { mutableStateOf<Toast?>(null) }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
@@ -2458,19 +2461,19 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> "Akıllı öneriler"
     }
     // Android'in resmi Settings intent'leri: üretici/Android sürümünde bulunmayanlar güvenli uyarı verir.
-    val tabCatalog19 = remember(catalogRevision) {
+    val tabCatalog19 = remember(catalogRevision19) {
         HayalSettingsCatalog.topMenuAndIconRows(ctx) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+            undoStack.push(label) { undo(); catalogRevision19++ }; undoRevision++
         }
     }
-    val tabCatalog20 = remember(catalogRevision, activeTheme.id) {
+    val tabCatalog20 = remember(catalogRevision20, activeTheme.id) {
         HayalSettingsCatalog.shelvesAndCardRows(ctx, activeTheme.id) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+            undoStack.push(label) { undo(); catalogRevision20++ }; undoRevision++
         }
     }
-    val tabCatalog21 = remember(catalogRevision) {
+    val tabCatalog21 = remember(catalogRevision21) {
         HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
-            undoStack.push(label) { undo(); catalogRevision++ }; undoRevision++
+            undoStack.push(label) { undo(); catalogRevision21++ }; undoRevision++
         }
     }
     fun rowsForTab(targetTab: Int): List<SRow> = when (targetTab) {
@@ -2922,9 +2925,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("HayCast • Telefon bağlantısı", "QR kodla telefonu HayCast'a bağla; kumanda, TV ekranı, uygulamalar, Player ve medya aktarımı izinlerini yönet.", "Bağlan") { ui.go("phone_edit") },
             SRow("HayCast • Bağlantı güvenliği", "Eşleştirme isteğini TV'de onayla, izinleri ayrı ayrı seç, QR anahtarını yenile veya aktif oturumu kapat.", "Güvenlik") { ui.go("phone_edit") }
         )
-        19 -> tabCatalog19.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
-        20 -> tabCatalog20.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
-        21 -> tabCatalog21.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision++ } }
+        19 -> tabCatalog19.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision19++ } }
+        20 -> tabCatalog20.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision20++ } }
+        21 -> tabCatalog21.map { row -> SRow(row.title, row.desc, row.value) { row.onClick(); catalogRevision21++ } }
         else -> emptyList()
     }
     val rows = rowsForTab(tab)
@@ -2955,7 +2958,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 rowsForTab(tabId).map { row ->
                     IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
                         row.onClick()
-                        catalogRevision++
+                        when (tabId) {
+                            19 -> catalogRevision19++
+                            20 -> catalogRevision20++
+                            21 -> catalogRevision21++
+                        }
                     }
                 }
             }
@@ -3002,6 +3009,23 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().height(34.dp)
             ) {
+                if (lastUndoLabel != null) {
+                    item {
+                        FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
+                            val undone = undoStack.popAndUndo()
+                            undoRevision++
+                            if (undone != null) {
+                                activeUndoToast?.cancel()
+                                activeUndoToast = Toast.makeText(ctx, "Geri alındı: $undone", Toast.LENGTH_SHORT).also { it.show() }
+                            }
+                        }) { focused ->
+                            Row(Modifier.fillMaxHeight().background(activeTheme.hues.a.copy(alpha = if (focused) .34f else .18f)).border(1.dp, activeTheme.hues.a, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Refresh, null, tint = homeInk(activeTheme), modifier = Modifier.size(14.dp))
+                                Text("Geri al: $lastUndoLabel", color = homeInk(activeTheme), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 item {
                     FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
                         val next = if (settingsViewMode == SettingsViewMode.ADVANCED) SettingsViewMode.BASIC else SettingsViewMode.ADVANCED
@@ -3042,20 +3066,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                         }) { focused ->
                             Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || settingsQuickFilter == "recent")).border(1.dp, hayalOutline(activeTheme, focused || settingsQuickFilter == "recent"), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Son kullanılanlar", color = homeInk(activeTheme), fontSize = 10.sp)
-                            }
-                        }
-                    }
-                }
-                if (lastUndoLabel != null) {
-                    item {
-                        FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
-                            val undone = undoStack.popAndUndo()
-                            undoRevision++
-                            if (undone != null) Toast.makeText(ctx, "Geri alındı: $undone", Toast.LENGTH_SHORT).show()
-                        }) { focused ->
-                            Row(Modifier.fillMaxHeight().background(activeTheme.hues.a.copy(alpha = if (focused) .34f else .18f)).border(1.dp, activeTheme.hues.a, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Rounded.Refresh, null, tint = homeInk(activeTheme), modifier = Modifier.size(14.dp))
-                                Text("Geri al: $lastUndoLabel", color = homeInk(activeTheme), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
