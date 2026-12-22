@@ -69,6 +69,31 @@ def wait(*labels, tap=False, picker=False, timeout=45):
     raise RuntimeError(f"Arayüz öğesi bulunamadı: {labels}. Görünen: {visible[:30]}")
 
 
+def choose_media_file(filename, kind):
+    """Select the real fixture in DocumentsUI, even if Recent shows only videos."""
+    picker_labels = (filename, filename.rsplit(".", 1)[0])
+    try:
+        wait(*picker_labels, picker=True, tap=True, timeout=8)
+        return
+    except RuntimeError:
+        pass
+    # Some DocumentsUI versions keep the previous media filter when reopened.
+    root = tree()
+    chip = locate(root, ("Audio", "Ses", "Music", "Müzik") if kind == "audio" else ("Videos", "Videolar"), picker=True)
+    if chip:
+        shell("input", "tap", *chip)
+        try:
+            wait(*picker_labels, picker=True, tap=True, timeout=10)
+            return
+        except RuntimeError:
+            pass
+    # Both fixtures live in Downloads; switch to the actual storage root rather
+    # than trusting the asynchronous Recent view. Never use a substitute intent.
+    wait("Show roots", "Kökleri göster", "Gezinme çekmecesini aç", picker=True, tap=True, timeout=15)
+    wait("Downloads", "İndirilenler", picker=True, tap=True, timeout=15)
+    wait(*picker_labels, picker=True, tap=True, timeout=30)
+
+
 def setup(capture=None):
     # Short displays omit SetupHero. The chapter heading remains visible.
     titles = ("HayalOS'a hoş geldiniz", "Donanım ve sistem profili", "Görünümünüzü belirleyin",

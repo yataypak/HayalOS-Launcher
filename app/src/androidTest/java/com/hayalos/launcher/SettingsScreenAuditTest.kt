@@ -23,55 +23,55 @@ class SettingsScreenAuditTest {
     )
 
     private val routes = mapOf(
-        "Tema galerisi" to "theme_install",
-        "Duvar kâğıdı" to "wallpaper",
-        "Namaz ve ezan ayarları" to "prayer_settings",
-        "Widget Stüdyosu" to "studio",
-        "Uygulama merkezi" to "apps/Tümü",
-        "Favorileri yönet" to "apps/Favoriler",
-        "Açık / son uygulamaları yönet" to "recent",
-        "Icon Studio" to "icons",
-        "Dock uygulamalarını yönet" to "apps/Tümü",
-        "Profiller ve ebeveyn PIN'i" to "advanced",
-        "Cihaz güvenliği" to "advanced_security",
-        "Kumanda tuş eşleme" to "advanced_remote",
-        "Tuş test ekranı" to "keytest",
-        "İlk kurulum rehberi" to "setup",
-        "İzin ve erişim merkezi" to "permissions",
-        "Bildirim merkezi" to "notif",
-        "Güncelleme Merkezi" to "update",
-        "Bluetooth aksesuar ve kulaklık eşleme" to Settings.ACTION_BLUETOOTH_SETTINGS,
-        "Fiziksel klavye ve harici giriş düzeni" to Settings.ACTION_HARD_KEYBOARD_SETTINGS,
-        "Harici bellek ve USB depolama" to Settings.ACTION_MEMORY_CARD_SETTINGS,
-        "HDMI ve TV giriş kaynakları" to "advanced_security",
-        "Altyazı ve sistem erişilebilirlik tercihleri" to Settings.ACTION_CAPTIONING_SETTINGS,
-        "Modüler özellik yönetimi" to "modules",
-        "Android görüntü ayarları" to Settings.ACTION_DISPLAY_SETTINGS,
-        "Android ağ ayarları" to Settings.ACTION_WIFI_SETTINGS,
-        "Tarih ve saat" to Settings.ACTION_DATE_SETTINGS,
-        "Dil ve bölge" to Settings.ACTION_LOCALE_SETTINGS,
-        "Klavye ve giriş yöntemleri" to Settings.ACTION_INPUT_METHOD_SETTINGS,
-        "Pil tasarrufu" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
-        "Güvenlik ve ekran kilidi" to Settings.ACTION_SECURITY_SETTINGS,
-        "Depolama yönetimi" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
-        "Geliştirici seçenekleri" to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
-        "Cihaz hakkında" to Settings.ACTION_DEVICE_INFO_SETTINGS,
-        "Varsayılan uygulamalar" to Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
-        "Hesap eşitleme" to Settings.ACTION_SYNC_SETTINGS,
-        "Kablosuz ekran ve yayın" to Settings.ACTION_CAST_SETTINGS,
-        "Yazdırma hizmetleri" to Settings.ACTION_PRINT_SETTINGS,
-        "Gizlilik ve izin denetimi" to Settings.ACTION_PRIVACY_SETTINGS,
-        "Veri kullanımı" to Settings.ACTION_DATA_USAGE_SETTINGS,
-        "Ekran koruyucu ayarları" to Settings.ACTION_DREAM_SETTINGS,
-        "İlk kurulum sihirbazı" to "setup",
-        "İzinler ve sistem erişimleri" to "permissions",
-        "Performance Lab" to "perf",
-        "HayalOS kullanım kılavuzu" to "guide",
-        "Hakkımızda" to "about",
-        "İletişim ve geri bildirim" to "contact",
-        "Sistem durumu" to "about",
-        "HayCast • Telefon bağlantısı" to "phone_edit",
-        "HayCast • Bağlantı güvenliği" to "phone_edit",
+        (1 to "Tema galerisi") to "theme_install",
+        (1 to "Duvar kâğıdı") to "wallpaper",
+        (3 to "Namaz ve ezan ayarları") to "prayer_settings",
+        (3 to "Widget Stüdyosu") to "studio",
+        (4 to "Uygulama merkezi") to "apps/Tümü",
+        (4 to "Favorileri yönet") to "apps/Favoriler",
+        (4 to "Açık / son uygulamaları yönet") to "recent",
+        (4 to "Icon Studio") to "icons",
+        (5 to "Dock uygulamalarını yönet") to "apps/Tümü",
+        (7 to "Profiller ve ebeveyn PIN'i") to "advanced",
+        (7 to "Cihaz güvenliği") to "advanced_security",
+        (8 to "Kumanda tuş eşleme") to "advanced_remote",
+        (8 to "Tuş test ekranı") to "keytest",
+        (10 to "İlk kurulum rehberi") to "setup",
+        (10 to "İzin ve erişim merkezi") to "permissions",
+        (10 to "Bildirim merkezi") to "notif",
+        (12 to "Güncelleme Merkezi") to "update",
+        (16 to "Bluetooth aksesuar ve kulaklık eşleme") to Settings.ACTION_BLUETOOTH_SETTINGS,
+        (16 to "Fiziksel klavye ve harici giriş düzeni") to Settings.ACTION_HARD_KEYBOARD_SETTINGS,
+        (16 to "Harici bellek ve USB depolama") to Settings.ACTION_MEMORY_CARD_SETTINGS,
+        (16 to "HDMI ve TV giriş kaynakları") to "advanced_security",
+        (16 to "Altyazı ve sistem erişilebilirlik tercihleri") to Settings.ACTION_CAPTIONING_SETTINGS,
+        (14 to "Modüler özellik yönetimi") to "modules",
+        (14 to "Android görüntü ayarları") to Settings.ACTION_DISPLAY_SETTINGS,
+        (14 to "Android ağ ayarları") to Settings.ACTION_WIFI_SETTINGS,
+        (14 to "Tarih ve saat") to Settings.ACTION_DATE_SETTINGS,
+        (14 to "Dil ve bölge") to Settings.ACTION_LOCALE_SETTINGS,
+        (14 to "Klavye ve giriş yöntemleri") to Settings.ACTION_INPUT_METHOD_SETTINGS,
+        (14 to "Pil tasarrufu") to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        (14 to "Güvenlik ve ekran kilidi") to Settings.ACTION_SECURITY_SETTINGS,
+        (14 to "Depolama yönetimi") to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+        (14 to "Geliştirici seçenekleri") to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+        (14 to "Cihaz hakkında") to Settings.ACTION_DEVICE_INFO_SETTINGS,
+        (14 to "Varsayılan uygulamalar") to Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+        (14 to "Hesap eşitleme") to Settings.ACTION_SYNC_SETTINGS,
+        (14 to "Kablosuz ekran ve yayın") to Settings.ACTION_CAST_SETTINGS,
+        (14 to "Yazdırma hizmetleri") to Settings.ACTION_PRINT_SETTINGS,
+        (14 to "Gizlilik ve izin denetimi") to Settings.ACTION_PRIVACY_SETTINGS,
+        (14 to "Veri kullanımı") to Settings.ACTION_DATA_USAGE_SETTINGS,
+        (14 to "Ekran koruyucu ayarları") to Settings.ACTION_DREAM_SETTINGS,
+        (14 to "İlk kurulum sihirbazı") to "setup",
+        (14 to "İzinler ve sistem erişimleri") to "permissions",
+        (14 to "Performance Lab") to "perf",
+        (14 to "HayalOS kullanım kılavuzu") to "guide",
+        (14 to "Hakkımızda") to "about",
+        (14 to "İletişim ve geri bildirim") to "contact",
+        (14 to "Sistem durumu") to "about",
+        (18 to "HayCast • Telefon bağlantısı") to "phone_edit",
+        (18 to "HayCast • Bağlantı güvenliği") to "phone_edit",
     )
 
     private fun displayedValue(node: SemanticsNodeInteraction): String {
@@ -121,13 +121,14 @@ class SettingsScreenAuditTest {
                         assertTrue("Sekme $tab, satır $row", text.first().text.isNotBlank())
                         assertTrue(seen.add(tab to row))
                         val title = text.first().text
+                        val routeKey = tab to title
                         when {
-                            title in routes -> {
+                            routeKey in routes -> {
                                 val before = screen.runOnIdle { actions.size }
                                 node.performClick()
                                 screen.runOnIdle {
                                     assertEquals("Sekme $tab, satır $row, işlem: $title", before + 1, actions.size)
-                                    assertEquals(title, routes.getValue(title), actions.last())
+                                    assertEquals(title, routes.getValue(routeKey), actions.last())
                                 }
                             }
                             tab in 19..21 || (tab == 1 && row in listOf(1,2,5,6,7)) ->

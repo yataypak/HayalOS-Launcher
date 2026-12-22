@@ -246,7 +246,7 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     pid = assert_process_alive("home")
     ui.wait("HayCast", tap=True)
     ui.wait("Video / müzik aç", tap=True)
-    ui.wait(file.name, file.stem, picker=True, tap=True)
+    ui.choose_media_file(file.name, kind)
     ui.wait("Kaynaklar", "Oynat / duraklat", "HAYTV KAYNAK MERKEZİ", timeout=45)
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
@@ -368,12 +368,24 @@ def main() -> int:
             assert_process_alive("HayPlayer")
             save_screenshot(output_dir, "hayplayer")
             steps_passed.append("HayPlayer via main menu")
-            # Run all independent stages even if one fails. Any failure still blocks publication.
+            # Index both files before opening DocumentsUI: its Recent provider may cache
+            # the first listing. A missing file is still a test failure, never a skip.
+            indexed = set()
             for kind in ("video", "audio"):
                 try:
                     file = assets[kind]
                     push_and_index_media(file, f"/sdcard/Download/{file.name}",
                                          f"content://media/external/{kind}/media")
+                    indexed.add(kind)
+                except Exception as exc:
+                    stage_failures.append(f"HayCast {kind} indeks: {exc}")
+                    print(f"[failed] {stage_failures[-1]}", flush=True)
+            # Run all independent stages even if one fails. Any failure still blocks publication.
+            for kind in ("video", "audio"):
+                if kind not in indexed:
+                    continue
+                try:
+                    file = assets[kind]
                     verify_picker(kind, file, output_dir)
                     steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
                 except Exception as exc:
