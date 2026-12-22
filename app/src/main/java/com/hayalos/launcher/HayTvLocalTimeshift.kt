@@ -23,8 +23,8 @@ internal class HayTvRecordingControl {
     @Volatile var stopRequested = false
 }
 
-internal data class HayRecordingMeta(val kind:String="live",val series:String="",val season:String="",val episode:String="",val year:String="",val date:String="") {
-    fun json()=org.json.JSONObject().put("kind",kind).put("series",series).put("season",season).put("episode",episode).put("year",year).put("date",date)
+internal data class HayRecordingMeta(val kind:String="live",val series:String="",val season:String="",val episode:String="",val year:String="",val date:String="",val channel:String="") {
+    fun json()=org.json.JSONObject().put("kind",kind).put("series",series).put("season",season).put("episode",episode).put("year",year).put("date",date).put("channel",channel)
 }
 
 internal class HayTvLocalTimeshift(
@@ -36,9 +36,10 @@ internal class HayTvLocalTimeshift(
     private val recordingTitle: String? = null,
     private val recordingControl: HayTvRecordingControl? = null,
     private val recordingMeta:HayRecordingMeta=HayRecordingMeta(),
-    private val vod:Boolean=false
+    private val vod:Boolean=false,
+    recordingId:String="haytv-dvr-"+java.util.UUID.randomUUID()
 ) {
-    private val folder = File(if (recordingTitle == null) context.cacheDir else File(context.filesDir, "haytv_recordings"), "haytv-dvr-" + java.util.UUID.randomUUID())
+    private val folder = if (recordingTitle == null) File(context.cacheDir, recordingId) else HayTvRecordingStorage.folder(context, recordingId, recordingTitle, recordingMeta)
     private val manifest = File(folder, "index.m3u8")
     private data class Segment(val sequence: Long, val duration: Double, val url: String, val discontinuity: Boolean)
     private data class Saved(val sequence: Long, val duration: Double, val file: File, val discontinuity: Boolean)
@@ -238,9 +239,9 @@ internal object HayTvRecordings {
         val parsed=URL(url)
         if(parsed.protocol!="https")null else parsed.path.substringAfterLast('.',"").lowercase(Locale.ROOT).takeIf{it in setOf("mp4","mkv","mov","webm")}
     }.getOrNull()
-    suspend fun saveDirect(context:Context,url:String,source:IptvSource?,title:String,meta:HayRecordingMeta,control:HayTvRecordingControl)=withContext(Dispatchers.IO){
+    suspend fun saveDirect(context:Context,url:String,source:IptvSource?,title:String,meta:HayRecordingMeta,control:HayTvRecordingControl,recordingId:String="haytv-dvr-"+java.util.UUID.randomUUID())=withContext(Dispatchers.IO){
         val ext=directExtension(url)?:error("Doğrudan HTTPS video dosyası gerekli.")
-        val folder=File(root(context),"haytv-dvr-"+java.util.UUID.randomUUID())
+        val folder=HayTvRecordingStorage.folder(context,recordingId,title,meta)
         require(folder.mkdirs())
         val target=File(folder,"video."+ext)
         val connection=URL(url).openConnection() as HttpURLConnection
@@ -270,13 +271,13 @@ internal object HayTvRecordings {
             File(folder,"title.txt").writeText(title.take(200));completed=true
         }finally{connection.disconnect();if(!completed)folder.deleteRecursively()}
     }
-    fun list(context: Context): List<HayTvRecording> = root(context).listFiles().orEmpty().mapNotNull { folder ->
+    fun list(context: Context): List<HayTvRecording> = root(context).walkTopDown().maxDepth(8).filter { it.isDirectory && HayTvRecordingStorage.validId(it.name) }.mapNotNull { folder ->
         val manifest = File(folder, "index.m3u8").takeIf{it.isFile}?:folder.listFiles().orEmpty().firstOrNull{it.isFile&&it.name.matches(Regex("video[.](mp4|mkv|mov|webm)"))}?:return@mapNotNull null
         val title = File(folder, "title.txt")
         if (!folder.isDirectory || !title.isFile) return@mapNotNull null
         val meta=runCatching{org.json.JSONObject(File(folder,"metadata.json").readText())}.getOrNull()
-        HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified(),HayRecordingMeta(meta?.optString("kind","live")?:"live",meta?.optString("series").orEmpty(),meta?.optString("season").orEmpty(),meta?.optString("episode").orEmpty(),meta?.optString("year").orEmpty(),meta?.optString("date").orEmpty()))
-    }.sortedByDescending { it.created }
+        HayTvRecording(folder.name, title.readText().take(200), android.net.Uri.fromFile(manifest).toString(), folder.listFiles().orEmpty().sumOf { it.length() }, title.lastModified(),HayRecordingMeta(meta?.optString("kind","live")?:"live",meta?.optString("series").orEmpty(),meta?.optString("season").orEmpty(),meta?.optString("episode").orEmpty(),meta?.optString("year").orEmpty(),meta?.optString("date").orEmpty(),meta?.optString("channel").orEmpty()))
+    }.sortedByDescending { it.created }.toList()
     private fun safeName(value:String)=value.replace(Regex("[^\\p{L}\\p{N} ._-]"),"_").trim('.',' ').take(80).ifBlank{"Bilinmiyor"}
     suspend fun export(context:Context,uri:android.net.Uri,ids:Set<String>)=withContext(Dispatchers.IO){
         val records=list(context).filter{it.id in ids}
@@ -287,8 +288,8 @@ internal object HayTvRecordings {
             for(record in records){
                 val meta=record.meta
                 val section=when(meta.kind){"movie"->"Filmler";"episode"->"Diziler/"+safeName(meta.series)+"/Sezon "+safeName(meta.season);else->"TV"}
-                val folder=File(root(context),record.id)
-                val prefix=section+"/"+safeName(record.title)+"_"+record.id+"/"
+                val folder=HayTvRecordingStorage.find(context,record.id)?:continue
+                val prefix=folder.relativeTo(root(context)).invariantSeparatorsPath+"/"
                 for(file in folder.listFiles().orEmpty().filter{it.isFile&&(it.name in setOf("title.txt","metadata.json","index.m3u8")||it.name.matches(Regex("s-[0-9]+[.]ts"))||it.name.matches(Regex("video[.](mp4|mkv|mov|webm)")))}){
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     zip.putNextEntry(java.util.zip.ZipEntry(prefix+file.name));file.inputStream().use{it.copyTo(zip,128*1024)};zip.closeEntry()
@@ -299,6 +300,6 @@ internal object HayTvRecordings {
     }
     fun delete(context: Context, id: String): Boolean {
         if (!id.matches(Regex("haytv-dvr-[0-9a-fA-F-]{36}"))) return false
-        return File(root(context), id).deleteRecursively()
+        return HayTvRecordingStorage.find(context,id)?.deleteRecursively() ?: false
     }
 }
