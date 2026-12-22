@@ -43,12 +43,12 @@ internal object HayalDetailDiscovery {
         val channels=trustedChannels(ctx).split(Regex("[,\\s]+")).filter{it.matches(Regex("UC[A-Za-z0-9_-]{22}"))}.toSet()
         val cacheKey=listOf(title,originalTitle,year,kind,channels.sorted().joinToString(",")).joinToString("|")
         videos[cacheKey]?.takeIf{System.currentTimeMillis()-it.first<6*3600000L}?.let{return@withContext it.second}
-        val common=mapOf("part" to "snippet","type" to "video","maxResults" to "12","videoEmbeddable" to "true","videoSyndicated" to "true","regionCode" to "TR")
+        val common=mapOf("part" to "snippet","type" to "video","maxResults" to "20","videoEmbeddable" to "true","videoSyndicated" to "true","regionCode" to "TR")
         val terms=listOf(title,originalTitle).filter{it.isNotBlank()}.distinct()
         val aliases=terms.joinToString(" ")
         val results=mutableListOf<DetailYouTube>()
         fun search(term:String,lang:String,full:Boolean,channel:String=""){
-            val items=rows(request("search",common+mapOf("q" to term,"relevanceLanguage" to lang,"videoDuration" to if(full)"long" else "short")+(if(channel.isNotBlank())mapOf("channelId" to channel)else emptyMap()),key))
+            val items=rows(request("search",common+mapOf("q" to term,"relevanceLanguage" to lang)+(if(full)mapOf("videoDuration" to "long")else emptyMap())+(if(channel.isNotBlank())mapOf("channelId" to channel)else emptyMap()),key))
             val ids=items.mapNotNull{it.optJSONObject("id")?.optString("videoId")?.takeIf{v->v.matches(Regex("[A-Za-z0-9_-]{11}"))}}
             if(ids.isEmpty())return
             val checked=rows(request("videos",mapOf("part" to "snippet,status,contentDetails","id" to ids.joinToString(",")),key))
@@ -56,12 +56,18 @@ internal object HayalDetailDiscovery {
                 val snippet=v.optJSONObject("snippet")?:continue
                 val status=v.optJSONObject("status")?:continue
                 if(!status.optBoolean("embeddable")||status.optString("privacyStatus")!="public")continue
+                val details=v.optJSONObject("contentDetails")?:continue
+                val restrictions=details.optJSONObject("regionRestriction")
+                val allowed=restrictions?.optJSONArray("allowed")
+                val blocked=restrictions?.optJSONArray("blocked")
+                if(allowed!=null && (0 until allowed.length()).none{allowed.optString(it)=="TR"})continue
+                if(blocked!=null && (0 until blocked.length()).any{blocked.optString(it)=="TR"})continue
                 val name=snippet.optString("title")
                 if(!terms.any{matchTitle(it,name)})continue
                 val normalized=HayalMediaDetailMetadata.normalized(name)
                 val trailer=normalized.contains("fragman")||normalized.contains("trailer")||normalized.contains("teaser")
                 val channelId=snippet.optString("channelId")
-                val duration=runCatching{java.time.Duration.parse(v.optJSONObject("contentDetails")?.optString("duration").orEmpty()).seconds}.getOrDefault(0L)
+                val duration=runCatching{java.time.Duration.parse(details.optString("duration")).seconds}.getOrDefault(0L)
                 if(full){
                     if(channelId !in channels||trailer||duration<2700||!(normalized.contains("full movie")||normalized.contains("tam film")||normalized.contains("tek parca")))continue
                     if(listOf("ozet","review","recap","reaction","inceleme").any{normalized.contains(it)})continue
@@ -71,7 +77,8 @@ internal object HayalDetailDiscovery {
             }
         }
         runCatching{search(title+" "+year+" Türkçe fragman","tr",false)}
-        if(results.none{it.language.startsWith("tr")})runCatching{search(originalTitle.ifBlank{title}+" "+year+" official trailer","en",false)}
+        // Keep original-language alternatives even when a Turkish trailer exists.
+        runCatching{search(originalTitle.ifBlank{title}+" "+year+" official trailer","en",false)}
         if(kind=="movie")channels.take(4).forEach{channel->runCatching{search(title+" "+year+" full movie tam film","tr",true,channel)}}
         val out=results.distinctBy{it.id}.sortedByDescending{it.language.startsWith("tr")}
         if(videos.size>50)videos.clear()
