@@ -144,12 +144,24 @@ object TopIconAppearancePrefs {
         val index = get(context, key).outlineColor
         return if (index == 0) fallback else palette[index - 1]
     }
-    fun scale(context: Context, key: String): Float = scales[get(context, key).size]
+    fun styleScale(context: Context, key: String): Float = when (get(context, key).iconStyle.coerceIn(0, 3)) {
+        1 -> 0.88f   // İnce
+        2 -> 1.12f   // Kalın
+        3 -> 0.96f   // Yumuşak
+        else -> 1f   // Dolu
+    }
+    fun styleAlpha(context: Context, key: String): Float = when (get(context, key).iconStyle.coerceIn(0, 3)) {
+        1 -> 0.74f   // İnce
+        2 -> 1f      // Kalın
+        3 -> 0.86f   // Yumuşak
+        else -> 1f   // Dolu
+    }
+    fun scale(context: Context, key: String): Float = scales[get(context, key).size] * styleScale(context, key)
     fun ring(context: Context, key: String): Boolean = get(context, key).ring
     fun shape(context: Context, key: String): Shape {
         val a = get(context, key)
         return when (a.shape) {
-            5 -> CircleShape
+            5 -> RoundedCornerShape(18.dp)
             4 -> RoundedCornerShape(listOf(4, 8, 12, 18, 24, 30)[a.cornerRadius].dp)
             else -> shapes[a.shape]
         }
@@ -174,15 +186,15 @@ fun TopIconAppearanceDialog(
     val shapes = listOf("Daire", "Yuvarlak kare", "Dikdörtgen", "Kesik köşe", "Yumuşak kare", "Oval")
     val opacities = listOf(4, 8, 14, 22, 32, 46)
     @Composable fun toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
-        FocusBox(Modifier.fillMaxWidth().size(36.dp), RoundedCornerShape(8.dp), selected = value, onClick = { change(!value) }) {
+        FocusBox(Modifier.fillMaxWidth().heightIn(min = 48.dp), RoundedCornerShape(8.dp), selected = value, onClick = { change(!value) }) {
             Text("$label: ${if (value) "AÇIK" else "KAPALI"}", color = Color.White)
         }
     }
     @Composable fun stepper(label: String, value: Int, names: List<String>, change: (Int) -> Unit) {
         Text("$label: ${names[value.coerceIn(0, names.lastIndex)]}", color = Color(0xFFB8C7D9))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { change((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
-            FocusBox(Modifier.weight(1f).size(32.dp), RoundedCornerShape(7.dp), onClick = { change((value + 1).coerceAtMost(names.lastIndex)) }) { Text("+", color = Color.White) }
+            FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(7.dp), onClick = { change((value - 1).coerceAtLeast(0)) }) { Text("−", color = Color.White) }
+            FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(7.dp), onClick = { change((value + 1).coerceAtMost(names.lastIndex)) }) { Text("+", color = Color.White) }
         }
     }
     @Composable fun colorPicker(label: String, selected: Int, change: (Int) -> Unit) {
@@ -216,11 +228,13 @@ fun TopIconAppearanceDialog(
                 .background(if (a.iconBackground) iconPreviewColor.copy(alpha = listOf(.04f, .08f, .14f, .22f, .32f, .46f)[a.backgroundOpacity.coerceIn(0, 5)]) else Color.Transparent)
                 .border(if (a.outline) (a.outlineWidth + 1).dp else 0.dp, if (a.outline) TopIconAppearancePrefs.outlineColor(context, iconKey, Color(0xFF75D8FF)) else Color.Transparent, iconPreviewShape), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White), fontSize = (12+a.size*3).sp)
+                    val previewStyleAlpha = TopIconAppearancePrefs.styleAlpha(context, iconKey)
+                    val previewStyleScale = TopIconAppearancePrefs.styleScale(context, iconKey)
+                    Text(a.customGlyph.ifBlank { "✦" }, color = TopIconAppearancePrefs.tint(context, iconKey, Color.White).copy(alpha = previewStyleAlpha), fontSize = ((12 + a.size * 3) * previewStyleScale).sp)
                     if (!a.iconOnly && a.labelVisible) Text(a.customLabel.ifBlank { title }, color = Color.White, fontSize = 11.sp)
                 }
             }
-            listOf("Hazır tasarım","İkon ve boyut","Arka plan","Çerçeve","Başlık ve boşluk").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(7.dp),selected=iconGroup==i,onClick={iconGroup=i}){Text(name,color=Color.White,fontSize=10.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
+            listOf("Hazır tasarım","İkon ve boyut","Arka plan","Çerçeve","Başlık ve boşluk").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(i,name)->FocusBox(Modifier.weight(1f).heightIn(min=48.dp),RoundedCornerShape(7.dp),selected=iconGroup==i,onClick={iconGroup=i}){Text(name,color=Color.White,fontSize=10.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
             if(iconGroup==0){
             Text("HAZIR İKON TASARIMLARI", color = Color(0xFF75D8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             listOf(
@@ -231,7 +245,7 @@ fun TopIconAppearanceDialog(
             ).chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (name, preset) ->
-                        FocusBox(Modifier.weight(1f).height(46.dp), RoundedCornerShape(9.dp), onClick = { TopIconAppearancePrefs.set(context, iconKey, preset) }) {
+                        FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(9.dp), onClick = { TopIconAppearancePrefs.set(context, iconKey, preset) }) {
                             Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 val dotColor = if (preset.backgroundColor == 0) Color(0xFF34465F) else TopIconAppearancePrefs.palette[(preset.backgroundColor - 1).coerceIn(0, TopIconAppearancePrefs.palette.lastIndex)]
                                 Box(Modifier.size(17.dp).clip(if (preset.shape == 0) CircleShape else RoundedCornerShape(6.dp))
@@ -279,9 +293,9 @@ fun TopIconAppearanceDialog(
                 singleLine = true, label = { Text("Özel sembol (emoji veya karakter)") })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = { TopIconAppearancePrefs.reset(context, iconKey) }) { Text("Varsayılana dön", color = Color(0xFFB8C7D9)) }
-                if (onAdvanced != null) FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = onAdvanced) { Text("Ek ayarlar", color = Color(0xFF75D8FF)) }
-                FocusBox(Modifier.weight(1f).size(36.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("Tamam", color = Color.White) }
+                FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(8.dp), onClick = { TopIconAppearancePrefs.reset(context, iconKey) }) { Text("Varsayılana dön", color = Color(0xFFB8C7D9)) }
+                if (onAdvanced != null) FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(8.dp), onClick = onAdvanced) { Text("Ek ayarlar", color = Color(0xFF75D8FF)) }
+                FocusBox(Modifier.weight(1f).heightIn(min = 48.dp), RoundedCornerShape(8.dp), onClick = onDismiss) { Text("Tamam", color = Color.White) }
             }
         }
     }

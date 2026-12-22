@@ -1372,7 +1372,7 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
                 fontSize = (if (tiny) 18 else if (ultraCompact) 17 else if (compact) 19 else 21).sp * TopIconAppearancePrefs.scale(context, iconKey),
                 fontFamily = themeElementFontFamily(elementAppearance))
             else Icon(icon, contentDescription = label,
-                tint = if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint),
+                tint = (if (focused) Color.White else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, iconTint), iconTint)).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(context, iconKey)) },
                 modifier = Modifier.size((if (tiny) 18.dp else if (ultraCompact) 17.dp else if (compact) 19.dp else 21.dp) * TopIconAppearancePrefs.scale(context, iconKey))
                     .rotate(appearance.rotation.toFloat()))
             if (focused) Box(Modifier.align(Alignment.BottomCenter).width(10.dp).height(2.dp)
@@ -3993,8 +3993,8 @@ private fun MosaicContentShelf(
                             .clip(categoryElementShape)
                             .background(if (categoryAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(categoryAppearance.background), Color(categoryAppearance.background))) else if (shelfAppearance.categoryBackground) activeGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                             .border(
-                                if (focused) 1.7.dp else 0.dp,
-                                if (focused) Color.White else Color.Transparent,
+                                if (focused) 1.7.dp else if (shelfAppearance.categoryOutline) 1.dp else 0.dp,
+                                if (focused) Color.White else if (shelfAppearance.categoryOutline) categoryColor.copy(alpha = 0.72f) else Color.Transparent,
                                 categoryElementShape
                             )
                             .padding(horizontal = if (compact) 7.dp else 9.dp),
@@ -4407,7 +4407,7 @@ private fun HayalTopNavItem(
                     tint = Color.Unspecified, modifier = Modifier.size((if (ultraCompact) 17.dp else if (compact) 20.dp else 23.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat())
                 ) else Icon(if (suStyle) Icons.Rounded.WaterDrop else icon, null,
-                    tint = if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent),
+                    tint = (if (suStyle) themeColor(Color(0xFF79F0DC), LocalTheme.current) else if (active) homeFocus(LocalTheme.current) else themeElementIconTint(elementAppearance, if (elementAppearance.foreground != 0xFFFFFFFF.toInt()) Color(elementAppearance.foreground) else TopIconAppearancePrefs.tint(context, iconKey, homeInk(LocalTheme.current)), iconAccent)).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(context, iconKey)) },
                     modifier = Modifier.size((if (ultraCompact) 16.dp else if (compact) 18.dp else 21.dp) * iconScale)
                         .rotate(iconAppearance.rotation.toFloat()))
                 if (suStyle) Icon(Icons.Rounded.AutoAwesome, null, tint = themeColor(Color(0xFFFFD66B), LocalTheme.current),
@@ -4593,22 +4593,36 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                 if (HayalSections.enabled(homeContext,"book")&&TopNavButtonPrefs.visible(homeContext, "haybook")) HayalTopNavItem("HayBook", Icons.Rounded.MenuBook, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haybook"; showTopMenuActions = true }) { ui.go("haybook") }
                 if (HayalSections.enabled(homeContext,"cast")&&TopNavButtonPrefs.visible(homeContext, "haycast")) HayalTopNavItem("HayCast", Icons.Rounded.Tv, compact = compact, ultraCompact = ultraTiny, shortLabels = narrow, modifier = Modifier.weight(1f), onLongClick = { topNavSelectedIcon = "nav_haycast"; showTopMenuActions = true }) { ui.go("haycast") }
                 HayalTopNavItem("AÇIKLAR", Icons.Rounded.Apps, compact=compact, ultraCompact=ultraTiny, shortLabels=narrow, modifier=Modifier.weight(.8f), onLongClick = { topNavSelectedIcon = "nav_a_klar"; showTopMenuActions = true }) { ui.go("recent") }
-                if (TopNavButtonPrefs.visible(homeContext, "search")) FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), TopIconAppearancePrefs.shape(homeContext, "search"), bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
-                    Box(Modifier.fillMaxSize()
-                        .clip(TopIconAppearancePrefs.shape(homeContext, "search"))
-                        .background(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = if (focused) .38f else .16f) else Color.Transparent)
-                        .border(if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") 1.dp else 0.dp,
-                            if (TopIconAppearancePrefs.ring(homeContext, "search") && theme.id == "midnight") HayalMainDockPalette[2].copy(alpha = .72f) else Color.Transparent,
-                            TopIconAppearancePrefs.shape(homeContext, "search")), contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val searchAppearance = TopIconAppearancePrefs.get(homeContext, "search")
-                        if (searchAppearance.customGlyph.isNotBlank()) Text(searchAppearance.customGlyph,
-                            color = TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
-                            fontSize = (if (ultraTiny) 20 else 26).sp * searchScale)
-                        else Icon(Icons.Rounded.Search, null,
-                            tint = if (focused) Color.White else TopIconAppearancePrefs.tint(homeContext, "search", if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c),
-                            modifier = Modifier.size((if (ultraTiny) 16.dp else 19.dp) * searchScale).rotate(searchAppearance.rotation.toFloat()))
-                        if (!ultraTiny) Text("ARA", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (TopNavButtonPrefs.visible(homeContext, "search")) {
+                    val searchAppearance = TopIconAppearancePrefs.get(homeContext, "search")
+                    val searchShape = TopIconAppearancePrefs.shape(homeContext, "search")
+                    val searchFallback = if (theme.id == "midnight") HayalMainDockPalette[2] else theme.hues.c
+                    val searchTint = TopIconAppearancePrefs.tint(homeContext, "search", searchFallback)
+                    FocusBox(Modifier.weight(1f).height(if (ultraTiny) 30.dp else 38.dp), searchShape, bareSurface = true, showFocusBorder = !glassTheme, onLongClick = { topNavSelectedIcon = "search"; showTopMenuActions = true }, onClick = { ui.go("search") }) { focused ->
+                        Box(Modifier.fillMaxSize()
+                            .then(if (searchAppearance.shadow) Modifier.shadow(6.dp, searchShape) else Modifier)
+                            .clip(searchShape)
+                            .background(if (searchAppearance.iconBackground || searchAppearance.ring) TopIconAppearancePrefs.background(homeContext, "search", searchFallback, focused) else Color.Transparent)
+                            .border(
+                                width = if (searchAppearance.outline && searchAppearance.outlineWidth > 0) searchAppearance.outlineWidth.dp else if (searchAppearance.ring) 1.dp else 0.dp,
+                                color = if (searchAppearance.outline && searchAppearance.outlineWidth > 0) TopIconAppearancePrefs.outlineColor(homeContext, "search", searchFallback) else if (searchAppearance.ring) searchFallback.copy(alpha = .72f) else Color.Transparent,
+                                shape = searchShape
+                            ), contentAlignment = Alignment.Center) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                if (searchAppearance.customGlyph.isNotBlank()) Text(
+                                    searchAppearance.customGlyph,
+                                    color = searchTint.copy(alpha = searchTint.alpha * TopIconAppearancePrefs.styleAlpha(homeContext, "search")),
+                                    fontSize = (if (ultraTiny) 20 else 26).sp * searchScale
+                                )
+                                else Icon(
+                                    Icons.Rounded.Search, null,
+                                    tint = (if (focused) Color.White else searchTint).let { c -> c.copy(alpha = c.alpha * TopIconAppearancePrefs.styleAlpha(homeContext, "search")) },
+                                    modifier = Modifier.size((if (ultraTiny) 16.dp else 19.dp) * searchScale).rotate(searchAppearance.rotation.toFloat())
+                                )
+                                if (!ultraTiny && searchAppearance.labelVisible && !searchAppearance.iconOnly) {
+                                    Text(searchAppearance.customLabel.ifBlank { "ARA" }, color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -4755,8 +4769,8 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                             val size = (if(tiny)14.dp else 18.dp) * TopIconAppearancePrefs.scale(context,appearanceKey)
                             val iconModifier = Modifier.size(size).rotate(appearance.rotation.toFloat())
                                 .then(if(appearance.ring) Modifier.border(1.dp,tint,androidx.compose.foundation.shape.CircleShape) else Modifier)
-                            if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph,color=tint,fontSize=size.value.sp)
-                            else Icon(icon,label,tint=if(focused) homeFocus(theme) else tint,modifier=iconModifier)
+                            if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph,color=tint.copy(alpha=tint.alpha*TopIconAppearancePrefs.styleAlpha(context,appearanceKey)),fontSize=size.value.sp)
+                            else Icon(icon,label,tint=(if(focused) homeFocus(theme) else tint).let{c->c.copy(alpha=c.alpha*TopIconAppearancePrefs.styleAlpha(context,appearanceKey))},modifier=iconModifier)
                             if(!tiny && appearance.labelVisible && !appearance.iconOnly) Text(appearance.customLabel.ifBlank{label},color=homeInk(theme),fontSize=if(compact) 10.sp else 14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                     }

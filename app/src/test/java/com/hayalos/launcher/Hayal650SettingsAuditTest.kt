@@ -284,4 +284,37 @@ class Hayal650SettingsAuditTest {
         val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)
         assertTrue(shelfHits.size >= 30)
     }
+
+    @Test
+    fun topIconStyleAndShapeAndShelfCategoryOutlineWork() {
+        val ctx = InMemoryPrefsContext()
+        TopIconAppearancePrefs.clearCache()
+
+        val key = "search"
+        val scalesAndAlphas = (0..3).map { style ->
+            TopIconAppearancePrefs.set(ctx, key, TopIconAppearance(size = 3, iconStyle = style))
+            TopIconAppearancePrefs.styleScale(ctx, key) to TopIconAppearancePrefs.styleAlpha(ctx, key)
+        }
+        assertEquals(4, scalesAndAlphas.toSet().size)
+        TopIconAppearancePrefs.set(ctx, key, TopIconAppearance(size = 3, iconStyle = 2))
+        assertEquals(1.12f, TopIconAppearancePrefs.scale(ctx, key), 0.001f)
+        TopIconAppearancePrefs.set(ctx, key, TopIconAppearance(size = 3, iconStyle = 1))
+        assertEquals(0.88f, TopIconAppearancePrefs.scale(ctx, key), 0.001f)
+        assertEquals(0.74f, TopIconAppearancePrefs.styleAlpha(ctx, key), 0.001f)
+
+        TopIconAppearancePrefs.set(ctx, key, TopIconAppearance(shape = 0))
+        val circleShape = TopIconAppearancePrefs.shape(ctx, key)
+        TopIconAppearancePrefs.set(ctx, key, TopIconAppearance(shape = 5))
+        val ovalShape = TopIconAppearancePrefs.shape(ctx, key)
+        assertNotEquals("Daire ve Oval sekilleri birbirinden farkli olmali", circleShape, ovalShape)
+
+        val shelfKey = "shelf_movie"
+        ShelfTitleAppearancePrefs.clearCache()
+        ShelfTitleAppearancePrefs.set(ctx, shelfKey, ShelfTitleAppearance(categoryOutline = false))
+        assertFalse(ShelfTitleAppearancePrefs.get(ctx, shelfKey).categoryOutline)
+        ShelfTitleAppearancePrefs.set(ctx, shelfKey, ShelfTitleAppearance(categoryOutline = true))
+        assertTrue(ShelfTitleAppearancePrefs.get(ctx, shelfKey).categoryOutline)
+        ShelfTitleAppearancePrefs.clearCache()
+        assertTrue(ShelfTitleAppearancePrefs.get(ctx, shelfKey).categoryOutline)
+    }
 }
