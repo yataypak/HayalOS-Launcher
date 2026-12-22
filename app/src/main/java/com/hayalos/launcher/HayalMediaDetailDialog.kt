@@ -313,7 +313,7 @@ internal fun HayalMediaDetailDialog(
     }
 
     val synopsisSource=metadata?.description.orEmpty().ifBlank{activeMedia.description.ifBlank{chosen.description}}
-    val synopsisLanguage=metadata?.synopsisLanguage.orEmpty().ifBlank{if(synopsisSource.any{it in "çğıöşüÇĞİÖŞÜ"})"tr" else "en"}
+    val synopsisLanguage=metadata?.synopsisLanguage.orEmpty().ifBlank{"en"}
     LaunchedEffect(activeMedia.id,synopsisSource,synopsisLanguage) {
         translatedSynopsis=""
         if(synopsisSource.isNotBlank()){

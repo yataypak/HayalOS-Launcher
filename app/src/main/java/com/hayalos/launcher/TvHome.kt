@@ -971,7 +971,7 @@ private fun HayCastHomeQrButton(
     var connectionUrl by remember { mutableStateOf(HayTvPhoneRemote.currentConnectionUrl()) }
     LaunchedEffect(Unit) {
         while (true) {
-            val latestUrl = HayTvPhoneRemote.currentConnectionUrl()
+            val latestUrl = HayCastRelayClient.currentPairingUrl().ifBlank { HayTvPhoneRemote.currentConnectionUrl() }
             if (latestUrl != connectionUrl) connectionUrl = latestUrl
             delay(1000L)
         }
@@ -998,7 +998,7 @@ private fun HayCastHomeQrButton(
                 connectionUrl = HayTvPhoneRemote.currentConnectionUrl().ifBlank {
                     HayTvPhoneRemote.start(context).first
                 }
-                onOpenPanel(connectionUrl)
+                onOpenPanel(HayCastRelayClient.currentPairingUrl().ifBlank{connectionUrl})
             }.onFailure {
                 android.widget.Toast.makeText(
                     context,
@@ -3674,8 +3674,8 @@ private fun turkishShelfCardLabel(rawLabel: String, fallbackKind: String): Strin
 /** Measure the rotated label with swapped constraints so its layout centre stays in the rail. */
 private fun Modifier.hayalVerticalShelfLabel():Modifier = this.layout { measurable, constraints ->
     val child=measurable.measure(Constraints(maxWidth=constraints.maxHeight,maxHeight=constraints.maxWidth))
-    val w=constraints.constrainWidth(child.height)
-    val h=constraints.constrainHeight(child.width)
+    val w=child.height.coerceIn(constraints.minWidth,constraints.maxWidth)
+    val h=child.width.coerceIn(constraints.minHeight,constraints.maxHeight)
     layout(w,h){child.placeRelative((w-child.width)/2,(h-child.height)/2)}
 }.graphicsLayer{rotationZ=-90f}
 

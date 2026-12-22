@@ -137,8 +137,9 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         }
     }
     val volumeFocus = remember { FocusRequester() }
-    val qrBitmap = remember(connectionUrl) {
-        if (connectionUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(connectionUrl, 480) }.getOrNull()
+    val primaryQrUrl=relayUrl.ifBlank{connectionUrl}
+    val qrBitmap = remember(primaryQrUrl) {
+        if (primaryQrUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(primaryQrUrl, 480) }.getOrNull()
     }
     val relayQrBitmap = remember(relayUrl) {
         if (relayUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(relayUrl, 360) }.getOrNull()
@@ -215,6 +216,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     Text(connectionUrl.substringBefore("?").trimEnd('/') + "/pair", color = homeMuted(theme), fontSize = 11.sp)
                     Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP kumanda içindir; uygulama kurmak için aşağıdaki HTTPS PWA QR kodunu kullan.", color = homeMuted(theme), fontSize = 11.sp)
                 }
+                Button(onClick={
+                    errorMessage=""
+                    runCatching{
+                        if(HayTvPhoneRemote.currentConnectionUrl().isBlank())connectionUrl=HayTvPhoneRemote.start(context).first
+                        HayTvPhoneRemote.enableRelay(context)
+                        relayStatus="HTTPS PWA kurulum bağlantısı hazırlanıyor…"
+                    }.onFailure{errorMessage="PWA bağlantısı başlatılamadı."}
+                },enabled=relayUrl.isBlank(),modifier=Modifier.fillMaxWidth()){Text("Telefon / tablet • PWA kurulum QR kodu")}
+                Text(if(relayUrl.isNotBlank())"HTTPS kurulum QR hazır. Telefonda HayCast Yükle düğmesine bas." else "PWA kurulumu için HTTPS düğmesini kullan. Yerel QR sadece kumanda bağlantısıdır.",color=homeMuted(theme),fontSize=11.sp)
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -259,7 +269,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 if (qrBitmap != null) {
                     Image(
                         qrBitmap.asImageBitmap(),
-                        contentDescription = "HayCast güvenli telefon eşleştirme QR kodu",
+                        contentDescription = if(relayUrl.isNotBlank())"HayCast HTTPS PWA kurulum QR kodu" else "HayCast yerel telefon eşleştirme QR kodu",
                         modifier = Modifier.size(if (compact) 96.dp else 190.dp)
                     )
                 } else {
