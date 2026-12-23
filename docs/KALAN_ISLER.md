@@ -1,0 +1,55 @@
+# HayalOS • Ana dal ve kalan işler
+
+**23 Aralık 2026** · [Ana dala aktarılan kod](https://github.com/yataypak/HayalOS-Launcher/commit/fcde7b456c827a343ebc9520bddd6e1331894e9d) · [34 bölümün ayrıntılı listesi](MASTER_TASK_CHECKLIST.md) · [Cihaz denetimleri](ROADMAP_MASTER.md)
+
+## Teslim edilenler
+
+[PR #10](https://github.com/yataypak/HayalOS-Launcher/pull/10) ve [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) ana dalda. Altı commit tek birleştirmeyle aktarıldı. Ana dalın kaynak ağacı 8d2d36d ile aynıydı. Bu raporda uygulama sürümü olarak fcde7b4 esas alınır.
+
+- HayPlayer klasik görünümü koruyor. Cinema Glass dikey içerik ve EPG paneli ekliyor. Canlı Merkez geniş ekranda kanal şeridi ve sağda EPG sunuyor. Kanal kurtarma, fragman donma denetimi ve Drive aktarım ilerlemesi güncellendi.
+- HayCast v71 kumanda kısayolları, izinlere göre görünürlük, üç premium düzen ve eski röle yanıtlarını eleme değişikliklerini içeriyor. [PWA ZIP](https://github.com/yataypak/HayalOS-Launcher/releases/download/latest-pwa/HayCast-PWA-latest.zip) [ana dalda paketlendi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51379537445). ZIP güncellemesi HTTPS sunucusuna kurulum kanıtı değildir.
+- HayBook geçmiş etiketi, sınav oturumu ve güncelleme merkezinde bekleyen APK doğrulaması düzeltildi. Aurora Glass, Obsidian Cinema ve Solar Luxe önceki 23 temanın içinde yer alıyor.
+- Kaldırılan üç modülün dağıtım kaynaklarında adları bulunmadı. Eski hedefler, tanıtım ve regresyon korumaları kontrol edildi. Gamepad korundu.
+
+## Test sınırları
+
+| Denetim | Sonuç |
+| --- | --- |
+| [PR doğrulaması](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51369073811) ve [Android 11](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51369073731) | Geçti. Emülatörde 71 test çalıştı. Aynı uygulama kaynaklarında 100 JVM testi geçti. |
+| [İmzalı #152](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51369073751) | Derleme ve imza geçti. İlk denemede Pixel Launcher yanıt vermedi. Tekrarda film ve dizi fragmanları gömülü oynatılamadı. Yayın atlandı. |
+| [Ana dal #153](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51379537452) ve [Android testleri #147](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51379537471) | Birleştirme sonrası ayrı çalıştırmalar. Nihai sonuç için ilgili GitHub kaydını açın. |
+| [Kumanda galerisi](screenshots/pwa-v71/) | 12 Chromium ekranı. Yerel TV simülasyonunda WebRTC iki yön, dokunma, kaydırma ve durdurma geçti. Fiziksel ağ ve donanım açık. |
+| [Kitap dosyaları](https://github.com/yataypak/HayalOS-Launcher/releases/tag/haybook-editions-v1) | 62 dosya adı ve GitHub SHA-256 değeri editions.json ile eşleşti. Başlangıç planında 12 kategoride en az beş eser var. 852 katalog kaydının her biri için indirilebilir tam kitap doğrulanmadı. |
+
+## Kalan işler ve kabul ölçütleri
+
+Aşağıdaki liste aynı hedefe ait tekrarlanan maddeleri birleştirir. Test bekleyen maddeler doğrulanmış arıza sayılmaz.
+
+| No | Alan | Yapılacak iş ve kapanış ölçütü |
+| --- | --- | --- |
+| P0-01 | Android 13 | İzinli film ve dizi fragmanlarında gerçek oynatma ilerlemesini doğrula. #152 günlüğünde YouTube VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER döndü. Dış oynatıcıya geçişi gömülü başarı olarak sayma. |
+| P0-02 | Yayın | İmzalı paket, R8 eşlemesi, bileşen imzaları ve çalışma zamanı aynı sürümde geçmeli. Yayımlanan dosyanın özeti test edilen paketle eşleşmeli. |
+| P0-03 | Güncelleme ve veri | ARM32 ve ARM64 üzerinde önceki kalıcı imzadan güncelleme, temiz kurulum, geri yükleme ve kesilen indirmeyi dene. Eski modüller geri gelmemeli. Kişisel kitap, liste ve tercihler korunmalı. |
+| P1-01 | HayCast | Telefon → TV ve TV → telefon canlı görüntüyü gerçek cihazlarda doğrula. İzin reddi, ekran döndürme, ses, gecikme, bağlantı kesilmesi, oturum iptali ve yeniden eşleştirmeyi kaydet. |
+| P1-02 | PWA | HTTPS üretim sürümü, kurulum, çevrimdışı önbellek ve eski sürümden yükseltmeyi kontrol et. QR, PIN, röle, BLE, fare, klavye, gamepad ve her komutu TV tarafında doğrula. |
+| P1-03 | [Kanal ve radyo #9](https://github.com/yataypak/HayalOS-Launcher/issues/9) | 144 TV ve 690 radyo için 914 adres biçim kontrolünü geçti. Denetimde belgeli onay sayısı sıfır. Yayıncı, bölge, oynatma, logo ve EPG izinlerini kaydet. Yalnız doğrulanmış kaynakları hazır sun. |
+| P1-04 | Kalite | Ulusal ve yerel yayınlarda ilk kare, kanal geçiş süresi, tamponlama ve gerçek çözünürlüğü ölç. Yavaş ağ, kopma, bozuk liste, alternatif bağlantı ve düşük RAM senaryolarını dene. |
+| P1-05 | HayPlayer | Üç düzende küçük ekran, 760 × 520 dp sınırı, odak dönüşü, kategori, arama, favori, EPG, altyazı, ses, PiP, kilit ve en boy oranını karşılaştır. Film ve dizi detaylarında poster ve bölüm eşlemesini doğrula. |
+| P1-06 | Kayıt ve Drive | Program değişimi, saat dilimi, çakışma, yeniden başlatma, dolu disk ve USB kopmasını dene. OAuth istemcisi ile gerçek Drive kaydı, iptal, devam ve yedek geri yükleme testini tamamla. |
+| P1-07 | Android ana ekranı | 23 temada odak, kartlar, widget, dock, poster dönüşü ve kalıcı seçimi test et. Dokuz referansı aynı çözünürlükte gerçek ekranlarla karşılaştır. |
+| P2-01 | Kitaplık | 62 eseri uygulamadan indirip aç. 40 çocuk metninin kaynak ve lisanslarını denetle. Kişisel kitap ekleme, PDF, EPUB, çevrimdışı okuma, yer imi, kaldığı sayfa ve telefon devamını doğrula. |
+| P2-02 | Eğitim ve ses | 100 sınav sorusunu güncellik, cevaplar ve medya kapsamı için incele. Yarım sınav, sonuç, TTS, Türkçe ses, çeviri ve ses odağını test et. |
+| P2-03 | Ayarlar | 463 katalog satırında görünürlük, gerçek etki, çakışan kayıtlar ve yeniden açılışta kalıcılığı eşleştir. Sistem izinleri, profil, erişilebilirlik ve bildirim filtrelerini dene. |
+| P2-04 | Uygulamalar | Açık ve yüklü uygulama listeleri, korunan sistem paketleri, toplu işlem, dosya seçici, USB, desteklenmeyen dosya ve yetki reddini doğrula. |
+| P2-05 | Kurulum | On adımlı sihirbaz, varsayılan ana ekran, Home ve Geri davranışı, Play Protect, OCR, PDF, çeviri, konuşma ve QuickJS kurulumunu gerçek cihazlarda kontrol et. |
+| P2-06 | Performans | Android 8+, Mi Box, Mi Stick, Google TV, Fire TV, telefon ve tablette açılış süresi, bellek, uzun kullanım, ısınma, ANR ve ağsız davranışı ölç. |
+| P3-01 | Görseller | Ana ekran, ayarlar, HayBook, HayCast, oynatıcı ve kurulumun güncel TV ve telefon görüntülerini al. Kişisel bilgiler ile eşleştirme kodlarını dışarıda tut. |
+| P3-02 | Tanıtım | Kararlı sürüm sonrası kılavuz, web sitesi, forum, kullanım videoları ve Türkçe sürüm notlarının ekran ve bağlantılarını eşleştir. |
+| P3-03 | Depo | Yeni sürüm ve geri dönüş paketi doğrulandıktan sonra eski dalları, sürümleri ve CI çıktılarını tek tek değerlendir. Bu aktarımda hiçbir kayıt silinmedi. |
+
+## Diğer dallar
+
+- `fix/epg-recording-selection` içindeki kanal değişiminde kayıt seçimi sıfırlama, ses odağı, fragman kimliği ve dosya seçici kontrolleri ana dalda mevcut. Önceki kod bunların üzerine yazılmadı.
+- `fix/remove-retired-feed` kapsamındaki temizlik ana dalda. Ana dal daha geniş bir yasaklı modül denetimi kullanıyor.
+- `ci/signed-runtime-check` dalındaki tam ekran uyarısı, kaydırma ve HTTP üzerinden PWA görüntüsü alma ana dalda mevcut. Eski APK sürümlerine özel tanı iş akışı ve zorunlu APK_COMMIT değişkeni taşınmadı.
+- `docs/screenshots-update` dalından [iki yardımcı araç](../tools/gallery/) alındı. Eski tanıtım ekranları ve yayın iş akışı korunmuş güncel araçların üzerine yazılmadı. PWA aracında dört görüntü testi geçti. Ek Android aracının emülatör denemesi açık.

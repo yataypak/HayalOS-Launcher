@@ -1,5 +1,7 @@
 # HayalOS Launcher görev kaydı
 
+**[Ana dal durumu ve kalan 19 iş](KALAN_ISLER.md)** · #10 ve #11 ana dala aktarıldı. #152 imzalı pakette gömülü fragman testi geçmedi.
+
 ## Kalıcı karar · HayFeed kalıcı olarak kapsam dışında
 
 Son kullanıcı kararı, önceki dosyadaki HayFeed geliştirme talimatlarının tamamını iptal eder. Başka ad altında veya opsiyonel bileşen olarak geri eklenmeyecek. Bu karar tasarımlar, ekran görüntüleri ve tanıtım içerikleri için de geçerlidir.
@@ -16,7 +18,7 @@ Kaynak denetimleri için `python3 scripts/check_launcher_regressions.py` ve `pyt
 
 [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) · [Kontroller](https://github.com/yataypak/HayalOS-Launcher/pull/11/checks) · [Chromium galerisi](screenshots/pwa-v71/) · [Referanslar](design-references/)
 
-Her alt madde üstündeki bölümün öncelik, dosya, commit, test ve kalan iş bilgilerini paylaşır. Numaralar görev belgesinin satırlarına dayanır. Açık maddelerde tam doğrulama yoktur. Bölüm kanıtı yalnızca belirtilen işlemi kapsar. Chromium yerel test sunucusuna bağlıydı. Android görsel ve fiziksel cihaz onayı bekleniyor. PR tabanı main, değişiklikler feat/hayalos-tv-v71 dalında.
+Her alt madde üstündeki bölümün öncelik, dosya, commit, test ve kalan iş bilgilerini paylaşır. Numaralar görev belgesinin satırlarına dayanır. Açık maddelerde tam doğrulama yoktur. Bölüm kanıtı yalnızca belirtilen işlemi kapsar. Chromium yerel test sunucusuna bağlıydı. Android görsel ve fiziksel cihaz onayı bekleniyor. PR #11, fcde7b4 ile main dalına birleştirildi.
 
 
 ## 1. MEVCUT PROJEYİ VE SON ÇALIŞMALARI DENETLE · P0
@@ -934,7 +936,7 @@ Bütün sistemde uyumlu hale getirilecek alanlar:
 
 ## 22. ÇÖKME VE DERLEME HATALARI · P0
 
-#11 Actions üzerinde üç denetim başlatıldı.
+#11 derleme, imza ve Android 11 testleri geçti. Android 13 gömülü fragman denetimi başarısız oldu.
 
 **Açık iş** — Derleme, imza ve çalışma zamanı sonuçlarını ayrı doğrula.
 
@@ -1121,9 +1123,9 @@ Tanıtım içeriği
 
 ## 28. TÜM BÖLÜMLERİN YENİ EKRAN GÖRÜNTÜLERİ · P4
 
-docs/screenshots/pwa-v71 içinde yedi Chromium görüntüsü.
+docs/screenshots/pwa-v71 içinde 12 Chromium görüntüsü.
 
-**Açık iş** — Android ekranları ve eksik telefon görünümleri.
+**Açık iş** — Android ekranları ve gerçek telefonda doğrulama.
 
 - [ ] 28.1188 Yeni uygulamanın güncel APK'sını çalıştırarak gerçek ekran görüntülerini oluştur.
 
@@ -1195,14 +1197,14 @@ PWA görüntüleri
 - [x] 28.1255 Aurora Yörünge.
 - [x] 28.1256 Mozaik Kontrol Merkezi.
 - [x] 28.1257 Solar Buzlu Cam.
-- [ ] 28.1258 Sayısal tuş takımı.
+- [x] 28.1258 Sayısal tuş takımı.
 - [x] 28.1259 Klavye.
-- [ ] 28.1260 Touchpad.
-- [ ] 28.1261 Fare kontrolleri.
+- [x] 28.1260 Touchpad.
+- [x] 28.1261 Fare kontrolleri.
 - [x] 28.1262 Gamepad.
-- [ ] 28.1263 Yan menü.
-- [ ] 28.1264 Kumanda ayarları.
-- [ ] 28.1265 Tasarım seçim ekranı.
+- [x] 28.1263 Yan menü.
+- [x] 28.1264 Kumanda ayarları.
+- [x] 28.1265 Tasarım seçim ekranı.
 
 Diğer görüntüler
 

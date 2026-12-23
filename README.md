@@ -14,7 +14,7 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Güncel özellikler
 
-[Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
+[Kalan işler](docs/KALAN_ISLER.md) · [Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 

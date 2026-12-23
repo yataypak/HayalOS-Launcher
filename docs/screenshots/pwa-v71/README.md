@@ -29,3 +29,23 @@ Chromium ile alınan ekranlar yerel test sunucusuna bağlıdır. Fiziksel TV, HT
 ### Gamepad
 
 ![Gamepad](gamepad.png)
+
+### Sayısal tuş takımı
+
+![Sayısal tuş takımı](sayilar.png)
+
+### Dokunmatik alan ve fare tuşları
+
+![Dokunmatik alan ve fare tuşları](touchpad-fare.png)
+
+### Yan menü
+
+![Yan menü](yan-menu.png)
+
+### Gelişmiş ayarlar
+
+![Gelişmiş ayarlar](ayarlar.png)
+
+### Tuş stili seçimi
+
+![Tuş stili seçimi](tasarim.png)
