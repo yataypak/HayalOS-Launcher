@@ -532,6 +532,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('player_visual_style', source("HayalSettingsCatalog.kt"))
         self.assertIn('showDetailPanel=wide&&maxWidth>=850.dp', source("HayBookPage.kt"))
         self.assertIn('HayCastConnectionHero(', source("PhoneEditCenter.kt"))
+        self.assertIn('premiumControlShape', source("Widgets.kt"))
+        self.assertIn('settingsRowIcon(r.title)', source("Pages.kt"))
+        self.assertIn('libraryReturnFocus', source("HayBookPage.kt"))
+        self.assertIn('keyBringIntoView.bringIntoView()', player)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")

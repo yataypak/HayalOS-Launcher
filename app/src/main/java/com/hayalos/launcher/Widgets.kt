@@ -323,7 +323,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
     val activeTheme = LocalTheme.current
     val context = LocalContext.current
     val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
-    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(12.dp) else tileShape(shapeKind, 20.dp)
+    val defaultTileShape = if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) premiumControlShape(activeTheme,12.dp) else tileShape(shapeKind, 20.dp)
     val appShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else defaultTileShape
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
@@ -390,7 +390,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
                 rememberAppIcon(app),
                 app.label,
                 Modifier.size(if (dockTileWidth != null) (size * heightScale).coerceAtMost((dockTileWidth - 14.dp).coerceAtLeast(1.dp)) else size * heightScale)
-                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) RoundedCornerShape(10.dp) else if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
+                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (appearance.radius != 4) appShape else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) premiumControlShape(activeTheme,10.dp) else tileShape(shapeKind, 14.dp))
                     .border(
                         if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
                         if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
@@ -787,10 +787,13 @@ fun MediaPanel(ui: UiCtx, modifier: Modifier = Modifier, editable: Boolean = tru
 
 @Composable
 fun MiniIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, size: Dp = 26.dp, tintOverride: Color? = null, onClick: () -> Unit) {
-    val h = LocalTheme.current.hues
-    FocusBox(Modifier.size(size), CircleShape, onClick = onClick) { f ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (f) Color.White else (tintOverride ?: h.a), modifier = Modifier.size(15.dp))
+    val theme = LocalTheme.current
+    val h = theme.hues
+    val premium = premiumControlRadius(theme,0.dp) != 0.dp
+    val shape = if(premium) premiumControlShape(theme,10.dp) else CircleShape
+    FocusBox(Modifier.size(size), shape, onClick = onClick) { f ->
+        Box(Modifier.fillMaxSize().then(if(premium) Modifier.clip(shape).background(hayalSurfaceBrush(theme,f)).border(if(f)2.dp else 1.dp,hayalOutline(theme,f),shape) else Modifier), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (premium && theme.light) homeInk(theme) else if (f) Color.White else (tintOverride ?: h.a), modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -1197,11 +1200,12 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongC
 @Composable
 private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
     val theme = LocalTheme.current
-    FocusBox(Modifier.width(58.dp).height(36.dp), RoundedCornerShape(11.dp),
+    val shape = premiumControlShape(theme,11.dp)
+    FocusBox(Modifier.width(58.dp).height(36.dp), shape,
         onLongClick = onLongClick, onClick = onClick) { focused ->
-        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+        Row(Modifier.fillMaxSize().clip(shape)
             .background(hayalSurfaceBrush(theme,focused))
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) Color.White else theme.hues.a.copy(alpha = .55f), RoundedCornerShape(11.dp))
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) homeFocus(theme) else theme.hues.a.copy(alpha = .55f), shape)
             .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Apps, null, tint = homeInk(theme), modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(3.dp))

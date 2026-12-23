@@ -232,6 +232,22 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
 
 data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
 
+private fun settingsRowIcon(title: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val key = title.lowercase(java.util.Locale.forLanguageTag("tr"))
+    return when {
+        listOf("renk","tema","görünüm","arka plan","palet","çerçeve","ikon","yazı").any { it in key } -> Icons.Rounded.Palette
+        listOf("kumanda","odak","tuş","hareket").any { it in key } -> Icons.Rounded.Tune
+        listOf("güncelle","sürüm","yenile").any { it in key } -> Icons.Rounded.Refresh
+        listOf("depolama","yedek","dosya","kayıt","önbellek").any { it in key } -> Icons.Rounded.Storage
+        listOf("bildirim","uyarı").any { it in key } -> Icons.Rounded.Notifications
+        listOf("oynat","ses","fragman","video","hayplayer").any { it in key } -> Icons.Rounded.PlayArrow
+        listOf("widget","saat","hava","raf","kart").any { it in key } -> Icons.Rounded.Dashboard
+        listOf("uygulama","dock").any { it in key } -> Icons.Rounded.Apps
+        listOf("gizlilik","güvenlik","izin").any { it in key } -> Icons.Rounded.Info
+        else -> Icons.Rounded.Tune
+    }
+}
+
 object SettingsPresentationPrefs {
     private const val FILE_NAME = "hayalos_settings_ui"
 
@@ -305,7 +321,7 @@ fun SettingsList(
                     .then(if (i == entryIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                     .onFocusChanged { if (it.hasFocus) lastFocusedTitle = r.title }
                     .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value },
-                RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
+                premiumControlShape(theme,if (compactCards) 13.dp else 16.dp),
                 scaleOnFocus = false,
                 focusKey = "setting_row",
                 contentId = r.title,
@@ -315,7 +331,7 @@ fun SettingsList(
                 Row(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 3.dp else 5.dp)
-                        .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
+                        .clip(premiumControlShape(theme,if (compactCards) 10.dp else 12.dp))
                         .background(if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
                             h.a.copy(alpha = if (f) .16f else .075f),
                             Color.White.copy(alpha = if (f) .065f else .025f),
@@ -325,12 +341,12 @@ fun SettingsList(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(if (compactCards) 26.dp else 32.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(if (compactCards) 26.dp else 32.dp).clip(premiumControlShape(theme,10.dp))
                             .background(h.a.copy(alpha = if (f) .25f else .13f))
-                            .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), RoundedCornerShape(10.dp)),
+                            .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), premiumControlShape(theme,10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Tune, null, tint = if (f) h.a else homeMuted(theme), modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
+                        Icon(settingsRowIcon(r.title), null, tint = if (f) homeFocus(theme) else homeMuted(theme), modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1985,12 +2001,13 @@ private fun SettingsCategoryItem(
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
-    FocusBox(modifier, RoundedCornerShape(13.dp), selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
+    val shape = premiumControlShape(theme,13.dp)
+    FocusBox(modifier, shape, selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
         val active = selected || focused
         Row(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                .background(hayalSurfaceBrush(LocalTheme.current, active))
-                .border(if(focused)2.dp else 1.dp, hayalOutline(LocalTheme.current, focused), RoundedCornerShape(13.dp))
+            Modifier.fillMaxSize().clip(shape)
+                .background(hayalSurfaceBrush(theme, active))
+                .border(if(focused)2.dp else 1.dp, hayalOutline(theme, focused), shape)
                 .artFrame(theme, active).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

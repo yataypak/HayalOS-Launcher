@@ -38,6 +38,14 @@ val TvThemeBackgrounds = listOf(
 internal fun AppTheme.isArtReferenceTheme() = id == "gold-parchment" || id == "watercolor"
 internal fun AppTheme.isSignatureTheme() = id == "midnight" || id in SignatureSkins
 internal fun AppTheme.isParchmentTheme() = id == "gold-parchment"
+internal fun premiumControlRadius(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp = when(theme.id) {
+    "skin-aurora-glass" -> 15.dp
+    "skin-obsidian-cinema" -> 5.dp
+    "skin-solar-luxe" -> 21.dp
+    else -> fallback
+}
+internal fun premiumControlShape(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp) =
+    androidx.compose.foundation.shape.RoundedCornerShape(premiumControlRadius(theme, fallback))
 internal fun artTitleFont(theme: AppTheme): androidx.compose.ui.text.font.FontFamily =
     if (theme.isArtReferenceTheme()) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.Default
 

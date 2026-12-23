@@ -4762,12 +4762,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                 if(HayalSections.pageEnabled(context,key)&&(key=="recent" || TopNavButtonPrefs.visible(context,key))) {
                     val appearanceKey = if(key=="recent")"nav_a_klar" else HayalSettingsCatalog.appearanceKeyForTopIcon(key)
                     val appearance = TopIconAppearancePrefs.get(context,appearanceKey)
-                    val premiumDefault = when(theme.id) {
-                        "skin-aurora-glass" -> RoundedCornerShape(16.dp)
-                        "skin-obsidian-cinema" -> RoundedCornerShape(5.dp)
-                        "skin-solar-luxe" -> RoundedCornerShape(22.dp)
-                        else -> RoundedCornerShape(7.dp)
-                    }
+                    val premiumDefault = premiumControlShape(theme,7.dp)
                     val itemShape = if (appearance.shape == 2) premiumDefault else TopIconAppearancePrefs.shape(context,appearanceKey)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,
                         onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(appearanceKey)},

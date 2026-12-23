@@ -661,7 +661,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
 @Composable
 private fun HayCastConnectionHero(theme: AppTheme, localReady: Boolean, relayReady: Boolean, deviceCount: Int) {
     val accent = homeFocus(theme)
-    Column(Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme),RoundedCornerShape(18.dp)).border(1.dp,accent.copy(alpha=.60f),RoundedCornerShape(18.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    val shape = premiumControlShape(theme,18.dp)
+    Column(Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme),shape).border(1.dp,accent.copy(alpha=.60f),shape).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Text("BAĞLANTI MERKEZİ",color=accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
             androidx.compose.foundation.Canvas(Modifier.weight(1f).height(92.dp)) {

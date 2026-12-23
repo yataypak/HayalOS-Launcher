@@ -4922,12 +4922,14 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled, isFocusedProvider = { focused })
     val shape = RoundedCornerShape(if (LocalPlayerCinema.current) 13.dp else 8.dp)
     val accent = playerAccent()
-    Row(modifier.focusRequester(requester).height(height).widthIn(min = height - 2.dp).onFocusChanged {
+    val keyBringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(focused) { if(focused) runCatching { keyBringIntoView.bringIntoView() } }
+    Row(modifier.focusRequester(requester).bringIntoViewRequester(keyBringIntoView).height(height).widthIn(min = height - 2.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) HayalFocusHub.rememberItem(section, keyId) else HayalFocusHub.reportFocusLost(section, keyId)
     }
         .shadow(if (focused) 5.dp else 2.dp, shape).clip(shape).background(hayPlayerKeyBrush(selected || focused))
-        .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (selected) accent else Color(0xFF53677C), shape)
+        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) accent else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (label.isEmpty()) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
         if (icon != null) Icon(icon, description.ifBlank { null }, tint = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) accent else Color.White, modifier = Modifier.size(if (height > 34.dp) 20.dp else 16.dp))
@@ -4942,7 +4944,8 @@ private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String
     val section = LocalFocusSection.current
     val keyId = remember(title, icon.name) { buildStableFocusKey("hp_tool", title) }
     val requester = rememberHayalFocusRequester(section, keyId, contentId = title, enabled = enabled, isFocusedProvider = { focused })
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if(LocalPlayerCinema.current) 13.dp else 8.dp)
+    val accent = playerAccent()
     Column(modifier.focusRequester(requester).heightIn(min = 58.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) HayalFocusHub.rememberItem(section, keyId, contentId = title) else HayalFocusHub.reportFocusLost(section, keyId)
@@ -4950,7 +4953,7 @@ private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String
         .background(hayPlayerKeyBrush(focused)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Icon(icon, null, tint = if (enabled) HayPlayerGold else HayTextMuted.copy(.4f), modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = if (enabled) accent else HayTextMuted.copy(.4f), modifier = Modifier.size(22.dp))
         Text(title, color = if (enabled) Color.White else HayTextMuted.copy(.4f), fontSize = 10.sp, textAlign = TextAlign.Center)
         if (subtitle.isNotBlank()) Text(subtitle, color = HayTextMuted, fontSize = 9.sp, textAlign = TextAlign.Center)
     }
