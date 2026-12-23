@@ -333,7 +333,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val libraryReturnFocus=remember{FocusRequester()}
     val selectedShelfFocus=remember{FocusRequester()}
     fun requestBookFocus(vararg targets:FocusRequester) {
-        targets.any { runCatching { it.requestFocus() }.getOrDefault(false) }
+        targets.any { runCatching { it.requestFocus() }.isSuccess }
     }
     var returningFromReader by rememberSaveable{mutableStateOf(false)}
     val visibleLines=remember(chosen){mutableStateMapOf<Int,List<Int>>()}

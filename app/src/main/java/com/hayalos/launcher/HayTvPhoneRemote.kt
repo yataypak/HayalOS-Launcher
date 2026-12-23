@@ -560,8 +560,12 @@ internal object HayTvPhoneRemote {
                         }
                     }
                     path == "/screen" && session.method == Method.GET -> {
+                        val automatic = session.parameters["preview"]?.firstOrNull() == "1"
+                        val settings = HayCastPreviewPrefs.read(context)
                         if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_SCREEN)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else if (automatic && !settings.enabled) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN,"application/json",JSONObject().put("ok",false).put("error","TV ayarlarından otomatik ekran önizlemesi kapatıldı.").toString()).apply { addHeader("Cache-Control","no-store") }
                         } else if (mutableScreenCaptureRequests.subscriptionCount.value == 0) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV'de HayalOS Erişilebilirlik hizmetini etkinleştir.").toString())
                         } else {
@@ -573,6 +577,7 @@ internal object HayTvPhoneRemote {
                             } else {
                                 newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong()).apply {
                                     addHeader("Cache-Control", "no-store, no-cache, must-revalidate")
+                                    addHeader("X-HayCast-Preview-Interval",settings.intervalSeconds.toString())
                                 }
                             }
                         }
@@ -1194,6 +1199,7 @@ internal object HayTvPhoneRemote {
                 response.header("Content-Disposition")?.let { responseHeaders.put("content-disposition", it) }
                 response.header("Cache-Control")?.let { responseHeaders.put("cache-control", it) }
                 response.header("Content-Range")?.let { responseHeaders.put("content-range", it) }
+                response.header("X-HayCast-Preview-Interval")?.let { responseHeaders.put("x-haycast-preview-interval",it) }
                 if (!HayCastRelayClient.sendRpcResponse(JSONObject().put("type", "rpc_response_start").put("id", id)
                         .put("status", response.code).put("headers", responseHeaders).put("encoding", "base64"))) {
                     throw IOException("Cloudflare yanıt akışı başlatılamadı.")

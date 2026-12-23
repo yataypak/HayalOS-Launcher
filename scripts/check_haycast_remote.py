@@ -66,3 +66,12 @@ for mode in ("classic", "orbit", "mosaic", "frost"):
     groups = re.findall(r"'([^']+)'", match.group(1))
     assert len(groups) == 9 and len(set(groups)) == 9, mode
     assert set(groups) == {".session", ".v8system", ".v8main", ".v8split", ".v8input", ".v8media", "#haybookRemote", ".v8tools", ".remote-feedback"}, mode
+
+# Automatic preview must honor TV preferences without disabling manual captures.
+assert "api('/screen?preview=1')" in html
+assert "mirrorTimer=setTimeout(tick,interval)" in html
+assert 'automatic && !settings.enabled' in server
+assert 'X-HayCast-Preview-Interval' in server
+assert 'x-haycast-preview-interval' in server
+capture_service = Path("app/src/main/java/com/hayalos/launcher/service/HayalRemoteAccessibilityService.kt").read_text(encoding="utf-8")
+assert "HayCastPreviewPrefs.read(this@HayalRemoteAccessibilityService).quality" in capture_service

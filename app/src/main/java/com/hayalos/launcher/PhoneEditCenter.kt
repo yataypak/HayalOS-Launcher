@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.hayalos.launcher
 
 import android.content.ClipData
@@ -101,9 +102,10 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     var relayUrl by remember { mutableStateOf(HayCastRelayClient.currentPairingUrl()) }
     var relayStatus by remember { mutableStateOf(HayCastRelayClient.status()) }
     var relayRunning by remember { mutableStateOf(HayCastRelayClient.isConnected()) }
-    var allowLivePreview by remember { mutableStateOf(true) }
-    var previewQuality by remember { mutableStateOf(62f) }
-    var previewInterval by remember { mutableStateOf(2f) }
+    val previewPrefs=remember(context){HayCastPreviewPrefs.read(context)}
+    var allowLivePreview by remember { mutableStateOf(previewPrefs.enabled) }
+    var previewQuality by remember { mutableStateOf(previewPrefs.quality.toFloat()) }
+    var previewInterval by remember { mutableStateOf(previewPrefs.intervalSeconds.toFloat()) }
     var bleStatus by remember { mutableStateOf(HayCastBleBridge.status()) }
     var bleRunning by remember { mutableStateOf(HayCastBleBridge.isRunning()) }
     var microphoneEnabled by remember { mutableStateOf(false) }
@@ -152,7 +154,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         if(restoreDeviceFocus) {
             restoreDeviceFocus=false
             androidx.compose.runtime.withFrameNanos { }
-            if(!runCatching{pairedFocus.requestFocus()}.getOrDefault(false)) runCatching{pairingFocus.requestFocus()}
+            if(!runCatching{pairedFocus.requestFocus()}.isSuccess) runCatching{pairingFocus.requestFocus()}
         }
     }
     val primaryQrUrl=relayUrl.ifBlank{connectionUrl}
@@ -466,15 +468,16 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             Text("HAYCAST GÖRÜNTÜ VE KUMANDA AYARLARI", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("Canlı ekran önizlemesi", color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Telefon panelinde TV ekranının otomatik yenilenmesini sağlar.", color = homeMuted(theme), fontSize = 11.sp)
+                    Text("Otomatik ekran karesi önizlemesi", color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("WebRTC kullanılamadığında telefon panelindeki ekran karelerini otomatik yeniler.", color = homeMuted(theme), fontSize = 11.sp)
                 }
-                Switch(checked = allowLivePreview, onCheckedChange = { allowLivePreview = it })
+                Switch(checked = allowLivePreview, onCheckedChange = { allowLivePreview = it; HayCastPreviewPrefs.setEnabled(context,it) })
             }
             Text("Görüntü kalitesi: ${previewQuality.toInt()}%", color = homeInk(theme), fontSize = 12.sp)
-            Slider(value = previewQuality, onValueChange = { previewQuality = it }, valueRange = 35f..85f, enabled = allowLivePreview)
+            Slider(value = previewQuality, onValueChange = { previewQuality = it }, onValueChangeFinished = { HayCastPreviewPrefs.setQuality(context,previewQuality.toInt()) }, valueRange = 35f..85f)
             Text("Yenileme aralığı: ${previewInterval.toInt()} sn", color = homeInk(theme), fontSize = 12.sp)
-            Slider(value = previewInterval, onValueChange = { previewInterval = it }, valueRange = 1f..8f, steps = 6, enabled = allowLivePreview)
+            Slider(value = previewInterval, onValueChange = { previewInterval = it }, onValueChangeFinished = { HayCastPreviewPrefs.setInterval(context,previewInterval.toInt()) }, valueRange = 1f..8f, steps = 6, enabled = allowLivePreview)
+            Text("Kare kalitesi manuel ekran görüntülerini de etkiler. WebRTC canlı video ve Android ekran kaydı kendi kalite ayarlarını kullanır.",color=homeMuted(theme),fontSize=10.sp)
             Text("DRM korumalı içerikler Android tarafından gizlenebilir.", color = homeMuted(theme), fontSize = 10.sp)
         }
         if (connectionUrl.isNotBlank()) {

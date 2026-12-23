@@ -367,7 +367,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                                 Bitmap.createScaledBitmap(softwareBitmap, 960, height, true)
                             } else softwareBitmap
                             ByteArrayOutputStream().use { output ->
-                                scaled.compress(Bitmap.CompressFormat.JPEG, 62, output)
+                                scaled.compress(Bitmap.CompressFormat.JPEG, com.hayalos.launcher.HayCastPreviewPrefs.read(this@HayalRemoteAccessibilityService).quality, output)
                                 HayTvPhoneRemote.publishScreenSnapshot(output.toByteArray())
                             }
                             if (scaled !== softwareBitmap) scaled.recycle()
