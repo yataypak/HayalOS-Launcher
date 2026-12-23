@@ -46,7 +46,7 @@
    "name": "Star TV",
    "group": "Ulusal",
    "urls": [
-    "https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3&sid=8l4w3lst4co5"
+    "https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3"
    ],
    "logo": "https://i.imgur.com/9O3DHRB.png",
    "height": 720
@@ -287,7 +287,7 @@
   {
    "id": "AlmahriahTV.tr",
    "name": "Almahriah TV",
-   "group": "Ulusal • Haber",
+   "group": "Dünya • Haber",
    "urls": [
     "https://starmenajo.com/hls/almahriah/index.m3u8"
    ],
@@ -407,7 +407,7 @@
   {
    "id": "ElsharqTV.tr",
    "name": "Elsharq TV",
-   "group": "Ulusal",
+   "group": "Dünya",
    "urls": [
     "https://mn-nl.mncdn.com/elsharq_live/live/playlist.m3u8"
    ],
@@ -417,7 +417,7 @@
   {
    "id": "EuroD.tr",
    "name": "Euro D",
-   "group": "Ulusal",
+   "group": "Dünya",
    "urls": [
     "https://live.duhnet.tv/S2/HLS_LIVE/eurodnp/playlist.m3u8"
    ],
@@ -497,7 +497,7 @@
   {
    "id": "Kanal7Avrupa.tr",
    "name": "Kanal 7 Avrupa",
-   "group": "Ulusal",
+   "group": "Dünya",
    "urls": [
     "https://livetv.radyotvonline.net/kanal7live/kanal7avr/playlist.m3u8"
    ],
@@ -577,7 +577,7 @@
   {
    "id": "MekameleenTV.tr",
    "name": "Mekameleen TV",
-   "group": "Ulusal • Haber",
+   "group": "Dünya • Haber",
    "urls": [
     "https://mn-nl.mncdn.com/mekameleen/smil:mekameleentv.smil/playlist.m3u8"
    ],
@@ -769,7 +769,7 @@
   {
    "id": "ShowTurk.tr",
    "name": "Show Turk",
-   "group": "Ulusal",
+   "group": "Dünya",
    "urls": [
     "https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showturk/showturk.m3u8"
    ],
@@ -819,7 +819,7 @@
   {
    "id": "TRTArabi.tr",
    "name": "TRT Arabi",
-   "group": "Ulusal • Haber",
+   "group": "Dünya • Haber",
    "urls": [
     "https://tv-trtarabi.medya.trt.com.tr/master.m3u8"
    ],
@@ -910,7 +910,7 @@
   {
    "id": "TRTWorld.tr",
    "name": "TRT World",
-   "group": "Ulusal • Haber",
+   "group": "Dünya • Haber",
    "urls": [
     "https://tv-trtworld.medya.trt.com.tr/master.m3u8",
     "https://mumbai-edge.smartplaytv.in/TRTWorld/index.m3u8",
@@ -1397,6 +1397,7 @@
    "name": "TV Den",
    "group": "Yerel",
    "urls": [
+    "https://canli.tvden.com.tr/hls/live.m3u8",
     "http://canli.tvden.com.tr/hls/live.m3u8"
    ],
    "logo": "https://i.imgur.com/Uhg95Ze.png",
@@ -1469,8 +1470,7 @@
    "group": "Radyo • Türkiye",
    "logo": "https://www.kralmuzik.com.tr/app/themes/kral/assets/images/kralmuzik_logo.png?v=2",
    "urls": [
-    "https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8",
-    "https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8?listenerid=29d0a6a85b59cea2ca801b70d2a3ebaf&awparams=companionAds%3Atrue"
+    "https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8"
    ]
   },
   {
@@ -1480,6 +1480,7 @@
    "logo": "https://www.damarturkfm.com/favicon.ico",
    "urls": [
     "https://live.radyositesihazir.com:10997/stream?type=http&nocache=99881",
+    "https://live.radyositesihazir.com:10997/stream.nsv",
     "https://live.radyositesihazir.com:10997/;",
     "https://live.radyositesihazir.com:10997/"
    ]
@@ -1490,6 +1491,7 @@
    "group": "Radyo • Türkiye",
    "logo": "",
    "urls": [
+    "https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC",
     "https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER2_SC",
     "http://25603.live.streamtheworld.com/SUPER_FMAAC_SC"
    ]
@@ -1705,15 +1707,6 @@
    ]
   },
   {
-   "id": "radio:a413a04d-46b8-4a67-9690-a042fb95fb3d",
-   "name": "Super Fm",
-   "group": "Radyo • Türkiye",
-   "logo": "https://superfm.com.tr/favicon.ico",
-   "urls": [
-    "https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC"
-   ]
-  },
-  {
    "id": "radio:7f1ef327-ff1c-4027-b679-59e5cf2739c6",
    "name": "Show Radyo",
    "group": "Radyo • Türkiye",
@@ -1792,16 +1785,8 @@
    "group": "Radyo • Türkiye",
    "logo": "",
    "urls": [
-    "https://anadolu.liderhost.com.tr:10853/;"
-   ]
-  },
-  {
-   "id": "radio:0409886e-e429-43b0-b7a1-a969cec9323e",
-   "name": "Damar Türk FM",
-   "group": "Radyo • Türkiye",
-   "logo": "https://ui-avatars.com/api/?name=Damar+T%C3%BCrk+FM&background=1d4f91&color=fff&size=128&format=png&rounded=true&bold=true",
-   "urls": [
-    "https://live.radyositesihazir.com:10997/stream.nsv"
+    "https://anadolu.liderhost.com.tr:10853/;",
+    "https://anadolu.liderhost.com.tr/8090/stream:8090/stream"
    ]
   },
   {
@@ -1819,6 +1804,7 @@
    "group": "Radyo • Türkiye",
    "logo": "",
    "urls": [
+    "https://yayin.turkhosted.com/4591/stream",
     "http://radyo.turkuradyo.net:4591/turkuradyo"
    ]
   },
@@ -2032,15 +2018,6 @@
    "logo": "https://cdn-i.pr.trt.com.tr/trtdinle//w360/q70/12467462.jpeg",
    "urls": [
     "http://rd-trtradyo3.medya.trt.com.tr/master.m3u8"
-   ]
-  },
-  {
-   "id": "radio:28b60579-045a-4e06-89b6-e85bee30c228",
-   "name": "TürküRadyo",
-   "group": "Radyo • Türkiye",
-   "logo": "https://turkuradyo.net/wp-content/themes/TurkuRadyo/images/logo.png",
-   "urls": [
-    "https://yayin.turkhosted.com/4591/stream"
    ]
   },
   {
@@ -2616,15 +2593,6 @@
    ]
   },
   {
-   "id": "radio:f5b65b4d-66ba-438c-aba0-b91b69806c2a",
-   "name": "Halk Tv",
-   "group": "Radyo • Türkiye",
-   "logo": "",
-   "urls": [
-    "https://halktv.daioncdn.net/halktv/halktv_1080p.m3u8?sid=6vahxsup0jxl&app=c86957d3-74a7-44da-9ad2-dc358c769609&ce=3"
-   ]
-  },
-  {
    "id": "radio:4650ba79-390b-4251-bce8-058eb3f39094",
    "name": "S1lhoutte Arabesk FM",
    "group": "Radyo • İstanbul",
@@ -2844,6 +2812,7 @@
    "group": "Radyo • Türkiye",
    "logo": "",
    "urls": [
+    "https://playerservices.streamtheworld.com/api/livestream-redirect/RETROTURK128AAC.aac",
     "https://playerservices.streamtheworld.com/api/livestream-redirect/RETROTURK_SC?/;",
     "http://22653.live.streamtheworld.com/RETROTURKAAC_SC"
    ]
@@ -2882,8 +2851,7 @@
    "logo": "",
    "urls": [
     "https://haberturkradyo.radyotvonline.net/haberturkradyo",
-    "http://haberturkradyo.radyotvonline.net/haberturkradyo",
-    "https://ciner.daioncdn.net/haberturktv/haberturktv_1080p.m3u8?sid=67dy0kx38l3a&app=c98ab0b0-50cc-495b-bb37-778e91f5ff5b&ce=3"
+    "http://haberturkradyo.radyotvonline.net/haberturkradyo"
    ]
   },
   {
@@ -3073,8 +3041,7 @@
    "group": "Radyo • İstanbul",
    "logo": "",
    "urls": [
-    "https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8?listenerid=29d0a6a85b59cea2ca801b70d2a3ebaf&awparams=companionAds%3Atrue",
-    "https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8?listeningSessionID=689a71670b9b8fe5_27698769_NlXXFAwK__0000004u2bL&downloadSessionID=0&listenerid=196b4b4bc1d1ac4f52fcf98eeff4e532&awparams=companionAds%3Atrue"
+    "https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8"
    ]
   },
   {
@@ -3978,15 +3945,6 @@
    ]
   },
   {
-   "id": "radio:44bb0eb8-e569-4b38-9c45-653999d2e67f",
-   "name": "GencKralFM",
-   "group": "Radyo • Türkiye",
-   "logo": "https://ui-avatars.com/api/?name=GencKralFM&background=1d4f91&color=fff&size=128&format=png&rounded=true&bold=true",
-   "urls": [
-    "https://anadolu.liderhost.com.tr/8090/stream:8090/stream"
-   ]
-  },
-  {
    "id": "radio:960e2cdc-0601-11e8-ae97-52543be04c81",
    "name": "Radyo Hayat",
    "group": "Radyo • Türkiye",
@@ -4285,16 +4243,6 @@
    ]
   },
   {
-   "id": "radio:d220e7fc-cfc3-48c0-895a-ec109709936d",
-   "name": "Lig Radyo",
-   "group": "Radyo • Türkiye",
-   "logo": "https://www.ligradyo.com.tr/assets/img/ligradyo-apple-touch-icon.png",
-   "urls": [
-    "https://turkmedya.radyotvonline.com/turkmedya/ligradyo.stream/playlist.m3u8",
-    "https://ligradyo.radyotvonline.net/ligradyo"
-   ]
-  },
-  {
    "id": "radio:205d99bd-4e97-4373-a0d8-2658c0e75afe",
    "name": "BOĞAZ FM",
    "group": "Radyo • Türkiye",
@@ -4493,15 +4441,6 @@
    ]
   },
   {
-   "id": "radio:1690f824-0e5f-48ad-affc-5e4f364f8056",
-   "name": "95.1 TEMPO RADYO HATAY",
-   "group": "Radyo • Hatay",
-   "logo": "https://hatayradyosu.com/resgenel/radyo/tempo.jpg",
-   "urls": [
-    "https://sslyayin.netyayin.net/tempo/stream"
-   ]
-  },
-  {
    "id": "radio:7ae6b7bf-8629-4024-a9a8-ce62099b3b7e",
    "name": "KENT RADYO",
    "group": "Radyo • Türkiye",
@@ -4543,15 +4482,7 @@
    "group": "Radyo • İstanbul",
    "logo": "https://yt3.googleusercontent.com/m2Q9zw0GTzCIFQ0EFx994BpjHIee2M86gaI3M9dYDslqyCTTsoOYhDiQ3T32N9Hxs9Iv-DgYWe4=s900-c-k-c0x00ffffff-no-rj",
    "urls": [
-    "https://live.sinirsizhost.com.tr:8046/"
-   ]
-  },
-  {
-   "id": "radio:2f01c086-eddb-432f-9d1c-37e634d03ce9",
-   "name": "Durak Türk Radyo TV",
-   "group": "Radyo • İstanbul",
-   "logo": "https://durakturktv.com/file.php?path=data%2Fuploads%2Fbiz_logo_93dfc080.png",
-   "urls": [
+    "https://live.sinirsizhost.com.tr:8046/",
     "https://live.sinirsizhost.com.tr/8046/stream"
    ]
   },
@@ -4719,6 +4650,15 @@
    ]
   },
   {
+   "id": "radio:55fe98c9-1ae8-4fd7-8d30-443ff052b3f0",
+   "name": "Lig Radyo",
+   "group": "Radyo • Türkiye",
+   "logo": "",
+   "urls": [
+    "https://ligradyo.radyotvonline.net/ligradyo"
+   ]
+  },
+  {
    "id": "radio:d1d595ad-1af6-4f49-a3cc-8d1df1506a79",
    "name": "Sızır FM",
    "group": "Radyo • Kayseri",
@@ -4756,15 +4696,6 @@
    ]
   },
   {
-   "id": "radio:3e96b295-7ab8-4bae-b21d-66d92a7ac1b1",
-   "name": "Radyo Dede Bilişim Test Yayını",
-   "group": "Radyo • İstanbul",
-   "logo": "https://dedebilisim.com.tr/uploads/settings/1779818800_DedeBili%C5%9Fim%20logo%20yaz%C4%B1-crop.png",
-   "urls": [
-    "https://live.sinirsizhost.com.tr/8080/stream"
-   ]
-  },
-  {
    "id": "radio:78a6ca57-471d-4b78-8c13-c5e2ef5f4c8e",
    "name": "Standart.fm",
    "group": "Radyo • Türkiye",
@@ -4798,15 +4729,6 @@
    "logo": "",
    "urls": [
     "https://live.radyofenomen.com/fenomenpop/256/chunks.m3u8"
-   ]
-  },
-  {
-   "id": "radio:dc473fc0-b881-4dad-b1bc-4d0a4d958ad1",
-   "name": "Gözde FM",
-   "group": "Radyo • Türkiye",
-   "logo": "https://ui-avatars.com/api/?name=G%C3%B6zde+FM&background=1d4f91&color=fff&size=128&format=png&rounded=true&bold=true",
-   "urls": [
-    "https://gozdefm.80.yayin.com.tr/stream"
    ]
   },
   {
@@ -6051,15 +5973,6 @@
    ]
   },
   {
-   "id": "radio:6399eac6-3a5c-4ce0-9f66-d50762f1543f",
-   "name": "Radyo Ender",
-   "group": "Radyo • Türkiye",
-   "logo": "",
-   "urls": [
-    "https://embed.tawk.to/_s/v4/assets/audio/chat_sound.mp3"
-   ]
-  },
-  {
    "id": "radio:d3ac3499-6add-4107-b760-1b56952751c7",
    "name": "Radyo Trio",
    "group": "Radyo • Türkiye",
@@ -6961,15 +6874,6 @@
    "logo": "",
    "urls": [
     "https://radyo.yayin.com.tr:4010/"
-   ]
-  },
-  {
-   "id": "radio:e0598826-0a99-4405-bd84-d1ecdf4e92f7",
-   "name": "Retro Türk",
-   "group": "Radyo • Türkiye",
-   "logo": "https://ui-avatars.com/api/?name=Retro+T%C3%BCrk&background=1d4f91&color=fff&size=128&format=png&rounded=true&bold=true",
-   "urls": [
-    "https://playerservices.streamtheworld.com/api/livestream-redirect/RETROTURK128AAC.aac"
    ]
   },
   {

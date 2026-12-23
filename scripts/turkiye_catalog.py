@@ -2,6 +2,7 @@
 import json, re, sys, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
+from audit_ready_catalog import inspect_url
 from urllib.request import Request, urlopen
 
 SOURCES = {
@@ -15,10 +16,11 @@ def fetch(name):
         return r.read(10_000_000).decode('utf-8')
 def media(url):
     try:
+        if inspect_url(url)!="eligible_syntax":return False
         u=urlsplit(url)
         h=u.hostname or ''
         if not u.scheme in ('http','https') or u.username or not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}',h):return False
-        if any(s in h for s in ['vavoo','alwaysdata','onrender.com','raw.githubusercontent','localhost','.local','.internal']):return False
+        if any(s in h for s in ['vavoo','alwaysdata','onrender.com','raw.githubusercontent','localhost','tawk.to','.local','.internal']):return False
         if re.search(r'[\s<>\x00-\x1f]',url) or len(url)>600 or re.search('token|sig=|expires|password|auth=|key=',u.query,re.I):return False
         return True
     except ValueError:return False
@@ -37,6 +39,9 @@ def television():
         items[c['id']]=(c,streams)
         for t in c['streams']:
             u=t['url']
+            if short == 'StarTV' and u.startswith('https://dogus.daioncdn.net/startv/startv_720p.m3u8?'):
+                u='https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3'
+            if u.startswith('http://canli.tvden.com.tr/'): u='https:'+u[5:]
             if not media(u) or t.get('referrer') or t.get('user_agent') or '.m3u8' not in u.lower():continue
             status=(t.get('health') or {}).get('status')
             if status not in ('online','regional','blocked','timeout'):continue
@@ -59,6 +64,7 @@ def television():
         urls=sorted(streams,key=lambda u:(status.get(u)=='HLS',streams[u][0],streams[u][1],u.startswith('https:'), 'master' in u),reverse=True)
         cats={'news':'Haber','sports':'Spor','kids':'Çocuk','music':'Müzik','documentary':'Belgesel','religious':'Din','business':'Ekonomi'}
         group='Yerel' if short in local else 'Ulusal'
+        if short in {'AlmahriahTV','ElsharqTV','MekameleenTV','TRTArabi','TRTWorld','EuroD','Kanal7Avrupa','ShowTurk'}:group='Dünya'
         label=next((cats[g] for g in c['categories'] if g in cats),'')
         if label:group+=' • '+label
         out.append(dict(id=key,name=c['name'],group=group,urls=urls,logo=c.get('logo') or '',height=streams[urls[0]][0]))
@@ -68,10 +74,16 @@ def radio():
     for s in json.loads(fetch('radio.json')):
         name=' '.join(s['name'].split())[:90]
         url=s.get('url_resolved') or s['url']
+        if url.startswith('https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8?'):
+            url='https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8'
+        if url in {
+            'https://turkmedya.radyotvonline.com/turkmedya/ligradyo.stream/playlist.m3u8',
+            'https://sslyayin.netyayin.net/tempo/stream','https://gozdefm.80.yayin.com.tr/stream',
+        } or 'test yayını' in name.lower():continue
         if s['countrycode']!='TR' or not s['lastcheckok'] or not media(url) or url in seen or not name or s.get('is_nsfw'):continue
         if re.search(r'\b(porn|adult|xxx|erotik)\b',name+' '+s['tags'],re.I):continue
         seen.add(url)
-        k=re.sub(r'[\W_]+','',unicodedata.normalize('NFKC',name.casefold()).replace('ı','i'))
+        k=re.sub(r'[\W_]+','',unicodedata.normalize('NFKD',name.casefold()).replace('ı','i'))
         if not k:continue
         icon=s.get('favicon') or ''
         area=' '.join(s.get('state','').split())[:50]

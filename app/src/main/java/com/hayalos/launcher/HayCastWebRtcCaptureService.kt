@@ -98,6 +98,7 @@ internal class HayCastWebRtcCaptureService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            runningHash = phoneHash
             running = true
             stopped = false
             val generation = ++startGeneration
@@ -223,7 +224,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         }) ?: throw IllegalStateException("WebRTC PeerConnection oluşturulamadı.")
 
         videoSender = peer!!.addTrack(track, listOf("haycast-screen-stream"))
-        serviceScope.launch {
+        serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             HayTvPhoneRemote.relaySignals.collect { event ->
                 if (stopped || event.optString("phoneHash") != phoneHash) return@collect
                 val kind = event.optString("kind")
@@ -329,6 +330,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         if (stopped) return
         phoneLink?.close()
         phoneLink = null
+        runningHash = ""
         running = false
         stopped = true
         startGeneration++
@@ -406,11 +408,11 @@ internal class HayCastWebRtcCaptureService : Service() {
         private val FACTORY_LOCK = Any()
         @Volatile private var factoryInitialized = false
 
+        @Volatile private var runningHash = ""
         @Volatile private var running = false
         fun isStreaming(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = running
 
-        fun activePhoneHash(context: Context): String =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PHONE_HASH, "").orEmpty()
+        fun activePhoneHash(@Suppress("UNUSED_PARAMETER") context: Context): String = runningHash
 
         fun start(context: Context, resultCode: Int, resultData: Intent, phoneHash: String) {
             val intent = Intent(context, HayCastWebRtcCaptureService::class.java)

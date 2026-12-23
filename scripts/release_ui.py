@@ -177,12 +177,13 @@ def scroll_to(*labels, tap=False, attempts=5):
     raise RuntimeError(f"Kaydırma sonrası bulunamadı: {labels}")
 
 
-def open_detail(kind, title):
+def open_detail(kind, title, card_index=0):
     home()
     time.sleep(3)
     w, h = map(int, re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1])
     headers = detail_headers(kind, title)
     for attempt in range(14):
+        remaining = card_index
         root = tree()
         if root is not None:
             for node in root.iter("node"):
@@ -190,6 +191,9 @@ def open_detail(kind, title):
                     continue
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 if y2-y1 < 35 or x2-x1 < 35:
+                    continue
+                if remaining:
+                    remaining -= 1
                     continue
                 shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
                 wait(*headers)

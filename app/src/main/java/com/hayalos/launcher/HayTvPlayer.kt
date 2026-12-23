@@ -1350,7 +1350,7 @@ private fun HayTvPlayerSession.PlayerContent(
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
             if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
-            if (channels.isNotEmpty() && selectedRadioSource == null) return@LaunchedEffect
+            if (channels.any { it.sourceId == radioSource.id } && pendingHomeOpen?.first != radioSource.id) return@LaunchedEffect
             if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kullanmak için Hazır kaynaklar bölümünden onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
             val generation=manualSelectionGeneration
             loading = true
@@ -1359,7 +1359,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     .getOrDefault(emptyList())
                     .map { it.copy(sourceId = radioSource.id) }
                 if (directory.isNotEmpty()) {
-                    IptvHomeContentRepository.save(context, radioSource, directory)
+                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, radioSource, directory) }
                     val merged = (allEntries.filterNot {
                         it.sourceId == "radio-browser" || it.sourceId == radioSource.id
                     } + directory).distinctBy { it.sourceId + "|" + it.id }
@@ -1393,12 +1393,15 @@ private fun HayTvPlayerSession.PlayerContent(
                 HayTvSourceConsent.accept(context,builtIn.address,builtIn.type)
                 activeSourceId = builtIn.id
                 if (builtIn.type == "radio-browser") {
+                    val refreshed = loadHayTvEntries(context, builtIn)
+                    allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + refreshed
+                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, builtIn, refreshed) }
                     setMediaMode("radio", builtIn.id)
                     sourceCenterLoading = false
                     return@launch
                 }
                 var builtInEntries = allEntries.filter { it.sourceId == builtIn.id }
-                if (builtInEntries.isEmpty()) {
+                if (builtInEntries.isEmpty() || TurkiyeCatalog.includes(builtIn)) {
                     builtInEntries = runCatching {
                         loadHayTvEntries(context, builtIn).map { it.copy(sourceId = builtIn.id) }
                     }.getOrDefault(emptyList())
@@ -3183,7 +3186,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 loading = true; sourceError = ""
                                 runCatching {
                                     val entries = loadHayTvEntries(context, item)
-                                    IptvHomeContentRepository.save(context, item, entries)
+                                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                                     val loaded = entries.map { it.copy(sourceId = item.id) }
                                     require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                         "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
@@ -3238,7 +3241,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 runCatching {
                                     val entries = loadHayTvEntries(context, item)
                                     require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                                    IptvHomeContentRepository.save(context, item, entries)
+                                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                                     allEntries = allEntries.filterNot { it.sourceId == item.id } +
                                         entries.map { it.copy(sourceId = item.id) }
                                     if (item.id == activeSourceId) setMediaMode(mediaMode)
@@ -3287,7 +3290,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         sourceCenterError = ""
                         runCatching {
                             val entries = loadHayTvEntries(context, item)
-                            IptvHomeContentRepository.save(context, item, entries)
+                            launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                             val loaded = entries.map { it.copy(sourceId = item.id) }
                             require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                 "Bu kaynakta TV, film veya dizi içeriği bulunamadı."

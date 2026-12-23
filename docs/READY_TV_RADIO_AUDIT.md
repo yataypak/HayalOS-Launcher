@@ -2,7 +2,7 @@
 
 ## Durum (23 Aralık 2026)
 
-`app/src/main/assets/turkiye.json` içinde 144 TV ve 701 radyo kaydı mevcut. Kaynaklar IPTV Nexus, IPTV-ORG ve Radio Browser topluluk dizinleridir. Bu sayı çalışır/yetkili yayın sayısı değildir. Liste açık erişilebilirlikten hareketle oluşturulmuştur; hak sahiplerinin izni tek tek belgelenmemiştir. Yeni lisanslı yayın eklenmiş sayılmaz.
+`app/src/main/assets/turkiye.json` içinde 144 TV ve 690 radyo kaydı mevcut. Kaynaklar IPTV Nexus, IPTV-ORG ve Radio Browser topluluk dizinleridir. Bu sayı çalışır/yetkili yayın sayısı değildir. Liste açık erişilebilirlikten hareketle oluşturulmuştur; hak sahiplerinin izni tek tek belgelenmemiştir. Yeni lisanslı yayın eklenmiş sayılmaz.
 
 ## Araştırma
 

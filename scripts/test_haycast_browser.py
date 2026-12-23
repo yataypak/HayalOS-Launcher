@@ -19,7 +19,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
     def do_GET(self):
         path = self.path.split("?")[0]
-        if path == "/pairing-status": return self.reply({"approved": True, "connected": True, "scopes": ["remote","apps","player"], "token": "mock-token"})
+        if path == "/pairing-status": return self.reply({"approved": True, "connected": True, "scopes": ["remote","apps","player","screen"], "token": "mock-token"})
         if path == "/installed-apps": return self.reply({"items":[{"packageName":"test.youtube","label":"YouTube"},{"packageName":"test.other","label":"Other TV App"}]})
         if path == "/status": return self.reply({"title":"Mock TV","playing":False})
         return super().do_GET()
@@ -94,6 +94,71 @@ try:
         page.locator("#pwaEdge").click()
         page.locator("#pwaUpdate").click()
         assert page.locator("#v8LastCheck").is_visible()
+        page.locator("#close").click()
+        # Use two genuine Chromium WebRTC peers, with a canvas in place of OS capture.
+        # Replace only the TV signaling endpoint. Deliberately return an early ICE candidate.
+        page.evaluate("""() => {
+          const canvas=document.createElement('canvas');
+          canvas.width=320;canvas.height=180;
+          const ctx=canvas.getContext('2d');
+          window.paint=setInterval(()=>{ctx.fillStyle='green';ctx.fillRect(0,0,320,180);ctx.fillText(String(Date.now()),20,20)},50);
+          const stream=canvas.captureStream(15);
+          navigator.mediaDevices.getDisplayMedia=async()=>stream;
+          const orig=window.fetch, queue=[], pending=[];
+          window.signals=[];window.recv=document.createElement('video');
+          recv.autoplay=true;recv.muted=true;document.body.appendChild(recv);
+          let tv;
+          function peer(){
+            window.tv=tv=new RTCPeerConnection();
+            tv.onicecandidate=e=>{if(e.candidate)queue.unshift({kind:'ice',signal:e.candidate.toJSON()})};
+            tv.ontrack=e=>{recv.srcObject=e.streams[0];recv.play()};
+          }
+          window.fetch=async(url,opts={})=>{
+            if(!String(url).includes('/live/signal'))return orig(url,opts);
+            if(opts.method!=='POST')return new Response(JSON.stringify(queue.splice(0)));
+            const {kind,signal}=JSON.parse(opts.body);
+            signals.push(signal.type||kind);
+            if(signal.type==='viewer_ready'){
+              peer();tv.addTrack(stream.getVideoTracks()[0],stream);
+              await tv.setLocalDescription(await tv.createOffer());
+              queue.push({kind:'offer',signal:tv.localDescription.toJSON()})
+            }else if(kind==='answer'){
+              await tv.setRemoteDescription(signal);
+              for(const c of pending.splice(0))await tv.addIceCandidate(c)
+            }else if(kind==='offer'){
+              peer();await tv.setRemoteDescription(signal);
+              await tv.setLocalDescription(await tv.createAnswer());
+              queue.push({kind:'answer',signal:tv.localDescription.toJSON()})
+            }else if(signal.candidate){
+              if(tv.remoteDescription)await tv.addIceCandidate(signal);else pending.push(signal)
+            }else if(['viewer_disconnected','phone_share_stopped'].includes(signal.type)){
+              tv.close();queue.length=0
+            }
+            return new Response('{}')
+          };
+          document.querySelector('[data-open=control]').click()
+        }""")
+        page.locator('#mirrorToggle').click()
+        page.wait_for_function("document.getElementById('livePreview').currentTime > .15",timeout=12000)
+        video=page.locator('#livePreview')
+        video.click()
+        box=video.bounding_box()
+        width=min(box["width"],box["height"]*16/9)
+        page.mouse.move(box["x"]+box["width"]*.5-width*.30,box["y"]+box["height"]*.5)
+        page.mouse.down()
+        page.mouse.move(box["x"]+box["width"]*.5+width*.30,box["y"]+box["height"]*.5)
+        page.mouse.up()
+        page.wait_for_timeout(350)
+        assert any(path=='/tap' and abs(body['x']-.5)<.02 and abs(body['y']-.5)<.02 for path,body in calls)
+        assert any(path=='/swipe' and body['x2']-body['x1']>.5 for path,body in calls)
+        page.locator('#mirrorToggle').click()
+        page.wait_for_function("signals.includes('viewer_disconnected')")
+        page.locator('#sharePhoneScreen').click()
+        page.wait_for_function("recv.currentTime>.15",timeout=12000)
+        page.locator('#sharePhoneScreen').click()
+        page.wait_for_function("signals.includes('phone_share_stopped')")
+        assert page.evaluate("signals[signals.indexOf('viewer_disconnected')+1]==='offer'")
+        print('HayCast WebRTC video in both directions, tap, swipe and stop passed.')
         assert not errors, errors
         browser.close()
         print("HayCast Chromium UI, keyboard, shortcuts, gamepad and update screen passed.")
