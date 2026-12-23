@@ -28,3 +28,5 @@ https://hayalos.tech · info@hayalos.tech
 - PWA için Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam seçenekleri eklendi. Mevcut komutlar korunuyor.
 - HayPlayer klasik ve Cinema Glass görünümü ayarlardan seçilebilir; yeni görünüm TV'de üst kategori ve mod şeridi içerir. HayBook kütüphane vitrini ve HayCast bağlantı paneli güncellendi.
 - İlk tema commitinde 19 sabit katalog sayısı nedeniyle derleme durdu; denetim üç yeni temayı kapsayacak şekilde güncellendi. Görsel eşleşme, kumanda ve gerçek cihaz doğrulaması henüz tamamlanmadı. Fragman çalışma zamanı engeli devam ediyor. Oyun tasarımı bu çalışmanın dışında.
+
+- Premium tasarım ikinci aşama: PWA v69 için üç ayrı kontrol grubu düzeni, yerel/yerleşik/röle kaynak eşitlemesi; sinematik oynatıcı için doğrudan kalite, dil, altyazı, favori, PIP, hız ve kilit kontrolleri; üç tema için farklı medya alanı oranları ve yüzey biçimleri; HayBook başlık ve HayCast QR panel düzeni. Kaynak düzeyinde düzenleme yapıldı, cihaz görselleri ve canlı röle dağıtımı henüz doğrulanmadı. İki önceki derleme engelinin (HayBook genişlik kapsamı, eski kart düzeni denetimi) düzeltmeleri de eklendi.

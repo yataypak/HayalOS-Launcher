@@ -263,7 +263,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 }
             }
             Column(
-                Modifier.size(if (compact) 116.dp else 220.dp).background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp),
+                Modifier.size(if (compact) 116.dp else 220.dp).background(if(qrBitmap==null) homePanel(theme) else Color.White, RoundedCornerShape(18.dp)).border(1.dp,homeFocus(theme).copy(alpha=.55f),RoundedCornerShape(18.dp)).padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -274,8 +274,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                         modifier = Modifier.size(if (compact) 96.dp else 190.dp)
                     )
                 } else {
-                    Text("QR", color = Color(0xFF25334A), fontSize = if (compact) 25.sp else 42.sp, fontWeight = FontWeight.Black)
-                    Text("HayCast başlatılınca burada görünür", color = Color(0xFF52627A), fontSize = 10.sp)
+                    Text("QR", color = homeFocus(theme), fontSize = if (compact) 25.sp else 42.sp, fontWeight = FontWeight.Black)
+                    Text("HayCast başlatılınca burada görünür", color = homeMuted(theme), fontSize = 10.sp)
                 }
             }
         }

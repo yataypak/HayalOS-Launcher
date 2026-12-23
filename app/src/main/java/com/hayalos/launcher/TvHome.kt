@@ -3064,7 +3064,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
         val heroContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (showHero) FocusBox(
-                Modifier.weight(heroSize * if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else if(homeTheme.isSignatureTheme()) 1f else 1f).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
+                Modifier.weight(heroSize * when(homeTheme.id) { "skin-aurora-glass" -> 1.7f; "skin-obsidian-cinema" -> 2.35f; "skin-solar-luxe" -> .9f; else -> if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else 1f }).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
@@ -3313,10 +3313,16 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         if (homeTheme.id == "watercolor") {
             if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 193.dp else 290.dp) * heroSize)) { heroContent() }
         } else if (showHero || showContinue) {
-            Row(Modifier.fillMaxWidth().height((if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if(homeTheme.isSignatureTheme()) { if(compact) 132.dp else 210.dp } else if (compact) 126.dp else 154.dp) * mediaRowSize),
+            val mediaHeight = when(homeTheme.id) {
+                "skin-aurora-glass" -> if(compact) 158.dp else 230.dp
+                "skin-obsidian-cinema" -> if(compact) 166.dp else 260.dp
+                "skin-solar-luxe" -> if(compact) 144.dp else 205.dp
+                else -> if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if(homeTheme.isSignatureTheme()) { if(compact) 132.dp else 210.dp } else if (compact) 126.dp else 154.dp
+            }
+            Row(Modifier.fillMaxWidth().height(mediaHeight * mediaRowSize),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                heroContent()
-                continueContent()
+                if(homeTheme.id == "skin-solar-luxe") { continueContent(); heroContent() }
+                else { heroContent(); continueContent() }
             }
         }
 
@@ -4756,7 +4762,13 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                 if(HayalSections.pageEnabled(context,key)&&(key=="recent" || TopNavButtonPrefs.visible(context,key))) {
                     val appearanceKey = if(key=="recent")"nav_a_klar" else HayalSettingsCatalog.appearanceKeyForTopIcon(key)
                     val appearance = TopIconAppearancePrefs.get(context,appearanceKey)
-                    val itemShape = if (appearance.shape == 2) RoundedCornerShape(7.dp) else TopIconAppearancePrefs.shape(context,appearanceKey)
+                    val premiumDefault = when(theme.id) {
+                        "skin-aurora-glass" -> RoundedCornerShape(16.dp)
+                        "skin-obsidian-cinema" -> RoundedCornerShape(5.dp)
+                        "skin-solar-luxe" -> RoundedCornerShape(22.dp)
+                        else -> RoundedCornerShape(7.dp)
+                    }
+                    val itemShape = if (appearance.shape == 2) premiumDefault else TopIconAppearancePrefs.shape(context,appearanceKey)
                     FocusBox(Modifier.weight(if(key=="apps" && !tiny) 1.2f else 1f).fillMaxHeight(),itemShape,bareSurface=true,showFocusBorder=false,
                         onLongClick={if(key=="home" && onHomeEdit!=null) onHomeEdit() else onEdit(appearanceKey)},
                         onClick={if(key=="apps") ui.goApps("Tümü") else ui.go(if(key=="tv") "haytv" else key)}) { focused ->
@@ -4765,8 +4777,10 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                         val surface = if(focused) {
                             if(theme.id=="midnight") Color(0xFF34576B) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.22f)
                         } else TopIconAppearancePrefs.background(context,appearanceKey,tint)
+                        val premiumNav = theme.id in setOf("skin-aurora-glass","skin-obsidian-cinema","skin-solar-luxe")
+                        val navSurface = if(premiumNav && surface.alpha < .10f) hayalSurfaceBrush(theme,focused) else Brush.verticalGradient(listOf(surface,surface))
                         Row(Modifier.fillMaxSize().then(if(appearance.shadow) Modifier.shadow(3.dp,itemShape) else Modifier)
-                            .clip(itemShape).background(surface)
+                            .clip(itemShape).background(navSurface)
                             .border(if(focused)1.5.dp else appearance.outlineWidth.dp, if(focused)homeFocus(theme) else if(appearance.outline)borderColor else Color.Transparent,itemShape)
                             .padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)) {
                             val size = (if(tiny)14.dp else 18.dp) * TopIconAppearancePrefs.scale(context,appearanceKey)

@@ -356,6 +356,15 @@ internal fun hayalSurface(theme: AppTheme, video: Boolean = false): Color =
 
 internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video: Boolean = false, accent: Color = homeCardOutline(theme)): Brush {
     val base = hayalSurface(theme, video)
+    if (!video && theme.id in setOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe")) {
+        val mix = if(selected) .25f else .08f
+        val top = androidx.compose.ui.graphics.lerp(base,accent,mix)
+        return when(theme.id) {
+            "skin-aurora-glass" -> Brush.linearGradient(listOf(top.copy(alpha=.94f),base.copy(alpha=.94f),androidx.compose.ui.graphics.lerp(base,theme.hues.c,.12f).copy(alpha=.94f)))
+            "skin-obsidian-cinema" -> Brush.verticalGradient(listOf(top,base,androidx.compose.ui.graphics.lerp(base,Color.Black,.18f)))
+            else -> Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(top,Color.White,.35f),base,top))
+        }
+    }
     if (theme.isSignatureTheme()) { val alpha = if(theme.id == "midnight" || video) base.alpha else if(theme.light) .97f else .92f; return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base,accent,if(selected) .20f else .06f).copy(alpha=alpha),base.copy(alpha=alpha))) }
     if (theme.isArtReferenceTheme()) {
         if (video) return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, theme.hues.a, if (selected) .44f else .23f), base))

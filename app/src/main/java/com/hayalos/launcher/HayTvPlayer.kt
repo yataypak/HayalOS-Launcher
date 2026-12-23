@@ -2969,7 +2969,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
-            val cinemaLayout = LocalPlayerCinema.current && wide && maxWidth >= 760.dp && adaptiveTray == "none" && !playerControlsLocked
+            val cinemaLayout = LocalPlayerCinema.current && wide && maxWidth >= 760.dp && maxHeight >= 390.dp && adaptiveTray == "none" && !playerControlsLocked
             val bottomInfo = (cinemaLayout || infoPanelPosition == "bottom") && adaptiveTray == "none"
             val rightInfo = !cinemaLayout && infoPanelPosition == "right"
             val infoTitle = (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
@@ -2980,7 +2980,12 @@ private fun HayTvPlayerSession.PlayerContent(
                 if (!bottomInfo && !rightInfo) {
                     PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
-                if (!rightInfo) Spacer(Modifier.weight(1f))
+                if (cinemaLayout) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Text("HAYPLAYER  /  CINEMA",color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                        Text(infoTitle,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                } else if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
@@ -3108,6 +3113,19 @@ private fun HayTvPlayerSession.PlayerContent(
                     val browseKey: @Composable () -> Unit = {
                         HayPlayerKey(Icons.Rounded.GridView, if (compactControls) "İçerik" else "$modeLabel / İçerik", keyHeight, Modifier.focusRequester(adaptiveBrowseFocus),
                             selected = true, enabled = !playerControlsLocked, description = "İçerik seç") { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels" }
+                    }
+                    if (cinemaLayout) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            HayPlayerKey(Icons.Rounded.Star,"Favori",28.dp,selected=currentChannel?.let { IptvVault.isFavorite(favorites,it.id,it.sourceId) } == true) { dispatchRemoteAction("favorite_toggle") }
+                            HayPlayerKey(Icons.Rounded.ClosedCaption,"Altyazı",28.dp) { openTrackPicker(C.TRACK_TYPE_TEXT,"Altyazı") }
+                            HayPlayerKey(Icons.Rounded.Audiotrack,"Ses dili",28.dp) { openTrackPicker(C.TRACK_TYPE_AUDIO,"Ses dili") }
+                            HayPlayerKey(Icons.Rounded.HighQuality,"Kalite",28.dp) { openTrackPicker(C.TRACK_TYPE_VIDEO,"Görüntü kalitesi") }
+                            HayPlayerKey(Icons.Rounded.Speed,"Hız",28.dp) { dispatchRemoteAction("speed") }
+                            HayPlayerKey(Icons.Rounded.Tv,"Oran",28.dp) { cycleAspectMode() }
+                            HayPlayerKey(Icons.Rounded.PictureInPictureAlt,"PIP",28.dp) { dispatchRemoteAction("pip") }
+                            HayPlayerKey(Icons.Rounded.Search,"Ara",28.dp) { searchDialog=true }
+                            HayPlayerKey(Icons.Rounded.Lock,"Kilitle",28.dp) { dispatchRemoteAction("lock_controls") }
+                        }
                     }
                     val toolsKey: @Composable () -> Unit = {
                         HayPlayerKey(if (playerControlsLocked) Icons.Rounded.Lock else Icons.Rounded.Settings, if (compactControls) "" else "Araçlar", keyHeight, Modifier.focusRequester(adaptiveToolsFocus), description = "Araçlar") {

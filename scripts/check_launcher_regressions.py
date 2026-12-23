@@ -519,7 +519,19 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('signatureSkinCatalogV1', source("Model.kt"))
         home = source("TvHome.kt")
         self.assertIn("rotationZ=-90f", home)
-        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2', home)
+        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) when(homeTheme.id)', home)
+        self.assertIn('"skin-aurora-glass" -> continueCount; "skin-obsidian-cinema" -> 2; "skin-solar-luxe" -> 3.coerceAtMost(continueCount); else -> 2', home)
+        self.assertIn('if(homeTheme.id == "skin-solar-luxe") { continueContent(); heroContent() }', home)
+        self.assertIn('"skin-obsidian-cinema" -> if(compact) 166.dp else 260.dp', home)
+
+    def test_premium_visual_routes(self):
+        player = source("HayTvPlayer.kt")
+        self.assertIn('player_visual_style', player)
+        self.assertIn('LocalPlayerCinema provides premium', player)
+        self.assertIn('PremiumPlayerRibbon(', player)
+        self.assertIn('player_visual_style', source("HayalSettingsCatalog.kt"))
+        self.assertIn('showDetailPanel=wide&&maxWidth>=850.dp', source("HayBookPage.kt"))
+        self.assertIn('HayCastConnectionHero(', source("PhoneEditCenter.kt"))
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")

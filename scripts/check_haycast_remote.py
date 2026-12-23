@@ -56,3 +56,13 @@ print("Validated V8 grouping, numeric order, gamepad actions and section shortcu
 
 assert "isNativeGamepadAction" in server and "dispatchNativeRemoteGamepad" in Path("app/src/main/java/com/hayalos/launcher/MainActivity.kt").read_text(encoding="utf-8")
 assert "gamepad_l3" in html and "axis_" in html
+
+# Premium layouts must retain every control group and restore the original order.
+assert "function arrangeRemote(style)" in html
+assert "arrangeRemote(p.style)" in html
+for mode in ("classic", "orbit", "mosaic", "frost"):
+    match = re.search(r"\b" + mode + r":\[([^\]]+)\]", html)
+    assert match, mode
+    groups = re.findall(r"'([^']+)'", match.group(1))
+    assert len(groups) == 9 and len(set(groups)) == 9, mode
+    assert set(groups) == {".session", ".v8system", ".v8main", ".v8split", ".v8input", ".v8media", "#haybookRemote", ".v8tools", ".remote-feedback"}, mode
