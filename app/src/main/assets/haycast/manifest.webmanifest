@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "HayCast",
+  "name": "HayCast • HayalOS Launcher",
   "short_name": "HayCast",
-  "description": "HayCast tam ekran füme-altın cam kumanda",
+  "description": "HayalOS TV kumandası, klavye ve ekran paylaşımı • https://hayalos.tech • info@hayalos.tech",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#090b0e",
-  "theme_color": "#090b0e",
+  "theme_color": "#172233",
   "categories": [
     "utilities",
     "entertainment"

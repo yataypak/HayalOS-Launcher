@@ -13,6 +13,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         main = source("MainActivity.kt")
         self.assertNotIn("HayUniversePage(ui", main)
         self.assertNotIn("HayFeedPage(ui", main)
+        self.assertNotIn("FeedScreen(", main)
+        self.assertNotIn("HayFeed", source("Pages.kt"))
+        for removed in ("FeedScreen.kt", "FeedReader.kt"):
+            self.assertFalse((ROOT / removed).exists())
+        for file in ("TopIconAppearance.kt", "TvHome.kt"):
+            self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
+        self.assertIn('"haylife", "hayfeed", "hayuniverse" -> "home"', main)
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
@@ -486,7 +493,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_full_bleed_backdrops(self):
         scene = source("SignatureBackdrop.kt")
-        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea", "polar", "copper", "pearl"):
+        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea", "polar", "copper", "pearl", "mystic"):
             self.assertIn('"skin-' + name + '"', scene)
         self.assertIn("SignatureSceneBackdrop(theme, modifier)", source("TvThemeCatalog.kt"))
         self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
@@ -503,7 +510,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 18)
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 19)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)
         self.assertIn('signatureLayoutId(themeId)', source("TvThemeCatalog.kt"))

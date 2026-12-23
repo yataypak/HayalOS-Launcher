@@ -31,6 +31,25 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
         fun leaf(x:Float,y:Float,s:Float,c:Color) {val q=pt(x,y);val z=h*s;rotate(r.nextFloat()*360f,q){drawPath(Path().apply{moveTo(q.x,q.y);cubicTo(q.x-z,q.y-z*.65f,q.x-z,q.y+z*.5f,q.x,q.y+z*1.35f);cubicTo(q.x+z,q.y+z*.55f,q.x+z,q.y-z*.65f,q.x,q.y);close()},c)}}
         fun mosque(x:Float,y:Float,s:Float) {val q=pt(x,y);val z=h*s;val c=Color(0xFF062B32);drawRect(c,Offset(q.x-z*.64f,q.y-z*.35f),Size(z*1.28f,z*.35f));drawPath(Path().apply{moveTo(q.x-z*.64f,q.y-z*.35f);cubicTo(q.x-z*.65f,q.y-z*.7f,q.x-z*.2f,q.y-z*.78f,q.x,q.y-z);cubicTo(q.x+z*.2f,q.y-z*.78f,q.x+z*.65f,q.y-z*.7f,q.x+z*.64f,q.y-z*.35f);close()},c);for(sign in listOf(-1f,1f)){val mx=q.x+sign*z*.89f;drawRect(c,Offset(mx-z*.07f,q.y-z*1.12f),Size(z*.14f,z*1.12f));drawPath(Path().apply{moveTo(mx-z*.12f,q.y-z*1.12f);lineTo(mx,q.y-z*1.42f);lineTo(mx+z*.12f,q.y-z*1.12f);close()},c)}}
         when(theme.id) {
+            "skin-mystic" -> {
+                val center = pt(.79f, .24f)
+                val radius = minOf(w,h) * .104f
+                glow(Color(0x995F54BC), .79f, .24f, .67f)
+                glow(Color(0x774444AE), .17f, .69f, .49f)
+                repeat(64) {
+                    drawCircle(theme.hues.c.copy(alpha = .48f), h * .0013f, pt(r.nextFloat(), r.nextFloat() * .74f))
+                }
+                repeat(12) { i ->
+                    rotate(i * 30f, center) {
+                        drawCircle(theme.hues.a.copy(alpha = .32f), radius, center - Offset(0f, radius), style = Stroke(h * .0013f))
+                        drawCircle(theme.hues.a, radius * .028f, center - Offset(0f, radius * 2.1f))
+                    }
+                }
+                drawCircle(Brush.radialGradient(listOf(Color.White, theme.hues.a), center, radius), radius * .64f, center)
+                drawCircle(Color(0xFF332859), radius * .59f, center - Offset(radius * .23f, radius * .18f))
+                wave(.81f, Color(0x882B244B), .14f)
+                wave(.92f, Color(0xCC15132E), .06f)
+            }
             "skin-polar" -> {
                 glow(Color(0x953577B7), .90f, .04f, .67f)
                 glow(Color(0x85359994), .15f, .43f, .42f)

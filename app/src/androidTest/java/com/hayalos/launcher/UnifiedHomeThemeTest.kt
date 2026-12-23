@@ -9,12 +9,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
     @Test fun signatureSkinsPreserveGeometryAndOldIndices() {
-        assertEquals(19, Themes.size)
+        assertEquals(20, Themes.size)
         assertEquals("midnight", Themes.first().id)
         assertEquals("skin-sea", Themes[15].id)
-        assertEquals(listOf("skin-polar", "skin-copper", "skin-pearl"), Themes.drop(16).map { it.id })
-        assertEquals(3, Themes.takeLast(3).map { homeDockPalette(it) }.distinct().size)
-        assertEquals(19, Themes.map { it.id }.toSet().size)
+        assertEquals(listOf("skin-polar", "skin-copper", "skin-pearl", "skin-mystic"), Themes.drop(16).map { it.id })
+        assertEquals(4, Themes.takeLast(4).map { homeDockPalette(it) }.distinct().size)
+        assertEquals(20, Themes.map { it.id }.toSet().size)
         assertEquals(1, Themes.count { it.light })
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())

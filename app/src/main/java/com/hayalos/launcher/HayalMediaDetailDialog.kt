@@ -199,9 +199,10 @@ internal fun HayalMediaDetailDialog(
         val merged = HayalTrailerSupport.rankCandidates(trailerCandidates + incoming)
         trailerCandidates = merged
         val currentPreferred = merged.firstOrNull { it.videoId == trailerId }
-        val top = merged.firstOrNull { it.videoId !in failedTrailerIds } ?: merged.firstOrNull()
+        val top = merged.firstOrNull { it.videoId !in failedTrailerIds }
         if (!trailerPlaying && top != null) {
-            val shouldSwitch = trailerId.isBlank() ||
+            val shouldSwitch = trailerId.isBlank() || trailerId in failedTrailerIds ||
+                (top.official && currentPreferred?.official != true) ||
                 (top.language.startsWith("tr", true) && !trailerLanguage.startsWith("tr", true)) ||
                 (currentPreferred == null)
             if (shouldSwitch) {
@@ -236,6 +237,8 @@ internal fun HayalMediaDetailDialog(
         trailerRunning = false
         trailerEnded = false
         val normalized = HayalTrailerSupport.normalizeErrorCode(code)
+        // Reject callbacks from the outgoing surface before selecting an alternative.
+        activeTrailerSurface = null
         failedTrailerIds = failedTrailerIds + trailerId
         if (trailerPlaying && HayalTrailerSupport.shouldTryNextCandidate(normalized)) {
             val fallback = HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)
@@ -292,8 +295,8 @@ internal fun HayalMediaDetailDialog(
             val metaCandidates = buildList {
                 if (meta != null) {
                     addAll(meta.trailers)
-                    if (meta.trailer.isNotBlank()) {
-                        add(TrailerCandidate(meta.trailer, meta.trailerLanguage, "Fragman", true, meta.attribution))
+                    if (meta.trailer.isNotBlank() && meta.trailers.none { it.videoId == meta.trailer }) {
+                        add(TrailerCandidate(meta.trailer, meta.trailerLanguage, "Fragman", false, meta.attribution))
                     }
                 }
             }
@@ -358,7 +361,7 @@ internal fun HayalMediaDetailDialog(
             )
             discoveredVideos = found
             val apiTrailers = found.filter { !it.fullMovie }.map {
-                TrailerCandidate(it.id, it.language, it.title, official = true, source = "YouTube API")
+                TrailerCandidate(it.id, it.language, it.title, official = it.trustedPublisher, source = "YouTube API")
             }
             if (apiTrailers.isNotEmpty()) mergeTrailerCandidates(apiTrailers)
         } finally {

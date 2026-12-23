@@ -114,6 +114,7 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-polar", "Kutup Işıkları", "Buz mavisi ve nane", 0xFF051426, 0xFF102F43, 0xFF80F8DA, 0xFFB3CBFF, 0xFF55ADBC, 0xFF126C78, 0xFF31558C, 0xFF43528B, 0xFF286D6B, 0xFF3C608A, light = false),
     signatureSkin("skin-copper", "Bakır Atlas", "Antrasit ve işlenmiş bakır", 0xFF151719, 0xFF302725, 0xFFFFBF85, 0xFFFFE3B9, 0xFFD3976D, 0xFF8B4F37, 0xFF6E5945, 0xFF73494B, 0xFF455E62, 0xFF885B37, light = false),
     signatureSkin("skin-pearl", "Gece Sedefi", "İnci pembesi ve ametist", 0xFF190D29, 0xFF39203F, 0xFFFFC6ED, 0xFFDBD0FF, 0xFFB598D5, 0xFF7F456F, 0xFF634986, 0xFF754D70, 0xFF475B86, 0xFF8D4E66, light = false),
+    signatureSkin("skin-mystic", "Mistik", "Safir ve ay ışığı", 0xFF0D0A20, 0xFF221B43, 0xFFE3C690, 0xFFC0B6FF, 0xFFA698CC, 0xFF6C4B72, 0xFF4A558C, 0xFF55497A, 0xFF415A7D, 0xFF7B5659, light = false),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else 0

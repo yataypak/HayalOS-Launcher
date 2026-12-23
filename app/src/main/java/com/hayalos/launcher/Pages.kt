@@ -575,7 +575,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val query = appQuery.trim()
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
-    val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette,"HayFeed" to Icons.Rounded.Dashboard).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
+    val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
     val h = LocalTheme.current.hues
     // Kategori seçildiğinde kaydırma konumu kendi bölüm anahtarıyla hatırlanır ve geçerli öğe sayısına göre sınırlanır.
     val gridSection = "apps_grid_${tab}"
@@ -770,7 +770,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->
                 item(key="hayal_settings_shortcut_"+i){
-                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go(if(label=="HayFeed") "hayfeed" else "theme_settings")}){focused->
+                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go("theme_settings")}){focused->
                         Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(LocalTheme.current,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(LocalTheme.current,focused),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Box(Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)).background(h.a.copy(alpha=.19f)),contentAlignment=Alignment.Center){Icon(icon,label,tint=homeInk(LocalTheme.current),modifier=Modifier.size(24.dp))}
                             Text(label,color=homeInk(LocalTheme.current),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
@@ -1939,8 +1939,10 @@ private fun SettingsCategoryItem(
 ) {
     val theme = LocalTheme.current
     val hues = theme.hues
-    val categoryIcon = when (label) {
-        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Settings
+    val categoryName = label.substringBeforeLast(" (")
+    val count = label.substringAfterLast(" (", "").removeSuffix(")")
+    val categoryIcon = when (categoryName) {
+        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Palette
         "Ana ekran" -> Icons.Rounded.Home
         "Widget'ler" -> Icons.Rounded.Dashboard
         "Uygulamalar", "Uygulama yönetimi" -> Icons.Rounded.Apps
@@ -1973,10 +1975,14 @@ private fun SettingsCategoryItem(
                 Icon(categoryIcon, null, tint = if (active) hues.a else homeMuted(theme), modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(9.dp))
-            Text(label, color = if (active) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current),
-                fontSize = 10.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            Text(categoryName, modifier = Modifier.weight(1f), color = if (active) homeInk(theme) else homeMuted(theme),
+                fontSize = 11.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
+            if (count.isNotEmpty()) {
+                Text(count, color = if (active) homeInk(theme) else homeMuted(theme), fontSize = 10.sp,
+                    modifier = Modifier.background(hues.a.copy(alpha = .12f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+                Spacer(Modifier.width(5.dp))
+            }
             if (selected) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a.copy(alpha=if(focused)1f else .45f)))
         }
     }
@@ -2754,7 +2760,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
-        val artSettingsSidebar = maxWidth >= 720.dp && !shortLandscape
+        val artSettingsSidebar = maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)
+        val portrait = maxHeight > maxWidth && compact
+        var showCategories by rememberSaveable { mutableStateOf(true) }
+        val categoriesOnly = portrait && showCategories && settingQuery.isBlank()
+        fun goBack() {
+            when {
+                settingQuery.isNotBlank() -> settingQuery = ""
+                portrait && !showCategories -> showCategories = true
+                else -> onBack()
+            }
+        }
+        androidx.activity.compose.BackHandler(enabled = portrait && !showCategories) { goBack() }
         val scaleSpec = LocalDisplayScale.current
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
@@ -2797,11 +2814,14 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(if (activeTheme.isArtReferenceTheme()) "Ayarlar" else "HAYALOS  /  AYARLAR MERKEZİ", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
+                    Text("Ayarlar", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
                         fontSize = if (shortLandscape) 13.sp else 19.sp,
                         fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!shortLandscape) Text("$totalIndexedCount gerçek ayar • Tema: ${activeTheme.title} • ${if (c.bigText.value) "Büyük yazı" else "Standart yazı"}",
+                    if (!shortLandscape) Text("${android.os.Build.MODEL}  ·  Android ${android.os.Build.VERSION.RELEASE}  ·  $totalIndexedCount ayar",
                         color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FocusBox(Modifier.height(42.dp).width(54.dp), RoundedCornerShape(12.dp), onClick = { goBack() }) { focused ->
+                    Text("Geri", color = if (focused) homeFocus(activeTheme) else homeInk(activeTheme), fontSize = 12.sp)
                 }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
@@ -2888,7 +2908,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            if (!artSettingsSidebar) LazyRow(
+            if (categoriesOnly) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("settings-groups"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(settingsGroups.size) { index ->
+                        val group = settingsGroups[index]
+                        val count = group.second.sumOf { tabCountMap[it] ?: 0 }
+                        SettingsCategoryItem("${group.first} ($count)", mainGroup == index,
+                            Modifier.fillMaxWidth().height(54.dp).testTag("settings-group-$index")) {
+                            settingsQuickFilter = "all"
+                            openSettingsGroup(index)
+                            showCategories = false
+                        }
+                    }
+                }
+            }
+            if (!artSettingsSidebar && !portrait) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp).testTag("settings-groups")
@@ -2905,13 +2939,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!categoriesOnly) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (artSettingsSidebar) {
                 val railShape = RoundedCornerShape(if (activeTheme.isParchmentTheme()) 10.dp else 14.dp)
-                Column(Modifier.width(195.dp).fillMaxHeight().clip(railShape)
+                Column(Modifier.width(if (compact) 160.dp else 204.dp).fillMaxHeight().clip(railShape)
                     .background(hayalSurfaceBrush(activeTheme)).artFrame(activeTheme).padding(7.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
+                    Text("KATEGORİLER", color = homeMuted(activeTheme), fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.padding(6.dp))
                     ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
                     LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
@@ -3718,6 +3752,18 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 color = Ink.muted,
                 fontSize = 10.sp
             )
+            fun visit(action: String, address: String) {
+                runCatching { context.startActivity(Intent(action, android.net.Uri.parse(address))) }
+                    .onFailure { android.widget.Toast.makeText(context, "Bağlantıyı açabilecek bir uygulama bulunamadı.", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("hayalos.tech", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
+                    visit(Intent.ACTION_VIEW, "https://hayalos.tech")
+                }
+                GlassButton("info@hayalos.tech", Icons.Rounded.Info, Modifier.weight(1f)) {
+                    visit(Intent.ACTION_SENDTO, "mailto:info@hayalos.tech")
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }

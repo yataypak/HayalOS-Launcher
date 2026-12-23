@@ -9,7 +9,7 @@ import java.net.URL
 import java.net.HttpURLConnection
 import java.util.concurrent.ConcurrentHashMap
 
-internal data class DetailYouTube(val id:String,val title:String,val channel:String,val language:String,val fullMovie:Boolean)
+internal data class DetailYouTube(val id:String,val title:String,val channel:String,val language:String,val fullMovie:Boolean,val trustedPublisher:Boolean=false)
 internal object HayalDetailDiscovery {
     private val translated=ConcurrentHashMap<String,String>()
     private val videos=ConcurrentHashMap<String,Pair<Long,List<DetailYouTube>>>()
@@ -73,16 +73,24 @@ internal object HayalDetailDiscovery {
                     if(listOf("ozet","review","recap","reaction","inceleme").any{normalized.contains(it)})continue
                 }else if(!trailer||duration !in 15L..600L)continue
                 val language=snippet.optString("defaultAudioLanguage").ifBlank{if(normalized.contains("turkce")||normalized.contains("fragman"))"tr" else ""}
-                results+=DetailYouTube(v.optString("id"),name,snippet.optString("channelTitle"),language,full)
+                results+=DetailYouTube(v.optString("id"),name,snippet.optString("channelTitle"),language,full,channelId in channels)
             }
         }
         runCatching{search(title+" "+year+" Türkçe fragman","tr",false)}
         // Keep original-language alternatives even when a Turkish trailer exists.
         runCatching{search(originalTitle.ifBlank{title}+" "+year+" official trailer","en",false)}
+        // A search hit alone is not evidence that a channel is the publisher.
+        if(results.none { !it.fullMovie && it.trustedPublisher }) {
+            val term = originalTitle.ifBlank { title } + " trailer"
+            for (channel in channels.take(3)) {
+                runCatching { search(term,"en",false,channel) }
+                if(results.any { it.trustedPublisher }) break
+            }
+        }
         if(kind=="movie")channels.take(4).forEach{channel->runCatching{search(title+" "+year+" full movie tam film","tr",true,channel)}}
         val out=results.distinctBy{it.id}.sortedByDescending{it.language.startsWith("tr")}
         if(videos.size>50)videos.clear()
-        videos[cacheKey]=System.currentTimeMillis() to out
+        if (out.isNotEmpty() && apiKey(ctx) == key) videos[cacheKey]=System.currentTimeMillis() to out
         out
     }
     suspend fun turkishSynopsis(ctx:Context,text:String,language:String):String=withContext(Dispatchers.IO){

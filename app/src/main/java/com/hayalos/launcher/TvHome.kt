@@ -1039,10 +1039,6 @@ internal object TopNavButtonPrefs {
         revision.intValue
         val prefs = context.getSharedPreferences(PREFS, 0)
         if (prefs.contains(key)) return prefs.getBoolean(key, true)
-        if (key == "haybook") {
-            if (prefs.contains("haylife")) return prefs.getBoolean("haylife", true)
-            if (prefs.contains("hayfeed")) return prefs.getBoolean("hayfeed", true)
-        }
         return true
     }
     fun setVisible(context: android.content.Context, key: String, visible: Boolean) {

@@ -968,7 +968,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
-            val target = when (p) { "store", "haylife" -> "haybook"; "games" -> "haycast"; else -> p }
+            val target = when (p) { "store" -> "apps"; "haylife", "hayfeed", "hayuniverse" -> "home"; "games" -> "haycast"; else -> p }
             if (!HayalSections.pageEnabled(ctx, target)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
             else {
             if (target == "perf") perfReturnPage = page
@@ -1333,10 +1333,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                         onBack = { page = if (page == "phone_edit") settingsSubpageReturnPage else "home" },
                         onOpenMedia = { uri -> if(uri.startsWith("content://") && HayBookLibrary.isBookUri(ctx,android.net.Uri.parse(uri))) { pendingBookUri=uri;page="haybook" } else { pendingSharedMedia=uri;page="haytv" } }
                     )
-                }
-                "hayfeed" -> FeedScreen(onBack = { page = "apps" }) { url ->
-                    if (HayalSections.pageEnabled(ctx, "haytv")) { pendingSharedMedia = url; page = "haytv" }
-                    else Toast.makeText(ctx, "HayPlayer ayarlardan kapatılmış.", Toast.LENGTH_SHORT).show()
                 }
                 "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
                 "iptv", "iptv_settings" -> HayTvPlayerPage(

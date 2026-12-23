@@ -1,6 +1,6 @@
 """HayCast UI runtime regression (Chromium + mock TV; no hardware required)."""
 from pathlib import Path
-import json
+import json, os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import threading
 from playwright.sync_api import sync_playwright
@@ -38,6 +38,9 @@ try:
         page=browser.new_page(viewport={"width":390,"height":844},service_workers="block")
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
+        def capture(name):
+            if os.getenv("HAYCAST_GALLERY"):
+                page.screenshot(path=f"docs/promotion/assets/pwa/{name}.png")
         page.goto(url)
         page.locator("#shortcuts button").first.wait_for()
         if page.locator('#haycastInstallNotice').is_visible(): page.locator('#haycastInstallLater').click()
@@ -46,14 +49,30 @@ try:
         assert page.locator("#shortcuts button").count()==6
         assert page.locator("#inputFold").is_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        capture("kumanda")
+        page.locator("#dayMode").click()
+        assert page.locator("html.day").count() == 1
+        capture("acik")
+        page.locator("#dayMode").click()
+        page.locator("#deviceSwitch").click()
+        assert page.locator("#tokenInput").input_value() == ""
+        page.locator("#close").click()
         before=page.locator(".v8media").evaluate('(e) => e.offsetTop')
         page.locator("#inputToggle").click()
         page.locator("#inputFold").wait_for(state="visible")
+        page.locator("#inputToggle").evaluate("el=>el.scrollIntoView({block:'start'})")
+        page.wait_for_timeout(420)
+        capture("klavye")
         page.locator("#row1 button").first.click()
         assert page.locator("#text").input_value().lower()=="q"
         page.locator("#sendtext").click()
         page.wait_for_function("document.getElementById('text').value === ''")
         assert any(path=="/text" for path,_ in calls)
+        sample = "İstanbul Iğdır Çç Ğğ İı Şş Öö Üü"
+        page.locator("#text").fill(sample)
+        page.locator("#sendtext").click()
+        page.wait_for_function("document.getElementById('text').value === ''")
+        assert ("/text", {"text": sample}) in calls
         assert page.locator(".v8media").evaluate("(e) => e.offsetTop")>before
         page.locator("#inputToggle").click()
         assert page.locator("#inputFold").is_hidden()
@@ -83,6 +102,8 @@ try:
         page.locator("#pwaEdge").click()
         page.locator("#pwaDrawer [data-open=gamepad]").click()
         page.locator(".v8deck").wait_for(state="visible")
+        page.wait_for_timeout(340)
+        capture("gamepad")
         assert page.locator(".v8stick").count()==2
         assert page.evaluate("document.getElementById('dialogBody').scrollWidth <= document.getElementById('dialogBody').clientWidth + 2")
         for _ in range(3): page.locator("#v8Profile").click()
@@ -159,6 +180,11 @@ try:
         page.wait_for_function("signals.includes('phone_share_stopped')")
         assert page.evaluate("signals[signals.indexOf('viewer_disconnected')+1]==='offer'")
         print('HayCast WebRTC video in both directions, tap, swipe and stop passed.')
+        page.locator("#close").click()
+        page.locator("#endSession").click()
+        assert "token=" not in page.url
+        assert page.locator("#endSession").is_hidden()
+        assert page.evaluate("!document.querySelector('#deviceSwitch.online') && !Object.keys(localStorage).some(k => k.startsWith('haycast_token_') || k.startsWith('haycast_pair_client_'))")
         assert not errors, errors
         browser.close()
         print("HayCast Chromium UI, keyboard, shortcuts, gamepad and update screen passed.")
