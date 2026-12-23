@@ -325,3 +325,5 @@ Hata bildirirken cihaz markası/modelini, Android sürümünü, seçili temayı,
 - Uygulama içi yol: **Ayarlar → Sistem → HayalOS kullanım kılavuzu**
 
 Bu belge `yataypak/HayalOS-Launcher` deposunun `main` geliştirme dalı için hazırlanmıştır. Ayrı bir GitHub hesabında bulunan aynı adlı farklı depo bu kılavuzun hedefi değildir.
+
+**Ayar arama** — “Ayar ara” alanına örneğin “Depolama yönetimi” yazın. “Ayara git” sonucuna basınca Sistem sekmesi açılır ve ilgili satıra odaklanır. İşlemi başlatmak için satırı ayrıca seçin. Gelişmiş bir sonuca ulaşmak için açılan görünüm kayıtlı görünüm tercihinizi değiştirmez.

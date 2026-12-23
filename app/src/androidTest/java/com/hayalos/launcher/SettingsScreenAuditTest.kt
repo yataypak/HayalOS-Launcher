@@ -89,6 +89,25 @@ class SettingsScreenAuditTest {
         assertEquals("$title geri alınamadı", original, displayedValue(node))
     }
 
+    @Test fun searchNavigatesToSettingBeforeExecutingAction() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("search_navigation", Context.MODE_PRIVATE)
+        val actions = mutableListOf<String>()
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+            {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
+        screen.setContent { SettingsPage(ui, emptyList()) {} }
+        val field = screen.onNodeWithTag("settings-search")
+        field.performTouchInput { click() }
+        screen.waitForIdle()
+        field.performTextInput("Depolama yönetimi")
+        screen.onNode(hasText("Depolama yönetimi", substring = true) and hasTestTag("settings-row-0")).performClick()
+        screen.waitForIdle()
+        screen.runOnIdle { assertTrue(actions.isEmpty()) }
+        val target = screen.onNode(hasText("Depolama yönetimi") and hasAnyAncestor(hasTestTag("settings-tab-14")))
+        target.assertIsDisplayed().assertIsFocused().performClick()
+        screen.runOnIdle { assertEquals(listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), actions) }
+    }
+
     @Test fun focusEntersScrolledSettingsWithoutJumpingToStart() {
         val entry = androidx.compose.ui.focus.FocusRequester()
         val rows = List(100) { SRow("Ayar $it", "", "Açık") {} }

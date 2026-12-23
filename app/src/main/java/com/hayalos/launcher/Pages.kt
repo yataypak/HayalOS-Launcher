@@ -260,12 +260,27 @@ fun SettingsList(
     modifier: Modifier = Modifier,
     compactCards: Boolean = false,
     showDescriptions: Boolean = true,
-    firstFocus:FocusRequester?=null
+    firstFocus:FocusRequester?=null,
+    jumpTitle: String? = null,
+    onJumpHandled: () -> Unit = {}
 ) {
     val theme = LocalTheme.current
     val h = theme.hues
     val settingsSection = "settings_list_${LocalFocusSection.current}"
     val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size, itemIds = rows.map { it.title })
+    // Search navigates to a row without activating its potentially destructive action.
+    val jumpIndex = if (jumpTitle == null) -1 else rows.indexOfFirst { it.title == jumpTitle }
+    val jumpFocus = remember { FocusRequester() }
+    LaunchedEffect(jumpTitle, jumpIndex) {
+        if (jumpTitle != null) {
+            if (jumpIndex >= 0) {
+                listState.scrollToItem(jumpIndex)
+                androidx.compose.runtime.withFrameNanos { }
+                jumpFocus.safeRequest()
+            }
+            onJumpHandled()
+        }
+    }
     // A restored lazy list may no longer have row zero in composition.
     var lastFocusedTitle by rememberSaveable(settingsSection) { mutableStateOf("") }
     val entryIndex by remember(listState, rows, lastFocusedTitle) {
@@ -286,6 +301,7 @@ fun SettingsList(
             val r = rows[i]
             FocusBox(
                 Modifier.fillMaxWidth().testTag("settings-row-$i")
+                    .then(if (i == jumpIndex) Modifier.focusRequester(jumpFocus) else Modifier)
                     .then(if (i == entryIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                     .onFocusChanged { if (it.hasFocus) lastFocusedTitle = r.title }
                     .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value },
@@ -2052,6 +2068,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             else -> visibleTabs.firstOrNull()?.first ?: 1
         }
     }
+    var jumpTitle by remember { mutableStateOf<String?>(null) }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var appearanceEditorTarget by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var settingsViewMode by remember { mutableStateOf(SettingsCenterStore.viewMode(ctx)) }
@@ -2766,7 +2783,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
 
-    CompositionLocalProvider(LocalFocusSection provides "settings_$tab") {
+    CompositionLocalProvider(LocalFocusSection provides if (settingQuery.isBlank()) "settings_$tab" else "settings_search") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
         if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
@@ -2793,18 +2810,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
                 rowsForTab(tabId).map { row ->
                     IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
-                        row.onClick()
-                        when (tabId) {
-                            19 -> catalogRevision19++
-                            20 -> catalogRevision20++
-                            21 -> catalogRevision21++
+                        // Do not persist a different view mode just to reveal an advanced result.
+                        if (SettingsCenterStore.isAdvancedOnlyRow(row.title)) {
+                            settingsViewMode = SettingsViewMode.ADVANCED
                         }
+                        settingsQuickFilter = "all"
+                        showCategories = false
+                        settingQuery = ""
+                        tab = tabId
+                        jumpTitle = row.title
                     }
                 }
             }
             SettingsCenterStore.filterRows(globalIndex, query, settingsViewMode).map { r ->
                 val prefix = if (r.tabId != tab) "[${r.tabLabel}] " else ""
-                SRow(prefix + r.title, r.desc, r.value, r.onClick)
+                SRow(prefix + r.title, r.desc, "Ayara git", r.onClick)
             }
         } else {
             if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
@@ -2836,7 +2856,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
-                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).then(settingsKeyboardGate),
+                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).testTag("settings-search").then(settingsKeyboardGate),
                     singleLine=true,placeholder={Text("Ayar ara",color=homeMuted(activeTheme),fontSize=11.sp)},
                     textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=homeInk(activeTheme),unfocusedTextColor=homeInk(activeTheme),focusedBorderColor=LocalTheme.current.hues.a,unfocusedBorderColor=hayalOutline(activeTheme)))
@@ -3020,9 +3040,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.key(tab, settingsViewMode){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
+                    androidx.compose.runtime.key(tab, settingsViewMode, query.isNotEmpty()){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
                         compactCards = compactSettingCards || shortLandscape,
-                        showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
+                        showDescriptions = showSettingDescriptions && !shortLandscape, firstFocus = firstSettingsFocus,
+                        jumpTitle = jumpTitle, onJumpHandled = { jumpTitle = null })}
                 }
             }
             }
