@@ -42,7 +42,7 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 ### Modüler altyapı
 
-PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. HayLife, HayFeed ve HayUniverse kaldırıldı; HayBook korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
+PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
 
 [Detaylı özellikler](docs/promotion/FEATURES.md) · [Birleştirme kaydı](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 

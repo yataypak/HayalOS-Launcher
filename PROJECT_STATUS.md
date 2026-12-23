@@ -1,5 +1,7 @@
 # HayalOS Launcher • geliştirme durumu
 
+**Kalıcı kapsam kararı** • [HayFeed tamamen kaldırıldı](docs/MASTER_TASK_CHECKLIST.md). Son kullanıcı talimatı önceki geliştirme listesinin 15. bölümünü ve 26. bölümdeki ilgili işi iptal eder. Eski yedeklerden veya isteğe bağlı modüllerden geri getirmeyin.
+
 [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8) · `fix/optional-components-integration` · [Görev takibi](docs/MASTER_GELISTIRME_TAKIBI.md) · [Yol haritası](docs/ROADMAP_MASTER.md)
 
 ## Geçerli kararlar

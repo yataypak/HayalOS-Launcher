@@ -1,5 +1,7 @@
 # HayalOS Launcher — Açık Eksikler ve İyileştirme Listesi
 
+**Kalıcı kapsam kararı** • [HayFeed tamamen kaldırıldı](MASTER_TASK_CHECKLIST.md). Son kullanıcı talimatı önceki geliştirme listesinin 15. bölümünü ve 26. bölümdeki ilgili işi iptal eder. Eski yedeklerden veya isteğe bağlı modüllerden geri getirmeyin.
+
 [26 bölüm ve 105 başlık için takip](MASTER_GELISTIRME_TAKIBI.md) · [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
 - [ ] Üç yeni temada kumanda odağını, küçük ekran önizlemesini ve kayıtlı seçimleri cihazda doğrula.
