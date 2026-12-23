@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -136,7 +141,20 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             bleStatus = "BLE için Bluetooth yayın ve bağlantı izinleri verilmedi."
         }
     }
-    val volumeFocus = remember { FocusRequester() }
+    val pairingFocus = remember { FocusRequester() }
+    val mediaFocus = remember { FocusRequester() }
+    val deviceAnchor = remember { BringIntoViewRequester() }
+    val castAnchor = remember { BringIntoViewRequester() }
+    val relayAnchor = remember { BringIntoViewRequester() }
+    val pairedFocus = remember { FocusRequester() }
+    var restoreDeviceFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(restoreDeviceFocus,pairedDevices.size) {
+        if(restoreDeviceFocus) {
+            restoreDeviceFocus=false
+            androidx.compose.runtime.withFrameNanos { }
+            if(!runCatching{pairedFocus.requestFocus()}.getOrDefault(false)) runCatching{pairingFocus.requestFocus()}
+        }
+    }
     val primaryQrUrl=relayUrl.ifBlank{connectionUrl}
     val qrBitmap = remember(primaryQrUrl) {
         if (primaryQrUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(primaryQrUrl, 480) }.getOrNull()
@@ -172,7 +190,13 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     ) {
         PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
         HayCastConnectionHero(theme, connectionUrl.isNotBlank(), relayRunning, pairedDevices.size)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            GlassButton("Eşleştir",Icons.Rounded.QrCodeScanner,Modifier.weight(1f)) { runCatching{pairingFocus.requestFocus()} }
+            GlassButton("Yansıt",Icons.Rounded.Cast,Modifier.weight(1f)) { uiScope.launch{castAnchor.bringIntoView()} }
+            GlassButton("PWA",Icons.Rounded.PhoneAndroid,Modifier.weight(1f)) { uiScope.launch{relayAnchor.bringIntoView()} }
+            GlassButton("Cihazlar",Icons.Rounded.Devices,Modifier.weight(1f)) { uiScope.launch{deviceAnchor.bringIntoView();runCatching{pairedFocus.requestFocus()}} }
+        }
+        Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 runCatching {
                     mediaPicker.launch(
@@ -190,16 +214,16 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     )
                 }
                     .onFailure { Toast.makeText(context, "Android dosya seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
-            }, modifier = Modifier.weight(1f)) { Text("Video / müzik aç") }
+            }, modifier = Modifier.weight(1f).focusRequester(mediaFocus)) { Text("Video / müzik aç") }
             OutlinedButton(onClick = {
                 runCatching { documentPicker.launch(arrayOf("*/*")) }
                     .onFailure { Toast.makeText(context, "Dosya veya USB seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
             }, modifier = Modifier.weight(1f)) { Text("Dosyalar / USB") }
         }
         Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        val pairingPanel: @Composable (Modifier) -> Unit = { panelModifier ->
             Column(
-                Modifier.weight(1f).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+                panelModifier.background(hayalSurfaceBrush(theme), premiumControlShape(theme,10.dp)).border(1.dp, hayalOutline(theme), premiumControlShape(theme,10.dp)).artFrame(theme).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("HAYCAST EŞLEŞTİRME", color = if (theme.isArtReferenceTheme()) homeInk(theme) else homeCardOutline(theme), fontSize = 11.sp, fontFamily = artTitleFont(theme), fontWeight = FontWeight.Bold)
@@ -227,8 +251,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 },enabled=relayUrl.isBlank(),modifier=Modifier.fillMaxWidth()){Text("Telefon / tablet • PWA kurulum QR kodu")}
                 Text(if(relayUrl.isNotBlank())"HTTPS kurulum QR hazır. Telefonda HayCast Yükle düğmesine bas." else "PWA kurulumu için HTTPS düğmesini kullan. Yerel QR sadece kumanda bağlantısıdır.",color=homeMuted(theme),fontSize=11.sp)
                 if (errorMessage.isNotBlank()) Text(errorMessage, color = Color(0xFFFF9B9B), fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(modifier=Modifier.weight(1f).focusRequester(pairingFocus),onClick = {
                         errorMessage = ""
                         pendingPairings = emptyList()
                         runCatching {
@@ -257,13 +281,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                         connectionUrl = ""
                         pendingPairings = emptyList()
                         errorMessage = ""
-                    }, enabled = connectionUrl.isNotBlank()) {
+                    }, modifier=Modifier.weight(1f),enabled = connectionUrl.isNotBlank()) {
                         Text("Bağlantıyı Kapat")
                     }
                 }
             }
+        }
+        val pairingQr: @Composable () -> Unit = {
             Column(
-                Modifier.size(if (compact) 116.dp else 220.dp).background(if(qrBitmap==null) homePanel(theme) else Color.White, RoundedCornerShape(18.dp)).border(1.dp,homeFocus(theme).copy(alpha=.55f),RoundedCornerShape(18.dp)).padding(12.dp),
+                Modifier.size(if (compact) 190.dp else 220.dp).background(if(qrBitmap==null) homePanel(theme) else Color.White, RoundedCornerShape(18.dp)).border(1.dp,homeFocus(theme).copy(alpha=.55f),RoundedCornerShape(18.dp)).padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -271,13 +297,20 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     Image(
                         qrBitmap.asImageBitmap(),
                         contentDescription = if(relayUrl.isNotBlank())"HayCast HTTPS PWA kurulum QR kodu" else "HayCast yerel telefon eşleştirme QR kodu",
-                        modifier = Modifier.size(if (compact) 96.dp else 190.dp)
+                        modifier = Modifier.size(if (compact) 160.dp else 190.dp)
                     )
                 } else {
                     Text("QR", color = homeFocus(theme), fontSize = if (compact) 25.sp else 42.sp, fontWeight = FontWeight.Black)
                     Text("HayCast başlatılınca burada görünür", color = homeMuted(theme), fontSize = 10.sp)
                 }
             }
+        }
+        if(compact)Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+            pairingPanel(Modifier.fillMaxWidth())
+            pairingQr()
+        }else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
+            pairingPanel(Modifier.weight(1f))
+            pairingQr()
         }
         Column(
             Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
@@ -304,12 +337,11 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
         }
         val castController = rememberHayalCastController()
-        HayalCastPanel(
-            controller = castController,
-            theme = theme
-        )
+        Column(Modifier.fillMaxWidth().bringIntoViewRequester(castAnchor)){
+            HayalCastPanel(controller=castController,theme=theme)
+        }
         Column(
-            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+            Modifier.fillMaxWidth().bringIntoViewRequester(relayAnchor).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text("GÜVENLİ HTTPS • CLOUDFLARE İNTERNET RÖLESİ", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -474,14 +506,14 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             )
         }
         Column(
-            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+            Modifier.fillMaxWidth().bringIntoViewRequester(deviceAnchor).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("EŞLEŞTİRİLMİŞ CİHAZLAR", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (pairedDevices.isEmpty()) {
                 Text("Henüz izin verilmiş telefon veya tablet yok.", color = homeMuted(theme), fontSize = 12.sp)
             } else {
-                pairedDevices.forEach { device ->
+                pairedDevices.forEachIndexed { index, device -> androidx.compose.runtime.key(device.id) {
                     Row(
                         Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -492,14 +524,15 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                             Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = homeMuted(theme), fontSize = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { editingDevice = device }) { Text("İzinleri düzenle") }
+                            TextButton(modifier=if(index==0)Modifier.focusRequester(pairedFocus)else Modifier,onClick = { editingDevice = device }) { Text("İzinleri düzenle") }
                             TextButton(onClick = {
                                 HayTvPhoneRemote.revokePairedDevice(device.id)
                                 pairedDevices = HayTvPhoneRemote.pairedDevices()
+                                restoreDeviceFocus=true
                             }) { Text("İzni kaldır") }
                         }
                     }
-                }
+                }}
             }
             Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
