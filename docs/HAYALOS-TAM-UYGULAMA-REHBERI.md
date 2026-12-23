@@ -1,9 +1,26 @@
 # HAYALOS — Tam Uygulama, Kurulum ve Kullanım El Kitabı
 
+[hayalos.tech](https://hayalos.tech) · [info@hayalos.tech](mailto:info@hayalos.tech) · [İmzalı ön sürüm kurulum rehberi](promotion/INSTALLATION_GUIDE.md)
+
+## Geliştirme sürümünde hızlı kullanım
+
+**Ana ekran ve ayarlar** — Uygulamalar → Tema ayarları üzerinden temayı seçin. Mistik listenin sonunda. TV’de soldaki kategoriye, ardından alt sekmeye ve aşağı yön tuşuyla ayar satırlarına geçin. Dikey telefonda Geri önce aramayı temizler, sonra kategori listesine döner. [Tema galerisi](promotion/assets/themes/README.md)
+
+**HayPlayer** — TV ve Radyo listelerini ayrı kullanın. Kaynak Merkezi’nde yalnızca izinli kaynak ekleyin. EPG’de başlangıç ve bitiş saatlerini doğrulayın. Kayıttan önce hedef klasörü ve boş alanı kontrol edin. Ses ve kalite seçenekleri yayıncının gönderdiği parçalara bağlıdır.
+
+**HayCast v68** — Telefonla TV’deki QR kodunu okutun. Gerekli yetkileri TV’de onaylayın. Tek düğmeyle klavye ve dokunmatik alanı açın. Üst şeritteki cihaz adıyla bağlantıyı değiştirin. Yerel çıkış, telefondaki eşleştirme bilgisini kaldırır. Yetkiyi tamamen iptal etmek için TV’de eşleşen cihazı da kaldırın. Korumalı içerik siyah görünebilir. Telefondan TV’ye görüntü gönderme mobil tarayıcının ekran yakalama desteğine bağlıdır.
+
+<img src="promotion/assets/pwa/kumanda.png" width="220" alt="Kumanda"> <img src="promotion/assets/pwa/klavye.png" width="220" alt="Türkçe klavye ve dokunmatik alan">
+
+**HayBook** — Kitap ekle ile kişisel dosyanızı seçin. Keşfet’ten veya HTTPS ile indirilen kitaplar İndirilenler bölümündedir. Kişisel dosyalar Kütüphanem’de kalır. Okumaya Devam Et son açılış sırasını izler. Sınav Merkezi’nde deneme veya çalışma modunu seçin.
+
+**Yardım** — [Bilinen sorunlar](promotion/KNOWN_ISSUES.md) ve [sık sorulan sorular](promotion/FAQ.md). Görseller emülatör ve test tarayıcısındandır. Cihazınızdaki sürüm farklı olabilir.
+
+
 > **Bu belge uygulamayı ilk kez açan kullanıcı içindir.** Kurulum, ilk açılış, ana ekran, her menü, her ayar kategorisi, kumanda kullanımı, modüller, IPTV ve sorun giderme adım adım anlatılır.
 >
 > Platform: Android TV · Google TV · TV Box · uyumlu Android telefon/tablet  
-> GitHub deposu: yataypak/HayalOS-Launcher · kaynak dalı: main  
+> GitHub deposu: yataypak/HayalOS-Launcher · kaynak dalı: fix/optional-components-integration
 > Uygulama paket adı: com.hayalos.launcher · kaynak yapılandırmasındaki uygulama sürümü: 4.4.0
 
 ## Bu el kitabını nasıl kullanmalısın?
@@ -85,7 +102,7 @@ HayalOS, Android TV, Google TV ve Android TV Box gibi Android tabanlı televizyo
 
 - Minimum Android sürümü: API 26 / Android 8.0
 - Uygulama kimliği: com.hayalos.launcher
-- Kaynak dalı: main
+- Kaynak dalı: fix/optional-components-integration
 - Kaynak yapılandırmasındaki uygulama sürümü: 4.4.0
 
 **Dal adı ve uygulama sürümü aynı şey değildir.** GitHub'da `main` dalını görmen, kurulu APK'nın sürüm numarasının da buna eşit olacağı anlamına gelmez. Güncelleme Merkezi ekrandaki kurulu sürümü gösterir.
@@ -305,7 +322,7 @@ Uygulama Merkezi başlığındaki Ara düğmesiyle isim üzerinden uygulama aray
 ### HayBook ve HayCast PWA
 
 - **HayBook:** E-kitap kitaplığı, sesli okuma, çeviri/sözlük ve sınav modüllerini içerir; isteğe bağlı çevrimdışı Vosk/ML Kit/OCR bileşenleri 10 adımlı kurulum veya Ayarlar → Sistem üzerinden kurulabilir.
-- **HayCast PWA:** TV ekranındaki QR kodunu telefonla okutarak tam ekran kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin. Yerleşik Oyun Merkezi ve HayFeed/HayLife modülleri ürün kapsamından çıkarılmıştır.
+- **HayCast PWA:** TV ekranındaki QR kodunu telefonla okutarak tam ekran kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.
 
 ## 10. Uygulama menüsü: favori, dock, gizle, ad değiştir, kaldır
 

@@ -27,3 +27,5 @@ grep -q '^### Hata düzeltmeleri' "$notes"
 bash "$script" v5 previous "$notes" previous
 grep -q '^Sürüm: v5' "$notes"
 if bash "$script" v6 missing-target "$notes" 2>/dev/null; then exit 1; fi
+grep -Fq 'https://hayalos.tech' "$notes"
+grep -Fq 'info@hayalos.tech' "$notes"

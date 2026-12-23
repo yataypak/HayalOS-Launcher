@@ -1,10 +1,19 @@
 # HayalOS Launcher — Açık Eksikler ve İyileştirme Listesi
 
-[365 maddelik güncel takip](MASTER_GELISTIRME_TAKIBI.md) · [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8)
+[26 bölüm ve 105 başlık için takip](MASTER_GELISTIRME_TAKIBI.md) · [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
 - [ ] Üç yeni temada kumanda odağını, küçük ekran önizlemesini ve kayıtlı seçimleri cihazda doğrula.
 - [ ] İmzalı Android 13 testinde film ve dizi ilerlemesi, HayCast ve HayPlayer geçmeden birleştirme yapma.
 - [ ] Yayın izinlerini kanal ve adres bazında belgele. Üretim PWA sürümünü ve fiziksel uçları doğrula.
+
+## Geçerli ürün kapsamı
+
+HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu rotaları tekrar açma. HayBook, HayPlayer ve HayCast çalışmaya devam eder.
+
+- [ ] Film ve dizi oynatma testlerini izinli yayıncı kaynaklarıyla doğrula. YouTube 101/150 engelini başarı sayma.
+- [ ] Ayarlar Merkezi’nde 29 konu başlığının mevcut işlevlerle eşleştirmesini tamamla. TV’de uzun listelerde odak dönüşü ile dikey telefonda Geri davranışını kontrol et.
+- [ ] 20 tema için gerçek cihaz kontrastı, yazı kesilmesi ve düşük RAM ölçümleri al.
+- [ ] [Tanıtım paketindeki](promotion/README_TR.md) görselleri kararlı sürümden önce yenile. Alan adı yetkisi ile yayın iznini ayrı kontrol et.
 
 ## HayalOS-Launcher cihaz doğrulaması
 
@@ -43,11 +52,11 @@
 - [ ] Tüm temalarda kumanda odak görünürlüğü, kontrast ve erişilebilirliği denetle.
 - [ ] Tema değişiminde renklerin/tercihlerin kaydedilmesini ve yeniden açılışta korunmasını test et.
 
-## 3. HayTv Player / IPTV — kalan işlev ve cihaz testleri
+## 3. HayPlayer / IPTV — kalan işlev ve cihaz testleri
 
 ### Hazır TV ve radyo — yüksek öncelik ([#9](https://github.com/yataypak/HayalOS-Launcher/issues/9))
 
-- [ ] 144 TV / 701 radyo kayıtlı mevcut topluluk kataloğunu yayıncı bazında teknik ve lisans yönünden denetle. Lisanslı olarak doğrulanmamış kaydı izinli diye etiketleme.
+- [ ] 144 TV / 690 radyo kayıtlı mevcut topluluk kataloğunu yayıncı bazında teknik ve lisans yönünden denetle. Lisanslı olarak doğrulanmamış kaydı izinli diye etiketleme.
 - [ ] Resmi yayıncı API/SDK, izinli HTTPS HLS/DASH ve ses akışları için yayıncı onayı/kanıtı, bölge, logo ve EPG haklarını kaydet; resmi uygulama bağlantılarını gömülü oynatmadan ayrı tut.
 - [ ] İmzalı hazır katalog, geri çekme/karantina, güvenli arka plan güncellemesi ve kaynak başına gerçek yayın sağlığı doğrulamasını tamamla. Kullanıcı M3U, IP veya hesap girmek zorunda kalmasın; manuel kaynaklar ayrı kalsın.
 - [ ] Media3 uyarlanabilir kalite, gerçek çözünürlük/bitrate, başlangıç ve kanal geçiş süresi p50/p95, yeniden tamponlama ve radyo ses kalitesi ölçümlerini Android 9 Mi Box, Android 13 ve ARM32/ARM64 cihazlarda doğrula.
@@ -68,13 +77,13 @@
 ## 4. HayBook — dijital kütüphane
 
 - [ ] HayBook kitaplık, sesli okuma, çeviri, sınav ve odak dönüşünü doğrula.
-- [ ] Yeni HayFeed okuyucuda kumanda klavyesini, kişisel kaynakları, video ve okuma konumunu doğrula. Eski HayLife kapalı kalır.
+- [ ] HayBook’un İndirilenler ve Okumaya Devam Et raflarını gerçek dosya, transfer ve çevrimiçi kaynaklarla karşılaştır.
 
 ## 5. HayCast — bağlantı ve dosya merkezi
 
 - [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
 - [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
-- [ ] v64 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
+- [ ] v68 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
 - [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
@@ -111,8 +120,8 @@
 
 ## Öncelik
 
-1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v65 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
-2. HayTv Player: oynatma, EPG, Nuvio QuickJS eklenti IPC akışı, kumanda/dokunmatik ve gerçek kaynak testleri.
+1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v68 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
+2. HayPlayer: oynatma, EPG, Nuvio QuickJS eklenti IPC akışı, kumanda/dokunmatik ve gerçek kaynak testleri.
 3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.
 5. Ayarlar: eksik ve çalışmayan kontroller.
