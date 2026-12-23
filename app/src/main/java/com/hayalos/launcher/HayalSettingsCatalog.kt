@@ -260,7 +260,7 @@ internal object HayalSettingsCatalog {
             else -> "Klasik"
         }
         out += IndexedSettingRow(tabId, tabLabel, "HayPlayer arayüz tasarımı",
-            "Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Değişiklik oynatıcı yeniden açıldığında uygulanır.", styleLabel) {
+            "Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Değişiklik anında uygulanır.", styleLabel) {
             onMutate("HayPlayer arayüz tasarımı") { p.edit().putString("player_visual_style", visualStyle).apply() }
             when (visualStyle) {
                 "cinema" -> p.edit().putString("player_visual_style", "live_center").apply()

@@ -684,9 +684,20 @@ internal fun HayTvPlayerPage(
 ) {
     val context = LocalContext.current
     val session = remember(context) { HayTvPlayerSession(context, initialCatalog, initialSources) }
-    val visualStyle = remember(context) {
+    val prefs = remember(context) {
         context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE)
-            .getString("player_visual_style", null)
+    }
+    var visualStyle by remember(prefs) {
+        mutableStateOf(prefs.getString("player_visual_style", "classic") ?: "classic")
+    }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            if (key == "player_visual_style") {
+                visualStyle = shared.getString("player_visual_style", "classic") ?: "classic"
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val premium = visualStyle == "cinema" || visualStyle == "live_center"
     CompositionLocalProvider(LocalPlayerCinema provides premium, LocalLiveCenter provides (visualStyle == "live_center")) {
@@ -4626,6 +4637,25 @@ private fun HayTvPlayerSession.PlayerContent(
                 },
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                val activeVisualStyle = if (LocalLiveCenter.current) "live_center" else if (LocalPlayerCinema.current) "cinema" else "classic"
+                Text("HayPlayer arayüz tasarımı", color = HayPurpleBright, fontWeight = FontWeight.Bold)
+                Text("Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Yayın kesilmeden anında değişir.", color = HayTextMuted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("classic" to "Klasik", "cinema" to "Cinema Glass", "live_center" to "Canlı Merkez").forEach { (key, label) ->
+                        val selected = activeVisualStyle == key
+                        HayTvTextButton(
+                            onClick = { prefs.edit().putString("player_visual_style", key).apply() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                (if (selected) "✓ " else "") + label,
+                                color = if (selected) playerAccent() else Color.White,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
                 Text("Görüntü modu: " + listOf("Sığdır", "Yakınlaştır", "Doldur")[aspect], color = Color.White)
                 Text("Etkin kaynak: " + (sources.firstOrNull { it.id == activeSourceId }?.name ?: "Yok"), color = HayTextMuted)
                 Text("Ses, altyazı ve görüntü seçenekleri sağ kontrol panelindedir.", color = HayTextMuted)
