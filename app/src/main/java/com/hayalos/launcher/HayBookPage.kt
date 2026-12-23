@@ -797,14 +797,27 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(drawerOpen)Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
                     if(wide||!drawerOpen)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
-                    if(showDetailPanel && book != null) Column(Modifier.width(190.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
+                    if(showDetailPanel && book != null) Column(Modifier.width(196.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
+                        val detailTags = remember(book.id, tagRefresh) { HayBookLibrary.tags(ctx, book.id) }
+                        val detailPos = remember(book.id, openedRevision) { HayBookLibrary.position(ctx, book.id) }
                         BookPanel(Modifier.fillMaxWidth()) {
                             BookCover(book,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
-                            Text(book.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                            Text(book.author,color=BookInk,fontSize=12.sp)
-                            Text(book.format.uppercase(Locale.ROOT),color=BookMuted,fontSize=10.sp)
+                            Text(book.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            Text(book.author,color=BookInk,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Text(listOf(book.format.uppercase(Locale.ROOT), detailTags.language, detailTags.genre).filter { it.isNotBlank() && it != "Belirtilmemiş" }.joinToString(" • "),color=BookMuted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            if (detailPos.page > 0 && !HayBookLibrary.isAudio(book)) {
+                                Text("Kaldığın sayfa: ${detailPos.page + 1}", color = BookGold.copy(alpha = .9f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
                             BookKey("Okumaya devam et",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth().focusRequester(libraryReturnFocus),contentId="detail_read"){selectBook(book.id)}
                             BookKey(if(chosen in favorites) "Favoriden çıkar" else "Favoriye ekle",Icons.Rounded.Favorite,Modifier.fillMaxWidth(),chosen in favorites,contentId="detail_favorite"){toggleFavorite()}
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                BookKey("Yer İmi (${marks.size})", Icons.Rounded.Bookmark, Modifier.weight(1f), contentId = "detail_marks") { dialog = "Yer İşaretleri" }
+                                BookKey("Not (${notes.size})", Icons.Rounded.EditNote, Modifier.weight(1f), contentId = "detail_notes") { dialog = "Notlar" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                BookKey("Sesli Oku", Icons.Rounded.Headphones, Modifier.weight(1f), contentId = "detail_audio") { selectBook(book.id); dialog = "Ses" }
+                                BookKey("Aktar", Icons.Rounded.Share, Modifier.weight(1f), contentId = "detail_transfer") { dialog = "Cihazlar arası aktarım" }
+                            }
                         }
                     }
                 }
