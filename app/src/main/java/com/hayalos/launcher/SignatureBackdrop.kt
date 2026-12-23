@@ -31,6 +31,38 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
         fun leaf(x:Float,y:Float,s:Float,c:Color) {val q=pt(x,y);val z=h*s;rotate(r.nextFloat()*360f,q){drawPath(Path().apply{moveTo(q.x,q.y);cubicTo(q.x-z,q.y-z*.65f,q.x-z,q.y+z*.5f,q.x,q.y+z*1.35f);cubicTo(q.x+z,q.y+z*.55f,q.x+z,q.y-z*.65f,q.x,q.y);close()},c)}}
         fun mosque(x:Float,y:Float,s:Float) {val q=pt(x,y);val z=h*s;val c=Color(0xFF062B32);drawRect(c,Offset(q.x-z*.64f,q.y-z*.35f),Size(z*1.28f,z*.35f));drawPath(Path().apply{moveTo(q.x-z*.64f,q.y-z*.35f);cubicTo(q.x-z*.65f,q.y-z*.7f,q.x-z*.2f,q.y-z*.78f,q.x,q.y-z);cubicTo(q.x+z*.2f,q.y-z*.78f,q.x+z*.65f,q.y-z*.7f,q.x+z*.64f,q.y-z*.35f);close()},c);for(sign in listOf(-1f,1f)){val mx=q.x+sign*z*.89f;drawRect(c,Offset(mx-z*.07f,q.y-z*1.12f),Size(z*.14f,z*1.12f));drawPath(Path().apply{moveTo(mx-z*.12f,q.y-z*1.12f);lineTo(mx,q.y-z*1.42f);lineTo(mx+z*.12f,q.y-z*1.12f);close()},c)}}
         when(theme.id) {
+            "skin-aurora-glass" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF070A20), Color(0xFF122B48), Color(0xFF090D25))))
+                glow(Color(0xFF4C20C9).copy(alpha=.48f),.12f,.35f,.65f)
+                glow(Color(0xFF04BFC3).copy(alpha=.38f),.83f,.12f,.72f)
+                repeat(13) { i ->
+                    val y=.08f+i*.023f
+                    val path=Path().apply { moveTo(-w*.1f,h*(y+.18f)); cubicTo(w*.24f,h*(y-.25f),w*.55f,h*(y+.29f),w*1.1f,h*(y-.09f)) }
+                    drawPath(path, Brush.horizontalGradient(listOf(Color.Transparent,Color(0xFFAD74FF).copy(alpha=.16f),Color(0xFF40F2CD).copy(alpha=.22f),Color.Transparent)), style=Stroke(h*.024f))
+                }
+                repeat(130) { drawCircle(Color.White.copy(alpha=.15f+r.nextFloat()*.48f), .5f+r.nextFloat()*h*.001f,pt(r.nextFloat(),r.nextFloat()*.57f)) }
+                ridge(.78f,Color(0xFF172440),.13f);ridge(.87f,Color(0xFF090F22),.09f)
+            }
+            "skin-obsidian-cinema" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF121114),Color(0xFF08090D),Color(0xFF17100C))))
+                glow(Color(0xFFD38830).copy(alpha=.28f),.04f,.89f,.55f)
+                glow(Color(0xFFA35A2F).copy(alpha=.24f),.97f,.08f,.58f)
+                repeat(6) { i ->
+                    val n=i*.025f
+                    for (flip in listOf(false,true)) {
+                        val p=Path().apply { if(flip){moveTo(w*(.54f+n),0f);cubicTo(w*.9f,h*.09f,w*.74f,h*.29f,w,h*(.37f+n))}else{moveTo(0f,h*(.64f-n));cubicTo(w*.29f,h*.91f,w*.18f,h*.96f,w*(.5f-n),h)} }
+                        drawPath(p,Color(0xFFF3B96B).copy(alpha=.26f-i*.023f),style=Stroke(h*.002f))
+                    }
+                }
+            }
+            "skin-solar-luxe" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFFD1E7FB),Color(0xFFF6F9FD),Color(0xFFFFE3C8))))
+                glow(Color(0xFFFFD195).copy(alpha=.75f),.84f,.12f,.55f)
+                drawCircle(Color(0xFFFFF2D8).copy(alpha=.72f),h*.09f,pt(.84f,.15f))
+                wave(.55f,Color(0xFFC6DEEF).copy(alpha=.8f),.16f)
+                wave(.78f,Color(0xFF9FC9E3).copy(alpha=.72f),.12f)
+                wave(.94f,Color(0xFFF1C6AE).copy(alpha=.76f),.12f)
+            }
             "skin-mystic" -> {
                 val center = pt(.79f, .24f)
                 val radius = minOf(w,h) * .104f

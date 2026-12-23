@@ -115,6 +115,9 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-copper", "Bakır Atlas", "Antrasit ve işlenmiş bakır", 0xFF151719, 0xFF302725, 0xFFFFBF85, 0xFFFFE3B9, 0xFFD3976D, 0xFF8B4F37, 0xFF6E5945, 0xFF73494B, 0xFF455E62, 0xFF885B37, light = false),
     signatureSkin("skin-pearl", "Gece Sedefi", "İnci pembesi ve ametist", 0xFF190D29, 0xFF39203F, 0xFFFFC6ED, 0xFFDBD0FF, 0xFFB598D5, 0xFF7F456F, 0xFF634986, 0xFF754D70, 0xFF475B86, 0xFF8D4E66, light = false),
     signatureSkin("skin-mystic", "Mistik", "Safir ve ay ışığı", 0xFF0D0A20, 0xFF221B43, 0xFFE3C690, 0xFFC0B6FF, 0xFFA698CC, 0xFF6C4B72, 0xFF4A558C, 0xFF55497A, 0xFF415A7D, 0xFF7B5659, light = false),
+    signatureSkin("skin-aurora-glass", "Aurora Glass", "Kuzey ışıkları • mor ve turkuaz", 0xFF080C24, 0xFF151B39, 0xFFB699FF, 0xFF62E6EC, 0xFF766DB9, 0xFF7350C9, 0xFF267EB4, 0xFF319FA6, 0xFFA655B6, 0xFF4359A1, light = false),
+    signatureSkin("skin-obsidian-cinema", "Obsidian Cinema", "Sinematik siyah • amber ve bakır", 0xFF101013, 0xFF24201E, 0xFFFFCB83, 0xFFE2A36C, 0xFFA47E56, 0xFF885632, 0xFFAB7842, 0xFF76665B, 0xFF805047, 0xFF545F69, light = false),
+    signatureSkin("skin-solar-luxe", "Solar Luxe", "Aydınlık cam • mercan ve gök mavisi", 0xFFEAF2FC, 0xFFF9FAFF, 0xFFAE492F, 0xFF286690, 0xFF8DACC7, 0xFF567EAC, 0xFFB56A55, 0xFFAB8964, 0xFF508C91, 0xFF8D75AD, light = true),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else 0
