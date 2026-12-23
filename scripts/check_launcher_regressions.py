@@ -554,8 +554,14 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
-        self.assertNotIn("channelRailVertical", player)
-        self.assertIn("Single horizontal channel rail", player)
+        self.assertIn("val channelRailVertical: @Composable (Modifier) -> Unit", player)
+        self.assertIn("channelRailVertical(Modifier.weight(1f).fillMaxWidth())", player)
+        self.assertIn("if (!cinemaLayout && !playerControlsLocked && visibleChannels.isNotEmpty())", player)
+        self.assertIn('maxHeight >= 500.dp && adaptiveTray == "none"', player)
+        self.assertIn("Expanded chooser replaces either rail", player)
+        self.assertIn("Tüm yayın akışı", player)
+        self.assertIn("currentProgram?.let { program ->", player)
+        self.assertIn("nextProgram?.let { program ->", player)
         self.assertIn("hayPlayerPanelBrush()", player)
         self.assertIn("Color(0xFFE7C58E)", player)
         self.assertIn("hayPlayerKeyBrush", player)
