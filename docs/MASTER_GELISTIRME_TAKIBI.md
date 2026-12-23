@@ -157,8 +157,8 @@ Güvenilir kanal araması, kimlik eleme ve eski oynatıcı olayları güncellend
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
-| 125 | Film fragmanlarının açılmaması sorununu düzelt. | Hatalı | Bu satır için ayrı geçer sonuç yok. |
-| 126 | Dizi fragmanlarının açılmaması sorununu düzelt. | Hatalı | Bu satır için ayrı geçer sonuç yok. |
+| 125 | Film fragmanlarının açılmaması sorununu düzelt. | Hatalı | #128 çalışmasında oynatma ilerlemedi. |
+| 126 | Dizi fragmanlarının açılmaması sorununu düzelt. | Hatalı | #128 çalışmasında oynatma ilerlemedi. |
 | 127 | Fragmanın açılır açılmaz durmasını engelle. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 128 | VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER hatasını doğru yönet. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 129 | YouTube 101/150 hatalarını platform kurallarına uygun şekilde çöz. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
@@ -167,7 +167,7 @@ Güvenilir kanal araması, kimlik eleme ve eski oynatıcı olayları güncellend
 | 132 | Fragmanları mümkün olduğunda HayalOS içinde oynat. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 133 | YouTube uygulamasına zorunlu yönlendirme yapma. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 134 | İzinli fragman bulunmadığında kullanıcıya anlaşılır bilgi göster. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 135 | Fragmanın gerçekten oynadığını ve süresinin ilerlediğini test et. | Hatalı | Bu satır için ayrı geçer sonuç yok. |
+| 135 | Fragmanın gerçekten oynadığını ve süresinin ilerlediğini test et. | Hatalı | #128 çalışmasında oynatma ilerlemedi. |
 | 136 | DRM ve erişim kısıtlamalarını aşma. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 
 ## 8. Ana sayfa görünümü
@@ -522,7 +522,7 @@ Bileşen başına özelleştirme ve düşük donanım testi eksik.
 
 TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
 
-Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi eksik.
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
@@ -545,7 +545,7 @@ Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi
 
 TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
 
-Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi eksik.
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
@@ -571,7 +571,7 @@ Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi
 
 TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
 
-Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi eksik.
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
@@ -588,49 +588,51 @@ Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi
 
 TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
 
-Mevcut sekmeler korunuyor. 29 başlığın bağımsız ekranlarla eşleştirmesi eksik.
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
-| 461 | Genel | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 462 | Ana Sayfa | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 463 | Tema ve Görünüm | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 464 | Üst Menü | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 465 | Dock Menü | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 466 | Widget'lar | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 467 | Raflar ve Kartlar | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 468 | İkonlar ve Yazı Tipleri | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 469 | Ekran ve Görüntü | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 470 | Ses | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 471 | HayPlayer | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 472 | TV ve Radyo | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 473 | Kaynak Merkezi | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 474 | Yayın Kayıtları | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 475 | HayCast | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 476 | PWA Kumanda | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 477 | HayBook | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 478 | Uygulamalar | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 479 | Kumanda ve Giriş Cihazları | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 480 | Ağ ve Bağlantı | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 481 | Bildirimler | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 482 | Depolama | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 483 | Opsiyonel Bileşenler | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 484 | Performans | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 485 | Erişilebilirlik | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 486 | Güvenlik ve Gizlilik | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
+| 461 | Genel | Yarım kaldı | Mevcut karşılık • Sistem • temel Android tercihleri. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 462 | Ana Sayfa | Yarım kaldı | Mevcut karşılık • Ana ekran. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 463 | Tema ve Görünüm | Yarım kaldı | Mevcut karşılık • Görünüm ve Kişiselleştirme merkezi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 464 | Üst Menü | Yarım kaldı | Mevcut karşılık • Üst menü ve ikonlar. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 465 | Dock Menü | Yarım kaldı | Mevcut karşılık • Dock. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 466 | Widget'lar | Yarım kaldı | Mevcut karşılık • Widget'ler ve Widget Stüdyosu. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 467 | Raflar ve Kartlar | Yarım kaldı | Mevcut karşılık • Raflar ve kartlar. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 468 | İkonlar ve Yazı Tipleri | Yarım kaldı | Mevcut karşılık • Üst menü ve ikonlar, Icon Studio ve yazı tipi seçenekleri. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 469 | Ekran ve Görüntü | Yarım kaldı | Mevcut karşılık • Sistem • Android görüntü ayarları. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 470 | Ses | Yarım kaldı | Mevcut karşılık • Ses ve medya. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 471 | HayPlayer | Yarım kaldı | Mevcut karşılık • HayPlayer ve oynatma. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 472 | TV ve Radyo | Yarım kaldı | Mevcut karşılık • HayPlayer içinden TV ve radyo. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 473 | Kaynak Merkezi | Yarım kaldı | Mevcut karşılık • HayPlayer içinden Kaynak Merkezi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 474 | Yayın Kayıtları | Yarım kaldı | Mevcut karşılık • HayPlayer içinden kayıt işlemleri. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 475 | HayCast | Yarım kaldı | Mevcut karşılık • HayCast • Sistem Bağlantıları. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 476 | PWA Kumanda | Yarım kaldı | Mevcut karşılık • HayCast ile eşleştirilen PWA içindeki ayarlar. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 477 | HayBook | Yarım kaldı | Mevcut karşılık • HayBook içindeki okuma seçenekleri. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 478 | Uygulamalar | Yarım kaldı | Mevcut karşılık • Uygulamalar. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 479 | Kumanda ve Giriş Cihazları | Yarım kaldı | Mevcut karşılık • Kumanda ve Aksesuarlar. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 480 | Ağ ve Bağlantı | Yarım kaldı | Mevcut karşılık • Sistem • Android ağ ayarları. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 481 | Bildirimler | Yarım kaldı | Mevcut karşılık • Bildirim ve izin merkezi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 482 | Depolama | Yarım kaldı | Mevcut karşılık • Sistem • Depolama yönetimi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 483 | Opsiyonel Bileşenler | Yarım kaldı | Mevcut karşılık • Sistem • Modül ve bileşen merkezi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 484 | Performans | Yarım kaldı | Mevcut karşılık • Sistem • Performance Lab ve sistem durumu. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 485 | Erişilebilirlik | Yarım kaldı | Mevcut karşılık • Aksesuarlar • Altyazı ve sistem erişilebilirlik tercihleri. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 486 | Güvenlik ve Gizlilik | Yarım kaldı | Mevcut karşılık • Profiller ve güvenlik, Sistem • Gizlilik ve izin denetimi. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 487 | Yedekleme ve Geri Yükleme | Yarım kaldı | Mevcut karşılık • Yedekleme. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 488 | Güncelleme Merkezi | Yarım kaldı | Mevcut karşılık • Güncellemeler. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 489 | Yardım ve Hakkımızda | Yarım kaldı | Mevcut karşılık • Sistem • HayalOS kullanım kılavuzu ve Hakkımızda. Ayrı kategori ve davranış doğrulaması bekliyor. |
+| 491 | HayFeed, HayLife ve HayUniverse kategorileri bulunmamalı. | Tamamlandı ve doğrulandı | Ayar kategorileri ve eski rota adları tarandı. Kaldırılan kategori yok. |
 
-## 29. Yardım ve Hakkımızda
+## 27. Ayar bileşenleri
 
-[HayTvPlayer.kt](../app/src/main/java/com/hayalos/launcher/HayTvPlayer.kt) · [HayTvChannelNavigation.kt](../app/src/main/java/com/hayalos/launcher/HayTvChannelNavigation.kt) · [Bağlam](https://github.com/yataypak/HayalOS-Launcher/commit/1c0b274602d95b8c76c31e7e3ab3baba8b171f70)
+[Pages.kt](../app/src/main/java/com/hayalos/launcher/Pages.kt) · [SettingsScreenAuditTest.kt](../app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) · [Bağlam](https://github.com/yataypak/HayalOS-Launcher/commit/78a4849e3ef315f7a5885e4d098c5e2ef7d3e84f)
 
-Sayfa geçişinde kaynak ve kanal kimliği kullanılıyor.
+TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
 
-Akış, cihaz ve fiziksel kumanda testi gerekiyor.
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
 
 | Satır | Talimat | Durum | Test ve kanıt |
 |---:|---|---|---|
-| 491 | HayFeed, HayLife ve HayUniverse kategorileri bulunmamalı. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 493 | Ayar bileşenleri | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 497 | Kompakt açma/kapatma anahtarı. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 498 | İkonlu ayar satırı. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 499 | Açılır seçenek listesi. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
@@ -649,7 +651,17 @@ Akış, cihaz ve fiziksel kumanda testi gerekiyor.
 | 512 | Depolama göstergesi. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 513 | İndirme ilerleme göstergesi. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 515 | Normal, odaklanmış, seçilmiş, basılmış ve devre dışı durumları belirgin olmalı. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 517 | Ayarların işlevsel denetimi | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
+
+## 28. Ayarların işlevsel denetimi
+
+[Pages.kt](../app/src/main/java/com/hayalos/launcher/Pages.kt) · [SettingsScreenAuditTest.kt](../app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) · [Bağlam](https://github.com/yataypak/HayalOS-Launcher/commit/993b9809a0e2005853390484750f10ff8543b07d)
+
+TV yan menüsü, kategori rozeti, dikey sayfa ve odak giriş noktası yenilendi.
+
+7 ana gruptaki 18 sekme korunuyor. 29 başlığın bir kısmı başka modüllerde. Tüm ayarların gerçek cihazda tek tek işlev testi eksik.
+
+| Satır | Talimat | Durum | Test ve kanıt |
+|---:|---|---|---|
 | 521 | Ayar arayüzü → Ayar değeri → Kalıcı depolama → İlgili bileşen → Gerçek davranış. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 523 | Karşılığı olmayan ayarları düzelt. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 524 | İşlevsiz butonları düzelt. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
@@ -657,11 +669,21 @@ Akış, cihaz ve fiziksel kumanda testi gerekiyor.
 | 526 | Ayarların yeniden başlatma sonrasında korunmasını sağla. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 527 | Değişiklikleri mümkün olduğunda anında uygula. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 528 | Eski ayarların uyumluluğunu koru. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 529 | Ayarlarda arama özelliğini tamamla. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 530 | Arama sonucundan doğrudan ilgili ayara gidilebilsin. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
+| 529 | Ayarlarda arama özelliğini tamamla. | Geliştirildi, cihaz testi bekliyor | Arama sonucuna basınca doğrudan işlem çalıştırma kaldırıldı. Sekmeye ve satıra geçiş için emülatör testi eklendi. |
+| 530 | Arama sonucundan doğrudan ilgili ayara gidilebilsin. | Geliştirildi, cihaz testi bekliyor | Arama sonucuna basınca doğrudan işlem çalıştırma kaldırıldı. Sekmeye ve satıra geçiş için emülatör testi eklendi. |
 | 531 | Desteklenmeyen cihaz özelliklerini doğru şekilde göster. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 532 | Ayarları dışa ve içe aktarma desteğini tamamla. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
-| 536 | HayPlayer arayüzü | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
+
+## 29. HayPlayer arayüzü
+
+[HayTvPlayer.kt](../app/src/main/java/com/hayalos/launcher/HayTvPlayer.kt) · [HayTvChannelNavigation.kt](../app/src/main/java/com/hayalos/launcher/HayTvChannelNavigation.kt) · [Bağlam](https://github.com/yataypak/HayalOS-Launcher/commit/1c0b274602d95b8c76c31e7e3ab3baba8b171f70)
+
+Sayfa geçişinde kaynak ve kanal kimliği kullanılıyor.
+
+Akış, cihaz ve fiziksel kumanda testi gerekiyor.
+
+| Satır | Talimat | Durum | Test ve kanıt |
+|---:|---|---|---|
 | 538 | Tek ve tam ekran oynatıcı mimarisini koru. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 540 | Mevcut işlevleri eksiltmeden arayüzü daha şık hâle getir. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
 | 542 | Üstte ince kategori şeridi. | Yarım kaldı | Bu satır için ayrı geçer sonuç yok. |
