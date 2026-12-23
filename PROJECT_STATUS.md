@@ -1,5 +1,17 @@
 # HayalOS Launcher — Açık İşler ve Sohbet Devam Kaydı
 
+## PR #8 • Ana liste ve son değişiklikler
+
+[365 maddelik takip](docs/MASTER_GELISTIRME_TAKIBI.md) · [Kod farkı](https://github.com/yataypak/HayalOS-Launcher/commit/5584bfedd1e85bcfa43012a04df0ae3ce3b09ad1)
+
+- Önceki 16 tema sırası korundu. Son üç seçenek Kutup Işıkları, Bakır Atlas ve Gece Sedefi.
+- Uygulamalar → HayFeed ile kişisel RSS, Atom ve JSON Feed adresleri okunabilir. Kaynak başına en fazla 1 MiB ve 80 içerik alınır. Video ekleri HayPlayer’a iletilir. HayLife ve sosyal hesap entegrasyonları geri getirilmedi.
+- Çoklu yayın ses odağı verilene kadar sessiz başlar. Biten akış mevcut sınırlı yeniden bağlanma yolunu kullanır.
+- #127 kaydında UIAutomator ekran okuma çökmesi ve YouTube gömme engeli ayrı sorunlardı. XML tekrarları eklendi. Ölümcül hatalar ve film/dizi ilerleme koşulu hâlâ zorunlu.
+- 144 TV ve 690 radyo kaydının mevcut izin kanıtları eksik. Yenileme betiği yeni bağlantıda gömme ve yeniden dağıtım izni arar. Önceki katalog değişmedi.
+- Yerel testler geçti. Güncel SHA için CI sonuçları, fiziksel cihazlar, OAuth ve yayın izinleri ayrı değerlendirilir. Aşağıdaki eski kayıtlar kendi sürümlerine aittir.
+
+
 ## İsteğe bağlı PDF/QuickJS modül entegrasyonu, Google Cast SDK ve kod temizliği — 22.12.2026 (yerel kaynak kodu)
 
 - **PDF tek oturumlu metin çıkarma (`IPdfText.aidl`, `PdfTextService.kt`, `HayBookTextExtraction.kt`):** Her sayfa için tüm PDF dosyasının yeniden açılıp kopyalanması yerine `openDocument` / `pageCount` / `extractPage` / `closeDocument` oturum arayüzüne geçildi (`ConcurrentHashMap`, çağrı UID + imza doğrulaması, en fazla 2 eşzamanlı oturum, 10 dk zaman aşımı, 120 MB sınır).
