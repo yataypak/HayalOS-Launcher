@@ -21,3 +21,10 @@ Son SHA için üç zorunlu akış ve alt adımlar yeniden kontrol edilmeden yay�
 [Önceki teknik kayıt](https://github.com/yataypak/HayalOS-Launcher/blob/cde6dfebf8c0dc3a01baa246ef96fcf21afbec84/PROJECT_STATUS.md) tarihsel başvuru içindir. Eski görev ve sürüm kararları güncel gereksinim sayılmaz.
 
 https://hayalos.tech · info@hayalos.tech
+
+## Premium arayüz çalışması • 23 Aralık 2026
+
+- Aurora Glass, Obsidian Cinema ve Solar Luxe kataloğa eklendi. Eski tema indeksleri korunuyor. Yeni temalarda başlık, devam kartı ve dock ölçüleri farklılaştırıldı.
+- PWA için Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam seçenekleri eklendi. Mevcut komutlar korunuyor.
+- HayPlayer klasik ve Cinema Glass görünümü ayarlardan seçilebilir; yeni görünüm TV'de üst kategori ve mod şeridi içerir. HayBook kütüphane vitrini ve HayCast bağlantı paneli güncellendi.
+- İlk tema commitinde 19 sabit katalog sayısı nedeniyle derleme durdu; denetim üç yeni temayı kapsayacak şekilde güncellendi. Görsel eşleşme, kumanda ve gerçek cihaz doğrulaması henüz tamamlanmadı. Fragman çalışma zamanı engeli devam ediyor. Oyun tasarımı bu çalışmanın dışında.

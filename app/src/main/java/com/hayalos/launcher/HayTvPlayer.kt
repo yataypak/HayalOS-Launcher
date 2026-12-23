@@ -684,8 +684,11 @@ internal fun HayTvPlayerPage(
 ) {
     val context = LocalContext.current
     val session = remember(context) { HayTvPlayerSession(context, initialCatalog, initialSources) }
-    session.PlayerContent(onBack, initialStreamUrl, onOpenApps, onOpenHayCast, initialEntry,
-        initialCatalog, initialSources, initialPrograms)
+    val premium = remember(context) { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE).getString("player_visual_style", "classic") == "cinema" }
+    CompositionLocalProvider(LocalPlayerCinema provides premium) {
+        session.PlayerContent(onBack, initialStreamUrl, onOpenApps, onOpenHayCast, initialEntry,
+            initialCatalog, initialSources, initialPrograms)
+    }
 }
 
 @Composable
@@ -2966,8 +2969,9 @@ private fun HayTvPlayerSession.PlayerContent(
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
-            val bottomInfo = infoPanelPosition == "bottom" && adaptiveTray == "none"
-            val rightInfo = infoPanelPosition == "right"
+            val cinemaLayout = LocalPlayerCinema.current && wide && maxWidth >= 760.dp && adaptiveTray == "none" && !playerControlsLocked
+            val bottomInfo = (cinemaLayout || infoPanelPosition == "bottom") && adaptiveTray == "none"
+            val rightInfo = !cinemaLayout && infoPanelPosition == "right"
             val infoTitle = (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
             val infoSubtitle = if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik"
             val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
@@ -2985,9 +2989,18 @@ private fun HayTvPlayerSession.PlayerContent(
                     PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
             }
+            if (cinemaLayout) {
+                PremiumPlayerRibbon(
+                    Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = 64.dp),
+                    mediaMode, category, visibleCategoryItems.map { it.title to it.filterKey },
+                    onMode = { target -> if (mediaMode != target) setMediaMode(target) },
+                    onCategory = { target -> category = target; browseChannelIndex = 0 },
+                    onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels" }
+                )
+            }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
                 color = Color.White, fontSize = 9.sp, modifier = Modifier.align(if (rightInfo) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(start = horizontal, end = horizontal, top = if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
+                    .padding(start = horizontal, end = horizontal, top = if (cinemaLayout) 154.dp else if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // One real channel rail, compact by default; the expanded chooser replaces it.
             val slimHeight = if (wide) 39.dp else 36.dp
@@ -4852,14 +4865,35 @@ private fun PlayerTopAction(
 }
 
 private val HayPlayerGold = Color(0xFFE7C58E)
-private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
-    if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
+private val LocalPlayerCinema = compositionLocalOf { false }
+@Composable private fun playerAccent(): Color = if (LocalPlayerCinema.current) Color(0xFFD9B6FF) else HayPlayerGold
+@Composable private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
+    if (LocalPlayerCinema.current) {
+        if (selected) listOf(Color(0xDD6843AC), Color(0xD527194B)) else listOf(Color(0xD21D2B48), Color(0xB10B1125))
+    } else if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
 )
-private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(listOf(Color(0xF5263646), Color(0xFA0D1722)))
-private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
-    if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
+@Composable private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(if (LocalPlayerCinema.current) listOf(Color(0xF51C2541), Color(0xFA0B1020)) else listOf(Color(0xF5263646), Color(0xFA0D1722)))
+@Composable private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
+    if (LocalPlayerCinema.current) {
+        if (selected) listOf(Color(0xFF7040BA), Color(0xFF352064)) else listOf(Color(0xFF283550), Color(0xFF131D33))
+    } else if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
     else listOf(Color(0xFF43566A), Color(0xFF253443), Color(0xFF111C28))
 )
+
+@Composable private fun PremiumPlayerRibbon(modifier: Modifier, mode: String, category: String, categories: List<Pair<String, String>>, onMode: (String) -> Unit, onCategory: (String) -> Unit, onBrowse: () -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(hayPlayerPanelBrush()).border(1.dp, playerAccent().copy(alpha=.45f), RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            HayPlayerKey(Icons.Rounded.LiveTv, "TV", 30.dp, Modifier.weight(1f), selected = mode == "live") { onMode("live") }
+            HayPlayerKey(Icons.Rounded.Movie, "Film", 30.dp, Modifier.weight(1f), selected = mode == "movie") { onMode("movie") }
+            HayPlayerKey(Icons.Rounded.Theaters, "Dizi", 30.dp, Modifier.weight(1f), selected = mode == "series") { onMode("series") }
+            HayPlayerKey(Icons.Rounded.Radio, "Radyo", 30.dp, Modifier.weight(1f), selected = mode == "radio") { onMode("radio") }
+            HayPlayerKey(Icons.Rounded.GridView, "İçerikler", 30.dp, Modifier.weight(1f)) { onBrowse() }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            categories.forEach { (label, key) -> HayPlayerKey(null, label, 28.dp, selected = key == category, description = "Kategori: $label") { onCategory(key) } }
+        }
+    }
+}
 
 @Composable
 private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.compose.ui.unit.Dp,
@@ -4868,17 +4902,18 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
     val section = LocalFocusSection.current
     val keyId = remember(label, description, icon?.name) { buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() } }) }
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled, isFocusedProvider = { focused })
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (LocalPlayerCinema.current) 13.dp else 8.dp)
+    val accent = playerAccent()
     Row(modifier.focusRequester(requester).height(height).widthIn(min = height - 2.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) HayalFocusHub.rememberItem(section, keyId) else HayalFocusHub.reportFocusLost(section, keyId)
     }
         .shadow(if (focused) 5.dp else 2.dp, shape).clip(shape).background(hayPlayerKeyBrush(selected || focused))
-        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) HayPlayerGold else Color(0xFF53677C), shape)
+        .border(if (focused) 2.dp else 1.dp, if (focused) accent else if (selected) accent else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (label.isEmpty()) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-        if (icon != null) Icon(icon, description.ifBlank { null }, tint = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) HayPlayerGold else Color.White, modifier = Modifier.size(if (height > 34.dp) 20.dp else 16.dp))
-        if (label.isNotEmpty()) Text(label, color = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) HayPlayerGold else Color.White,
+        if (icon != null) Icon(icon, description.ifBlank { null }, tint = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) accent else Color.White, modifier = Modifier.size(if (height > 34.dp) 20.dp else 16.dp))
+        if (label.isNotEmpty()) Text(label, color = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) accent else Color.White,
             fontSize = if (height > 34.dp) 12.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -3210,7 +3210,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                     }
                 }
                 val continueCount = if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
-                val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2 else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
+                val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) when(homeTheme.id) { "skin-aurora-glass" -> continueCount; "skin-obsidian-cinema" -> 2; "skin-solar-luxe" -> 3.coerceAtMost(continueCount); else -> 2 } else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
                 val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
                 val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
@@ -4634,7 +4634,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = ((if(theme.isSignatureTheme()) 66 else 60) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
+                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 72; "skin-obsidian-cinema" -> 60; "skin-solar-luxe" -> 76; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 val inlineArtDock = theme.isArtReferenceTheme() && showDock && !verticalDock && !ultraTiny && canvasWidth >= 640.dp
                 val verticalDockWidth = 58.dp * sections.sizeScale("dock")
@@ -4737,9 +4737,10 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
         frame.gradientStyle == 3 -> Brush.horizontalGradient(colors)
         else -> Brush.verticalGradient(colors)
     }
-    val height = (if(tiny) 38.dp else 48.dp) * listOf(.9f,.95f,1f,1.1f,1.2f)[frame.heightScale]
+    val height = (if(tiny) 38.dp else when(theme.id) { "skin-aurora-glass" -> 54.dp; "skin-obsidian-cinema" -> 43.dp; "skin-solar-luxe" -> 51.dp; else -> 48.dp }) * listOf(.9f,.95f,1f,1.1f,1.2f)[frame.heightScale]
     val width = listOf(.80f,.85f,.90f,.95f,1f)[frame.widthScale]
     Row(Modifier.fillMaxWidth(width).height(height).focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        if(theme.id == "skin-obsidian-cinema") CompactStatusStrip(ui,compact=compact,narrow=compact,ultraCompact=tiny)
         Box(Modifier.weight(1f).fillMaxHeight()
             .then(if (frame.shadow && frame != defaults) Modifier.shadow(6.dp,shape) else Modifier)
             .clip(shape).background(fill)
@@ -4788,7 +4789,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
             }
             }
         }
-        CompactStatusStrip(ui,compact=compact,narrow=compact,ultraCompact=tiny)
+        if(theme.id != "skin-obsidian-cinema") CompactStatusStrip(ui,compact=compact,narrow=compact,ultraCompact=tiny)
     }
 }
 

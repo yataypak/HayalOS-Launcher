@@ -294,7 +294,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var autoRead by rememberSaveable{mutableStateOf(true)}
     var animate by rememberSaveable{mutableStateOf(true)}
     var showLibrary by rememberSaveable{mutableStateOf(true)}
-    var drawerOpen by rememberSaveable{mutableStateOf(false)}
+    var drawerOpen by rememberSaveable{mutableStateOf(ctx.resources.configuration.screenWidthDp >= 650 && ctx.resources.configuration.screenWidthDp > ctx.resources.configuration.screenHeightDp)}
     var popularShelf by rememberSaveable{mutableStateOf(false)}
     val referenceAtlas=rememberShelfDecor()
     var pageSound by rememberSaveable{mutableStateOf(prefs.getBoolean("pageSound",true))}
@@ -632,6 +632,21 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 val heroHeight=if(wide)(shelfViewport*.48f).coerceAtLeast(184.dp) else 200.dp
                 val normalHeight=if(wide)(shelfViewport*.39f).coerceAtLeast(156.dp) else 184.dp
                 Column(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(if(wide)14.dp else 10.dp)){
+                    val featured = history.firstOrNull() ?: books.firstOrNull()
+                    if (featured != null) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF39271D),Color(0xFF161D32)))).border(1.dp,BookGold.copy(alpha=.55f),RoundedCornerShape(14.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            BookCover(featured,Modifier.width(if(wide)96.dp else 65.dp).height(if(wide)138.dp else 96.dp))
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                Text(if(history.isNotEmpty()) "OKUMAYA DEVAM ET" else "KÜTÜPHANENDEN SEÇKİ",color=BookGold,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                Text(featured.title,color=Color.White,fontSize=if(wide)24.sp else 19.sp,fontFamily=FontFamily.Serif,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                Text(featured.author,color=Color(0xFFE2D3BF),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                BookKey(if(history.isNotEmpty()) "Okumaya devam et" else "Hemen oku",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth(),contentId="featured_${featured.id}"){selectBook(featured.id)}
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        listOf(3,7,11,6,4,5).forEach { index -> BookKey(bookTabs[index],bookIcons[index],Modifier.width(if(wide)112.dp else 100.dp),contentId="premium_category_$index"){if(index==6)examOpen=true else {tab=index;popularShelf=false}} }
+                    }
                     ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,if(history.isEmpty())"Okumaya başlamak için öneriler" else if(history.size<3)"Diğer kitaplar: öneri" else "",firstFocus=referenceFirst){popularShelf=false;tab=1}
                     ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,if(popular.size<7)"Önerilen kitaplar da gösterilir" else ""){popularShelf=true;tab=1}
                     ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,if(fav.size<6)"Öneriler • favorilerin ayrı tutulur" else ""){popularShelf=false;tab=4}
@@ -752,6 +767,16 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(drawerOpen)Column(Modifier.width(if(wide)210.dp else 156.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
+                    if(wide && maxWidth >= 850.dp && book != null) Column(Modifier.width(190.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
+                        BookPanel(Modifier.fillMaxWidth()) {
+                            BookCover(book,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
+                            Text(book.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            Text(book.author,color=BookInk,fontSize=12.sp)
+                            Text(book.format.uppercase(Locale.ROOT),color=BookMuted,fontSize=10.sp)
+                            BookKey("Okumaya devam et",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth(),contentId="detail_read"){selectBook(book.id)}
+                            BookKey(if(chosen in favorites) "Favoriden çıkar" else "Favoriye ekle",Icons.Rounded.Favorite,Modifier.fillMaxWidth(),chosen in favorites,contentId="detail_favorite"){toggleFavorite()}
+                        }
+                    }
                 }
             }
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_reader_${book?.id ?: "none"}"))){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){savePosition();stopSpeech();showLibrary=true};reader()}}

@@ -171,6 +171,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
+        HayCastConnectionHero(theme, connectionUrl.isNotBlank(), relayRunning, pairedDevices.size)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 runCatching {
@@ -653,5 +654,40 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
         )
     }
+    }
+}
+
+/** Live connection status, not a simulated casting session. */
+@Composable
+private fun HayCastConnectionHero(theme: AppTheme, localReady: Boolean, relayReady: Boolean, deviceCount: Int) {
+    val accent = homeFocus(theme)
+    Column(Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme),RoundedCornerShape(18.dp)).border(1.dp,accent.copy(alpha=.60f),RoundedCornerShape(18.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Text("BAĞLANTI MERKEZİ",color=accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            androidx.compose.foundation.Canvas(Modifier.weight(1f).height(92.dp)) {
+                val w=size.width; val h=size.height
+                if(w<1f||h<1f)return@Canvas
+                val center=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(accent.copy(alpha=.28f),Color.Transparent),center,h*.75f),h*.75f,center)
+                fun device(x:Float,y:Float,ww:Float,hh:Float) {
+                    val pos=androidx.compose.ui.geometry.Offset(w*x,h*y)
+                    val dimensions=androidx.compose.ui.geometry.Size(w*ww,h*hh)
+                    drawRoundRect(Color(0xFF111C32),pos,dimensions,androidx.compose.ui.geometry.CornerRadius(h*.055f))
+                    drawRoundRect(accent,pos,dimensions,androidx.compose.ui.geometry.CornerRadius(h*.055f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                }
+                device(.29f,.15f,.42f,.56f);device(.12f,.47f,.15f,.46f);device(.73f,.53f,.22f,.31f)
+                drawLine(accent,androidx.compose.ui.geometry.Offset(w*.5f,h*.71f),androidx.compose.ui.geometry.Offset(w*.5f,h*.83f),2.dp.toPx())
+                drawLine(accent,androidx.compose.ui.geometry.Offset(w*.40f,h*.83f),androidx.compose.ui.geometry.Offset(w*.60f,h*.83f),2.dp.toPx())
+                drawLine(accent.copy(alpha=.6f),androidx.compose.ui.geometry.Offset(w*.27f,h*.59f),androidx.compose.ui.geometry.Offset(w*.29f,h*.48f),2.dp.toPx())
+                drawLine(accent.copy(alpha=.6f),androidx.compose.ui.geometry.Offset(w*.71f,h*.48f),androidx.compose.ui.geometry.Offset(w*.73f,h*.63f),2.dp.toPx())
+            }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(if(localReady) "Bağlantıya hazır" else "Cihazını bağla",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
+                Text("Ekran yansıtma • medya paylaşımı • PWA kumanda",color=homeMuted(theme),fontSize=11.sp)
+                Text("Yerel ağ: "+if(localReady)"Hazır" else "Kapalı",color=if(localReady)Color(0xFF7BCFA9) else homeMuted(theme),fontSize=12.sp)
+                Text("HTTPS: "+if(relayReady)"Bağlı" else "Kapalı",color=homeMuted(theme),fontSize=12.sp)
+                Text("$deviceCount eşleştirilmiş cihaz",color=homeMuted(theme),fontSize=11.sp)
+            }
+        }
     }
 }
