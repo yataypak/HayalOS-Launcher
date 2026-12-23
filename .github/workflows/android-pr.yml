@@ -10,7 +10,6 @@ on:
       - "ocrcomponent/**"
       - "speechcomponent/**"
       - "pdfcomponent/**"
-      - "quickjscomponent/**"
       - "translationcomponent/**"
       - "scripts/**"
       - "haycast-pwa/**"

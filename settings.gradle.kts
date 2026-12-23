@@ -27,4 +27,4 @@ include(":app")
 include(":updater")
 
 include(":speechcomponent")
-include(":translationcomponent", ":ocrcomponent", ":pdfcomponent", ":quickjscomponent")
+include(":translationcomponent", ":ocrcomponent", ":pdfcomponent")

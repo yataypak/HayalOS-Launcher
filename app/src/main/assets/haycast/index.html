@@ -674,7 +674,7 @@ async function connect(manual=true){
 }
 let statusBusy=false;
 async function refreshStatus(){if(!approved||!grantedScopes.has('player')||statusBusy)return;statusBusy=true;const target=base,session=token,t0=performance.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);try{const r=await api('/status',{signal:controller.signal});if(target!==base||session!==token||!approved)return;if(r.ok){const s=await r.json(),rtt=Math.round(performance.now()-t0),baseLabel=[s.title,s.program,s.title?(s.playing?'Oynatılıyor':'Duraklatıldı'):''].filter(Boolean).join(' • ')||'Bağlı • Beklemede';setNow(baseLabel+' • '+rtt+' ms')}}catch{}finally{clearTimeout(timeout);statusBusy=false}}
-const shortcutDefaults=[['YouTube',/youtube/i],['Netflix',/netflix/i],['Prime Video',/prime video|amazon.*video/i],['Disney+',/disney/i],['Spotify',/spotify/i],['Stremio',/stremio/i],['Inat TV',/inat/i],['Nuvio',/nuvio/i],['TVMate',/tivimate|tvmate/i],['CloudStream',/cloudstream/i]];
+const shortcutDefaults=[['YouTube',/youtube/i],['Netflix',/netflix/i],['Prime Video',/prime video|amazon.*video/i],['Disney+',/disney/i],['Spotify',/spotify/i],['Stremio',/stremio/i],['Inat TV',/inat/i],['TVMate',/tivimate|tvmate/i],['CloudStream',/cloudstream/i]];
 const shortcutStorageKey='haycast_shortcuts_v1';
 let shortcutApps=[];
 function readShortcutConfig(){let saved=[];try{saved=JSON.parse(readStored(shortcutStorageKey)||'[]')}catch{}if(!Array.isArray(saved))saved=[];return shortcutDefaults.map(([label],i)=>{const entry=saved[i]||{};return {label:typeof entry.label==='string'&&entry.label.trim()?entry.label.trim().slice(0,32):label,packageName:typeof entry.packageName==='string'?entry.packageName.slice(0,255):''}})}

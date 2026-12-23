@@ -122,6 +122,35 @@ internal object HayalTrailerSupport {
         else -> true
     }
 
+    /** Errors returned by YouTube indicating this specific video ID cannot be embedded right now. */
+    fun isRuntimeBlockableError(errorCode: String): Boolean = when (normalizeErrorCode(errorCode)) {
+        "VIDEO_NOT_FOUND",
+        "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "INVALID_VIDEO_ID" -> true
+        else -> false
+    }
+
+    /** Validates an official YouTube oEmbed HTTP response without bypassing any embed restrictions. */
+    fun isOEmbedPayloadValid(statusCode: Int, body: String): Boolean = when (statusCode) {
+        401, 403, 404 -> false
+        in 200..299 -> {
+            val trimmed = body.trim()
+            if (trimmed.isEmpty()) false
+            else Regex(""""html"\s*:\s*"[^"]*<iframe[^"]*""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(trimmed.replace("\\/", "/").replace("\\u003c", "<").replace("\\u003e", ">"))
+        }
+        else -> true // Fail open on transient 429/5xx network responses.
+    }
+
+    fun filterBlockedIds(candidates: List<TrailerCandidate>, blockedIds: Set<String>): List<TrailerCandidate> {
+        if (blockedIds.isEmpty()) return candidates
+        val normalizedBlocked = blockedIds.mapNotNull { cleanVideoId(it) }.toSet()
+        return candidates.filter { candidate ->
+            val clean = cleanVideoId(candidate.videoId)
+            clean != null && clean !in normalizedBlocked
+        }
+    }
+
     fun shouldTimeout(ready: Boolean, playing: Boolean, elapsedMs: Long, timeoutMs: Long = DEFAULT_TIMEOUT_MS): Boolean =
         elapsedMs >= timeoutMs && (!ready || !playing)
 

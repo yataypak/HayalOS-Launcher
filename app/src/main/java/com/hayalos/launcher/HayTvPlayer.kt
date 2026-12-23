@@ -2562,7 +2562,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     playbackError = ""
                 }
                 if (playbackState == Player.STATE_READY && player.playWhenReady && latestReadyPlaybackAllowed.value) {
-                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording", "nuvio-session") }?.let { item ->
+                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording") }?.let { item ->
                         val key = item.sourceId + "|" + item.id
                         prefs.edit().putString("last_successful_entry", key).apply()
                     }
@@ -3517,16 +3517,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     sourceCenterVisible = false
                     sourceDialog = true
                 },
-                onDeleteSource = { item -> deleteSourceId = item.id },
-                onPlayPlugin = { resolved ->
-                    val entry = resolved.copy(sourceId = "nuvio-session")
-                    allEntries = allEntries.filterNot { it.sourceId == "nuvio-session" } + entry
-                    selectedSeries = null
-                    sourceCenterVisible = false
-                    sourceError = ""
-                    controlsVisible = true
-                    openEntry(entry)
-                }
+                onDeleteSource = { item -> deleteSourceId = item.id }
             )
         }
         portalTestReport?.let { report ->
@@ -3787,7 +3778,7 @@ private fun HayTvPlayerSession.PlayerContent(
             else if(currentChannel?.kind=="episode"&&(recordSeason.isBlank()||recordEpisode.isBlank())){recordPlanError="Sezon ve bölüm bilgisi gerekli."}
             else if(backgroundRecordPlan){
                 val channel=currentChannel
-                if(channel==null||localTimeshiftSource==null||localTimeshiftSource.type in setOf("stalker","stremio")||channel.sourceId in setOf("nuvio-session","external-share","haycast-received","haytv-recording")||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil. Şimdi kaydet ve arka planı kapat seçeneğini kullan."}
+                if(channel==null||localTimeshiftSource==null||localTimeshiftSource.type in setOf("stalker","stremio")||channel.sourceId in setOf("external-share","haycast-received","haytv-recording")||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil. Şimdi kaydet ve arka planı kapat seçeneğini kullan."}
                 else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,
                     if(recordPlanMode=="EPG")recordPlanProgram?.title?:channel.name else if(recordPlanMode=="Hızlı"&&channel.kind=="live")currentProgram?.title?:channel.name else channel.name,actualStart,end,
                     HayRecordingMeta(channel.kind,selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate,channel.name),channel.seriesId,recordTargetUri,recordTargetMode)){

@@ -1,0 +1,1108 @@
+HAYALOS LAUNCHER MASTER GELİŞTİRME GÖREVİ
+
+1. ÇALIŞMA KAPSAMI
+
+Android, Android TV, Kotlin, Jetpack Compose, Media3, WebRTC, PWA, UI/UX, GitHub, güvenlik ve performans uzmanı olarak çalış.
+
+Proje: HayalOS Launcher
+
+GitHub: https://github.com/yataypak/HayalOS-Launcher
+
+Ana dal: main
+
+Paket: com.hayalos.launcher
+
+Minimum Android: Android 8.
+
+Hedef cihazlar: Android TV, Google TV, Xiaomi Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet.
+
+Resmî site: https://hayalos.tech
+
+İletişim: info@hayalos.tech
+
+Ana dil: Türkçe.
+
+Mevcut projeyi geliştireceksin. Yeni bir web uygulaması, React prototipi veya farklı bir Launcher oluşturmayacaksın.
+
+Mevcut Kotlin ve Android mimarisini koru.
+
+Yalnızca plan veya öneri verme. Erişebildiğin gerçek kaynak kodlarını düzenle, testleri gerçekleştir ve doğrulanmış çalışmaları ana dala aktar.
+
+Google AI Studio ortamında Android SDK, terminal, GitHub yazma yetkisi veya emülatör bulunmuyorsa yapılabilen kod değişikliklerini tamamla ve harici ortamda çalıştırılması gereken işlemleri açıkça belirt.
+
+Gerçekleştirilmemiş işlemleri yapılmış gibi gösterme.
+
+---
+
+2. SON BİLİNEN PROJE DURUMU
+
+24 Aralık 2026 itibarıyla:
+
+- Main commit: c585c028131b0b405607ffde66845c84be4ec83e
+- PR #8, #10, #11 ve #12 birleştirildi.
+- Açık PR sayısı: 0.
+- Toplam dal: 15.
+- APK #156 derleme aşaması başarılı.
+- Android 13 çalışma zamanı testi başarısız.
+- Android testleri #151 başarılı.
+- Gerçek ekran görüntüsü çalıştırması #28 atlandı.
+- Yeni doğrulanmış APK yayımlanmadı.
+- GitHub Actions kayıt sayısı: 426.
+- Eski sürüm ve derleme temizliği yapılmadı.
+
+Çalışmaya başlamadan önce bu bilgileri güncel GitHub durumuyla karşılaştır.
+
+Şu belgeleri ve klasörleri incele:
+
+- PROJECT_STATUS.md
+- docs/KALAN_ISLER.md
+- docs/MASTER_TASK_CHECKLIST.md
+- docs/ROADMAP_MASTER.md
+- docs/design-references/
+- docs/screenshots/
+- docs/promotion/
+- README.md
+- .github/workflows/
+
+Tamamlanmış işleri gereksiz yere tekrar yapma.
+
+---
+
+3. BİRLEŞTİRİLMEMİŞ DALLARIN TAM DENETİMİ
+
+Aşağıdaki dört dalın main dışında ayrı commitleri bulunuyor:
+
+Dal| Ayrı commit
+ci/signed-runtime-check| 3
+docs/screenshots-update| 2
+fix/epg-recording-selection| 7
+fix/remove-retired-feed| 1
+
+Toplam 13 ayrı commit.
+
+Bu dallardaki değişiklikleri güncel main ile dosya ve işlev bazında karşılaştır.
+
+Özellikle incele:
+
+- İmzalı çalışma zamanı testleri.
+- Android ekran görüntüsü araçları.
+- PWA ekran görüntüsü araçları.
+- EPG kayıt seçimi.
+- Ses odağı.
+- Fragman doğrulamaları.
+- Dosya seçici.
+- Kaldırılan modüllerin temizliği.
+- Tanıtım belgeleri.
+
+Zaten main içerisinde bulunan eşdeğer geliştirmeleri tekrar aktarma.
+
+Güncel kodu eski kodla değiştirme.
+
+Eksik ve yararlı değişiklikleri seçerek aktar, test et ve ana dala birleştir.
+
+Diğer on geliştirme dalı main geçmişinde zaten bulunuyor. Bunları yeniden birleştirme.
+
+Eski dalları yalnızca içeriklerinin güvenli şekilde korunduğu doğrulandıktan ve yeni sürüm yayımlandıktan sonra kaldır.
+
+---
+
+4. KRİTİK FRAGMAN OYNATMA HATASI
+
+Son APK #156 çalışma zamanı testi hem film hem dizi fragmanlarında başarısız oldu.
+
+Hata:
+
+VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER
+
+İlgili son derleme:
+
+https://github.com/yataypak/HayalOS-Launcher/actions/runs/51420079505
+
+oEmbed kontrolü eklenmiş olsa da gömülü video oynatılabilirliğini garanti etmiyor.
+
+Yapılacaklar:
+
+- Film ve dizi fragmanlarının hemen durmasını düzelt.
+- Siyah ekran ve ses sorunlarını incele.
+- WebView ve oynatıcı yaşam döngüsünü kontrol et.
+- Mevcut oEmbed kontrolünü iyileştir.
+- Resmî ve gömülü oynatmaya izinli fragmanları araştır.
+- Uygun alternatif resmî fragman kaynaklarını destekle.
+- Donan oynatıcıyı güvenli şekilde kurtar.
+- Gerçek video süresi ilerlemesini doğrula.
+- Tam ekran ve kumanda desteğini doğrula.
+- Film ve dizi fragmanlarını ayrı ayrı test et.
+- Fragman bulunamadığında anlaşılır hata ekranı göster.
+
+İlgili dosyalar:
+
+- HayalTrailerSupport.kt
+- SilentMediaPreview.kt
+- HayalMediaDetailDialog.kt
+- scripts/verify_release_runtime.py
+
+Gömülü oynatma kısıtlamalarını veya DRM sistemlerini aşma.
+
+Kontrollü test medyasıyla oynatıcı motorunu, izinli gerçek fragmanlarla yayın entegrasyonunu ayrı ayrı test et.
+
+Başarısız testleri silme veya yayın koşullarını gevşetme.
+
+---
+
+5. ORİJİNAL TASARIM REFERANSLARI
+
+Bütün tasarımları aşağıdaki klasörden al:
+
+https://github.com/yataypak/HayalOS-Launcher/tree/main/docs/design-references
+
+Dokuz orijinal referans:
+
+- 01-live-center.png
+- 02-premium-themes.png
+- 03-interface-showcase.png
+- 04-media-ecosystem.png
+- 05-neon-remote.png
+- 06-design-system.png
+- 07-pwa-remote-variants.png
+- 08-player.png
+- 09-launcher-home.png
+
+Her görseli aç ve gerçek içeriğini incele.
+
+Kesin tasarım kararları:
+
+Bölüm| Yapılacak işlem
+Launcher| Mevcut 20 tema + 3 yeni tema
+HayPlayer| Mevcut klasik arayüz + 2 yeni arayüz
+HayCast| Yeni referans tasarımı
+HayBook| Yeni referans tasarımı
+PWA| Mevcut ve üç yeni kumanda tasarımı
+Ayarlar| Ortak kurumsal tasarım sistemi
+Diğer ekranlar| Yeni tasarım diline uyum
+
+Referansları sadece renk değiştirmek için kullanma.
+
+Kartları, rafları, widget'ları, arka planları, ikonları, butonları, menüleri, tipografiyi, ölçüleri, saydamlığı, animasyonları ve odak efektlerini referanslarla eşleştir.
+
+Görselleri tek parça arka plan olarak kullanma. Gerçek etkileşimli bileşenler oluştur.
+
+---
+
+6. LAUNCHER — 23 TEMAYI TAMAMLA
+
+Mevcut 20 temayı koru.
+
+Yeni üç tema:
+
+- Aurora Glass.
+- Obsidian Cinema.
+- Solar Luxe.
+
+Bu üç tema kodlanmış ancak gerçek uygulama ekranlarıyla referans uyumu tam doğrulanmamış.
+
+Her tema için:
+
+- Özgün ekran yerleşimi.
+- Hero alanı.
+- Poster ve kart oranları.
+- Raf dizilimleri.
+- Üst menü.
+- Saat ve widget tasarımları.
+- Dock.
+- Arka plan.
+- Cam efektleri.
+- Işık ve gölgeler.
+- Odak animasyonları.
+- Gerçek tema önizlemesi.
+- Mobil ve TV uyumu.
+
+tamamlanacak.
+
+Tema seçimi cihaz yeniden başlatıldığında korunacak.
+
+Mevcut diğer temaların bozulmadığını doğrula.
+
+---
+
+7. LAUNCHER ANA SAYFA HATALARI
+
+Kontrol edilecek ve devam ediyorsa düzeltilecek:
+
+- Film ve dizi raflarının içerik çekmemesi.
+- TV rafının boş kalması.
+- Radyo verilerinin TV verileriyle karışması.
+- İzlemeye Devam Et kartlarının gerçek geçmişi göstermemesi.
+- Poster ve kanal logoları.
+- Raf başlığı taşmaları.
+- Kategori isimlerinin sığmaması.
+- İçerik yenileme.
+- Hero alanı.
+- Yükleme ve hata ekranları.
+
+Üst menüde saat, tarih, 50 ve üzeri mevcut saat stili hedefi, animasyonlu hava durumu, namaz vakitleri, ezan, bir dakika önce uyarı, Wi-Fi, ses ve bildirim bileşenlerini doğrula.
+
+İkon halkaları açılıp kapatılabilsin.
+
+Varsayılan raf sırası Film → Dizi → TV → Radyo olacak.
+
+Kullanıcı rafları sıralayabilecek, gizleyebilecek ve yeniden ekleyebilecek.
+
+Dock tam genişlikte olacak.
+
+Gereksiz ayrı ayarlar butonu bulunmayacak.
+
+Kaldırılan Launcher yan menüsünü ve döviz barını geri getirme.
+
+---
+
+8. HAYPLAYER AYARLAR MERKEZİ SORUNU
+
+Kullanıcı, Ayarlar Merkezi'nde HayPlayer kategorisinin bulunmadığını bildirdi.
+
+PR #12 ile Player içerisinden canlı arayüz değiştirme eklendi. Bu altyapıyı koru.
+
+Ancak Ayarlar Merkezi görünürlük sorunu doğrulanmış şekilde çözülmedi.
+
+İncelenecek alanlar:
+
+- HayalSettingsCatalog.kt
+- SettingsCenterHelpers.kt
+- TAB_PLAYER_MEDIA
+- player_visual_style
+- HayTvPlayer.kt
+
+Yapılacaklar:
+
+- Ayarlar Merkezi'nde görünür HayPlayer kategorisi oluştur veya mevcut kategoriyi düzelt.
+- HayPlayer arayüz tasarımı ayarını görünür yap.
+- Ayar arama sistemine bağla.
+- Kumanda odağını doğrula.
+- Üç arayüzün gerçek görsel önizlemelerini ekle.
+- Seçili görünümü açıkça göster.
+- Player içinden tasarım değiştirmeyi doğrula.
+- Yayın kesilmeden geçişi doğrula.
+- İzleme konumu ve seçili kanal korunsun.
+- Tercih yeniden başlatmada korunsun.
+
+Ayarlar Merkezi ve Player içindeki seçimler eşzamanlı çalışacak.
+
+---
+
+9. HAYPLAYER — ÜÇ ARAYÜZ
+
+Korunacak arayüzler:
+
+1. Klasik.
+2. Cinema Glass.
+3. Canlı Merkez.
+
+Cinema Glass ve Canlı Merkez mevcut klasik Player'a eklenen iki yeni arayüzdür.
+
+Cinema Glass tasarımında dikey kanal listesi, kanal numarası, favori göstergesi, sağ EPG paneli, Akış ve Kaydet butonları korunacak.
+
+Canlı Merkez tasarımında yatay alt kanal şeridi, sağ program akışı, saydam menüler ve tam ekran video alanı bulunacak.
+
+Her iki yeni arayüzü referans görsellerle karşılaştır.
+
+Üç arayüz de aynı medya motorunu kullanacak.
+
+Her görünümde TV, film, dizi, radyo, favoriler, kaynaklar, EPG, kayıt, kalite, altyazı, ses dili, hız, ekran oranı, PIP, mini player ve çoklu ekran işlevleri bulunacak.
+
+Gereksiz yeni oynatıcı motorları oluşturma.
+
+---
+
+10. HAYPLAYER HATALARI
+
+Aşağıdaki eski hata raporlarını güncel kodda yeniden test et:
+
+- İlk üç kanaldan sonra listenin başa dönmesi.
+- Kanal değiştirilememesi.
+- Kanal listesinin kapanmaması.
+- Kategori menülerinin üst üste binmesi.
+- Mobil yatay ekran taşmaları.
+- Alt butonların sığmaması.
+- Üst ve alt butonların odak almaması.
+- Menü kapanınca odak kaybolması.
+- İkinci çoklu ekranın açılmaması.
+- PIP ve mini player sorunları.
+- Arka planda istemsiz yayın sürmesi.
+- Radyo kaynaklarının TV bölümüne eklenmesi.
+- Kayıt silme butonunun odak sorunu.
+- Gereksiz klavye açılması.
+
+Kontroller kapalıyken:
+
+- Yukarı/aşağı: Kanal değiştirme.
+- Sağ/sol: Desteklenen içerikte sarma.
+- OK: Kontrolleri açma/kapatma.
+
+Kontroller açıkken yön tuşları menülerde gezinecek.
+
+Dokunmatik çift tıklama, sarma, parlaklık ve ses hareketleri korunacak.
+
+Kontrol kilidi bütün ilgili hareketleri kapsayacak.
+
+---
+
+11. YAYIN KALİTESİ VE HAZIR KANALLAR
+
+Media3 ve diğer mevcut medya motorlarını optimize et.
+
+Düzeltilecek alanlar:
+
+- Geç başlayan yayınlar.
+- Yavaş kanal geçişi.
+- Düşük çözünürlük.
+- Donma.
+- Siyah ekran.
+- Ses ve görüntü senkronizasyonu.
+- Bağlantı kesilmesi.
+- Codec uyumluluğu.
+- Adaptif bitrate.
+- Buffer yönetimi.
+- Donanım hızlandırması.
+- RAM tüketimi.
+
+Gerçek çözünürlük, bitrate, ilk görüntü süresi ve kanal geçiş hızını ölç.
+
+Mevcut katalogda 144 TV, 690 radyo ve 914 yayın adresi bulunuyor. Kullanım izinleri ve gerçek yayın kalitesi doğrulanmamış.
+
+Türkiye ve uluslararası yayıncıların resmî, izinli kaynaklarını araştır.
+
+Yalnızca M3U sistemine bağımlı kalma. Resmî API, HLS, DASH ve uygun yetkilendirilmiş entegrasyonları değerlendir.
+
+Ulusal, yerel ve uluslararası TV/radyo kategorilerini tamamla.
+
+Kanal logoları için tvlogo.org/turkey üzerindeki kullanılabilir görsellerin izinlerini incele.
+
+Her kaynak için yayıncı, ülke, kategori, logo, kalite, EPG, lisans ve doğrulama bilgisi oluştur.
+
+M3U, M3U8, JSON, dosya, URL, yetkili Xtream, GitHub/GitLab ve mevcut desteklenen kullanıcı katalog yöntemlerini koru.
+
+Kaynakları önbellekten hızlı yükle ve arka planda yenile.
+
+Kaynak ekleme sırasında telif ve kullanım bilgilendirmesi göster.
+
+İzinsiz ücretli yayın veya DRM aşma yöntemi ekleme.
+
+---
+
+12. FİLM VE DİZİ DETAY PENCERELERİ
+
+Orantısız detay pencerelerini yeniden düzenle.
+
+Poster, başlık, puan, yıl, süre, tür, açıklama, oyuncular, yönetmen, sezon, bölüm, kaynaklar, dil, altyazı, fragman, favori ve izleme butonları düzgün yerleşecek.
+
+Bütün öğeler kumanda ile erişilebilir olacak.
+
+Mobil ve TV ekranlarında taşma olmayacak.
+
+---
+
+13. EPG VE GELİŞMİŞ KAYIT
+
+Mevcut kayıt altyapısını koru ve eksiklerini tamamla.
+
+- EPG'den program seçerek kayıt.
+- Manuel tarih ve saat.
+- Başlangıç/bitiş zamanları.
+- Anlık kayıt.
+- Çoklu kayıt.
+- Çakışan kayıtlar.
+- Yeniden başlatmada kalıcı kayıt planları.
+- Desteklenen duraklatma ve devam.
+- Kayıt sonlandırma.
+- Sağ üst küçük kontrol paneli.
+- Cihaz, USB ve Google Drive hedefleri.
+- Program, sezon, bölüm ve tarih klasörleri.
+- Kayıt kütüphanesi.
+- Oynatma, silme ve düzenleme.
+- ZIP dışa aktarma.
+- Desteklenen MP4, MKV, MOV ve WebM.
+- Depolama sınırları.
+- USB bağlantısı kesilmesi.
+- Disk doluluğu.
+- Arka plan kayıt bildirimi.
+
+Yayın hakkı bulunan kaynaklarla gerçek kayıt testleri gerçekleştir.
+
+---
+
+14. GOOGLE DRIVE
+
+Gerçek Google OAuth entegrasyonunu tamamla.
+
+Hesap seçimi, hesap değiştirme, klasör seçimi, otomatik klasör oluşturma, Drive kayıt hedefi, büyük dosya aktarımı, kesintiden devam, doğrulanmış yükleme ilerlemesi ve dosya bütünlüğü çalışacak.
+
+Ayarlar, temalar, favoriler ve kaynakların yedekleme ve geri yükleme seçeneklerini doğrula.
+
+OAuth yetkisi veya gerçek hesap bulunmuyorsa gerekli yapılandırmayı hazırla ve görevi harici doğrulama bekliyor olarak kaydet.
+
+Sahte Google Drive bağlantısı oluşturma.
+
+Gizli erişim bilgilerini depoya yazma.
+
+---
+
+15. HAYCAST
+
+Yeni referans arayüzünü tamamla.
+
+Ekran yansıtma, QR bağlantısı, medya paylaşımı, dosya aktarımı, cihaz yönetimi, PWA bağlantısı, izinler ve durum kartları bulunacak.
+
+Doğrulanacak işlevler:
+
+- Telefon → TV ekran yansıtma.
+- TV → telefon ekran aktarımı.
+- WebRTC.
+- Cihaz keşfi.
+- QR/PIN eşleştirme.
+- Yerel ağ.
+- HTTPS röle.
+- Video, müzik ve fotoğraf.
+- Dosya ve ses aktarımı.
+- Ekran döndürme.
+- Gecikme.
+- Yeniden bağlantı.
+- Güvenli oturum.
+- İzin reddi.
+- Oturum iptali.
+
+Mevcut JPEG kalite ve otomatik ekran yenileme seçeneklerini koru.
+
+Fiziksel cihaz testi yapılmadan bütün bağlantıların doğrulandığını iddia etme.
+
+---
+
+16. PWA KUMANDA
+
+Mevcut toplam altı kumanda görünümünü koru.
+
+Üç yeni tasarım:
+
+- Aurora Yörünge.
+- Mozaik Kontrol Merkezi.
+- Solar Buzlu Cam.
+
+05-neon-remote.png ve 07-pwa-remote-variants.png referanslarını incele.
+
+Kumanda mümkün olduğunca tek mobil ekrana sığacak.
+
+Sol küçük ok ile yan menü açılacak.
+
+Klavye ve touchpad tek butonla açılıp kapanacak.
+
+Mevcut Gamepad yatay görünümü korunacak.
+
+Yön tuşları, OK, Home, Geri, Menü, ses, kanal, medya, sarma, sayısal tuşlar, klavye, fare, touchpad ve uygulama kısayolları eksiksiz çalışacak.
+
+YouTube, Netflix, Prime Video, Disney+, Spotify ve Stremio kısayolları değiştirilebilir olacak.
+
+Eksik teknik görevler:
+
+- QR bağlantısı.
+- PWA kurulum uyarısı.
+- Manuel kurulum butonu.
+- Manifest.
+- Service Worker.
+- Güncelleme bildirimi.
+- Önbellek temizliği.
+- Eski sürümden yükseltme.
+- Güvenli eşleştirme.
+- Oturum yönetimi.
+- Bağlantı kurtarma.
+- Komut gecikmeleri.
+- Canlı HTTPS dağıtımı.
+
+Cloudflare üretim ortamını doğrula.
+
+PWA ZIP paketinin üretilmesini canlı dağıtım olarak kabul etme.
+
+---
+
+17. HAYBOOK — KİTAPLIK
+
+Yeni HayBook referans tasarımını tamamla.
+
+PR #12 ile eklenen kitap detay paneli, sayfa ilerlemesi, yer işaretleri, notlar, sesli okuma ve cihaz aktarımı kısayollarını koru.
+
+Gerçekçi kitap rafları ve kapakları, kategoriler, arama, filtre, favoriler, son okunanlar, indirilenler ve kitap detayları bulunacak.
+
+852 katalog kaydının tamamı doğrulanmış kitap değildir.
+
+Dosyası doğrulanan 62 eseri gerçek uygulamada indirip aç.
+
+Türkçe kitaplara öncelik ver.
+
+Yaş, dil ve tür kategorileri oluştur.
+
+Çocuk, masal, hikâye, dinî, tarihî, eğitim, bilim ve roman kitaplarını uygun lisanslarla ekle.
+
+Her uygun kategoride en az beş hazır kitap hedefini karşıla.
+
+Kullanıcı kişisel kitaplarını ekleyebilecek.
+
+---
+
+18. HAYBOOK — OKUYUCU
+
+PDF, EPUB ve mevcut desteklenen formatları koru.
+
+- Gerçekçi açık kitap görünümü.
+- Tam ekran okuma.
+- Sayfa geçiş animasyonu.
+- Sayfa geçiş sesi.
+- Yer işaretleri.
+- Notlar.
+- Sayfa numarası.
+- Kaldığı yerden devam.
+- Çevrim dışı okuma.
+- Yazı tipi ve boyutu.
+- Gece modu.
+- Sesli okuma.
+- Kaliteli Türkçe sesler.
+- Türkçe çeviri.
+- Kumanda ile sayfa değiştirme.
+- Sesli komutla sayfa değiştirme.
+- Telefonda okumaya devam etme.
+
+Mevcut PDF metin çıkarma ve ses tanıma altyapısını kullan.
+
+Gereksiz yeni ve ağır motorlar oluşturma.
+
+---
+
+19. HAYBOOK — EĞİTİM VE EHLİYET SINAVI
+
+Mevcut 100 sınav sorusunun kaynaklarını, cevaplarını ve güncelliğini denetle.
+
+Erişime izin verilen son 10 ehliyet sınavını veya güncel resmî örnekleri ekle.
+
+Ücretsiz soru bankaları, eğitim kitapları, resimli ve videolu sorular desteklenecek.
+
+Sınav süresi, soru ilerlemesi, önceki/sonraki soru, doğru/yanlış analizi, puan, sonuç, sınav geçmişi ve yarım sınava devam işlevleri çalışacak.
+
+Sesli soru okuma ve A, B, C, D, uygun sınavlarda E şıkkı seçme komutlarını doğrula.
+
+Aktif sesli sınav oturumunda mikrofon her soru için yeniden açılmayacak.
+
+Oturum sona erdiğinde mikrofon duracak.
+
+---
+
+20. AYARLAR VE ÖZELLEŞTİRME
+
+Mevcut 463 ayar katalog satırının tamamını denetle.
+
+Bu sayı doğrulanmış özellik sayısı değildir.
+
+İşlevsiz, karşılığı olmayan, tekrarlanan, kaydedilmeyen ve görünmeyen ayarları düzelt.
+
+Her uygun bileşen için renk, şekil, boyut, gölge, saydamlık, ışık, animasyon, çerçeve, köşe yuvarlaklığı, ikon paketi, renk paleti, arka plan, font, yazı boyutu, konum ve görünürlük özelleştirmelerini doğrula.
+
+Üst menü, dock, kart, raf, kategori, widget, buton ve menüler kapsama dahil.
+
+Hazır seçeneklerin gerçek görsel önizlemeleri olacak.
+
+Boş kutular ve karşılığı olmayan artı/eksi butonları düzeltilmeli.
+
+Uzun basarak ilgili bileşenin düzenleme ekranı açılacak.
+
+Odaklanılamayan bölümlerin ayarları ilk uygun butondan açılabilecek.
+
+Tercihler cihaz yeniden başlatıldığında korunacak.
+
+---
+
+21. UYGULAMA YÖNETİMİ
+
+HayApps/HayStore'un mevcut çalışan özelliklerini koru.
+
+Tüm Uygulamalar ve Açık Uygulamalar bölümlerinde:
+
+- Yatay kategoriler.
+- Arama ve filtreleme.
+- Klasörler.
+- Gruplandırma.
+- Sıralama.
+- Favoriler.
+- Gizleme.
+- Dock'a ekleme.
+- Uygulama bilgileri.
+- Açık uygulama yönetimi.
+- Zorla durdurulan uygulamaların yanlış görünmesi.
+- Gereksiz izin uyarıları.
+- USB ve dosya seçimi.
+
+kontrol edilecek.
+
+Android tarafından izin verilmeyen erişimleri çalışıyormuş gibi gösterme.
+
+---
+
+22. KUMANDA VE ODAK
+
+Xiaomi Mi Box Android 9 cihazına öncelik ver.
+
+Menü, Geri, Home, yön tuşları, OK, uzun basma, çift basma, fare, klavye ve dokunmatik işlemlerini doğrula.
+
+Menü tuşu bir kez: Tüm Uygulamalar.
+
+Menü tuşu iki kez: Açık Uygulamalar.
+
+Yanlış odak, görünmeyen odak, kaybolan odak, liste kaydırma, açılır pencere odağı ve geri dönüş sorunlarını düzelt.
+
+Kumanda ile erişilemeyen normal kontrol bırakma.
+
+---
+
+23. ÇÖKME VE PERFORMANS
+
+Geçmiş hataları güncel kaynak koduyla karşılaştır:
+
+- R8 VerifyError.
+- Register tür uyuşmazlığı.
+- RowScope.weight NullPointerException.
+- JP2Decoder.
+- HayPlayer çökmesi.
+- HayCast çökmesi.
+- Mi Box Android 9 çökmesi.
+- Android 13 çalışma zamanı hatası.
+- ANR.
+- Bellek sızıntısı.
+- Birkaç saniye sonra kapanma.
+
+Devam eden hataların gerçek nedenini düzelt.
+
+R8 ve güvenlik denetimlerini gereksiz şekilde kapatma.
+
+APK boyutu, RAM, CPU, GPU, açılış süresi, raf yükleme, kaydırma akıcılığı, Coil önbelleği, Compose recomposition, arka plan servisleri, ağ kullanımı ve uzun süreli çalışma performansını optimize et.
+
+Hafif, dengeli ve kaliteli performans modlarını doğrula.
+
+Android 8 ve 9 desteğini koru.
+
+---
+
+24. GÜNCELLEME MERKEZİ
+
+Aşağıdaki sorunları yeniden test et:
+
+- Yeni sürümün görünmemesi.
+- Eski sürüm bilgisi.
+- HTTP 404.
+- Yavaş indirme.
+- Kesintiden devam edememe.
+- İmza uyuşmazlığı.
+- INSTALL_FAILED_INTERNAL_ERROR.
+- Session files in use.
+- Kurulum tamamlanmadı.
+- Kurulum onayı bekliyor.
+- Güncelleme döngüsü.
+
+APK SHA256, paket adı, imza, VersionCode ve VersionName kontrollerini koru.
+
+Güncelleme bildirimi, manuel kontrol, Türkçe sürüm notları ve uygulama içi güncelleme akışını doğrula.
+
+Mevcut resmî sertifikayı değiştirme.
+
+Kullanıcı verilerini ve ayarlarını koru.
+
+---
+
+25. İLK KURULUM VE VARSAYILAN LAUNCHER
+
+Kurulum sihirbazını yeni kurumsal tasarıma uygun hale getir.
+
+Karşılama, izin açıklamaları, cihaz tanımlama, performans, tema, varsayılan Launcher seçimi ve ilk kullanım kılavuzu doğrulanacak.
+
+Android TV, Mi Box, Mi Stick, Google TV, Fire TV Stick ve mobil cihazlarda desteklenen Home davranışını kontrol et.
+
+İşletim sistemi güvenlik mekanizmalarını atlatma.
+
+---
+
+26. TAMAMEN KALDIRILACAK KODLAR
+
+Aşağıdaki modüller kesinlikle sistemde bulunmayacak:
+
+- HayFeed.
+- HayUniverse.
+- HayLife.
+
+Bunların kodları, ayarları, servisleri, rotaları, görselleri, bağımlılıkları ve tanıtım kalıntıları temizlenecek.
+
+Nuvio JS motorunu ve bütün Nuvio entegrasyonlarını tamamen kaldır.
+
+QuickJS yalnızca bağımsız ve gerekli bir mevcut özelliğe hizmet ediyorsa korunabilir.
+
+Eski VPN/DNS, eski web tarayıcısı, eski Player ve kullanılmayan emülatör motorlarının kalıntılarını temizle.
+
+Mevcut Gamepad kontrolünü koru.
+
+Yeni oyun veya emülatör geliştirme.
+
+Ortak altyapıları ve kullanıcı verilerini yanlışlıkla kaldırma.
+
+---
+
+27. YAZILIM BAĞIMLILIKLARI
+
+Mevcut sürümlerini belirleyerek denetle:
+
+- Android SDK.
+- JDK.
+- Gradle.
+- Android Gradle Plugin.
+- Kotlin.
+- Jetpack Compose ve BOM.
+- Media3.
+- WebRTC.
+- WorkManager.
+- Coil.
+- OkHttp.
+- PDF/EPUB.
+- OCR.
+- TTS.
+- Ses tanıma.
+- Google OAuth/Drive.
+- Node.js.
+- PWA bağımlılıkları.
+- Playwright.
+- Chromium.
+- R8/ProGuard.
+- ABI paketleri.
+- GitHub Actions.
+- Cloudflare.
+
+Bütün bağımlılıkları kontrolsüz şekilde en yeni sürüme yükseltme.
+
+Kararlı, uyumlu, güvenli ve Android 8+ destekleyen sürümleri kullan.
+
+Kullanılmayan ve iptal edilen modüllere ait bağımlılıkları temizle.
+
+Gizli anahtarları depoya ekleme.
+
+---
+
+28. GERÇEK UYGULAMA EKRAN GÖRÜNTÜLERİ
+
+Son ekran görüntüsü iş akışı #28 atlandı.
+
+Tanısal ekran görüntülerinin üretimini fragman hatası gibi bağımsız sorunlara gereksiz yere bağlama.
+
+Ancak resmî tanıtımda doğrulanmış sürümün gerçek görüntülerini kullan.
+
+Oluşturulacak görseller:
+
+Launcher:
+
+- 23 tema.
+- Ana sayfa.
+- Hero, widget, raf ve dock.
+- Tema seçimi.
+- Özelleştirme.
+
+HayPlayer:
+
+- Klasik.
+- Cinema Glass.
+- Canlı Merkez.
+- Arayüz seçim ekranı.
+- TV, film, dizi, radyo.
+- EPG.
+- Kayıt.
+- Favoriler.
+- Kaynaklar.
+- Detay pencereleri.
+- Fragman.
+- PIP ve çoklu ekran.
+
+HayCast:
+
+- Yeni ana ekran.
+- Ekran yansıtma.
+- QR.
+- Cihaz yönetimi.
+- Medya paylaşımı.
+
+HayBook:
+
+- Yeni kütüphane.
+- Kitap rafları.
+- Detay ekranları.
+- Okuyucu.
+- Sesli okuma.
+- Eğitim.
+- Ehliyet sınavı.
+- Sonuç ekranları.
+
+PWA:
+
+- Altı görünüm.
+- Klavye.
+- Touchpad.
+- Fare.
+- Gamepad.
+- Sayısal tuşlar.
+- Yan menü.
+- Tasarım seçimi.
+
+Diğer:
+
+- Tüm Uygulamalar.
+- Açık Uygulamalar.
+- Ayarlar.
+- Bildirim Merkezi.
+- Güncelleme Merkezi.
+- Google Drive.
+- Yedekleme.
+- Kurulum.
+
+Gerçek ekran görüntülerini dokuz orijinal referans ile karşılaştır.
+
+Görsel eksikler varsa düzelt.
+
+Konsept görsellerini gerçek APK görüntüsü gibi gösterme.
+
+---
+
+29. PROFESYONEL UYGULAMA TANITIMI
+
+Güncel HayalOS logosunu koru.
+
+GitHub README, proje açıklaması, resmî site, forum Markdown/BBCode tanıtımları, kullanım kılavuzu, kurulum kılavuzu, uygulama içi Hakkımızda ve Türkçe sürüm notlarını güncelle.
+
+Bütün aktif bölümlere ayrı görselli tanıtım ekle.
+
+23 tema, üç Player görünümü, yenilenen HayCast, HayBook ve altı PWA görünümü doğru şekilde tanıtılacak.
+
+Kullanılan yeni ekran görüntüleri gerçek uygulamadan alınacak.
+
+Eski sürüm bilgilerini, eski görselleri, yanlış açıklamaları ve geçersiz indirme bağlantılarını kaldır.
+
+Orijinal dokuz referans görselini ve güncel marka görsellerini koru.
+
+Doğrulanmamış özellikleri tamamlanmış olarak tanıtma.
+
+---
+
+30. ZORUNLU TESTLER
+
+Gerçek erişim ve çalışma ortamının izin verdiği bütün testleri gerçekleştir:
+
+- Debug APK.
+- Release APK.
+- Gradle/Kotlin.
+- Lint.
+- R8/ProGuard.
+- İmza.
+- SHA256.
+- JVM.
+- Android instrumentation.
+- Compose UI.
+- Android 13 imzalı çalışma zamanı.
+- Android 8 ve 9 uyumu.
+- Launcher temaları.
+- Player arayüz geçişi.
+- Ayarlar Merkezi HayPlayer görünürlüğü.
+- Fragman.
+- TV/radyo.
+- EPG/kayıt.
+- Drive.
+- HayCast.
+- PWA.
+- Kumanda.
+- HayBook.
+- Sınav.
+- Güncelleme.
+- Veri koruma.
+- Görsel doğrulama.
+- Performans.
+
+Mevcut testleri koru ve çalıştır:
+
+- scripts/check_launcher_regressions.py
+- scripts/check_haycast_remote.py
+- SettingsScreenAuditTest
+- LauncherSettingsAndWidgetStateTest
+
+Fiziksel cihaz bulunmuyorsa emülatör sonucunu fiziksel cihaz testi olarak gösterme.
+
+---
+
+31. BAĞIMLILIK SIRASI
+
+Aşağıdaki sırayı uygula:
+
+1. Güncel main ve eski dalların denetimi.
+2. Derleme ve temel altyapı düzeltmeleri.
+3. Bağımsız özellik geliştirmeleri.
+4. Referans tasarım uygulamaları.
+5. Hedefli testler.
+6. Entegrasyon ve regresyon testleri.
+7. Main birleştirmesi.
+8. İmzalı Release APK.
+9. Zorunlu çalışma zamanı testleri.
+10. Yeni sürüm yayını.
+11. Güncelleme Merkezi doğrulaması.
+12. Güncel tanıtım ve ekran görüntüleri.
+13. Eski GitHub kayıtlarının temizliği.
+
+Harici Google Drive yetkisi, fiziksel cihaz veya fragman kaynağı eksikliği bağımsız diğer görevleri durdurmayacak.
+
+---
+
+32. DURMA KOŞULLARI
+
+Bir görevi yalnızca gerçek bir engel varsa BLOCKED olarak işaretle.
+
+Örnek engeller:
+
+- OAuth hesabı yok.
+- Fiziksel cihaz yok.
+- GitHub yazma yetkisi yok.
+- Cloudflare dağıtım yetkisi yok.
+- Gerekli imza anahtarına erişim yok.
+- Yayın izni doğrulanamıyor.
+- Android SDK veya test ortamı yok.
+
+Engellenen görev için yapılan işleri, eksik gereksinimleri ve doğrulama adımlarını kaydet.
+
+Sonra bağımsız bir sonraki göreve geç.
+
+Aynı hatada değişiklik yapmadan sürekli derleme başlatma.
+
+Her yeniden denemede yeni düzeltme veya yeni test hipotezi bulunacak.
+
+Bütün çalışma yalnızca uygulanabilir görevler tamamlandığında, kalan bütün görevler engellendiğinde, kullanıcı durdurduğunda veya çalışma ortamı sınırına ulaşıldığında sona erebilir.
+
+---
+
+33. APK YAYIN KOŞULLARI
+
+Şu koşullardan biri mevcutsa APK yayımlama:
+
+- Release derlemesi başarısız.
+- İmza uyuşmuyor.
+- APK bütünlük kontrolü başarısız.
+- VersionCode geriye düşüyor.
+- Zorunlu Android çalışma zamanı testi başarısız.
+- Uygulama açılışta çöküyor.
+- Kritik güvenlik açığı bulunuyor.
+- Kullanıcı verileri kayboluyor.
+- Test edilen APK ile yayımlanan APK farklı.
+- Zorunlu yayın denetimleri tamamlanmadı.
+
+Android 13 fragman hatasını gizleyerek yayın engelini kaldırma.
+
+Ana dala aktarım ve APK yayınlama ayrı işlemlerdir.
+
+Bağımsız doğrulanmış düzeltmeler ana dala aktarılabilir, ancak yayın kontrolleri korunur.
+
+---
+
+34. GITHUB DEPOSUNUN TAM TEMİZLİĞİ
+
+Yeni imzalı APK yayımlanıp güncelleme sistemi doğrulandıktan sonra:
+
+- Eski dalları karşılaştır.
+- Gerekli eksik değişiklikleri aktar.
+- Kullanılmayan dalları kaldır.
+- Kalıcı dal olarak yalnızca main bırak.
+- Eski APK sürümlerini kaldır.
+- Eski debug ve ön sürümleri kaldır.
+- Gereksiz eski tag'leri kaldır.
+- Eski başarılı/başarısız/iptal edilmiş Actions kayıtlarını kaldır.
+- Eski artifact dosyalarını kaldır.
+- Gereksiz önbellekleri temizle.
+- Eski geçersiz görselleri ve tanıtımları kaldır.
+
+Korunacaklar:
+
+- Main.
+- Git commit geçmişi.
+- Güncel imzalı APK.
+- Güncel doğrulama kayıtları.
+- Kalıcı APK imzası.
+- GitHub secrets.
+- Lisanslar.
+- HayBook kitap dosyaları.
+- Gerekli bileşen paketleri.
+- PWA güncel dağıtım dosyaları.
+- Dokuz orijinal tasarım referansı.
+- Güncel gerçek ekran görüntüleri.
+
+Yeni uygulamanın ihtiyaç duyduğu destek yayınlarını eski APK sanıp silme.
+
+Git geçmişini zorla yeniden yazma.
+
+Yetki nedeniyle temizlenemeyen kayıtları raporla.
+
+---
+
+35. KALICI GÖREV TAKİBİ
+
+Mevcut docs/MASTER_TASK_CHECKLIST.md dosyasını kullan.
+
+Her görev için kaydet:
+
+- Görev kimliği.
+- Öncelik.
+- Bağımlılıklar.
+- Durum.
+- Kabul kriterleri.
+- Değiştirilen dosyalar.
+- Yapılan düzeltme.
+- Commit.
+- Test sonucu.
+- Görsel kanıt.
+- Harici engel.
+- Sonraki işlem.
+
+Durumlar:
+
+TODO, READY, IN_PROGRESS, CODED, TESTING, FAILED, BLOCKED, VERIFIED, MERGED, RELEASED.
+
+Sadece kodlanmış bir görevi doğrulanmış kabul etme.
+
+PROJECT_STATUS.md, docs/KALAN_ISLER.md ve docs/ROADMAP_MASTER.md dosyalarını güncel tut.
+
+Oturum sınırına ulaşırsan bütün ilerlemeyi kaydet. Sonraki oturum aynı işleri tekrar etmeden devam edebilsin.
+
+---
+
+SON TALİMAT
+
+Mevcut HayalOS Launcher projesini baştan yazma.
+
+Çalışan özellikleri bozma.
+
+Dört eski dalda kalan 13 commitin gerekli değişikliklerini denetle.
+
+Fragman sorununu çöz.
+
+Ayarlar Merkezi HayPlayer kategorisini düzelt.
+
+Üç yeni Launcher temasını ve iki yeni Player arayüzünü tamamla.
+
+HayCast, HayBook ve PWA'yı orijinal referans tasarımlara uygun hale getir.
+
+Kaldırılması istenen modülleri ve Nuvio motorunu geri getirme.
+
+Bütün uygulanabilir eksikleri tamamla.
+
+Gerçek testler ve ekran görüntüleri oluştur.
+
+Doğrulanan kodları ana dala aktar.
+
+Güncel imzalı APK'yı güvenli şekilde yayımla.
+
+Profesyonel uygulama tanıtımını güncelle.
+
+Yeni sürüm doğrulandıktan sonra eski GitHub kayıtlarını temizle.
+
+Sadece analiz veya görev listesi hazırlamakla yetinme.
+
+Bağımsız yapılabilir görev bulunduğu sürece geliştirmeye devam et.

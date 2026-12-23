@@ -27,7 +27,7 @@ internal object HayTvWatchHistory {
     }
     @Synchronized
     fun record(context: Context,item: IptvEntry,seriesTitle: String?,position: Long,duration: Long) {
-        if(item.sourceId.isBlank() || item.id.isBlank() || item.name.isBlank() || item.sourceId in setOf("external-share","haytv-recording","nuvio-session") || item.kind !in setOf("movie","episode","live")) return
+        if(item.sourceId.isBlank() || item.id.isBlank() || item.name.isBlank() || item.sourceId in setOf("external-share","haytv-recording") || item.kind !in setOf("movie","episode","live")) return
         val remaining=read(context).filterNot { it.sourceId==item.sourceId && it.itemId==item.id }
         if(item.kind!="live" && duration>0L && position>=duration-minOf(30_000L,duration/20)) {write(context,remaining);return}
         val title=if(item.kind=="episode" && !seriesTitle.isNullOrBlank() && !item.name.contains(seriesTitle,true)) "$seriesTitle • ${item.name}" else item.name

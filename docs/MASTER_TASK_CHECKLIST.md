@@ -14,6 +14,15 @@ Son kullanıcı kararı, önceki dosyadaki HayFeed geliştirme talimatlarının 
 Kullanıcı dosyaları veya eski tercihler silinmez. HayBook, HayCast ve HayPlayer ile uygulamaların medya önerilerinde kullanılan ortak veri işleme ve ağ işlevleri korunur.
 
 Kaynak denetimleri için `python3 scripts/check_launcher_regressions.py` ve `python3 scripts/check_haycast_remote.py` çalıştırılır. Diğer işlerin geçmişi [ana takip dosyasında](MASTER_GELISTIRME_TAKIBI.md) tutulur.
+
+## Güncel yerel tamamlama notu • 24 Aralık 2026
+
+- [x] HayPlayer (sekme 21) Ayarlar Merkezi üst grubu, canlı stil eşitlemesi, `HayPlayerStylePicker.kt` önizleme kartları ve Türkçe aksan katlamalı arama düzeltildi.
+- [x] Fragman oEmbed `<iframe` JSON doğrulaması, 24 saat TTL/120 kayıtlık engelli önbelleği, `.ifEmpty { ranked }` ve hero yeniden deneme düzeltmeleri tamamlandı.
+- [x] `Nuvio JS` ve `QuickJS` (yalnızca Nuvio için kullanıldığı doğrulandığından) uygulama, manifest, Gradle, PWA, Cloudflare Relay, CI iş akışları ve testlerden kaldırıldı; `quickjscomponent/` ve `IQuickJs.aidl` silindi.
+- [x] Yerel test ve derleme: `check_launcher_regressions.py` (42/42), `check_haycast_remote.py` (63 kontrol), `./gradlew :app:testDebugUnitTest --console=plain` (99/99 geçti), `compile_applet` başarılı.
+- [ ] **BLOCKED (harici ortam/kimlik bilgisi gerekli)**: GitHub dal/PR denetimi ve temizliği, Android 13 emülatör çalışma zamanı ve gerçek ekran görüntüleri, fiziksel TV/Mi Box/Fire TV/telefon testleri, Google Drive OAuth, Cloudflare canlı PWA dağıtımı, doğrulanmış yayıncı izin belgeleri.
+
 ## İzleme
 
 [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) · [Kontroller](https://github.com/yataypak/HayalOS-Launcher/pull/11/checks) · [Chromium galerisi](screenshots/pwa-v71/) · [Referanslar](design-references/)

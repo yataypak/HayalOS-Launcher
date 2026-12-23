@@ -53,3 +53,10 @@ Aşağıdaki liste aynı hedefe ait tekrarlanan maddeleri birleştirir. Test bek
 - `fix/remove-retired-feed` kapsamındaki temizlik ana dalda. Ana dal daha geniş bir yasaklı modül denetimi kullanıyor.
 - `ci/signed-runtime-check` dalındaki tam ekran uyarısı, kaydırma ve HTTP üzerinden PWA görüntüsü alma ana dalda mevcut. Eski APK sürümlerine özel tanı iş akışı ve zorunlu APK_COMMIT değişkeni taşınmadı.
 - `docs/screenshots-update` dalından [iki yardımcı araç](../tools/gallery/) alındı. Eski tanıtım ekranları ve yayın iş akışı korunmuş güncel araçların üzerine yazılmadı. PWA aracında dört görüntü testi geçti. Ek Android aracının emülatör denemesi açık.
+
+## Yerel güncelleme • 24 Aralık 2026
+
+- **Tamamlananlar**: `HayPlayer` (sekme 21) Ayarlar Merkezi’nde üst grup yapıldı, canlı önizleme seçicisi (`HayPlayerStylePicker.kt`) ve canlı tercih dinleyicisi eklendi; Türkçe aksan katlamalı arama düzeltildi. Fragman oEmbed `<iframe` JSON doğrulaması, 24 saat TTL/120 kayıtlık engelli önbelleği, `.ifEmpty { ranked }` ve hero yeniden deneme hataları giderildi. Kullanılmayan/yalnızca Nuvio’ya hizmet eden `Nuvio JS` ve `QuickJS` modülü (`quickjscomponent/`, `IQuickJs.aidl`, manifest, CI iş akışları, PWA kısayolu) kaldırıldı (`libquickjs.so` yasak regresyon denetimi ve PDF/Cast testleri korundu).
+- **Yerel doğrulama**: `check_launcher_regressions.py` (42/42), `check_haycast_remote.py` (63 kontrol), `./gradlew :app:testDebugUnitTest --console=plain` (99/99 test, 14s) ve `compile_applet` başarılı.
+- **BLOCKED (harici ortam gerekli)**: GitHub `.git`/PR/dal temizliği, Android 13 emülatör çalışma zamanı ve gerçek ekran görüntüleri, fiziksel TV/Mi Box/telefon/tablet testleri, Google Drive OAuth, Cloudflare canlı PWA dağıtımı ve doğrulanmış yayıncı izin belgeleri.
+

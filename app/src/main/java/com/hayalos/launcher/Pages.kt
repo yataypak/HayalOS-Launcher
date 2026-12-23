@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.StarBorder
@@ -593,7 +594,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         return names.any { identity.contains(it) }
     }
     val categoryApps = when (tab) {
-        "Film & Dizi" -> orderApps(visible.filter { matchesProvider(it, listOf("netflix", "disney", "amazonvideo", "prime video", "primevideo", "stremio", "nuvio", "exxen", "appletv", "apple tv", "blutv", "max.com", "hbo")) }, cfg, store)
+        "Film & Dizi" -> orderApps(visible.filter { matchesProvider(it, listOf("netflix", "disney", "amazonvideo", "prime video", "primevideo", "stremio", "exxen", "appletv", "apple tv", "blutv", "max.com", "hbo")) }, cfg, store)
         "TV & Canlı" -> orderApps(visible.filter { matchesProvider(it, listOf("iptv", "tivimate", "tvmate", "inattv", "inat tv", "belestv", "beleştv", "beleş tv", "haytv", "hayplayer", "televip")) }, cfg, store)
         "Kullanıcı" -> orderApps(visible.filter { !it.system }, cfg, store)
         "Sistem" -> orderApps(visible.filter { it.system }, cfg, store)
@@ -1993,6 +1994,7 @@ private fun SettingsCategoryItem(
         "Akıllı sahneler" -> Icons.Rounded.Star
         "Profiller ve güvenlik", "Güvenlik ve gizlilik" -> Icons.Rounded.Info
         "Kumanda", "Kumanda ve medya" -> Icons.Rounded.Tune
+        "HayPlayer", "HayPlayer ve oynatma" -> Icons.Rounded.SmartDisplay
         "Ses ve medya" -> Icons.Rounded.PlayArrow
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
         "Güncellemeler" -> Icons.Rounded.Refresh
@@ -2034,8 +2036,9 @@ private fun SettingsCategoryItem(
 
 internal val HAYALOS_SETTINGS_GROUPS = listOf(
     "Görünüm ve kişiselleştirme" to listOf(1, 2, 19, 20, 3, 5, 6),
+    "HayPlayer" to listOf(21),
     "Uygulama yönetimi" to listOf(4),
-    "Kumanda ve medya" to listOf(8, 9, 21),
+    "Kumanda ve medya" to listOf(8, 9),
     "Güvenlik ve gizlilik" to listOf(7, 10),
     "Bağlantı ve aksesuarlar" to listOf(16),
     "Sistem ve bakım" to listOf(12, 13, 14),
@@ -2066,7 +2069,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val firstSettingsFocus=remember{FocusRequester()}
     var mainGroup by rememberSaveable { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(1) }
-    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 4, 8, 7, 16, 12, 18)) }
+    var groupTabMemory by rememberSaveable { mutableStateOf(listOf(1, 21, 4, 8, 7, 16, 12, 18)) }
     fun openSettingsGroup(index: Int) {
         mainGroup = index
         val ids = settingsGroups.getOrNull(index)?.second.orEmpty()
@@ -2097,8 +2100,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var catalogRevision19 by remember { mutableIntStateOf(0) }
     var catalogRevision20 by remember { mutableIntStateOf(0) }
     var catalogRevision21 by remember { mutableIntStateOf(0) }
+    val hayTvPlayerPrefs = remember(ctx) { ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE) }
+    var playerVisualStyle by remember(ctx) { mutableStateOf(hayTvPlayerPrefs.getString("player_visual_style", "classic") ?: "classic") }
     var activeUndoToast by remember { mutableStateOf<Toast?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { activeUndoToast?.cancel() } }
+    androidx.compose.runtime.DisposableEffect(hayTvPlayerPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, _ ->
+            playerVisualStyle = prefs.getString("player_visual_style", "classic") ?: "classic"
+            catalogRevision21++
+        }
+        hayTvPlayerPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            hayTvPlayerPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+            activeUndoToast?.cancel()
+        }
+    }
     // Kategori değişince aramayı temizle ve son kullanılan alt menüyü hatırla.
     LaunchedEffect(tab) {
         settingQuery = ""
@@ -3051,6 +3066,28 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
 
 
+                if (tab == HayalSettingsCatalog.TAB_PLAYER_MEDIA && query.isEmpty() && !shortLandscape) {
+                    HayPlayerVisualStylePicker(
+                        activeStyle = playerVisualStyle,
+                        theme = activeTheme,
+                        compact = compact,
+                        onSelect = { nextStyle ->
+                            if (nextStyle != playerVisualStyle) {
+                                val prevStyle = playerVisualStyle
+                                undoStack.push("HayPlayer arayüz tasarımı") {
+                                    hayTvPlayerPrefs.edit().putString("player_visual_style", prevStyle).apply()
+                                    playerVisualStyle = prevStyle
+                                    catalogRevision21++
+                                }
+                                undoRevision++
+                                hayTvPlayerPrefs.edit().putString("player_visual_style", nextStyle).apply()
+                                playerVisualStyle = nextStyle
+                                catalogRevision21++
+                            }
+                        }
+                    )
+                }
+
                 if (filteredRows.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(if (rows.isEmpty()) "Bu alt kategoride henüz ayar bulunmuyor."
@@ -3747,7 +3784,6 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "PDF metin çıkarma (PDFBox)" to if (HayalComponents.isInstalled(context, HayalComponent.PDF)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "Nuvio JS motoru (QuickJS)" to if (HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
                 "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
             ).forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {

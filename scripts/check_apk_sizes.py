@@ -43,7 +43,7 @@ def check(apk, expected):
 
 
 def check_optional_modules():
-    for module, lib in (("quickjscomponent", "libquickjs.so"), ("pdfcomponent", None)):
+    for module, lib in (("pdfcomponent", None),):
         apk = Path(module) / "build/outputs/apk/release" / (module + "-release.apk")
         if not apk.exists() and os.environ.get("SIGNED") != "true":
             continue

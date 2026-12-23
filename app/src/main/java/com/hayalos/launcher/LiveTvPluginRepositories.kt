@@ -28,11 +28,10 @@ internal data class LiveTvPluginRepoInspection(
 )
 
 /**
- * CloudStream/Nuvio depo kayıt ve manifest doğrulama katmanı.
+ * CloudStream depo kayıt ve manifest doğrulama katmanı.
  *
  * Bu sınıf yalnızca depo belgelerini keşfeder/doğrular ve cihazda saklar.
- * Sağlayıcı JavaScript veya CS3/DEX kodunu çalıştırmaz; bunun için ayrı,
- * lisansı ve güvenlik sınırları belirlenmiş çalışma zamanları gerekir.
+ * Üçüncü taraf sağlayıcı JavaScript veya CS3/DEX kodunu çalıştırmaz.
  */
 internal object LiveTvPluginRepositories {
     private const val PREFS = "hayalos_plugin_repositories"
@@ -59,36 +58,6 @@ internal object LiveTvPluginRepositories {
             "cloudstream-mega", "CloudStream • MegaRepo", "CLOUDSTREAM",
             "https://raw.githubusercontent.com/admknight/CloudstreamExtensions/master/repo.json",
             "admknight", "Geniş topluluk deposu • güncel eklenti listesi"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-tr", "Nuvio • PT Türkçe sağlayıcıları", "NUVIO JS",
-            "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/manifest.json",
-            "ptnuvio-js", "Türkçe Nuvio JavaScript sağlayıcı manifesti"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-onrcv", "Nuvio • Türkçe sağlayıcılar", "NUVIO JS",
-            "https://raw.githubusercontent.com/onrcvndev/nuvio-plugin-tr/main/manifest.json",
-            "onrcvndev/nuvio-plugin-tr", "Bağımsız Türkçe Nuvio JavaScript sağlayıcıları"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-mo7", "Nuvio • Topluluk sağlayıcıları", "NUVIO JS",
-            "https://raw.githubusercontent.com/mo7AmMeD64/nuvio-plugins/main/manifest.json",
-            "mo7AmMeD64", "Bağımsız Nuvio JavaScript sağlayıcı deposu"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-vinicius", "Nuvio • Çoklu dil sağlayıcıları", "NUVIO JS",
-            "https://raw.githubusercontent.com/viniciusss100/nuvio-plugins/main/manifest.json",
-            "viniciusss100", "Topluluk tarafından paylaşılan çok dilli Nuvio sağlayıcı manifesti"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-cs3", "PT Nuvio • CloudStream CS3", "CLOUDSTREAM / CS3",
-            "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/repo.json",
-            "ptnuvio", "Aynı topluluğun CloudStream uyumlu CS3 depo manifesti"
-        ),
-        LiveTvPluginRepository(
-            "nuvio-cs3-list", "PT Nuvio • CS3 eklenti dizisi", "CLOUDSTREAM / CS3",
-            "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/plugins.json",
-            "plugins.json", "CloudStream uyumlu derlenmiş CS3 eklenti listesi"
         )
     )
 
@@ -183,9 +152,6 @@ internal object LiveTvPluginRepositories {
         val aliases = mapOf(
             "cspr" to featured.first { it.id == "cloudstream-official" }.address,
             "0094" to featured.first { it.id == "cloudstream-official" }.address,
-            "ptnuvio" to featured.first { it.id == "nuvio-cs3" }.address,
-            "ptnuvio-js" to featured.first { it.id == "nuvio-tr" }.address,
-            "ptmy53" to featured.first { it.id == "nuvio-cs3" }.address,
             "admknight" to featured.first { it.id == "cloudstream-mega" }.address,
             "yek5353" to featured.first { it.id == "cloudstream-tr" }.address,
         )
@@ -195,14 +161,6 @@ internal object LiveTvPluginRepositories {
             input.split('/').all { it.matches(Regex("[A-Za-z0-9_.-]+")) }
         ) {
             val (owner, repository) = input.split('/')
-            if (owner.equals("ptmy53", true) &&
-                repository.equals("nuvio-plugins", true)
-            ) {
-                return listOf(
-                    "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/manifest.json",
-                    "https://raw.githubusercontent.com/ptmy53/nuvio-ptmy53/main/repo.json"
-                )
-            }
             return githubCandidates(owner, repository)
         }
 
@@ -337,14 +295,6 @@ internal object LiveTvPluginRepositories {
         val detail: String
 
         when {
-            json?.has("scrapers") == true -> {
-                platform = "NUVIO JS"
-                format = "Nuvio manifest.json"
-                count = json.optJSONArray("scrapers")?.length() ?: 0
-                require(count > 0) { "Nuvio manifest dosyasında sağlayıcı bulunamadı." }
-                name = json.optString("name").ifBlank { "Nuvio sağlayıcı deposu" }
-                detail = "$count JavaScript sağlayıcı kaydı bulundu. Çalıştırmak için Nuvio uyumlu JS motoru gerekir."
-            }
             json?.has("pluginLists") == true -> {
                 platform = "CLOUDSTREAM / CS3"
                 format = "CloudStream repo.json"
@@ -360,13 +310,6 @@ internal object LiveTvPluginRepositories {
                 name = json.optString("name").ifBlank { "CloudStream eklenti dizini" }
                 detail = "$count eklenti kaydı bulundu. CS3/DEX motoru gerekir."
             }
-            json?.has("version") == true && json.has("scrapers") -> {
-                platform = "NUVIO JS"
-                format = "Nuvio manifest.json"
-                count = json.optJSONArray("scrapers")?.length() ?: 0
-                name = json.optString("name").ifBlank { "Nuvio sağlayıcı deposu" }
-                detail = "$count JavaScript sağlayıcı kaydı bulundu."
-            }
             array != null -> {
                 platform = if (path.contains("repo", true) || path.contains("plugin", true))
                     "CLOUDSTREAM DİZİNİ" else "TOPLULUK DİZİNİ"
@@ -375,7 +318,7 @@ internal object LiveTvPluginRepositories {
                 name = "Topluluk depo dizini"
                 detail = "$count kayıtlı depo/eklenti girdisi bulundu."
             }
-            else -> throw IllegalArgumentException("Desteklenen CloudStream veya Nuvio depo biçimi tanınmadı.")
+            else -> throw IllegalArgumentException("Desteklenen CloudStream depo biçimi tanınmadı.")
         }
 
         val discovered = if (array != null) {
@@ -440,173 +383,5 @@ internal object LiveTvPluginRepositories {
             providerCount = count
         )
         return LiveTvPluginRepoInspection(repository, detail, discovered)
-    }
-
-    internal data class NuvioPluginScraper(
-        val id: String,
-        val name: String,
-        val scriptUrl: String,
-        val supportedTypes: Set<String>,
-        val enabled: Boolean = true
-    )
-
-    internal data class NuvioResolvedStream(
-        val title: String,
-        val streamUrl: String,
-        val quality: String = "",
-        val provider: String = "",
-        val language: String = "",
-        val size: String = "",
-        val headers: Map<String, String> = emptyMap()
-    )
-
-    suspend fun loadScrapers(manifestUrl: String): List<NuvioPluginScraper> = withContext(Dispatchers.IO) {
-        require(manifestUrl.startsWith("https://", true)) { "Nuvio deposu HTTPS olmalıdır." }
-        val raw = fetchText(manifestUrl)
-        val root = JSONObject(raw)
-        val scrapers = root.optJSONArray("scrapers")
-            ?: throw IllegalArgumentException("Bu depo Nuvio JavaScript sağlayıcı listesi (scrapers) içermiyor.")
-        buildList {
-            for (i in 0 until scrapers.length()) {
-                val obj = scrapers.optJSONObject(i) ?: continue
-                val enabled = obj.optBoolean("enabled", true)
-                val id = obj.optString("id").trim().ifBlank { "scraper-$i" }
-                val name = obj.optString("name").trim().ifBlank { id }
-                val rawFile = sequenceOf(
-                    obj.optString("url"),
-                    obj.optString("filename"),
-                    obj.optString("file")
-                ).firstOrNull { it.isNotBlank() }.orEmpty().trim()
-                val scriptUrl = resolveScraperScriptUrl(manifestUrl, rawFile) ?: continue
-                val typesArray = obj.optJSONArray("supportedTypes")
-                val types = if (typesArray == null) setOf("movie", "series") else buildSet {
-                    for (t in 0 until typesArray.length()) {
-                        val v = typesArray.optString(t).trim().lowercase()
-                        if (v.isNotBlank()) add(if (v == "tv") "series" else v)
-                    }
-                }.ifEmpty { setOf("movie", "series") }
-                add(NuvioPluginScraper(id = id, name = name, scriptUrl = scriptUrl, supportedTypes = types, enabled = enabled))
-            }
-        }
-    }
-
-    suspend fun resolveStreams(
-        context: Context,
-        scraper: NuvioPluginScraper,
-        tmdbId: String,
-        mediaType: String,
-        season: Int? = null,
-        episode: Int? = null,
-        tmdbApiKey: String = ""
-    ): List<NuvioResolvedStream> = withContext(Dispatchers.IO) {
-        check(HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) {
-            "Nuvio JS motoru (QuickJS) kurulu değil."
-        }
-        val cleanId = tmdbId.trim()
-        require(scraper.enabled) { "Bu sağlayıcı devre dışı." }
-        require(cleanId.matches(Regex("(?:tt[0-9]{5,12}|[0-9]{1,12})"))) { "Geçerli bir TMDB veya IMDb kimliği gir." }
-        val cleanType = mediaType.trim().lowercase().let { if (it == "tv") "series" else it }
-        require(cleanType in setOf("movie", "series") && cleanType in scraper.supportedTypes) { "Bu medya türü sağlayıcı tarafından desteklenmiyor." }
-        if (cleanType == "series") require((season ?: 0) > 0 && (episode ?: 0) > 0) { "Sezon ve bölüm gerekli." }
-        val code = fetchText(scraper.scriptUrl)
-        require(code.isNotBlank() && code.length <= 512_000) {
-            "Eklenti betiği boş veya 512 KB sınırını aşıyor."
-        }
-        val rawResult = HayalBinding.quickJs(context).use { binding ->
-            binding.api.executePlugin(
-                code,
-                cleanId,
-                cleanType,
-                season ?: 0,
-                episode ?: 0,
-                "" // Never transfer the app\u0027s metadata credentials to third-party scripts.
-            )
-        }
-        parseResolvedStreams(rawResult, scraper.name).filter { stream ->
-            stream.streamUrl.startsWith("https://", true) && stream.headers.isEmpty() && HayCastMediaResolver.isPublicDestination(stream.streamUrl)
-        }.take(50)
-    }
-
-    internal fun parseResolvedStreams(rawJson: String, fallbackProvider: String): List<NuvioResolvedStream> {
-        val trimmed = rawJson.trim()
-        if (trimmed.isBlank()) return emptyList()
-        val parsed = runCatching { com.google.gson.JsonParser.parseString(trimmed) }.getOrNull() ?: return emptyList()
-        val arr = when {
-            parsed.isJsonArray -> parsed.asJsonArray
-            parsed.isJsonObject -> parsed.asJsonObject.get("streams")?.takeIf { it.isJsonArray }?.asJsonArray
-            else -> null
-        } ?: return emptyList()
-        return buildList {
-            for (element in arr) {
-                val obj = element?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
-                val streamUrl = obj.get("url")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-                if (!(streamUrl.startsWith("https://", true) || streamUrl.startsWith("http://", true))) continue
-                if (streamUrl.length !in 10..2048 || !HayTvReadyStreamPolicy.isUsableUrl(streamUrl)) continue
-                val title = obj.get("title")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-                    .ifBlank { obj.get("name")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty() }
-                    .ifBlank { fallbackProvider }
-                val headersObj = obj.get("headers")?.takeIf { it.isJsonObject }?.asJsonObject
-                val headers = if (headersObj == null) emptyMap() else buildMap {
-                    headersObj.entrySet().forEach { (k, v) ->
-                        val str = v?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-                        if (k.lowercase(java.util.Locale.ROOT) in setOf("referer", "user-agent", "origin", "accept") && str.length in 1..2048 && str.none { it.isISOControl() }) put(k, str)
-                    }
-                }
-                add(
-                    NuvioResolvedStream(
-                        title = title,
-                        streamUrl = streamUrl,
-                        quality = obj.get("quality")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty(),
-                        provider = obj.get("provider")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().ifBlank { fallbackProvider },
-                        language = obj.get("language")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty(),
-                        size = obj.get("size")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty(),
-                        headers = headers
-                    )
-                )
-            }
-        }
-    }
-
-    internal fun toIptvEntry(
-        stream: NuvioResolvedStream,
-        mediaTitle: String,
-        mediaType: String,
-        itemId: String,
-        poster: String = "",
-        season: Int? = null,
-        episode: Int? = null
-    ): IptvEntry {
-        val kind = when (mediaType.lowercase()) {
-            "series", "tv" -> "episode"
-            else -> "movie"
-        }
-        val label = listOf(stream.provider, stream.quality, stream.language)
-            .filter { it.isNotBlank() }
-            .joinToString(" • ")
-        return IptvEntry(
-            id = "nuvio:${stream.provider.hashCode()}:${itemId}:${season ?: 0}:${episode ?: 0}:${stream.streamUrl.hashCode()}",
-            name = mediaTitle.ifBlank { stream.title },
-            seriesId = if (kind == "episode") "nuvio:$itemId" else "",
-            portalEpisodeNumber = if (kind == "episode") "S${season ?: 0}E${episode ?: 0}" else "",
-            streamUrl = stream.streamUrl,
-            group = stream.provider.ifBlank { "Nuvio JS" },
-            logo = poster,
-            kind = kind,
-            description = listOf(stream.title, stream.size).filter { it.isNotBlank() }.joinToString(" • "),
-            versionLabel = label.ifBlank { "Nuvio JS" },
-            imdbId = itemId.takeIf { it.startsWith("tt") }.orEmpty(),
-            sourceId = "nuvio-js"
-        )
-    }
-
-    internal fun resolveScraperScriptUrl(manifestUrl: String, rawFile: String): String? {
-        val candidate = rawFile.trim()
-        if (candidate.isBlank()) return null
-        if (candidate.startsWith("https://", true)) return candidate
-        if (candidate.contains("://") || candidate.substringBefore('/').contains(':')) return null
-        if (candidate.split('/').any { it == ".." }) return null
-        val base = manifestUrl.substringBefore('?').substringBeforeLast('/')
-        val cleanRelative = candidate.trimStart('/')
-        return "$base/$cleanRelative".takeIf { it.startsWith("https://", true) }
     }
 }

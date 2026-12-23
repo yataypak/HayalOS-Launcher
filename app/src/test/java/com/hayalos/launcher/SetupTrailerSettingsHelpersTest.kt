@@ -120,7 +120,6 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals(HayalComponent.entries.toSet(), HayalComponentCatalog.all().map { it.component }.toSet())
         assertFalse(HayalComponent.SPEECH.bundled)
         assertFalse(HayalComponent.PDF.bundled)
-        assertFalse(HayalComponent.QUICKJS.bundled)
         assertEquals(listOf(HayalComponent.SPEECH, HayalComponent.PDF, HayalComponent.OCR), HayalComponentCatalog.filterPendingForQueue(
             listOf(HayalComponent.SPEECH, HayalComponent.PDF, HayalComponent.OCR), emptySet()
         ))
@@ -238,7 +237,59 @@ class SetupTrailerSettingsHelpersTest {
         )
         val groupNames = HAYALOS_SETTINGS_GROUPS.map { it.first }
         assertEquals(groupNames.size, groupNames.toSet().size)
+        assertEquals(listOf(21), HAYALOS_SETTINGS_GROUPS.firstOrNull { it.first == "HayPlayer" }?.second)
         assertEquals("Almanca", HayalTrailerSupport.languageDisplayTurkish("de"))
+    }
+
+    @Test
+    fun settingsSearchSupportsTurkishCaseFoldingForHayPlayerStyles() {
+        val rows = listOf(
+            IndexedSettingRow(21, "HayPlayer", "HayPlayer arayüz tasarımı", "Klasik, Cinema Glass veya Canlı Merkez düzenini seç", "Canlı Merkez") {},
+            IndexedSettingRow(1, "Görünüm", "Tema galerisi", "Renk seç", "Koyu") {}
+        )
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "canlı merkez", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "canli merkez", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "CANLI MERKEZ", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "cinema glass", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "hayplayer", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "arayüz", SettingsViewMode.BASIC).size)
+        assertEquals(1, SettingsCenterStore.filterRows(rows, "arayuz", SettingsViewMode.BASIC).size)
+    }
+
+    @Test
+    fun trailerOEmbedValidationAndRuntimeBlockedCacheWorkSafely() {
+        val validBody = """{"title":"Official Trailer","html":"<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/abc\"></iframe>"}"""
+        assertTrue(HayalTrailerSupport.isOEmbedPayloadValid(200, validBody))
+        assertFalse(HayalTrailerSupport.isOEmbedPayloadValid(200, """{"title":"No embed"}"""))
+        assertFalse(HayalTrailerSupport.isOEmbedPayloadValid(200, ""))
+        assertFalse(HayalTrailerSupport.isOEmbedPayloadValid(401, validBody))
+        assertFalse(HayalTrailerSupport.isOEmbedPayloadValid(403, validBody))
+        assertFalse(HayalTrailerSupport.isOEmbedPayloadValid(404, validBody))
+        // Transient server/rate-limit codes should fail open rather than permanently dropping valid trailers
+        assertTrue(HayalTrailerSupport.isOEmbedPayloadValid(429, ""))
+        assertTrue(HayalTrailerSupport.isOEmbedPayloadValid(503, ""))
+
+        assertTrue(HayalTrailerSupport.isRuntimeBlockableError("101"))
+        assertTrue(HayalTrailerSupport.isRuntimeBlockableError("150"))
+        assertFalse(HayalTrailerSupport.isRuntimeBlockableError("153"))
+        assertTrue(HayalTrailerSupport.isRuntimeBlockableError("100"))
+        assertFalse(HayalTrailerSupport.isRuntimeBlockableError("2"))
+        assertFalse(HayalTrailerSupport.isRuntimeBlockableError("5"))
+
+        val candidates = listOf(
+            TrailerCandidate(videoId = "vidA1234567", language = "tr", title = "Title A", official = true, source = "YouTube", isTeaser = false),
+            TrailerCandidate(videoId = "vidB1234567", language = "en", title = "Title B", official = true, source = "YouTube", isTeaser = false)
+        )
+        assertEquals(listOf("vidB1234567"), HayalTrailerSupport.filterBlockedIds(candidates, setOf("vidA1234567")).map { it.videoId })
+
+        val now = 1_700_000_000_000L
+        val entries = mapOf(
+            "expired1234" to (now - 25L * 60 * 60 * 1000),
+            "freshA12345" to (now - 1000L),
+            "freshB12345" to (now - 500L)
+        )
+        val pruned = HayalTrailerRepository.pruneBlockedEntries(entries, nowMs = now, maxEntries = 2)
+        assertEquals(setOf("freshA12345", "freshB12345"), pruned.keys)
     }
 
     @Test

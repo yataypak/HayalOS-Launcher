@@ -82,15 +82,6 @@ internal object HayalComponentCatalog {
             versionLabel = "v2 (PDF oturum protokolü)",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
-        HayalComponent.QUICKJS -> ComponentDescriptor(
-            component = component,
-            description = "Nuvio uyumlu JavaScript sağlayıcı eklentilerini çalıştırmak için isteğe bağlı QuickJS motoru.",
-            sections = "HayPlayer Nuvio JS eklenti depoları",
-            requiredPermissions = "İnternet (yalnız eklenti çalıştırıldığında)",
-            privacyNote = "Aynı imzalı ayrı APK olarak yalnızca talep edildiğinde çalışır.",
-            versionLabel = "v2 (güvenli ağ protokolü)",
-            estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
-        )
     }
 
     fun all(): List<ComponentDescriptor> = HayalComponent.entries.map(::descriptor)

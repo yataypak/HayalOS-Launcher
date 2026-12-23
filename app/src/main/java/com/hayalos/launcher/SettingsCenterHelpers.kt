@@ -71,11 +71,32 @@ internal object SettingsCenterStore {
             !isAdvancedOnlyRow(row.title)
         }
         if (q.isEmpty()) return scoped
+        val normQuery = foldForSearch(q)
         return scoped.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                it.desc.contains(q, ignoreCase = true) ||
-                it.value.contains(q, ignoreCase = true) ||
-                it.tabLabel.contains(q, ignoreCase = true)
+            foldForSearch(it.title).contains(normQuery) ||
+                foldForSearch(it.desc).contains(normQuery) ||
+                foldForSearch(it.value).contains(normQuery) ||
+                foldForSearch(it.tabLabel).contains(normQuery)
+        }
+    }
+
+    private fun foldForSearch(text: String): String {
+        val trLocale = java.util.Locale.forLanguageTag("tr-TR")
+        val lower = text.lowercase(trLocale)
+        return buildString(lower.length) {
+            for (ch in lower) {
+                append(
+                    when (ch) {
+                        'ı' -> 'i'
+                        'ğ' -> 'g'
+                        'ş' -> 's'
+                        'ü' -> 'u'
+                        'ö' -> 'o'
+                        'ç' -> 'c'
+                        else -> ch
+                    }
+                )
+            }
         }
     }
 

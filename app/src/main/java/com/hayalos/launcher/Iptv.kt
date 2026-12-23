@@ -747,7 +747,7 @@ object IptvHomeContentRepository {
 
     /**
      * Ana ekran katalogları: herkese açık Cinemeta kataloğu + kullanıcının eklediği
-     * Stremio/Nuvio uyumlu manifest kaynakları. Kaynaklar 12 saatte bir yenilenir;
+     * Stremio uyumlu manifest kaynakları. Kaynaklar 12 saatte bir yenilenir;
      * 30 saniyelik ana ekran yenilemesi ağdan tekrar tekrar katalog indirmez.
      */
     suspend fun refreshIfEmpty(context: Context) = refreshCatalogsIfStale(context)
@@ -3390,7 +3390,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
 
     fun saveSource() {
         val name = sourceName.trim().ifBlank {
-            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; "stremio" -> "Stremio / Nuvio kataloğu"; else -> "M3U listesi" }
+            when (sourceType) { "xtream" -> "Xtream kaynağı"; "json" -> "JSON listesi"; "stremio" -> "Stremio kataloğu"; else -> "M3U listesi" }
         }
         if (sourceAddress.isBlank()) {
             addError = if (sourceType == "json") "JSON URL veya içeriğini gir." else "Sunucu veya M3U adresini gir."
@@ -3663,7 +3663,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         RadioButton(selected = sourceType == "json", onClick = { sourceType = "json"; addError = "" })
                         Text("JSON")
                         RadioButton(selected = sourceType == "stremio", onClick = { sourceType = "stremio"; addError = "" })
-                        Text("Stremio / Nuvio")
+                        Text("Stremio")
                     }
                     if (sourceType == "m3u") {
                         Text("HAZIR KAYNAK KÜTÜPHANESİ", color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
@@ -3702,7 +3702,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         onValueChange = { sourceAddress = it; addError = "" },
                         readOnly = !sourceInputEnabled,
                         modifier = Modifier.fillMaxWidth().then(sourceInputGate),
-                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio / Nuvio uyumlu manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
+                        label = { Text(when (sourceType) { "xtream" -> "Sunucu adresi"; "json" -> "JSON URL veya JSON kodu (yapıştır)"; "stremio" -> "Stremio uyumlu manifest.json adresi"; else -> "M3U / M3U8 / Worker bağlantısı" }) },
                         singleLine = sourceType != "json",
                         minLines = if (sourceType == "json") 5 else 1,
                         maxLines = if (sourceType == "json") 8 else 1
@@ -3728,7 +3728,7 @@ fun IptvPage(ui: UiCtx, onBack: () -> Unit) {
                         when (sourceType) {
                             "xtream" -> "Sunucu adresi ve kullanıcı bilgileri gir; tam player_api.php URL'sini de yapıştırabilirsin."
                             "json" -> "JSON içeriği doğrudan kaydedilir; Dosya seç ile JSON dosyası da eklenebilir."
-                            "stremio" -> "Stremio protokolü uyumlu Nuvio eklentileri de eklenebilir. Katalog, afiş, tür ve açıklama verileri alınır. Özel Nuvio QuickJS eklentileri ve uygulamanın özel verileri otomatik okunmaz."
+                            "stremio" -> "Stremio protokolü uyumlu manifest kaynakları eklenebilir. Katalog, afiş, tür ve açıklama verileri alınır."
                             else -> "M3U / M3U8 URL'si veya Dosya seç. Uzantısız Worker bağlantıları da denenir."
                         },
                         color = Ink.muted, fontSize = 10.sp

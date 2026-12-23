@@ -638,7 +638,7 @@ class Store(private val p: SharedPreferences, context: Context) {
     }
 }
 
-private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "amazonvideo", "avod", "hbo", "max", "twitch", "plex", "kodi", "exxen", "blutv", "gain", "tabii", "puhu", "tod", "mubi", "mxtech", "vlc", "video", "iptv", "hulu", "atve", "paramount", "crunchyroll", "trt", "player", "cast", "stremio", "streamio", "nuvio", "tivimate", "tv mate", "inat", "cloudstream", "cloud stream", "claudstream", "smarttube", "ottplayer", "ssiptv", "smartiptv", "iboplayer")
+private val videoKeys = listOf("netflix", "youtube", "disney", "primevideo", "amazonvideo", "avod", "hbo", "max", "twitch", "plex", "kodi", "exxen", "blutv", "gain", "tabii", "puhu", "tod", "mubi", "mxtech", "vlc", "video", "iptv", "hulu", "atve", "paramount", "crunchyroll", "trt", "player", "cast", "stremio", "streamio", "tivimate", "tv mate", "inat", "cloudstream", "cloud stream", "claudstream", "smarttube", "ottplayer", "ssiptv", "smartiptv", "iboplayer")
 private val musicKeys = listOf("spotify", "music", "deezer", "tidal", "soundcloud", "radio", "podcast", "audio", "fizy", "karaoke")
 private val gameKeys = listOf("game", "steam", "nvidia", "stadia", "xbox", "playstation", "roblox", "supercell", "minecraft", "emulator", "retro")
 
@@ -676,8 +676,6 @@ private val knownMediaPackageNames = listOf(
     "com.hulu.plus",
     "com.exxen.android",
     "com.stremio.one",
-    "com.nuvio.tv",
-    "com.nuvio.app",
     "com.lagradost.cloudstream3",
     "ar.tvplayer.tv",
     "com.bp.box",

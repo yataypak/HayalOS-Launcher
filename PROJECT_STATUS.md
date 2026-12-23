@@ -72,3 +72,24 @@ https://hayalos.tech · info@hayalos.tech
 
 - 23 Aralık 2026 • `fix/hayplayer-live-style-switcher` (`406a79a`): `HayTvPlayerPage` içinde `player_visual_style` tercihi `SharedPreferences.OnSharedPreferenceChangeListener` ile canlı/reaktif hale getirildi ve oynatıcı içi **Player Ayarları** menüsüne doğrudan **Klasik / Cinema Glass / Canlı Merkez** seçim butonları eklendi (`HayalSettingsCatalog.kt` açıklaması güncellendi). `check_launcher_regressions.py` (42/42) ve `check_haycast_remote.py` (63 kontrol) geçti; kaldırılan modül taramasında 0 kalıntı bulundu. APK #153 (`51379537452`) günlüğünde film (`drVqSxPSa6w`) ve dizi (`QwNWY6z93O4`, `v5acEAkbEOM`) fragmanlarının YouTube 101/150 gömme kısıtlamasına takıldığı ve `capture-app-screenshots.yml` (#27) akışının bu nedenle atlandığı doğrulandı. Push/CI/emülatör doğrulaması bekleniyor.
 
+## Master Geliştirme Görevi yerel çalışma kaydı • 24 Aralık 2026
+
+### Tamamlanan yerel değişiklikler
+- **HayPlayer Ayarlar Merkezi görünürlüğü ve görsel önizleme (Bölüm 8)**: `Pages.kt` içinde `HayPlayer` (sekme 21) üst düzey kategori grubu yapıldı, `SharedPreferences.OnSharedPreferenceChangeListener` ile `player_visual_style` canlı eşitlemesi eklendi ve yeni `HayPlayerStylePicker.kt` bileşeni (`Klasik`, `Cinema Glass`, `Canlı Merkez` minyatür Compose önizlemeleri, `testTag` ve `contentDescription`) sekme 21 üstüne bağlandı. `SettingsCenterHelpers.kt` arama motoru Türkçe küçük harf ve aksan katlama (`ı/i`, `ğ/g`, `ş/s`, `ü/u`, `ö/o`, `ç/c`) desteğiyle düzeltildi (`"altyazi"`, `"canli merkez"`, `"canlı merkez"`, `"CANLI MERKEZ"` eşleşir).
+- **Fragman oynatma, oEmbed JSON doğrulama ve kalıcı engelli önbelleği (Bölüm 4)**: `HayalTrailerSupport.kt` içine `isRuntimeBlockableError` (100/101/150 ve geçersiz kimlikleri engeller; 153 istemci yapılandırma hatasını video kimliğine zehirlemez), `isOEmbedPayloadValid` (2xx yanıtında `<iframe` JSON kontrolü, 401/403/404 reddi, geçici 429/5xx için fail-open) ve `filterBlockedIds` eklendi. `SilentMediaPreview.kt` içinde 24 saat TTL ve en fazla 120 kayıtlık `hayalos_trailer_blocked_v1` önbelleği, `.ifEmpty { ranked }` hatasının düzeltmesi ve ek `"movie trailer" / "tv trailer"` yedek sorgusu eklendi. `HayalMediaDetailDialog.kt` içinde geniş/kompakt `"Fragman"` düğmelerinin hata sonrası aynı engelli videoyu tekrar deneme hatası düzeltildi ve `"Fragman bulunamadı"` / `"Tekrar ara"` boş durum kartı eklendi.
+- **Nuvio JS ve QuickJS kaldırma (Bölüm 26)**: `QuickJS` bileşeninin yalnızca Nuvio JS eklentilerince kullanıldığı doğrulandı. `HayalComponents.kt`, `HayalComponentMetadata.kt`, `HayalLanguageServices.kt`, `ModuleSystem.kt`, `LiveTvPluginRepositories.kt`, `HayTvSourceCenter.kt`, `LiveTvExperience.kt`, `HayTvPlayer.kt`, `HayTvWatchHistory.kt`, `Model.kt`, `Iptv.kt`, `Pages.kt`, `AndroidManifest.xml`, `settings.gradle.kts`, `app/src/main/assets/haycast/index.html`, `haycast-pwa/index.html`, `cloudflare/haycast-relay/src/index.ts`, `.github/workflows/android*.yml`, `scripts/check_apk_sizes.py` ve testlerden tüm Nuvio/QuickJS entegrasyonları temizlendi; `component-api/.../IQuickJs.aidl` ile `quickjscomponent/` modülü silindi. Ana APK içinde `libquickjs.so` bulunmadığını doğrulayan regresyon korumaları (`HayalOptionalComponentsTest`, `check_apk_sizes.py`) ve PDF/Cast testleri korundu.
+- **Tema ve oynatıcı denetimi**: `TvThemeCatalog.kt` (`skin-aurora-glass`, `skin-obsidian-cinema`, `skin-solar-luxe`) ve `HayTvPlayer.kt` (`classic`, `cinema`, `live_center` canlı tercih akışı) doğrulandı; çalışan arayüzler bozulmadı.
+
+### Çalıştırılan ve geçen yerel doğrulamalar
+- `python3 scripts/check_launcher_regressions.py` → 42/42 test geçti (`OK`).
+- `python3 scripts/check_haycast_remote.py` → 63 statik kontrol, gelişmiş tercihler ve V8 gruplama/gamepad doğrulaması geçti.
+- `./gradlew :app:testDebugUnitTest --console=plain` → 99/99 JVM birim testi geçti (`BUILD SUCCESSFUL in 14s`). Yeni Türkçe arama/aksan katlama, `HayPlayer` üst grup ve oEmbed/engelli önbellek testleri dahildir.
+- `compile_applet` → `Build succeeded - the applet is compiled`.
+
+### Harici ortam / erişim nedeniyle BLOCKED kalan maddeler
+- **GitHub dal/PR denetimi ve temizliği (Bölüm 3 ve 34)**: Çalışma alanında `.git` deposu ve GitHub kimlik bilgisi yok.
+- **Android 13 emülatör çalışma zamanı testleri ve gerçek ekran görüntüleri**: Bu ortamda emülatör/ADB yok; canlı YouTube fragman ilerlemesi ve yeni ekran görüntüleri çalıştırılamadı.
+- **Fiziksel cihaz testleri**: Mi Box, Mi Stick, Google TV, Fire TV, telefon ve tablet donanımı yok.
+- **Google Drive OAuth ve canlı yedek/kayıt testi**: Gerçek OAuth istemcisi ve Google hesabı yok.
+- **Cloudflare canlı PWA dağıtımı**: Canlı dağıtım yetkisi/kimlik bilgisi yok.
+- **Yayıncı izin belgeleri (Issue #9)**: Doğrulanmış yayın hakları belgeleri bu ortamda mevcut değil; yeni yayın eklenmedi.

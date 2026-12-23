@@ -65,22 +65,8 @@ class HayalOptionalComponentsTest {
         }
     }
 
-    @Test fun quickJsExecutesOfflinePluginAcrossBinder() {
-        val script = """module.exports.getStreams = async function(id, kind, season, episode) {
-            return [{title: kind + "-" + (season * 100 + episode), url: "https://example.org/" + id + ".m3u8"}];
-        };"""
-        HayalBinding.quickJs(context).use { binding ->
-            val result = org.json.JSONArray(binding.api.executePlugin(script, "314", "series", 2, 7, ""))
-            assertEquals(1, result.length())
-            assertEquals("series-207", result.getJSONObject(0).getString("title"))
-            assertEquals("https://example.org/314.m3u8", result.getJSONObject(0).getString("url"))
-        }
-    }
-
-    @Test fun pdfAndQuickJsAreSeparateSignedServices() {
+    @Test fun pdfIsSeparateSignedService() {
         assertInstalled(HayalComponent.PDF)
-        verifyEngine(HayalComponent.QUICKJS, "libquickjs.so")
-        HayalBinding.quickJs(context).use { assertTrue(it.api.engineVersion().startsWith("quickjs-")) }
         val file = java.io.File.createTempFile("pdf-test-", ".pdf", context.cacheDir)
         try {
             val pdf = android.graphics.pdf.PdfDocument()

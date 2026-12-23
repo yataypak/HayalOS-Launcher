@@ -123,6 +123,49 @@ internal object HayalTrailerRepository {
         }
     }
 
+    private const val BLOCKED_PREFS = "hayalos_trailer_blocked_v1"
+    private const val BLOCKED_TTL_MS = 24L * 60L * 60L * 1000L
+    private const val MAX_BLOCKED_ENTRIES = 120
+
+    internal fun pruneBlockedEntries(
+        entries: Map<String, Long>,
+        nowMs: Long,
+        ttlMs: Long = BLOCKED_TTL_MS,
+        maxEntries: Int = MAX_BLOCKED_ENTRIES
+    ): Map<String, Long> = entries
+        .filter { (id, savedAt) -> HayalTrailerSupport.isValidVideoId(id) && nowMs - savedAt in 0..ttlMs }
+        .entries
+        .sortedByDescending { it.value }
+        .take(maxEntries)
+        .associate { it.key to it.value }
+
+    private fun readBlockedMap(context: Context, nowMs: Long): Map<String, Long> = runCatching {
+        val prefs = context.applicationContext.getSharedPreferences(BLOCKED_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString("entries", "").orEmpty()
+        val parsed = buildMap<String, Long> {
+            raw.lineSequence().forEach { line ->
+                val parts = line.split('|', limit = 2)
+                val id = parts.getOrNull(0).orEmpty()
+                val ts = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
+                put(id, ts)
+            }
+        }
+        pruneBlockedEntries(parsed, nowMs)
+    }.getOrDefault(emptyMap())
+
+    fun blockedVideoIds(context: Context, nowMs: Long = System.currentTimeMillis()): Set<String> =
+        readBlockedMap(context, nowMs).keys
+
+    fun recordBlockedVideoId(context: Context, videoId: String, nowMs: Long = System.currentTimeMillis()) {
+        val clean = HayalTrailerSupport.cleanVideoId(videoId) ?: return
+        runCatching {
+            val updated = pruneBlockedEntries(readBlockedMap(context, nowMs) + (clean to nowMs), nowMs)
+            val encoded = updated.entries.joinToString("\n") { "${it.key}|${it.value}" }
+            context.applicationContext.getSharedPreferences(BLOCKED_PREFS, Context.MODE_PRIVATE)
+                .edit().putString("entries", encoded).apply()
+        }
+    }
+
     fun findTrailerCandidates(
         context: Context,
         title: String,
@@ -135,11 +178,12 @@ internal object HayalTrailerRepository {
         val key = "tc_${kind}_${clean.lowercase(Locale.ROOT).hashCode()}_${yearToken}"
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        val runtimeBlocked = blockedVideoIds(context, now)
         val savedAt = prefs.getLong(key + "_at", 0L)
         val cached = prefs.getString(key, null)
         if (cached != null && now - savedAt in 0..(if (cached == "!") MISS_CACHE_MS else CACHE_MS)) {
             if (cached == "!") return emptyList()
-            return cached.split('\n').mapNotNull { line ->
+            val decoded = cached.split('\n').mapNotNull { line ->
                 val parts = line.split('|', limit = 5)
                 val id = HayalTrailerSupport.cleanVideoId(parts.getOrNull(0).orEmpty()) ?: return@mapNotNull null
                 val hasTeaserField = parts.size >= 5
@@ -152,20 +196,41 @@ internal object HayalTrailerRepository {
                     source = "YouTube"
                 )
             }
+            val viableCached = HayalTrailerSupport.filterBlockedIds(decoded, runtimeBlocked)
+            if (viableCached.isNotEmpty()) return viableCached
+        }
+
+        val checkedRejects = runtimeBlocked.toMutableSet()
+        fun filterPlayable(pool: List<TrailerCandidate>): List<TrailerCandidate> {
+            val ranked = HayalTrailerSupport.rankCandidates(pool)
+            return ranked.filter { candidate ->
+                if (candidate.videoId in checkedRejects) false
+                else if (isOEmbedAvailable(candidate.videoId)) true
+                else {
+                    checkedRejects += candidate.videoId
+                    false
+                }
+            }
         }
 
         val trQuery = listOf(clean, yearToken, "resmi türkçe fragman").filter { it.isNotBlank() }.joinToString(" ")
         val candidates = mutableListOf<TrailerCandidate>()
         candidates += queryYouTube(trQuery, clean, "tr")
-        if (candidates.none { it.language == "tr" && it.official }) {
+        if (candidates.none { it.language == "tr" && it.official && it.videoId !in runtimeBlocked }) {
             val enQuery = listOf(clean, yearToken, if (kind == "series") "official series trailer" else "official trailer")
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
             candidates += queryYouTube(enQuery, clean, "en")
         }
-        val ranked = HayalTrailerSupport.rankCandidates(candidates).take(6)
-        val filtered = ranked.filter { candidate -> isOEmbedAvailable(candidate.videoId) }
-            .ifEmpty { ranked }
+        var filtered = filterPlayable(candidates).take(6)
+        if (filtered.isEmpty()) {
+            // Broader official-trailer query when primary results are all blocked or unavailable.
+            val fallbackQuery = listOf(clean, if (kind == "series") "tv trailer" else "movie trailer")
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+            val broader = queryYouTube(fallbackQuery, clean, "en")
+            filtered = filterPlayable(broader).take(6)
+        }
         runCatching {
             val encodedCache = if (filtered.isEmpty()) "!" else filtered.joinToString("\n") {
                 "${it.videoId}|${it.language}|${if (it.official) "1" else "0"}|${if (it.isTeaser) "1" else "0"}|${it.title.replace('|', ' ').replace('\n', ' ').take(90)}"
@@ -175,7 +240,7 @@ internal object HayalTrailerRepository {
         return filtered
     }
 
-    /** Official oEmbed check to skip videos explicitly returning 401/403/404 (fails open on transient IO errors). */
+    /** Official oEmbed check validating HTTP status AND non-empty iframe payload (fails open on transient errors). */
     internal fun isOEmbedAvailable(videoId: String): Boolean {
         val clean = HayalTrailerSupport.cleanVideoId(videoId) ?: return false
         val connection = runCatching {
@@ -186,11 +251,23 @@ internal object HayalTrailerRepository {
             connection.readTimeout = 2500
             connection.instanceFollowRedirects = false
             val code = connection.responseCode
-            when (code) {
-                in 200..299 -> true
-                401, 403, 404 -> false
-                else -> true
-            }
+            val body = if (code in 200..299) {
+                runCatching {
+                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val buffer = CharArray(8192)
+                        val out = StringBuilder()
+                        var total = 0
+                        while (total < 16384) {
+                            val n = reader.read(buffer, 0, minOf(buffer.size, 16384 - total))
+                            if (n < 0) break
+                            out.append(buffer, 0, n)
+                            total += n
+                        }
+                        out.toString()
+                    }
+                }.getOrDefault("")
+            } else ""
+            HayalTrailerSupport.isOEmbedPayloadValid(code, body)
         } catch (_: Exception) {
             true
         } finally {

@@ -71,8 +71,7 @@ fun ModuleManagerPage(ui: UiCtx, onBack: () -> Unit) {
             "İsteğe bağlı PDF/görsel metin okuma paketi. Yalnızca gerektiğinde kurulur.",
             if (HayalComponents.isInstalled(ctx, HayalComponent.OCR)) "Kurulu" else "Kur"
         ) { HayalComponents.openInstaller(ctx, HayalComponent.OCR) },
-        SRow("Bileşen: PDF metin çıkarma", "İsteğe bağlı PDFBox motoru.", if (HayalComponents.isInstalled(ctx, HayalComponent.PDF)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.PDF) },
-        SRow("Bileşen: Nuvio JS motoru (QuickJS)", "İsteğe bağlı JavaScript motoru; eklenti çalıştırma ayrı kullanıcı onayı gerektirir.", if (HayalComponents.isInstalled(ctx, HayalComponent.QUICKJS)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.QUICKJS) }
+        SRow("Bileşen: PDF metin çıkarma", "İsteğe bağlı PDFBox motoru.", if (HayalComponents.isInstalled(ctx, HayalComponent.PDF)) "Kurulu" else "Kur") { HayalComponents.openInstaller(ctx, HayalComponent.PDF) }
     )
 
     Column(

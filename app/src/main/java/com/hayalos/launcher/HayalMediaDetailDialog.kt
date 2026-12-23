@@ -75,7 +75,7 @@ internal fun HayalMediaDetailDialog(
     var actorImagesLoading by remember(activeMedia.id) { mutableStateOf(false) }
 
     var trailerCandidates by remember(activeMedia.id) { mutableStateOf<List<TrailerCandidate>>(emptyList()) }
-    var failedTrailerIds by remember(activeMedia.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var failedTrailerIds by remember(activeMedia.id) { mutableStateOf(HayalTrailerRepository.blockedVideoIds(ctx)) }
     var trailerId by remember(activeMedia.id) { mutableStateOf("") }
     var trailerLanguage by remember(activeMedia.id) { mutableStateOf("") }
     var trailerPlaying by remember(activeMedia.id) { mutableStateOf(false) }
@@ -239,6 +239,9 @@ internal fun HayalMediaDetailDialog(
         val normalized = HayalTrailerSupport.normalizeErrorCode(code)
         // Reject callbacks from the outgoing surface before selecting an alternative.
         activeTrailerSurface = null
+        if (HayalTrailerSupport.isRuntimeBlockableError(normalized) && trailerId.isNotBlank()) {
+            HayalTrailerRepository.recordBlockedVideoId(ctx, trailerId)
+        }
         failedTrailerIds = failedTrailerIds + trailerId
         if (trailerPlaying && HayalTrailerSupport.shouldTryNextCandidate(normalized)) {
             val fallback = HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)
@@ -1346,14 +1349,10 @@ internal fun HayalMediaDetailDialog(
                                                     contentId = trailerId
                                                 ) {
                                                     if (trailerPlaying) stopTrailer()
-                                                    else {
-                                                        if (trailerError.isNotBlank()) {
-                                                            trailerError = ""
-                                                            trailerReady = false
-                                                            trailerLoading = true
-                                                            trailerPlayer = null
-                                                            trailerRetryNonce++
-                                                        }
+                                                    else if (trailerError.isNotBlank()) {
+                                                        retryTrailer()
+                                                        trailerFocus.safeRequest()
+                                                    } else {
                                                         trailerPlaying = true
                                                         trailerFocus.safeRequest()
                                                     }
@@ -1411,14 +1410,10 @@ internal fun HayalMediaDetailDialog(
                                                 contentId = trailerId
                                             ) {
                                                 if (trailerPlaying) stopTrailer()
-                                                else {
-                                                    if (trailerError.isNotBlank()) {
-                                                        trailerError = ""
-                                                        trailerReady = false
-                                                        trailerLoading = true
-                                                        trailerPlayer = null
-                                                        trailerRetryNonce++
-                                                    }
+                                                else if (trailerError.isNotBlank()) {
+                                                    retryTrailer()
+                                                    trailerFocus.safeRequest()
+                                                } else {
                                                     trailerPlaying = true
                                                     trailerFocus.safeRequest()
                                                 }
@@ -1630,6 +1625,34 @@ internal fun HayalMediaDetailDialog(
                                 }
                             } else if (!lookupDone || discoveryLoading) {
                                 Text("Fragman aranıyor…", fontSize = 12.sp, color = homeMuted(theme))
+                            } else if (!live) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background((if (theme.light) Color.Black else Color.White).copy(alpha = 0.05f))
+                                        .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Rounded.SmartDisplay, null, tint = homeMuted(theme), modifier = Modifier.size(26.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Fragman bulunamadı", color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Bu içerik için gömülü oynatmaya izinli resmi fragman şu an kullanılamıyor.",
+                                            color = homeMuted(theme),
+                                            fontSize = 11.sp,
+                                            lineHeight = 15.sp
+                                        )
+                                    }
+                                    DetailButton(
+                                        label = "Tekrar ara",
+                                        icon = Icons.Rounded.Refresh,
+                                        modifier = Modifier.widthIn(min = 120.dp),
+                                        focusKey = "detail_trailer_search_again"
+                                    ) { discoveryRevision++ }
+                                }
                             }
 
                             // Audio & Subtitle tracks

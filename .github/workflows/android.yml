@@ -11,7 +11,6 @@ on:
       - "ocrcomponent/**"
       - "speechcomponent/**"
       - "pdfcomponent/**"
-      - "quickjscomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -29,7 +28,6 @@ on:
       - "ocrcomponent/**"
       - "speechcomponent/**"
       - "pdfcomponent/**"
-      - "quickjscomponent/**"
       - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
@@ -168,7 +166,6 @@ jobs:
           cp translationcomponent/build/outputs/apk/release/translationcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk"
           cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
           cp pdfcomponent/build/outputs/apk/release/pdfcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk"
-          cp quickjscomponent/build/outputs/apk/release/quickjscomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-QuickJS.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
@@ -179,7 +176,6 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk" | grep -F "package: name='com.hayalos.launcher.component.translation'"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk" | grep -F "package: name='com.hayalos.launcher.component.pdf'"
-          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-QuickJS.apk" | grep -F "package: name='com.hayalos.launcher.component.quickjs'"
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 
       - uses: actions/upload-artifact@v4
