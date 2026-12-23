@@ -554,6 +554,23 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }', player)
         self.assertIn('LaunchedEffect(browseFocusSignal, channelRailSection, visibleChannels.isEmpty())', player)
 
+    def test_ready_stream_failure_exam_alignment_and_pending_apk(self):
+        policy = source("HayTvReadyStreamPolicy.kt")
+        self.assertIn("FAILURE_TTL_MS", policy)
+        self.assertIn("ranked.filterNot { it == failed } + ranked.filter { it == failed }", policy)
+        player = source("HayTvPlayer.kt")
+        self.assertIn("HayTvReadyStreamPolicy.failureRecord(providerPlaybackUrl", player)
+        self.assertIn("now - lastPositionChange >= 25_000L", player)
+        exam = source("HayBookExamPage.kt")
+        self.assertIn("sessionIds.map{byId.getValue(it)}", exam)
+        self.assertIn("!sessionComplete||questions.isEmpty()", exam)
+        update = source("UpdateCenter.kt")
+        self.assertIn('prefs.getString("pending_install_tag", null) == release.tag', update)
+        self.assertIn("launchPendingInstall(context, release)", update)
+        engine = source("HayalUpdaterEngine.kt")
+        self.assertIn("pendingTag != expectedRelease.tag", engine)
+        self.assertIn("HayalUpdateManager.sha256(apk).equals(expectedRelease.sha256", engine)
+
     def test_trailer_progress_and_drive_confirmed_offsets(self):
         detail = source("HayalMediaDetailDialog.kt")
         self.assertIn("HayalTrailerSupport.hasPlaybackStalled", detail)

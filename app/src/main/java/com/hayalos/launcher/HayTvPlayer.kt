@@ -937,7 +937,8 @@ private fun HayTvPlayerSession.PlayerContent(
     val playbackUrls = remember(entryPlaybackKey, playableEntry?.streamUrl, playableEntry?.alternateUrls, readyDirectoryEntry) {
         val urls = (listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()).distinct()
         if (readyDirectoryEntry) HayTvReadyStreamPolicy.order(urls,
-            prefs.getString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey), null), System.currentTimeMillis())
+            prefs.getString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey), null), System.currentTimeMillis(),
+            prefs.getString(HayTvReadyStreamPolicy.failureKey(entryPlaybackKey), null))
         else urls
     }
     var alternateIndex by remember(entryPlaybackKey, playbackUrls) { mutableIntStateOf(0) }
@@ -2383,7 +2384,13 @@ private fun HayTvPlayerSession.PlayerContent(
         val itemKey = currentChannelIdForRetry.value ?: return
         if (!latestRecoveryEnabled.value || !latestPlaybackRequested.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         if (reconnectJob?.isActive == true) return
-        if (currentChannelForTracks.value?.sourceId?.startsWith("hayalos-builtin-") == true && latestAlternate.value()) return
+        if (currentChannelForTracks.value?.sourceId?.startsWith("hayalos-builtin-") == true) {
+            if (readyDirectoryEntry && archiveSelection == null && !localTimeshiftEnabled && providerPlaybackUrl.isNotBlank()) {
+                prefs.edit().putString(HayTvReadyStreamPolicy.failureKey(entryPlaybackKey),
+                    HayTvReadyStreamPolicy.failureRecord(providerPlaybackUrl, System.currentTimeMillis())).apply()
+            }
+            if (latestAlternate.value()) return
+        }
         if (reconnectAttempts >= 3) {
             if (latestAlternate.value()) return
             if (needsPortalResolution && !portalAutoRefreshed && archiveSelection == null && !localTimeshiftEnabled) {
@@ -2444,6 +2451,8 @@ private fun HayTvPlayerSession.PlayerContent(
         var readySince = 0L
         val startedAt = android.os.SystemClock.elapsedRealtime()
         var initialPosition: Long? = null
+        var lastObservedPosition: Long? = null
+        var lastPositionChange = startedAt
         var successRecorded = false
         while (true) {
             delay(1000L)
@@ -2452,6 +2461,8 @@ private fun HayTvPlayerSession.PlayerContent(
             if (active && player.playbackState == Player.STATE_BUFFERING) {
                 readySince = 0L
                 initialPosition = null
+                lastObservedPosition = null
+                lastPositionChange = now
                 if (bufferingSince == 0L) bufferingSince = now
                 if (now - bufferingSince >= 25_000L) {
                     latestRecovery.value()
@@ -2465,6 +2476,14 @@ private fun HayTvPlayerSession.PlayerContent(
                     val item = player.currentMediaItem
                     if (item?.mediaId == entryPlaybackKey && item.localConfiguration?.uri?.toString() == activePlaybackUrl) {
                         val position = player.currentPosition
+                        val previous = lastObservedPosition
+                        if (previous == null || kotlin.math.abs(position - previous) >= 250L) {
+                            lastObservedPosition = position
+                            lastPositionChange = now
+                        } else if (now - lastPositionChange >= 25_000L && archiveSelection == null && !localTimeshiftEnabled && !recordingActive) {
+                            latestRecovery.value()
+                            lastPositionChange = now
+                        }
                         val initial = initialPosition
                         if (initial == null) initialPosition = position
                         else if (position - initial >= 1_000L) {
@@ -2472,12 +2491,13 @@ private fun HayTvPlayerSession.PlayerContent(
                             if (!successRecorded && readyDirectoryEntry && activePlaybackUrl == providerPlaybackUrl &&
                                 archiveSelection == null && !localTimeshiftEnabled && !recordingActive && now - readySince >= 3_000L) {
                                 prefs.edit().putString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey),
-                                    HayTvReadyStreamPolicy.successRecord(activePlaybackUrl, System.currentTimeMillis())).apply()
+                                    HayTvReadyStreamPolicy.successRecord(activePlaybackUrl, System.currentTimeMillis()))
+                                    .remove(HayTvReadyStreamPolicy.failureKey(entryPlaybackKey)).apply()
                                 successRecorded = true
                             }
                         }
                     }
-                } else { readySince = 0L; initialPosition = null }
+                } else { readySince = 0L; initialPosition = null; lastObservedPosition = null; lastPositionChange = now }
             }
         }
     }

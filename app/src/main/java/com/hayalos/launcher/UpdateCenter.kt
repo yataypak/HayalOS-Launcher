@@ -159,9 +159,14 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 
     LaunchedEffect(refreshKey) {
         checking = true
-        check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context, forceRefresh = refreshKey > 0) }
-        lastCheck = prefs.getLong("last_check_time", System.currentTimeMillis())
-        checking = false
+        try {
+            check = withContext(Dispatchers.IO) { HayalUpdateManager.checkForUpdate(context, forceRefresh = refreshKey > 0) }
+            lastCheck = prefs.getLong("last_check_time", System.currentTimeMillis())
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            check = HayalUpdateCheck(null, "Güncelleme kontrolü tamamlanamadı. Yeniden deneyin.", failed = true)
+        } finally { checking = false }
     }
 
     LaunchedEffect(Unit) {
@@ -201,8 +206,9 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val checkedText = if (lastCheck > 0L) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(lastCheck))
     } else "Henüz kontrol edilmedi"
-    val pendingInstall = installState == "awaiting_confirmation"
-    val pendingApkReady = prefs.getString("pending_apk_path", null)?.let { java.io.File(it).isFile } == true
+    val pendingApkReady = release != null && prefs.getString("pending_install_tag", null) == release.tag &&
+        prefs.getString("pending_apk_path", null)?.let { java.io.File(it).isFile } == true
+    val pendingInstall = installState == "awaiting_confirmation" && pendingApkReady
     val updateActionLabel = when {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
@@ -334,10 +340,15 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             runCatching { context.startActivity(permissionIntent) }
                                 .onFailure { Toast.makeText(context, "APK yükleme izni ayarları açılamadı.", Toast.LENGTH_LONG).show() }
                         } else if (pendingInstall || (installState == "permission_required" && pendingApkReady)) {
-                            val message = HayalUpdaterEngine.launchPendingInstall(context)
-                            installMessage = message
-                            installState = prefs.getString("install_state", "failed").orEmpty()
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            installing = true
+                            scope.launch {
+                                try {
+                                    val message = withContext(Dispatchers.IO) { HayalUpdaterEngine.launchPendingInstall(context, release) }
+                                    installMessage = message
+                                    installState = prefs.getString("install_state", "failed").orEmpty()
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                } finally { installing = false }
+                            }
                         } else {
                             installing = true
                             installProgress = 0

@@ -7,6 +7,7 @@ import java.util.Locale
 /** Public catalogue links only; this is a transport check, never a rights decision. */
 internal object HayTvReadyStreamPolicy {
     const val SUCCESS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+    const val FAILURE_TTL_MS = 15L * 60 * 1000
 
     fun isUsableUrl(raw: String): Boolean = runCatching {
         if (raw.length !in 1..2048 || raw.any { it.isWhitespace() || it.isISOControl() }) return false
@@ -30,13 +31,22 @@ internal object HayTvReadyStreamPolicy {
 
     fun preferenceKey(entryKey: String) = "ready_stream_" + digest(entryKey)
     fun successRecord(url: String, now: Long) = "$now:" + digest(url)
+    fun failureKey(entryKey: String) = "ready_stream_failed_" + digest(entryKey)
+    fun failureRecord(url: String, now: Long) = "$now:" + digest(url)
 
     /** Reuse only a still-present URL that actually played, and forget old observations. */
-    fun order(urls: List<String>, success: String?, now: Long): List<String> {
+    fun order(urls: List<String>, success: String?, now: Long, failure: String? = null): List<String> {
         val clean = clean(urls)
-        val at = success?.substringBefore(':')?.toLongOrNull() ?: return clean
-        if (at < 0 || at > now || now - at > SUCCESS_TTL_MS) return clean
-        val preferred = clean.firstOrNull { digest(it) == success.substringAfter(':') } ?: return clean
-        return listOf(preferred) + clean.filterNot { it == preferred }
+        fun match(record: String?, ttl: Long): String? {
+            val at = record?.substringBefore(':')?.toLongOrNull() ?: return null
+            if (at < 0 || at > now || now - at > ttl) return null
+            val hash = record.substringAfter(':')
+            return clean.firstOrNull { digest(it) == hash }
+        }
+        val preferred = match(success, SUCCESS_TTL_MS)
+        val failed = match(failure, FAILURE_TTL_MS)
+        val ranked = listOfNotNull(preferred) + clean.filterNot { it == preferred }
+        // Never discard the only usable provider URL; defer a recent failure instead.
+        return ranked.filterNot { it == failed } + ranked.filter { it == failed }
     }
 }
