@@ -70,9 +70,11 @@ internal object HayCastRelayClient {
                 statusText = "Cloudflare TV bağlantısı kuruldu; eşleştirme kodu hazırlanıyor."
                 try {
                     postJson("/pair/open", JSONObject().put("code", code))
+                    if (socket !== webSocket) return
                     pairingUrl = "$WORKER_ORIGIN/v1/$deviceId/?pairCode=$code"
                     statusText = "HTTPS rölesi hazır. Telefon ve tabletler ayrı ayrı eşleştirilebilir."
                 } catch (error: Exception) {
+                    if (socket !== webSocket) return
                     failure = error.message ?: "Eşleştirme kodu açılamadı."
                     statusText = failure.orEmpty()
                     webSocket.close(1011, "Pair setup failed")
@@ -129,7 +131,7 @@ internal object HayCastRelayClient {
 
     fun isConnected(): Boolean = connected
     fun status(): String = statusText
-    fun currentPairingUrl(): String = pairingUrl
+    fun currentPairingUrl(): String = if (connected) pairingUrl else ""
 
     fun approvePairing(requestId: String, scopes: Set<String>): String? = runCatching {
         val response = postJson("/pair/approve", JSONObject()

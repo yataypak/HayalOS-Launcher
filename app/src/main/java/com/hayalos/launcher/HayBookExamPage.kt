@@ -70,6 +70,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     val scope=rememberCoroutineScope()
     val prefs=remember{ctx.getSharedPreferences("haybook_exams",Context.MODE_PRIVATE)}
     var bank by remember{mutableStateOf<List<HayExamQuestion>>(emptyList())}
+    var bankLoaded by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf("")}
     var group by rememberSaveable{mutableStateOf("Ehliyet")}
     var section by rememberSaveable{mutableStateOf("Tümü")}
@@ -88,12 +89,20 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     var wrong by remember{mutableStateOf(prefs.getStringSet("wrong",emptySet()).orEmpty().toSet())}
     val first=remember{FocusRequester()}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{bank=withContext(Dispatchers.IO){HayExamBank.importQuestions(ctx,uri);HayExamBank.load(ctx)};error=""}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}}
-    LaunchedEffect(Unit){try{bank=withContext(Dispatchers.IO){HayExamBank.load(ctx)}}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}
+    LaunchedEffect(Unit){try{bank=withContext(Dispatchers.IO){HayExamBank.load(ctx)};bankLoaded=true}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}}
     val byId=remember(bank){bank.associateBy{it.id}}
-    val questions=remember(bank,sessionIds){sessionIds.mapNotNull{byId[it]}}
+    val sessionComplete=remember(bank,sessionIds,answerList){sessionIds.isNotEmpty()&&sessionIds.size==answerList.size&&sessionIds.distinct().size==sessionIds.size&&sessionIds.all{it in byId}}
+    // Missing questions must never shift the remaining answers onto other questions.
+    val questions=remember(bank,sessionIds,sessionComplete){if(sessionComplete)sessionIds.map{byId.getValue(it)}else emptyList()}
+    LaunchedEffect(bankLoaded,active,sessionComplete) {
+        if(bankLoaded&&active&&!sessionComplete){
+            active=false;result=false;confirm=false;sessionIds=arrayListOf();answerList=arrayListOf();flags=arrayListOf();index=0
+            error="Soru bankası değiştiği için önceki oturum güvenle geri yüklenemedi. Yeni bir sınav başlatın; eski sonuçlarınız korundu."
+        }
+    }
     val q=questions.getOrNull(index)
     val left=((deadline-now).coerceAtLeast(0)+999)/1000
-    fun finish(){if(result||!active||questions.isEmpty())return
+    fun finish(){if(result||!active||!sessionComplete||questions.isEmpty())return
         val correct=questions.indices.count{answerList.getOrNull(it)==questions[it].correct}
         val wrongCount=questions.indices.count{(answerList.getOrNull(it)?:-1)>=0&&answerList[it]!=questions[it].correct}
         val missed=questions.indices.filter{answerList.getOrNull(it)!=questions[it].correct}.map{questions[it].id}.toSet()
@@ -118,7 +127,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         if(!readingQuestion)error=speech.status
     }
     var mediaPlaying by remember(q?.id){mutableStateOf(false)}
-    val (voice,toggleVoice)=rememberHayVoice(active&&!result&&!confirm,readingQuestion||mediaPlaying,strictExam=true){ alternatives ->
+    val (voice,toggleVoice)=rememberHayVoice(active&&sessionComplete&&!result&&!confirm,readingQuestion||mediaPlaying,strictExam=true){ alternatives ->
         val heard=alternatives.firstOrNull().orEmpty()
         val choice=hayExamChoice(heard,q?.options.orEmpty())
         when{

@@ -583,7 +583,18 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun retryTrailer() {
+        if (trailerError.isNotBlank() && !HayalTrailerSupport.canRetryInline(trailerError)) {
+            val fallback = HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)
+            if (fallback != null) selectTrailerCandidate(fallback, autoStart = true)
+            else {
+                // Do not navigate away or retry a publisher-blocked video automatically.
+                if (!discoveryLoading) discoveryRevision++
+                Toast.makeText(ctx, "Uygun başka fragman aranıyor. Gömülü oynatma izni olmayan video yeniden açılmayacak.", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (!requestTrailerFocus()) return
+        failedTrailerIds = failedTrailerIds - trailerId
         trailerError = ""
         trailerReady = false
         trailerLoading = true
@@ -603,7 +614,9 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun toggleTrailerPlayback() {
-        if (trailerEnded) {
+        if (trailerError.isNotBlank()) {
+            retryTrailer()
+        } else if (trailerEnded) {
             replayTrailer()
         } else if (!trailerPlaying) {
             if (!requestTrailerFocus()) return
@@ -633,12 +646,34 @@ internal fun HayalMediaDetailDialog(
             handleTrailerError("INVALID_VIDEO_ID")
             return@LaunchedEffect
         }
-        val started = System.currentTimeMillis()
+        val started = android.os.SystemClock.elapsedRealtime()
         while (trailerPlaying && trailerError.isBlank() && !trailerEverStarted && !trailerRunning && !trailerUserPaused && !trailerEnded) {
             delay(500L)
-            if (!trailerEverStarted && !trailerUserPaused && !trailerEnded && HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
+            if (!trailerEverStarted && !trailerUserPaused && !trailerEnded && HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, android.os.SystemClock.elapsedRealtime() - started)) {
                 handleTrailerError("TIMEOUT")
                 break
+            }
+        }
+    }
+
+    // PLAYING alone is not proof of video progress. Detect a stuck playing/buffering surface.
+    LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused, trailerEnded, trailerEverStarted) {
+        if (!trailerPlaying || !trailerEverStarted || trailerUserPaused || trailerEnded || trailerError.isNotBlank()) return@LaunchedEffect
+        var observedSecond = trailerSecond
+        var lastProgress = android.os.SystemClock.elapsedRealtime()
+        while (trailerPlaying && !trailerUserPaused && !trailerEnded && trailerError.isBlank()) {
+            delay(1000L)
+            val sample = trailerSecond
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (HayalTrailerSupport.hasPositionChanged(observedSecond, sample)) {
+                observedSecond = sample
+                lastProgress = nowMs
+            } else if (HayalTrailerSupport.hasPlaybackStalled(trailerReady, trailerRunning || trailerLoading, nowMs - lastProgress)) {
+                handleTrailerError("TIMEOUT")
+                break
+            } else if (!trailerRunning && !trailerLoading) {
+                // The separate bounded pause recovery owns non-buffering pauses.
+                lastProgress = nowMs
             }
         }
     }
@@ -704,11 +739,7 @@ internal fun HayalMediaDetailDialog(
                     trailerEnded = false
                     trailerError = ""
                 } else if (trailerError.isNotBlank()) {
-                    if (HayalTrailerSupport.canRetryInline(trailerError)) {
-                        retryTrailer()
-                    } else {
-                        HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl)
-                    }
+                    retryTrailer()
                 } else if (trailerRunning) {
                     trailerUserPaused = true
                     releaseTrailerFocus()
@@ -874,7 +905,7 @@ internal fun HayalMediaDetailDialog(
                             }
                             if (trailerError.isNotBlank()) {
                                 Text(
-                                    if (HayalTrailerSupport.canRetryInline(trailerError)) "Tekrar dene" else "YouTube'da aç",
+                                    if (HayalTrailerSupport.canRetryInline(trailerError)) "Tekrar dene" else "Başka fragman ara",
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -1476,16 +1507,17 @@ internal fun HayalMediaDetailDialog(
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 if (trailerError.isNotBlank()) {
                                                     Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 12.sp, lineHeight = 17.sp)
-                                                    if (HayalTrailerSupport.canRetryInline(trailerError)) {
-                                                        DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
-                                                            retryTrailer()
-                                                        }
+                                                    DetailButton(if (HayalTrailerSupport.canRetryInline(trailerError)) "Tekrar dene" else "Başka fragman ara", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
+                                                        retryTrailer()
                                                     }
                                                 } else {
                                                     Text(
                                                         when {
                                                             trailerEnded -> "Fragman bitti • Tekrar oynatabilirsiniz"
-                                                            trailerPlaying -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            trailerRunning -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            trailerLoading -> "Fragman yükleniyor…"
+                                                            trailerUserPaused -> "Duraklatıldı • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            trailerPlaying -> "Oynatma bekleniyor…"
                                                             else -> "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir."
                                                         },
                                                         color = homeMuted(theme),
@@ -1541,16 +1573,17 @@ internal fun HayalMediaDetailDialog(
                                         }
                                         if (trailerError.isNotBlank()) {
                                             Text(HayalTrailerSupport.mapErrorTurkish(trailerError), color = Color(0xFFFFC982), fontSize = 11.sp, lineHeight = 16.sp)
-                                            if (HayalTrailerSupport.canRetryInline(trailerError)) {
-                                                DetailButton("Tekrar dene", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
-                                                    retryTrailer()
-                                                }
+                                            DetailButton(if (HayalTrailerSupport.canRetryInline(trailerError)) "Tekrar dene" else "Başka fragman ara", Icons.Rounded.Refresh, Modifier.widthIn(min = 136.dp), focusKey = "detail_trailer_retry", contentId = trailerId) {
+                                                retryTrailer()
                                             }
                                         } else {
                                             Text(
                                                 when {
                                                     trailerEnded -> "Fragman bitti • Tekrar oynatabilirsiniz"
-                                                    trailerPlaying -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                    trailerRunning -> "Oynatılıyor • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            trailerLoading -> "Fragman yükleniyor…"
+                                                            trailerUserPaused -> "Duraklatıldı • ${HayalTrailerSupport.formatSeconds(trailerSecond)}"
+                                                            trailerPlaying -> "Oynatma bekleniyor…"
                                                     else -> "Önce resmi Türkçe fragman, yoksa orijinal fragman yüklenir."
                                                 },
                                                 color = homeMuted(theme),

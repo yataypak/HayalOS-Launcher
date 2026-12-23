@@ -658,11 +658,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF39271D),Color(0xFF161D32)))).border(1.dp,BookGold.copy(alpha=.55f),RoundedCornerShape(14.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                             BookCover(featured,Modifier.width(if(wide)96.dp else 65.dp).height(if(wide)138.dp else 96.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Text(if(history.isNotEmpty()) "OKUMAYA DEVAM ET" else "KÜTÜPHANENDEN SEÇKİ",color=BookGold,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                val hasHistory = history.any { it.id == featured.id }
+                                Text(if(hasHistory) "OKUMAYA DEVAM ET" else "KÜTÜPHANENDEN SEÇKİ",color=BookGold,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 Text(featured.title,color=Color.White,fontSize=if(wide)24.sp else 19.sp,fontFamily=FontFamily.Serif,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                                 Text(featured.author,color=Color(0xFFE2D3BF),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 val position=HayBookLibrary.position(ctx,featured.id)
-                                val hasHistory=history.any { it.id==featured.id }
                                 if(hasHistory){
                                     val currentTotal=if(featured.id==chosen&&loadedId==chosen)total else 0
                                     val currentPage=(position.page+1).coerceAtLeast(1)

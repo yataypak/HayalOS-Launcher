@@ -93,6 +93,14 @@ class SetupTrailerSettingsHelpersTest {
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = true, playing = false, elapsedMs = 12_500L))
         assertFalse(HayalTrailerSupport.shouldTimeout(ready = true, playing = true, elapsedMs = 20_000L))
+        assertTrue(HayalTrailerSupport.hasPositionChanged(1f, 1.5f))
+        assertTrue(HayalTrailerSupport.hasPositionChanged(8f, 2f))
+        assertFalse(HayalTrailerSupport.hasPositionChanged(1f, 1.1f))
+        assertFalse(HayalTrailerSupport.hasPositionChanged(1f, Float.NaN))
+        assertFalse(HayalTrailerSupport.hasPlaybackStalled(true,true,19_999L))
+        assertTrue(HayalTrailerSupport.hasPlaybackStalled(true,true,20_000L))
+        assertFalse(HayalTrailerSupport.hasPlaybackStalled(true,false,25_000L))
+        assertFalse(HayalTrailerSupport.hasPlaybackStalled(false,true,25_000L))
     }
 
     @Test

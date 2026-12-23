@@ -145,7 +145,7 @@ internal object HayalUpdaterEngine {
         }
     }
 
-    fun launchPendingInstall(context: Context): String {
+    fun launchPendingInstall(context: Context, expectedRelease: HayalUpdateRelease? = null): String {
         val prefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -157,6 +157,12 @@ internal object HayalUpdaterEngine {
         val path = prefs.getString("pending_apk_path", null)
             ?: return "Doğrulanmış APK bulunamadı. Güncellemeyi yeniden indir."
         val apk = File(path)
+        val pendingTag = prefs.getString("pending_install_tag", null).orEmpty()
+        if (expectedRelease != null && pendingTag != expectedRelease.tag) {
+            val message = "Bekleyen APK güncel sürümle eşleşmiyor. Güncellemeyi yeniden indirin."
+            prefs.edit().remove("pending_apk_path").remove("pending_install_tag").putString("install_state", "failed").putString("install_message", message).apply()
+            return message
+        }
         if (!apk.isFile) {
             prefs.edit().remove("pending_apk_path").putString("install_state", "failed")
                 .putString("install_message", "İndirilen APK dosyası bulunamadı. Güncellemeyi yeniden indir.").apply()
@@ -164,6 +170,12 @@ internal object HayalUpdaterEngine {
         }
         return try {
             // Re-validate immediately before every installer hand-off. A cached path alone is never trusted.
+            if (expectedRelease != null) {
+                require(apk.length() == expectedRelease.apkSize &&
+                    HayalUpdateManager.sha256(apk).equals(expectedRelease.sha256, ignoreCase = true)) {
+                    "Bekleyen APK güncel paketin SHA-256 veya boyut bilgisiyle eşleşmiyor."
+                }
+            }
             HayalUpdateManager.verifyApk(context, apk)
             when (val result = updater(context).install(apk)) {
                 InstallResult.Launched -> {

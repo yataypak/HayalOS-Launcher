@@ -81,6 +81,14 @@ try:
             page.set_viewport_size({"width":390,"height":844})
             page.evaluate("window.scrollTo(0,0)")
             capture("kumanda-" + style)
+            page.locator('[data-jump="v8numbers"]').click()
+            assert page.locator('#numbers button:focus').count() == 1
+            page.locator('[data-jump="v8input"]').click()
+            assert page.locator('#inputFold').is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+            page.locator('#inputToggle').click()
+            page.locator('[data-jump="v8main"]').click()
+            page.evaluate("window.scrollTo(0,0)")
         assert len(set(new_orders)) == 3
         change_style("3d")
         assert group_order() == original_order

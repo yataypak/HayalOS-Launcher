@@ -1,5 +1,14 @@
 # HayalOS Launcher — Açık Eksikler ve İyileştirme Listesi
 
+## [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) · [34 bölümde görevler](MASTER_TASK_CHECKLIST.md)
+
+- `55dd0f2` sürümü #10 çalışmasını içeriyor. Klasik görünüm korunuyor. Cinema Glass ve Canlı Merkez ayrı seçiliyor. Kitap geçmişi etiketi ve geç dönen röle yanıtları düzeltildi.
+- [PWA v71 galerisi](screenshots/pwa-v71/) yedi Chromium görüntüsü içerir. Üç kumanda görünümü, iki yönlü WebRTC ve dokunma hareketleri test sunucusunda geçti. Fiziksel TV ve telefon testi bekliyor.
+- 42 kaynak denetimi ve 7 Python testi geçti. [GitHub kontrolleri](https://github.com/yataypak/HayalOS-Launcher/pull/11/checks) imzalı Android çalıştırması dahil ayrıca izlenmeli. Önceki sürümde YouTube gömülü oynatmayı reddetti.
+- Öncelik Android çalıştırma, iki cihazda eşleştirme ve oynatma, ardından imzalı güncelleme. Yeni sürüm doğrulanmadan eski paketler ve dallar korunur.
+
+**Kalıcı kapsam kararı** • [HayFeed tamamen kaldırıldı](MASTER_TASK_CHECKLIST.md). Son kullanıcı talimatı önceki geliştirme listesinin 15. bölümünü ve 26. bölümdeki ilgili işi iptal eder. Eski yedeklerden veya isteğe bağlı modüllerden geri getirmeyin.
+
 [26 bölüm ve 105 başlık için takip](MASTER_GELISTIRME_TAKIBI.md) · [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
 - [ ] Üç yeni temada kumanda odağını, küçük ekran önizlemesini ve kayıtlı seçimleri cihazda doğrula.
@@ -12,7 +21,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 - [ ] Film ve dizi oynatma testlerini izinli yayıncı kaynaklarıyla doğrula. YouTube 101/150 engelini başarı sayma.
 - [ ] Ayarlar Merkezi’nde 29 konu başlığının mevcut işlevlerle eşleştirmesini tamamla. TV’de uzun listelerde odak dönüşü ile dikey telefonda Geri davranışını kontrol et.
-- [ ] 20 tema için gerçek cihaz kontrastı, yazı kesilmesi ve düşük RAM ölçümleri al.
+- [ ] 23 tema için gerçek cihaz kontrastı, yazı kesilmesi ve düşük RAM ölçümleri al.
 - [ ] [Tanıtım paketindeki](promotion/README_TR.md) görselleri kararlı sürümden önce yenile. Alan adı yetkisi ile yayın iznini ayrı kontrol et.
 
 ## HayalOS-Launcher cihaz doğrulaması
@@ -23,7 +32,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 - [ ] Gerçek cihazda Play Protect uyarısının durumunu test et ve gerekirse `docs/PLAY_PROTECT_AUDIT.md` metniyle resmi itiraz sürecini başlat.
 
 > Bu belge yalnızca henüz tamamlanmamış, cihazda doğrulanmamış veya daha iyi hale getirilmesi gereken işleri içerir. Tamamlanmış işler görev listesine eklenmez.
-> Repo: `yataypak/HayalOS-Launcher` · Çalışma dalı: `fix/optional-components-integration`
+> Repo: `yataypak/HayalOS-Launcher` · Çalışma tabanı: `main` (PR #8 birleştirildi)
 > Sohbetler arası devam kaydı: [PROJECT_STATUS.md](../PROJECT_STATUS.md)
 
 ## Çalışma kuralları
@@ -83,7 +92,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 - [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
 - [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
-- [ ] v68 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
+- [ ] v70 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
 - [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
@@ -120,7 +129,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 ## Öncelik
 
-1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v68 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
+1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v70 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
 2. HayPlayer: oynatma, EPG, Nuvio QuickJS eklenti IPC akışı, kumanda/dokunmatik ve gerçek kaynak testleri.
 3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.

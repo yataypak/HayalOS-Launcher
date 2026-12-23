@@ -9,6 +9,21 @@ def source(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 class LauncherRegressionGuards(unittest.TestCase):
+    def test_retired_feed_is_absent_from_distribution(self):
+        repo = Path(__file__).resolve().parents[1]
+        markers = ("haylife", "hayuniverse", "hayfeed", "hay_feed", "hay-feed", "hayalos_reader", "feedreader", "feedscreen")
+        roots = [*repo.glob("*/src/main"), repo / "haycast-pwa", repo / "cloudflare/haycast-relay/src"]
+        for root in roots:
+            for path in root.rglob("*"):
+                if not path.is_file():
+                    continue
+                relative = path.relative_to(repo)
+                name = str(relative).lower()
+                if path.suffix.lower() in {".kt", ".java", ".xml", ".html", ".js", ".ts", ".webmanifest", ".json", ".pro", ".svg"}:
+                    name += "\n" + path.read_text(encoding="utf-8").lower()
+                for marker in markers:
+                    self.assertNotIn(marker, name, f"{relative} içinde kaldırılan modül bulundu")
+
     def test_hayfeed_and_haylife_removed(self):
         main = source("MainActivity.kt")
         self.assertNotIn("HayUniversePage(ui", main)
@@ -19,7 +34,8 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertFalse((ROOT / removed).exists())
         for file in ("TopIconAppearance.kt", "TvHome.kt"):
             self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
-        self.assertIn('"haylife", "hayfeed", "hayuniverse" -> "home"', main)
+        self.assertNotRegex(main.lower(), "haylife|hayuniverse|hayfeed")
+        self.assertIn("else -> HomeLayout(ui, theme)", main)
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
@@ -550,12 +566,48 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('"pip" -> enterMiniPlayer()', player)
         self.assertIn('controlsVisible = previousControls', player)
         self.assertIn('focusIdentity = "cinema_category_$key"', player)
-        self.assertIn('category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++', player)
+        self.assertIn('category = target; browseChannelIndex = 0; browseFocusSignal++', player)
+        self.assertIn('onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }', player)
+        self.assertIn('LaunchedEffect(browseFocusSignal, channelRailSection, visibleChannels.isEmpty())', player)
+
+    def test_ready_stream_failure_exam_alignment_and_pending_apk(self):
+        policy = source("HayTvReadyStreamPolicy.kt")
+        self.assertIn("FAILURE_TTL_MS", policy)
+        self.assertIn("ranked.filterNot { it == failed } + ranked.filter { it == failed }", policy)
+        player = source("HayTvPlayer.kt")
+        self.assertIn("HayTvReadyStreamPolicy.failureRecord(providerPlaybackUrl", player)
+        self.assertIn("now - lastPositionChange >= 25_000L", player)
+        exam = source("HayBookExamPage.kt")
+        self.assertIn("sessionIds.map{byId.getValue(it)}", exam)
+        self.assertIn("!sessionComplete||questions.isEmpty()", exam)
+        update = source("UpdateCenter.kt")
+        self.assertIn('prefs.getString("pending_install_tag", null) == release.tag', update)
+        self.assertIn("launchPendingInstall(context, release)", update)
+        engine = source("HayalUpdaterEngine.kt")
+        self.assertIn("pendingTag != expectedRelease.tag", engine)
+        self.assertIn("HayalUpdateManager.sha256(apk).equals(expectedRelease.sha256", engine)
+
+    def test_trailer_progress_and_drive_confirmed_offsets(self):
+        detail = source("HayalMediaDetailDialog.kt")
+        self.assertIn("HayalTrailerSupport.hasPlaybackStalled", detail)
+        self.assertIn("android.os.SystemClock.elapsedRealtime()", detail)
+        self.assertIn("Başka fragman ara", detail)
+        self.assertIn("if (!discoveryLoading) discoveryRevision++", detail)
+        drive = source("HayTvDriveRecording.kt")
+        self.assertIn("offset=next;onProgress(offset)", drive)
+        self.assertIn("verifyComplete(progress,total,md5);onProgress(total)", drive)
+        self.assertIn(".coerceIn(0,99)", drive)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
-        self.assertNotIn("channelRailVertical", player)
-        self.assertIn("Single horizontal channel rail", player)
+        self.assertIn("val channelRailVertical: @Composable (Modifier) -> Unit", player)
+        self.assertIn("channelRailVertical(Modifier.weight(1f).fillMaxWidth())", player)
+        self.assertIn("if (!cinemaLayout && !playerControlsLocked && visibleChannels.isNotEmpty())", player)
+        self.assertIn('maxHeight >= 500.dp && adaptiveTray == "none"', player)
+        self.assertIn("Expanded chooser replaces either rail", player)
+        self.assertIn("Tüm yayın akışı", player)
+        self.assertIn("currentProgram?.let { program ->", player)
+        self.assertIn("nextProgram?.let { program ->", player)
         self.assertIn("hayPlayerPanelBrush()", player)
         self.assertIn("Color(0xFFE7C58E)", player)
         self.assertIn("hayPlayerKeyBrush", player)

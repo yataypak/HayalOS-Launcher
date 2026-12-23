@@ -1,5 +1,14 @@
 # HayalOS Launcher • geliştirme durumu
 
+## [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) · [34 bölümde görevler](docs/MASTER_TASK_CHECKLIST.md)
+
+- `55dd0f2` sürümü #10 çalışmasını içeriyor. Klasik görünüm korunuyor. Cinema Glass ve Canlı Merkez ayrı seçiliyor. Kitap geçmişi etiketi ve geç dönen röle yanıtları düzeltildi.
+- [PWA v71 galerisi](docs/screenshots/pwa-v71/) yedi Chromium görüntüsü içerir. Üç kumanda görünümü, iki yönlü WebRTC ve dokunma hareketleri test sunucusunda geçti. Fiziksel TV ve telefon testi bekliyor.
+- 42 kaynak denetimi ve 7 Python testi geçti. [GitHub kontrolleri](https://github.com/yataypak/HayalOS-Launcher/pull/11/checks) imzalı Android çalıştırması dahil ayrıca izlenmeli. Önceki sürümde YouTube gömülü oynatmayı reddetti.
+- Öncelik Android çalıştırma, iki cihazda eşleştirme ve oynatma, ardından imzalı güncelleme. Yeni sürüm doğrulanmadan eski paketler ve dallar korunur.
+
+**Kalıcı kapsam kararı** • [HayFeed tamamen kaldırıldı](docs/MASTER_TASK_CHECKLIST.md). Son kullanıcı talimatı önceki geliştirme listesinin 15. bölümünü ve 26. bölümdeki ilgili işi iptal eder. Eski yedeklerden veya isteğe bağlı modüllerden geri getirmeyin.
+
 [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8) · `fix/optional-components-integration` · [Görev takibi](docs/MASTER_GELISTIRME_TAKIBI.md) · [Yol haritası](docs/ROADMAP_MASTER.md)
 
 ## Geçerli kararlar
@@ -52,3 +61,9 @@ https://hayalos.tech · info@hayalos.tech
 - 23 Aralık 2026: README, forum Markdown/BBCode/düz metin, özellikler, site içeriği, sürüm notları, bilinen sorunlar ve tema galerisi 23 tema, 6 PWA görünümü, 2 Player görünümü ve 463 ayar katalog satırı kapsamına göre güncellendi. Önceki gerçek ekran görüntüleri ve PR #70 PWA galerisi bağlantıları kullanıldı. Yeni tasarımların gerçek ekran görüntüleri, canlı site ve yayın doğrulaması bekleniyor. Mevcut APK bağlantıları 4.4.0-ci.45 ön sürümü olarak korunuyor.
 
 - 23 Aralık 2026: PR #8 merge commit 39cdadd ana dalda doğrulandı. Güncel tanıtım, forum, kullanım rehberleri ve web sitesi eski sabit APK bağlantılarından, v68 metinlerinden ve eski ekran görsellerinden temizlendi. Resmî logo korunuyor; önceki ekran ve paket doğrulama kayıtları Git geçmişinde bulunur. PWA v70 kaynak dosyasıyla eşleşen Chromium arşiv bağlantısı korunuyor. Yeni gerçek ekran çekimleri ve canlı site dağıtımı henüz doğrulanmadı.
+
+- 23 Aralık 2026 • Ana dal APK #146 imzalı derleme başarılı; Android 13 runtime ve Android TV #140 devam ederken yeni Cinema Glass işi ayrı PR dalında açıldı. Geniş ve yeterli yükseklikteki ekranlarda gerçek sol dikey içerik listesi ve sağ mevcut/sonraki EPG paneli eklendi. Klasik yatay liste, genişletilmiş içerik seçici, kayıt ve oynatma komutları korunuyor. Bir tek ortak liste durumu ve içerik kimlikleri kullanılıyor. Kısa ekranlarda mevcut kompakt görünüm kullanılır. Video tam ekran arka plan olarak kalır; ekran görüntüsü ve fiziksel kumanda doğrulaması bekleniyor.
+
+- PR #10: önceki Cinema Glass SHA 22780a6 için PR Validation #74 başarılı. Ana dal Android Tests #140 başarılı, APK #146 imzalı derleme başarılı. Fragman panelinde engellenen videoya basma artık zorunlu harici yönlendirme yerine uygun alternatif arar; açık YouTube düğmesi isteğe bağlı kalır. Gerçek süre ilerlemesi durduğunda 20 saniyelik gömülü oynatma bekçisi alternatif hata akışını başlatır; kullanıcı duraklatması ve bitiş korunur. Google Drive aktarım durumu sunucunun onayladığı baytlar ve dosya sırasıyla güncellenir, bütünlük doğrulanana kadar yüzde 100 gösterilmez. Gerçek Google hesabı, video oynatma ve yeni CI doğrulaması bekleniyor.
+
+- PR #10: PR Validation #75 başarılı. Main APK #146 imzalı derleme başarılı, Android 13 runtime gömülü fragman oynatma engeli nedeniyle başarısız; doğrulanmış yayın adımı bu nedenle durdu. Hazır TV/radyo akışında 15 dk başarısız adres sıralama cezası (adres silinmez), 25 sn gerçek konum donma denetimi; başarılı akışta negatif kayıt temizleme eklendi. Sınavda değişen soru bankası artık cevapları başka sorulara kaydırmıyor; eski sonuçlar korunuyor. Güncelleme Merkezi bekleyen APK etiketini, boyutunu ve SHA-256 değerini seçilen güncel paketle karşılaştırır, doğrulama UI dışındaki IO iş parçacığında çalışır. Yeni CI ve gerçek cihaz testleri bekleniyor.

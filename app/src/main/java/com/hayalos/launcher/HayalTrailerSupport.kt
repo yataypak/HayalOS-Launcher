@@ -125,6 +125,12 @@ internal object HayalTrailerSupport {
     fun shouldTimeout(ready: Boolean, playing: Boolean, elapsedMs: Long, timeoutMs: Long = DEFAULT_TIMEOUT_MS): Boolean =
         elapsedMs >= timeoutMs && (!ready || !playing)
 
+    fun hasPositionChanged(previous: Float, current: Float): Boolean =
+        previous.isFinite() && current.isFinite() && kotlin.math.abs(current - previous) >= .25f
+
+    fun hasPlaybackStalled(ready: Boolean, playingOrBuffering: Boolean, elapsedMs: Long, timeoutMs: Long = 20_000L): Boolean =
+        ready && playingOrBuffering && elapsedMs >= timeoutMs
+
     fun languageDisplayTurkish(tag: String): String {
         val clean = tag.trim()
         if (clean.isBlank()) return "Dil doğrulanmadı"

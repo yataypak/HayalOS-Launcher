@@ -252,10 +252,21 @@ internal object HayalSettingsCatalog {
         val p = ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
         val out = mutableListOf<IndexedSettingRow>()
 
-        val visualStyle = p.getString("player_visual_style", "classic") ?: "classic"
-        out += IndexedSettingRow(tabId, tabLabel, "HayPlayer arayüz tasarımı", "Klasik görünüm veya yeni sinematik görünüm. Oynatıcı yeniden açıldığında uygulanır.", if (visualStyle == "cinema") "Cinema Glass" else "Klasik") {
+        val visualStyle = p.getString("player_visual_style", "classic")
+        val styleLabel = when (visualStyle) {
+            "cinema" -> "Cinema Glass"
+            "classic" -> "Klasik"
+            "live_center" -> "Canlı Merkez"
+            else -> "Klasik"
+        }
+        out += IndexedSettingRow(tabId, tabLabel, "HayPlayer arayüz tasarımı",
+            "Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Değişiklik oynatıcı yeniden açıldığında uygulanır.", styleLabel) {
             onMutate("HayPlayer arayüz tasarımı") { p.edit().putString("player_visual_style", visualStyle).apply() }
-            p.edit().putString("player_visual_style", if (visualStyle == "cinema") "classic" else "cinema").apply()
+            when (visualStyle) {
+                "cinema" -> p.edit().putString("player_visual_style", "live_center").apply()
+                "live_center" -> p.edit().putString("player_visual_style", "classic").apply()
+                else -> p.edit().putString("player_visual_style", "cinema").apply()
+            }
         }
         val startFav = p.getBoolean("start_with_favorites", false)
         out += IndexedSettingRow(tabId, tabLabel, "Favorilerle başlat", "HayPlayer açıldığında doğrudan favori kanallarla başlar", onOff(startFav)) {
