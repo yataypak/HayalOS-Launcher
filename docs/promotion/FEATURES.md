@@ -32,7 +32,15 @@ Android 8 ve üzeri; Android TV, Google TV, Mi Box, Mi Stick, Fire TV Stick, tel
 
 ## Güncel görüntüler ve indirme
 
-Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
+Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+
+| Mistik | Light |
+| --- | --- |
+| ![Mistik tema renk örneği](assets/themes/skin-mystic.webp) | ![Light tema renk örneği](assets/themes/skin-light.webp) |
+
+*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+
+[Tema galerisi](assets/themes/README.md)
 
 [Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
 

@@ -44,9 +44,17 @@ PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kur
 
 [Detaylı özellikler](docs/promotion/FEATURES.md) · [Birleştirme kaydı](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
-## Güncel ekran galerisi
+## Görsel galeri
 
-Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
+Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+
+| Mistik | Light |
+| --- | --- |
+| ![Mistik tema renk örneği](docs/promotion/assets/themes/skin-mystic.webp) | ![Light tema renk örneği](docs/promotion/assets/themes/skin-light.webp) |
+
+*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+
+[Tüm tema görselleri ve 23 renk paleti](docs/promotion/assets/themes/README.md)
 
 [Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
 

@@ -8,8 +8,8 @@ Android paket adı: `com.hayalos.launcher`. [Resmî logo](assets/logos/hayalos.p
 
 ## Ekran görüntüleri
 
-Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
+Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
 
 [Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
 
-Gerçek cihaz, emülatör ve tasarım çizimleri birbirinden ayrı etiketlenir. Eski görüntüler Git geçmişinde korunur; güncel reklam malzemesi olarak kullanılmaz.
+Gerçek cihaz, emülatör ve tasarım çizimleri birbirinden ayrı etiketlenir. Kaldırılmış arayüzlerin görüntüleri arşivde kalır. Mevcut tema seçeneklerinin önceki çekimleri tarih ve referans etiketiyle kullanılabilir.

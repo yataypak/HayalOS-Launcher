@@ -38,9 +38,16 @@ Android 8 ve üzeri için cihazınıza uygun imzalı paketi seçin. Universal, A
 
 Yedek alın, uygun imzalı APK'yı indirin, Android kurulum ekranından onaylayın. İmza uyuşmazsa işlemi durdurun. HayCast için TV’de QR kodunu okutun ve cihazı onaylayın.
 
-Güncel ekran galerisi
+Tema görselleri ve PWA galerisi
 
-Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
+Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+
+Mistik: https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/themes/skin-mystic.webp
+Light: https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/themes/skin-light.webp
+
+*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+
+Tüm tema görselleri (https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/promotion/assets/themes/README.md)
 
 Android TV testleri (https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · PWA v70 Chromium test galerisi (https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
 
