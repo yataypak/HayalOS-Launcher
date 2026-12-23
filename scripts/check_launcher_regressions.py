@@ -554,6 +554,17 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }', player)
         self.assertIn('LaunchedEffect(browseFocusSignal, channelRailSection, visibleChannels.isEmpty())', player)
 
+    def test_trailer_progress_and_drive_confirmed_offsets(self):
+        detail = source("HayalMediaDetailDialog.kt")
+        self.assertIn("HayalTrailerSupport.hasPlaybackStalled", detail)
+        self.assertIn("android.os.SystemClock.elapsedRealtime()", detail)
+        self.assertIn("Başka fragman ara", detail)
+        self.assertIn("if (!discoveryLoading) discoveryRevision++", detail)
+        drive = source("HayTvDriveRecording.kt")
+        self.assertIn("offset=next;onProgress(offset)", drive)
+        self.assertIn("verifyComplete(progress,total,md5);onProgress(total)", drive)
+        self.assertIn(".coerceIn(0,99)", drive)
+
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
         self.assertIn("val channelRailVertical: @Composable (Modifier) -> Unit", player)

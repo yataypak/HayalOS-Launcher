@@ -113,9 +113,9 @@ internal object HayTvDriveRecording {
             "Drive dosya bütünlüğü doğrulanamadı."
         }
     }
-    private suspend fun upload(access:String,parent:String,file:File){
+    private suspend fun upload(access:String,parent:String,file:File,onProgress:(Long)->Unit){
         val md5=digest(file)
-        if(alreadyUploaded(access,parent,file,md5))return
+        if(alreadyUploaded(access,parent,file,md5)){onProgress(file.length());return}
         val mime=when(file.extension){"m3u8"->"application/vnd.apple.mpegurl";"ts"->"video/mp2t";"mp4"->"video/mp4";"mkv"->"video/x-matroska";"mov"->"video/quicktime";"webm"->"video/webm";"json"->"application/json";else->"text/plain"}
         val metadata=JSONObject().put("name",file.name).put("parents",org.json.JSONArray().put(parent))
         val total=file.length()
@@ -146,12 +146,12 @@ internal object HayTvDriveRecording {
                     failures++;probe=true;delay((1000L shl failures.coerceAtMost(4)));continue
                 }
                 when{
-                    progress.code in 200..299->{verifyComplete(progress,total,md5);return}
+                    progress.code in 200..299->{verifyComplete(progress,total,md5);onProgress(total);return}
                     progress.code==308->{
                         val next=acceptedOffset(progress,total)
                         require(next>=offset){"Drive aktarım konumu geri gitti."}
                         if(next>offset)failures=0 else if(!probe)failures++
-                        offset=next;probe=offset==total
+                        offset=next;onProgress(offset);probe=offset==total
                         if(probe){failures++;delay(1000L)}
                     }
                     retryableHttp(progress.code)->{failures++;probe=true;delay(1000L shl failures.coerceAtMost(4))}
@@ -170,10 +170,23 @@ internal object HayTvDriveRecording {
         var dest=folder(access,"root","HayalOS Kayıtlar")
         for(part in parts){coroutineContext.ensureActive();dest=folder(access,dest,part)}
         // Individual files stay together, including the relative HLS playlist.
-        for(file in local.listFiles().orEmpty().filter{it.isFile}.sortedBy{it.name=="title.txt"}){
+        val files=local.listFiles().orEmpty().filter{it.isFile}.sortedBy{it.name=="title.txt"}
+        val totalBytes=files.sumOf{it.length()}.coerceAtLeast(1L)
+        var completedBytes=0L
+        var lastPercent=-1
+        files.forEachIndexed{index,file->
             coroutineContext.ensureActive()
             access=token(ctx,account)
-            upload(access,dest,file)
+            upload(access,dest,file){accepted->
+                // Server-confirmed offsets, not bytes merely written to the socket.
+                // 100% is reserved for the worker's verified completion message.
+                val percent=(((completedBytes+accepted).toDouble()/totalBytes)*100).toInt().coerceIn(0,99)
+                if(percent!=lastPercent){
+                    status(ctx,id,"Google Drive aktarılıyor: %"+percent+" · "+(index+1)+"/"+files.size+" dosya")
+                    lastPercent=percent
+                }
+            }
+            completedBytes+=file.length()
         }
     }
 
