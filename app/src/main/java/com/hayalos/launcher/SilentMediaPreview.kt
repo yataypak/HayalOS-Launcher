@@ -164,13 +164,38 @@ internal object HayalTrailerRepository {
             candidates += queryYouTube(enQuery, clean, "en")
         }
         val ranked = HayalTrailerSupport.rankCandidates(candidates).take(6)
+        val filtered = ranked.filter { candidate -> isOEmbedAvailable(candidate.videoId) }
+            .ifEmpty { ranked }
         runCatching {
-            val encodedCache = if (ranked.isEmpty()) "!" else ranked.joinToString("\n") {
+            val encodedCache = if (filtered.isEmpty()) "!" else filtered.joinToString("\n") {
                 "${it.videoId}|${it.language}|${if (it.official) "1" else "0"}|${if (it.isTeaser) "1" else "0"}|${it.title.replace('|', ' ').replace('\n', ' ').take(90)}"
             }
             prefs.edit().putString(key, encodedCache).putLong(key + "_at", now).apply()
         }
-        return ranked
+        return filtered
+    }
+
+    /** Official oEmbed check to skip videos explicitly returning 401/403/404 (fails open on transient IO errors). */
+    internal fun isOEmbedAvailable(videoId: String): Boolean {
+        val clean = HayalTrailerSupport.cleanVideoId(videoId) ?: return false
+        val connection = runCatching {
+            URL("https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=$clean&format=json").openConnection() as HttpURLConnection
+        }.getOrNull() ?: return true
+        return try {
+            connection.connectTimeout = 2500
+            connection.readTimeout = 2500
+            connection.instanceFollowRedirects = false
+            val code = connection.responseCode
+            when (code) {
+                in 200..299 -> true
+                401, 403, 404 -> false
+                else -> true
+            }
+        } catch (_: Exception) {
+            true
+        } finally {
+            connection.disconnect()
+        }
     }
 
     fun findLatestTrailer(context: Context, title: String, kind: String): String? =
