@@ -980,7 +980,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
-            val target = when (p) { "store" -> "apps"; "haylife", "hayfeed", "hayuniverse" -> "home"; "games" -> "haycast"; else -> p }
+            val target = when (p) { "store" -> "apps"; "games" -> "haycast"; else -> p }
             if (!HayalSections.pageEnabled(ctx, target)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
             else {
             if (target == "perf") perfReturnPage = page

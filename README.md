@@ -14,11 +14,13 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Güncel özellikler
 
-**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 ana dala birleştirildi. Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
+[Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
 
-| 23 tema | 6 kumanda görünümü | 2 Player görünümü | 463 ayar katalog satırı |
+Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
+
+| 23 tema | 6 kumanda görünümü | 3 Player görünümü | 463 ayar katalog satırı |
 | --- | --- | --- | --- |
-| Aurora Glass, Obsidian Cinema, Solar Luxe | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass | Denetim kapsamı |
+| Aurora Glass, Obsidian Cinema, Solar Luxe | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass / Canlı Merkez | Denetim kapsamı |
 
 ### 23 tema ve kişiselleştirme
 
@@ -26,13 +28,13 @@ Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki
 
 ### HayPlayer
 
-Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri ana dal kaynak kodundadır. Kaynak desteği gereklidir.
+Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canlı Merkez geniş ekranlarda kanal şeridini altta, yayın akışını sağda gösterir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri bu dalın kaynak kodundadır. Kaynak desteği gereklidir.
 
 ### HayBook
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v70
+### HayCast ve PWA v71
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
@@ -42,7 +44,7 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 ### Modüler altyapı
 
-PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. HayLife, HayFeed ve HayUniverse kaldırıldı; HayBook korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
+PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
 
 [Detaylı özellikler](docs/promotion/FEATURES.md) · [Birleştirme kaydı](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
@@ -122,7 +124,7 @@ Geniş ekranlarda kategori menüsünü, dikey telefonda kategori sayfasını kul
 - İmzalı Android 13 testinde film ve dizi fragmanları için YouTube 101/150 engeli görüldü. Gerçek oynatma doğrulanmadan kararlı yayın yapılmaz.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v70 kaynak kodundadır; canlı dağıtım doğrulanmadı.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v71 kaynak kodundadır; canlı dağıtım doğrulanmadı.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve QuickJS bileşenleri uygun sürüm ve mimari gerektirir.
 
 [Yol haritası](docs/ROADMAP_MASTER.md) · [Görev kaydı](docs/MASTER_GELISTIRME_TAKIBI.md) · [Proje durumu](PROJECT_STATUS.md) · [Sürüm notları](docs/promotion/RELEASE_NOTES.md)

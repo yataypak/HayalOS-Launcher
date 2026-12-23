@@ -425,13 +425,27 @@ html:is([data-key-style="orbit"],[data-key-style="mosaic"],[data-key-style="fros
 }
 @media(max-width:340px){#app .remote-shell[data-premium-layout] .v8split{grid-template-columns:1fr}#app .remote-shell[data-premium-layout] .navrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#app .remote-shell[data-premium-layout] *{transition:none!important}}
+/* Premium remote shortcuts share the original controls and their permissions. */
+#remoteJump{display:none}
+#app [data-premium-layout] .session{flex-wrap:wrap}
+#app [data-premium-layout] #remoteJump{display:grid;flex:0 0 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#app #remoteJump button{font-size:11px;min-width:0;padding:0 2px;line-height:1.1;color:var(--ink);border:1px solid var(--line);background:var(--button)}
+#app #remoteJump button:focus-visible{outline:2px solid var(--mint)}
+#app [data-premium-layout=orbit] .controlstage .dpad{background:radial-gradient(ellipse,#15122b 46%,#29134c 70%,#0d0e24);border:2px solid transparent;box-shadow:0 -3px 12px #af42ff,0 3px 13px #34dff6,inset 0 0 12px #b854fa}
+#app [data-premium-layout=orbit] .dpad button{border-radius:50%;color:white;background:transparent;box-shadow:none}
+#app [data-premium-layout=orbit] .dpad .ok{background:linear-gradient(145deg,#652494,#12172d);box-shadow:0 0 12px #bb73ff;border:1px solid #e9ceff}
+#app [data-premium-layout=mosaic] .remote-topkeys button,#app [data-premium-layout=mosaic] .navrow button{min-height:42px;border-radius:12px;background:linear-gradient(135deg,#31546a,#122139);color:#fff;border:1px solid #7597ae}
+#app [data-premium-layout=frost] #touchpad{min-height:clamp(155px,29dvh,260px);border-radius:19px;background:radial-gradient(ellipse at 100% 100%,#fe954c75,transparent 66%),linear-gradient(130deg,#176277,#181c31);border:1px solid #fdd8b8;color:#fff;box-shadow:inset 0 0 29px #ffba8125}
+#app [data-premium-layout=frost] .rocker{border-radius:18px;border:1px solid #ffbc84}
+#app [data-premium-layout] button:active{outline:2px solid var(--mint);outline-offset:-3px}
+#app [data-premium-layout] :is(.v8main,.v8numbers,.v8media,.v8input){scroll-margin-top:64px}
 </style>
 </head>
 <body>
 <div class="app hay-imparator" id="app">
  <header class="top">
   <div class="logo" aria-label="HayCast"><svg viewBox="0 0 40 40" fill="none"><path d="M8 8v24M8 20h15M23 8v24" stroke="#38240e" stroke-width="3.2" stroke-linecap="round"/><circle cx="29" cy="20" r="8" stroke="#38240e" stroke-width="2.3"/><circle cx="29" cy="20" r="2" fill="#38240e"/></svg></div>
-  <div class="now"><div class="art" id="playingIcon">▸</div><div class="meta"><b>HAYCAST • İMPARATOR</b><span id="nowplaying">TV bağlantısı bekleniyor</span></div></div>
+  <div class="now"><div class="art" id="playingIcon">▸</div><div class="meta"><b>HayalOS • HayCast</b><span id="nowplaying">TV bağlantısı bekleniyor</span></div></div>
   <div class="statusbar"><button class="indicator power" id="power" aria-label="TV güç menüsü">⏻</button><div class="indicator off" id="wifiStatus" role="img" aria-label="Wi-Fi durumu">⌁</div><div class="indicator off" id="bluetoothStatus" role="img" aria-label="Bluetooth durumu">ᛒ</div><button class="indicator voice" id="voice" aria-label="Sesli komut">🎙</button></div>
  </header>
  <div class="remote-shell">
@@ -440,6 +454,12 @@ html:is([data-key-style="orbit"],[data-key-style="mosaic"],[data-key-style="fros
 <button type="button" id="deviceSwitch" aria-label="TV bağlantısını değiştir"><span id="deviceLabel">TV’ye bağlan</span><span id="rtt"></span></button>
 <button type="button" id="dayMode" aria-label="Açık görünüm">◐</button>
 <button type="button" id="endSession" aria-label="Bu cihazda oturumu kapat" hidden>⏻</button>
+<nav id="remoteJump" aria-label="Kumanda bölümleri">
+<button type="button" data-jump="v8main">Kumanda</button>
+<button type="button" data-jump="v8numbers">123 • Tuşlar</button>
+<button type="button" data-jump="v8input">Klavye / Pad</button>
+<button type="button" data-jump="v8media">Medya</button>
+</nav>
 </div>
 <section class="v8group v8system"><div class="v8label">SİSTEM</div><div class="remote-topkeys"><button id="powerKey" class="v8power">⏻<small>GÜÇ</small></button><button data-action="device_home">⇥<small>CİHAZ</small></button><button data-action="mute">♪<small>SESSİZ</small></button><button data-action="quick_settings">⚙<small>AYAR</small></button></div></section>
 <section class="v8group v8main"><div class="v8label">ANA KUMANDA</div><section class="controlstage"><div class="rocker"><button data-action="vol_up">+</button><span class="v8rocklabel">SES</span><button data-action="vol_down">−</button></div><div class="dpad" aria-label="Yön kontrolü"><button data-action="up">▲</button><button data-action="left">◂</button><button class="ok" data-action="ok">OK</button><button data-action="right">▸</button><button data-action="down">▼</button></div><div class="rocker channelRocker"><button data-action="channel_next">+</button><span class="v8rocklabel">KANAL</span><button data-action="channel_prev">−</button></div></section><section class="navrow"><button data-action="back">↶ GERİ</button><button class="v8gold" data-action="home">⌂ ANA</button><button data-action="menu">☰ MENÜ</button><button data-action="recent">▣ SON</button><button data-action="search">⌕ ARA</button><button id="voiceKey">SESLE</button><button data-action="apps">▦ TÜMÜ</button><button data-action="favorite_toggle">☆ FAVORİ</button></section></section>
@@ -477,7 +497,7 @@ function newClientId(){return Array.from(crypto.getRandomValues(new Uint8Array(1
 function readStored(key){try{return localStorage.getItem(key)||''}catch{return ''}}
 function writeStored(key,value){try{localStorage.setItem(key,value)}catch{}}
 function removeStored(key){try{localStorage.removeItem(key)}catch{}}
-const pwaVersion='70';
+const pwaVersion='71';
 const prefsKey='haycast_pwa_preferences_v2';
 const prefDefaults=Object.freeze({size:100,radius:8,gap:5,style:'3d',theme:0,background:0,labels:true,motion:true,haptics:false,layout:'trq',padHeight:132,keyHeight:36,openInput:false,longPress:550,doubleTap:360,deadzone:55,repeat:420,reconnect:true,autoUpdate:true,physicalKeys:true});
 const prefRanges={size:[80,140],radius:[2,18],gap:[3,12],theme:[0,3],background:[0,3],padHeight:[90,280],keyHeight:[30,60],longPress:[350,1000],doubleTap:[200,500],deadzone:[20,80],repeat:[200,800]};
@@ -491,7 +511,7 @@ const remoteGroupOrder={
  classic:['.session','.v8system','.v8main','.v8split','.v8input','.v8media','#haybookRemote','.v8tools','.remote-feedback'],
  orbit:['.session','.v8main','.v8media','.v8system','.v8input','.v8split','.v8tools','#haybookRemote','.remote-feedback'],
  mosaic:['.session','.v8system','.v8main','.v8split','.v8media','.v8tools','.v8input','#haybookRemote','.remote-feedback'],
- frost:['.session','.v8main','.v8input','.v8media','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback']
+ frost:['.session','.v8input','.v8main','.v8media','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback']
 };
 function arrangeRemote(style){
  const shell=document.querySelector('#app .remote-shell');if(!shell)return;
@@ -530,7 +550,19 @@ function setMirrorQuality(profile){if(!['auto','low','medium','high'].includes(p
 async function openSignalSocket(){const targetBase=base,targetToken=token;if(!approved||!grantedScopes.has('screen')||nativePending)return;if(localMode())return connectLocal();if(!token)return;if(signalConnecting||(signalSocket&&(signalSocket.readyState===WebSocket.OPEN||signalSocket.readyState===WebSocket.CONNECTING)))return;signalConnecting=true;try{const ticketResponse=await api('/signal-ticket',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const ticketData=await ticketResponse.json();if(!ticketResponse.ok||!ticketData.ticket)throw Error(ticketData.error||'Canlı aktarım bileti alınamadı');if(Array.isArray(ticketData.iceServers)&&ticketData.iceServers.length)signalIceServers=ticketData.iceServers;const u=new URL(base);u.protocol=u.protocol==='https:'?'wss:':'ws:';u.search='';u.searchParams.set('role','phone');u.searchParams.set('ticket',ticketData.ticket);if(nativePending||!approved||targetBase!==base||targetToken!==token||!grantedScopes.has('screen')){signalConnecting=false;return}const ws=new WebSocket(u);signalSocket=ws;ws.onopen=()=>{signalConnecting=false;signalReady=true;window.dispatchEvent(new CustomEvent('haycast-webrtc-status',{detail:{connected:true}}));status('Güvenli canlı aktarım sinyal bağlantısı hazır')};ws.onmessage=e=>{let data;try{data=JSON.parse(e.data)}catch{return}if(data.type==='webrtc_signal'&&['offer','answer','ice'].includes(data.kind)&&data.signal&&typeof data.signal==='object'){window.dispatchEvent(new CustomEvent('haycast-webrtc-signal',{detail:data}))}else if(data.type==='webrtc_signal_status'&&data.status==='tv_offline'){status('TV canlı aktarım için çevrimdışı')}};ws.onerror=()=>{signalReady=false};ws.onclose=()=>{if(signalSocket!==ws)return;signalSocket=null;signalConnecting=false;signalReady=false;window.dispatchEvent(new CustomEvent('haycast-webrtc-status',{detail:{connected:false}}));if(approved&&grantedScopes.has('screen'))signalRetryTimer=setTimeout(openSignalSocket,3000)}}catch(e){signalConnecting=false;status('Canlı aktarım sinyali: '+(e.message||'bağlantı hatası'));if(approved&&grantedScopes.has('screen'))signalRetryTimer=setTimeout(openSignalSocket,3000)}}
 window.HayCastSignal={connect:openSignalSocket,close:closeSignalSocket,send:sendWebRtcSignal,get connected(){return signalReady}};
 
-function applyGrantedScopes(){const pending=!approved;document.querySelectorAll('[data-action]').forEach(b=>{const a=b.dataset.action,required=commandScope(a);b.hidden=!pending&&!grantedScopes.has(required)});const featureScopes={files:'media',record:'screen',control:'screen',cast:'media',apps:'apps',playercast:'media',content:'content',gamepad:'remote',other:'remote'};document.querySelectorAll('[data-open]').forEach(b=>{const scope=featureScopes[b.dataset.open];if(scope)b.hidden=!pending&&!grantedScopes.has(scope)});const remote=pending||grantedScopes.has('remote'),screen=pending||grantedScopes.has('screen'),player=pending||grantedScopes.has('player'),apps=pending||grantedScopes.has('apps');$('haybookRemote').hidden=!remote;document.querySelector('.controlstage').hidden=!remote;document.querySelector('.navrow').hidden=![...document.querySelectorAll('.navrow button')].some(b=>!b.hidden);document.querySelector('.mediaRow').hidden=!player;$('numbers').hidden=!remote;$('keyboard').hidden=!remote;$('shortcuts').hidden=!apps;$('remoteSnapshot').hidden=!screen;$('voice').hidden=!remote;$('power').hidden=!remote;$('powerKey').hidden=!remote;$('voiceKey').hidden=!remote;document.querySelector('.now').hidden=false;$('touchpad').hidden=!remote;$('text').parentElement.hidden=!remote;document.querySelector('.inputdesk').hidden=!remote;$('inputToggle').hidden=!remote;if(!remote)setInputFold(false);document.querySelector('.v8input').hidden=!remote;document.querySelector('.v8numbers').hidden=!remote;document.querySelector('.v8media').hidden=!player&&!remote;document.querySelector('.v8main').hidden=!remote&&!apps&&!player;document.querySelector('.v8system').hidden=!remote&&!player;document.querySelector('.v8apps').hidden=!remote&&!apps;document.querySelector('.v8split').style.gridTemplateColumns=remote&&(remote||apps)?'':'1fr';}
+const jumps = $('remoteJump').querySelectorAll('button');
+function updateJumps(){
+ for(const button of jumps) button.hidden=document.querySelector('.remote-shell .'+button.dataset.jump).hidden;
+}
+for(const button of jumps)button.onclick=()=>{
+ const group=document.querySelector('.remote-shell .'+button.dataset.jump);
+ if(group.hidden)return;
+ if(button.dataset.jump==='v8input')setInputFold(true);
+ const control=Array.from(group.querySelectorAll('button:not([disabled])')).find(b=>b.getClientRects().length);
+ if(control)control.focus({preventScroll:true});
+ group.scrollIntoView({block:'start',behavior:pwaPrefs.motion?'smooth':'instant'});
+};
+function applyGrantedScopes(){const pending=!approved;document.querySelectorAll('[data-action]').forEach(b=>{const a=b.dataset.action,required=commandScope(a);b.hidden=!pending&&!grantedScopes.has(required)});const featureScopes={files:'media',record:'screen',control:'screen',cast:'media',apps:'apps',playercast:'media',content:'content',gamepad:'remote',other:'remote'};document.querySelectorAll('[data-open]').forEach(b=>{const scope=featureScopes[b.dataset.open];if(scope)b.hidden=!pending&&!grantedScopes.has(scope)});const remote=pending||grantedScopes.has('remote'),screen=pending||grantedScopes.has('screen'),player=pending||grantedScopes.has('player'),apps=pending||grantedScopes.has('apps');$('haybookRemote').hidden=!remote;document.querySelector('.controlstage').hidden=!remote;document.querySelector('.navrow').hidden=![...document.querySelectorAll('.navrow button')].some(b=>!b.hidden);document.querySelector('.mediaRow').hidden=!player;$('numbers').hidden=!remote;$('keyboard').hidden=!remote;$('shortcuts').hidden=!apps;$('remoteSnapshot').hidden=!screen;$('voice').hidden=!remote;$('power').hidden=!remote;$('powerKey').hidden=!remote;$('voiceKey').hidden=!remote;document.querySelector('.now').hidden=false;$('touchpad').hidden=!remote;$('text').parentElement.hidden=!remote;document.querySelector('.inputdesk').hidden=!remote;$('inputToggle').hidden=!remote;if(!remote)setInputFold(false);document.querySelector('.v8input').hidden=!remote;document.querySelector('.v8numbers').hidden=!remote;document.querySelector('.v8media').hidden=!player&&!remote;document.querySelector('.v8main').hidden=!remote&&!apps&&!player;document.querySelector('.v8system').hidden=!remote&&!player;document.querySelector('.v8apps').hidden=!remote&&!apps;document.querySelector('.v8split').style.gridTemplateColumns=remote&&(remote||apps)?'':'1fr';;updateJumps()}
 const playerCommandScopes=new Set(['epg','pip','sources','tools','library','settings','search','mute','play_pause','prev','next','channel_prev','channel_next','item_prev','item_next','seek_back','seek_forward','aspect','subtitle_toggle','audio_track','sleep_timer','speed','quality','lock_controls','info','favorite_toggle','stop','page_next','page_prev']);
 function commandScope(action){return playerCommandScopes.has(action)?'player':['apps','recent','open_hayapps','open_haygame'].includes(action)?'apps':'remote'}
 function setInputFold(open){const el=$('inputFold');if(!open&&el.contains(document.activeElement))$('inputToggle').focus({preventScroll:true});if(!open){document.documentElement.classList.remove('v8keyboardFull');$('v8Expand').textContent='⛶'}el.hidden=!open;el.inert=!open;$('inputToggle').setAttribute('aria-expanded',String(open));$('inputToggle').textContent='KLAVYE & TOUCHPAD　'+(open?'⌃':'⌄');if(open&&pwaPrefs.motion&&el.animate)el.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:160});}

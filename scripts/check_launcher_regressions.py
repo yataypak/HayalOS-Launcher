@@ -9,6 +9,21 @@ def source(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 class LauncherRegressionGuards(unittest.TestCase):
+    def test_retired_feed_is_absent_from_distribution(self):
+        repo = Path(__file__).resolve().parents[1]
+        markers = ("haylife", "hayuniverse", "hayfeed", "hay_feed", "hay-feed", "hayalos_reader", "feedreader", "feedscreen")
+        roots = [*repo.glob("*/src/main"), repo / "haycast-pwa", repo / "cloudflare/haycast-relay/src"]
+        for root in roots:
+            for path in root.rglob("*"):
+                if not path.is_file():
+                    continue
+                relative = path.relative_to(repo)
+                name = str(relative).lower()
+                if path.suffix.lower() in {".kt", ".java", ".xml", ".html", ".js", ".ts", ".webmanifest", ".json", ".pro", ".svg"}:
+                    name += "\n" + path.read_text(encoding="utf-8").lower()
+                for marker in markers:
+                    self.assertNotIn(marker, name, f"{relative} içinde kaldırılan modül bulundu")
+
     def test_hayfeed_and_haylife_removed(self):
         main = source("MainActivity.kt")
         self.assertNotIn("HayUniversePage(ui", main)
@@ -19,7 +34,8 @@ class LauncherRegressionGuards(unittest.TestCase):
             self.assertFalse((ROOT / removed).exists())
         for file in ("TopIconAppearance.kt", "TvHome.kt"):
             self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
-        self.assertIn('"haylife", "hayfeed", "hayuniverse" -> "home"', main)
+        self.assertNotRegex(main.lower(), "haylife|hayuniverse|hayfeed")
+        self.assertIn("else -> HomeLayout(ui, theme)", main)
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)

@@ -198,7 +198,12 @@ class Hayal650SettingsAuditTest {
         assertEquals("Klasik", row().value)
         row().onClick()
         row().onClick()
+        assertEquals("Canlı Merkez", row().value)
+        assertEquals("live_center", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        row().onClick()
         assertEquals("Klasik", row().value)
+        assertFalse(undo.popAndUndo().isNullOrBlank())
+        assertEquals("Canlı Merkez", row().value)
     }
 
     @Test
