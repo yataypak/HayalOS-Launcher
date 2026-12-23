@@ -1,7 +1,7 @@
 # HayalOS — Özellikler ve Modül Rehberi
 
 > Android TV · Google TV · TV Box · Android telefon ve tablet  
-> Depo: `yataypak/HayalOS-Launcher` · Geliştirme dalı: `main`  
+> Depo: `yataypak/HayalOS-Launcher` · Ana dal: `main`  
 > Paket: `com.hayalos.launcher`
 
 Bu belge HayalOS'un ürün kapsamını, modüllerini, ayarlarını, kullanım senaryolarını ve Android/üretici kaynaklı sınırlarını tek yerde açıklar. Yalnızca bu depodaki uygulama davranışları ve belgelenmiş entegrasyonlar anlatılır. Bir özellik cihaz izni, üretici API'si veya harici veri sağlayıcısı gerektiriyorsa bu durum ayrıca belirtilir.
@@ -11,12 +11,10 @@ Bu belge HayalOS'un ürün kapsamını, modüllerini, ayarlarını, kullanım se
 Aşağıdaki ekran görüntüleri uygulamanın gerçek kullanımından alınmıştır; tasarım maketi değildir.
 
 ### IPTV / Canlı TV
-![HayalOS IPTV ve Canlı TV](screenshots/iptv-canli-tv.webp)
 
 Kaynak listeleri, kanal/kategori görünümü ve canlı yayın arayüzü.
 
 ### Güncelleme Merkezi
-![HayalOS Güncelleme Merkezi](screenshots/guncelleme-merkezi.webp)
 
 Sürüm kontrolü, yayın notları ve güncelleme alanı.
 

@@ -22,4 +22,4 @@ Bazı videolarda YouTube gömülü oynatmaya izin vermiyor. 101 veya 150 hatası
 
 ## Neden mağazada gördüğümden farklı?
 
-Buradaki galeri geliştirme sürümünü gösterir. İndirilebilir ön sürüm bazı yeni özellikleri içermez. Özellik ve izinler cihaza göre değişir.
+Ana dal kaynak kodu ile yayımlanmış APK farklı sürümlerde olabilir. Özellik ve izinler cihaza göre değişir.

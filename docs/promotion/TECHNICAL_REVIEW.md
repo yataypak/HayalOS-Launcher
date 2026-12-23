@@ -6,4 +6,4 @@
 - [VideoLAN GitLab](https://code.videolan.org/videolan/vlc-android) ayrı bir Android oynatıcı projesidir. Yeni motor eklenmedi. Karşılaştırmalı performans veya uyumluluk sonucu iddia edilmez.
 - [Kanal denetimi](../READY_TV_RADIO_AUDIT.md) ve [belge kayıtları](../ready_broadcast_rights.json) yeniden sunum izninin denetlenmesine yöneliktir.
 - Bağlı Cloudflare hesabında haycast-relay Worker görüldü. hayalos.tech adlı bir bölge, eşleşen Pages projesi veya Worker alan adı görünmedi. Bu sonuç alan adının başka hesapta kayıtlı olup olmadığını göstermez. DNS ve canlı dağıtım değiştirilmedi.
-- 4.4.0-ci.45 için GitHub'dan indirilen beş dosyanın boyutu ve SHA-256 değeri sürüm kaydıyla eşleşti. Google apksig 8.9.1 ile APK v2 doğrulandı. Sertifika SHA-256 değeri tümünde ve #128 test paketinde `89ad589c3971e726de2d11501e6e68655df16c265fdde70c7f9b92d662db8a3f`. Bu kontrol oynatma ve cihaz uyumu iddiası içermez.
+- Paket doğrulaması, ilgili sürümün kendi APK dosyaları ve sertifika kayıtları üzerinden yapılır. Önceki paketlerin SHA-256 kayıtları arşiv niteliğindedir; yeni paketlere uygulanmaz.

@@ -4,37 +4,28 @@
 
 ## Geliştirme sürümünde hızlı kullanım
 
-**Ana ekran ve ayarlar** — Uygulamalar → Tema ayarları üzerinden temayı seçin. Mistik listenin sonunda. TV’de soldaki kategoriye, ardından alt sekmeye ve aşağı yön tuşuyla ayar satırlarına geçin. Dikey telefonda Geri önce aramayı temizler, sonra kategori listesine döner. [Tema galerisi](promotion/assets/themes/README.md)
+**Ana ekran ve ayarlar** — Uygulamalar → Tema ayarları üzerinden temayı seçin. Aurora Glass, Obsidian Cinema ve Solar Luxe dahil 23 tema arasından seçim yapın. TV’de soldaki kategoriye, ardından alt sekmeye ve aşağı yön tuşuyla ayar satırlarına geçin. Dikey telefonda Geri önce aramayı temizler, sonra kategori listesine döner. [Tema galerisi](promotion/assets/themes/README.md)
 
 **HayPlayer** — TV ve Radyo listelerini ayrı kullanın. Kaynak Merkezi’nde yalnızca izinli kaynak ekleyin. EPG’de başlangıç ve bitiş saatlerini doğrulayın. Kayıttan önce hedef klasörü ve boş alanı kontrol edin. Ses ve kalite seçenekleri yayıncının gönderdiği parçalara bağlıdır.
 
-**HayCast v68** — Telefonla TV’deki QR kodunu okutun. Gerekli yetkileri TV’de onaylayın. Tek düğmeyle klavye ve dokunmatik alanı açın. Üst şeritteki cihaz adıyla bağlantıyı değiştirin. Yerel çıkış, telefondaki eşleştirme bilgisini kaldırır. Yetkiyi tamamen iptal etmek için TV’de eşleşen cihazı da kaldırın. Korumalı içerik siyah görünebilir. Telefondan TV’ye görüntü gönderme mobil tarayıcının ekran yakalama desteğine bağlıdır.
-
-<img src="promotion/assets/pwa/kumanda.png" width="220" alt="Kumanda"> <img src="promotion/assets/pwa/klavye.png" width="220" alt="Türkçe klavye ve dokunmatik alan">
+**HayCast v70** — Telefonla TV’deki QR kodunu okutun. Gerekli yetkileri TV’de onaylayın. Tek düğmeyle klavye ve dokunmatik alanı açın. Üst şeritteki cihaz adıyla bağlantıyı değiştirin. Yerel çıkış, telefondaki eşleştirme bilgisini kaldırır. Yetkiyi tamamen iptal etmek için TV’de eşleşen cihazı da kaldırın. Korumalı içerik siyah görünebilir. Telefondan TV’ye görüntü gönderme mobil tarayıcının ekran yakalama desteğine bağlıdır.
 
 **HayBook** — Kitap ekle ile kişisel dosyanızı seçin. Keşfet’ten veya HTTPS ile indirilen kitaplar İndirilenler bölümündedir. Kişisel dosyalar Kütüphanem’de kalır. Okumaya Devam Et son açılış sırasını izler. Sınav Merkezi’nde deneme veya çalışma modunu seçin.
 
-**Yardım** — [Bilinen sorunlar](promotion/KNOWN_ISSUES.md) ve [sık sorulan sorular](promotion/FAQ.md). Görseller emülatör ve test tarayıcısındandır. Cihazınızdaki sürüm farklı olabilir.
-
+**Yardım** — [Bilinen sorunlar](promotion/KNOWN_ISSUES.md) ve [sık sorulan sorular](promotion/FAQ.md). Cihazınızdaki sürüm farklı olabilir.
 
 > **Android TV · Google TV · TV Box**
-> **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget, IPTV ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Bu rehber, uygulamanın gerçek ekran görüntülerini ve Android TV emülatöründen alınan ekran galerisini içerir.
+> **Bu belge hızlı başvuru içindir.** İlk kurulum, Android HOME seçimi, uygulamanın açılışı, ana ekranın tüm alanları, ayarlar, kumanda, widget, IPTV ve özelliklerin ekran ekran anlatıldığı kapsamlı el kitabı için **[HayalOS Tam Uygulama Rehberi](HAYALOS-TAM-UYGULAMA-REHBERI.md)** sayfasını aç. Yeni doğrulanmış ekranlar için güncel galeri bölümünü kullanın.
 
-> Geliştirme dalı: `fix/optional-components-integration` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
+> Ana dal: `main` · Uygulama sürümü: `4.4.0` · Paket: `com.hayalos.launcher`
 
 HayalOS, Android TV ve Google TV cihazlarında ana ekranı, uygulamaları, widget'ları, medya kontrollerini ve sistem kısayollarını tek bir kumanda odaklı arayüzde bir araya getirir. Bu kılavuz, bu depodaki mevcut özellikleri ve cihaz/izin gerektiren sınırları açıklar.
 
-## Gerçek uygulama ekranları
+## Güncel ekran galerisi
 
-Aşağıdaki görseller HayalOS uygulamasından alınmış gerçek ekran görüntüleridir; tasarım taslağı veya temsili mockup değildir.
+Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
 
-![HayalOS IPTV / Canlı TV ekranı](screenshots/iptv-canli-tv.webp)
-
-*Canlı TV, kaynak yönetimi, kategori ve kanal listesi.*
-
-![HayalOS Güncelleme Merkezi ekranı](screenshots/guncelleme-merkezi.webp)
-
-*Güncelleme Merkezi, APK aktarımı, sürüm notları ve içerik güncelleme alanı.*
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
 
 ## İçindekiler
 
@@ -324,6 +315,6 @@ Hata bildirirken cihaz markası/modelini, Android sürümünü, seçili temayı,
 - Hata/öneri: https://github.com/yataypak/HayalOS-Launcher/issues/new
 - Uygulama içi yol: **Ayarlar → Sistem → HayalOS kullanım kılavuzu**
 
-Bu belge `yataypak/HayalOS-Launcher` deposunun `main` geliştirme dalı için hazırlanmıştır. Ayrı bir GitHub hesabında bulunan aynı adlı farklı depo bu kılavuzun hedefi değildir.
+Bu belge `yataypak/HayalOS-Launcher` deposunun `main` ana dal için hazırlanmıştır. Ayrı bir GitHub hesabında bulunan aynı adlı farklı depo bu kılavuzun hedefi değildir.
 
 **Ayar arama** — “Ayar ara” alanına örneğin “Depolama yönetimi” yazın. “Ayara git” sonucuna basınca Sistem sekmesi açılır ve ilgili satıra odaklanır. İşlemi başlatmak için satırı ayrıca seçin. Gelişmiş bir sonuca ulaşmak için açılan görünüm kayıtlı görünüm tercihinizi değiştirmez.

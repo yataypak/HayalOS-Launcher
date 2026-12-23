@@ -4,7 +4,7 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 [Çalışan sayfa](index.html) · [Özellik metinleri](FEATURES.md) · [Sık sorulan sorular](FAQ.md) · [Kurulum](INSTALLATION_GUIDE.md) · [Sürüm notları](RELEASE_NOTES.md)
 
-Sayfa statik olarak açılır. index.html, site.js, style.css, APK_SHA256.txt ve assets dizini birlikte tutulur. Dosya bağlantıları GitHub sürüm etiketine sabitlenmiştir. Her yeni yayında boyut, imza ve SHA-256 yeniden doğrulanmalıdır.
+Sayfa statik olarak açılır. index.html, site.js, style.css ve assets dizini birlikte tutulur. İndirme merkezi resmî GitHub Releases sayfasına yönlendirir. Boyut, imza ve SHA-256 seçilen paketin kendi kaydından kontrol edilir.
 
 ## Gizlilik ve destek
 
@@ -17,7 +17,7 @@ Tercih ve eşleştirme anahtarları cihazda tutulabilir. Ağ özellikleri seçil
 
 ## Geliştirme sürümü ve görsel galeri
 
-**Geliştirme dalı — 23 Aralık 2026:** Aşağıdaki yenilikler PR #8 kaynak koduna eklenmiştir; 4.4.0-ci.45 ön sürümünün özellikleri olarak sunulmaz. Yeni imzalı APK ve fiziksel cihaz doğrulaması tamamlanmadı.
+**Güncel ana dal:** PR #8 birleştirildi; yayımlanmış APK aynı sürümde olmayabilir.
 
 ### 23 tema ve kişiselleştirme
 
@@ -25,7 +25,7 @@ Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki
 
 ### HayPlayer
 
-Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri geliştirme dalındadır. Kaynak desteği gereklidir.
+Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri ana dalndadır. Kaynak desteği gereklidir.
 
 ### HayBook
 
@@ -48,3 +48,12 @@ Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son 
 Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v70 canlı röle dağıtımı ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.
 
 [Gerçek ekran görüntüleri](README_TR.md#yeni-tasarımlar-ve-gerçek-görüntüler) · [Premium PWA Chromium arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)
+
+
+## Güncel ana dal
+
+23 tema, 6 PWA görünümü, 2 Player görünümü ve 463 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
+
+Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
+
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)

@@ -1,5 +1,4 @@
-e44f63befaabc44bf9955cdb25c71a01e3d28aeccc3543e489412af2437a6c8f  HayalOS-4.4.0-ci.45.apk
-04dec01f236cd3190c141be93bb3f605e4d1005bceef2390a02e75c50f2e8781  HayalOS-4.4.0-ci.45-x86_64.apk
-990fb5c4bef065e7922d183a22615570e2d41aa926a57b198cde3b54a0a4a2d2  HayalOS-4.4.0-ci.45-arm64-v8a.apk
-6dc0165df73e668893d3580ca933a3c068d11730e445479483a24a2dcacbd84c  HayalOS-4.4.0-ci.45-x86.apk
-8f65fba9fe2a62276abeb0a4e1e3f5a5f3c6ff5e6709d3b1f1b8ee87b1f29ba8  HayalOS-4.4.0-ci.45-armeabi-v7a.apk
+# Güncel paket doğrulaması
+# SHA-256 değerini yalnızca indirdiğiniz sürümün kendi yayın kaydından alın.
+# Önceki paketin değerleri yeni bir pakete uygulanmaz.
+# https://github.com/yataypak/HayalOS-Launcher/releases
