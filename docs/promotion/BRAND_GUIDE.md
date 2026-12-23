@@ -12,3 +12,7 @@ Kapak [düzenlenebilir HTML](assets/banners/kapak.html) olarak saklanır. Sosyal
 - Dikey Android ekranları imzalı #128 emülatör testinden alınmıştır. WEBP arşiv görselleri daha önceki Android TV kayıtlarıdır.
 - Tema galerisi için uygulamanın gerçek Compose ekranları kullanılır. Önizleme bulunmayan temalar için temsili ekran çizilmez. Üretim DNS ve site yayını bu paketin dışındadır.
 - 20 ana ekran, 20 Ayarlar ekranı ve iki HayBook ekranı [Android Tests #119](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51302803177) sırasında 78a4849 sürümünden alındı. 1920 × 1080 emülatör çekimleri WebP olarak sıkıştırıldı. Sonraki odak ve kitap filtreleme değişiklikleri bu çekimlere dahil değildir.
+
+- Aurora Glass, Obsidian Cinema, Solar Luxe için yeni gerçek tema çekimleri bekleniyor. Önceki 20 temanın galerisi sürüm etiketiyle korunur.
+- Üç premium PWA seçimi için [Chromium test görselleri](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) PR Validation #70 sırasında üretildi. CI arşivi süreli; kalıcı dosya galerisinde önceki çekimler kullanılıyor.
+- Konsept çizimleri gerçek APK ekran görüntüsü olarak kullanılmaz.

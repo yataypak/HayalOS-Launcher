@@ -121,3 +121,13 @@ Antrasit ve işlenmiş bakır · #151719, #302725, #FFBF85, #FFE3B9, #D3976D
 Safir ve ay ışığı · #0D0A20, #221B43, #E3C690, #C0B6FF, #A698CC
 
 ![Ana ekran](../../assets/themes/skin-mystic.webp) ![Ayarlar](../../assets/themes/skin-mystic-settings.webp)
+
+## Yeni premium temalar — kaynak kodda
+
+| Tema | Görünüm ve düzen | Kaynak paleti |
+| --- | --- | --- |
+| Aurora Glass | Kuzey ışıkları, geniş içerik vitrini, yuvarlatılmış menü | #080C24, #151B39, #B699FF, #62E6EC |
+| Obsidian Cinema | Sinematik siyah, bakır, kompakt menü | #101013, #24201E, #FFCB83, #E2A36C |
+| Solar Luxe | Aydınlık cam, ters içerik yerleşimi, kapsül menü | #EAF2FC, #F9FAFF, #AE492F, #286690 |
+
+Bu üç temanın yeni gerçek ana ekran ve ayar ekranı çekimleri henüz galeriye eklenmedi. Yukarıdaki 20 tema önceki gerçek emülatör çekimleridir. [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8)

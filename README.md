@@ -12,6 +12,106 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 **[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [GitHub sürümleri](https://github.com/yataypak/HayalOS-Launcher/releases)
 
+## Geliştirme sürümünün öne çıkanları
+
+**Geliştirme dalı — 23 Aralık 2026:** Aşağıdaki yenilikler PR #8 kaynak koduna eklenmiştir; 4.4.0-ci.45 ön sürümünün özellikleri olarak sunulmaz. Yeni imzalı APK ve fiziksel cihaz doğrulaması tamamlanmadı.
+
+| 23 tema | 6 kumanda görünümü | 2 Player görünümü | 463 ayar katalog satırı |
+| --- | --- | --- | --- |
+| Aurora Glass, Obsidian Cinema, Solar Luxe | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass | Denetim kapsamı |
+
+### 23 tema ve kişiselleştirme
+
+Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki 20 tema korunur. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+
+### HayPlayer
+
+Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri geliştirme dalındadır. Kaynak desteği gereklidir.
+
+### HayBook
+
+Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
+
+### HayCast ve PWA v70
+
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+
+### Ayarlar ve kumanda
+
+463 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+
+### Modüler altyapı
+
+PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. HayLife, HayFeed ve HayUniverse kaldırıldı; HayBook korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
+
+[Detaylı özellikler](docs/promotion/FEATURES.md) · [Güncel PR ve testler](https://github.com/yataypak/HayalOS-Launcher/pull/8)
+
+## Gerçek ekran görüntüleri
+
+Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son tasarımların birebir ekran görüntüleri değildir. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
+
+<details><summary>TV ana ekranı</summary>
+
+![TV ana ekranı](docs/promotion/assets/screenshots/05-ana-ekran.webp)
+
+</details>
+
+<details><summary>Mistik teması</summary>
+
+![Mistik teması](docs/promotion/assets/themes/skin-mystic.webp)
+
+</details>
+
+<details><summary>Ayarlar Merkezi</summary>
+
+![Ayarlar Merkezi](docs/promotion/assets/themes/skin-mystic-settings.webp)
+
+</details>
+
+<details><summary>Canlı TV / HayPlayer</summary>
+
+![Canlı TV / HayPlayer](docs/promotion/assets/screenshots/38-canli-tv.webp)
+
+</details>
+
+<details><summary>HayBook kitaplığı</summary>
+
+![HayBook kitaplığı](docs/promotion/assets/screenshots/haybook.webp)
+
+</details>
+
+<details><summary>Sınav Merkezi</summary>
+
+![Sınav Merkezi](docs/promotion/assets/screenshots/exam.webp)
+
+</details>
+
+<details><summary>Uygulama Merkezi</summary>
+
+![Uygulama Merkezi](docs/promotion/assets/screenshots/35-uygulama-merkezi.webp)
+
+</details>
+
+<details><summary>Güncelleme Merkezi</summary>
+
+![Güncelleme Merkezi](docs/promotion/assets/screenshots/guncelleme-merkezi.webp)
+
+</details>
+
+<details><summary>Telefon ana ekranı</summary>
+
+![Telefon ana ekranı](docs/promotion/assets/screenshots/home.png)
+
+</details>
+
+<details><summary>Kurulum</summary>
+
+![Kurulum](docs/promotion/assets/screenshots/kurulum-01.png)
+
+</details>
+
+[20 temanın ana ekran ve ayar galerisi](docs/promotion/assets/themes/README.md) · [Üç yeni PWA görünümünün Chromium test görselleri](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli CI arşivi)
+
 ## Android 8 ve üzeri için APK
 
 [4.4.0-ci.45](https://github.com/yataypak/HayalOS-Launcher/releases/tag/v4.4.0-ci.45) ön sürümdür. Android imzası ve [dosya özetleri](docs/promotion/APK_SHA256.txt) kontrol edilmiştir. Galerideki geliştirme sürümünü indirmez.
@@ -60,7 +160,7 @@ Geniş ekranlarda kategori menüsünü, dikey telefonda kategori sayfasını kul
 - İmzalı Android 13 testinde film ve dizi fragmanları için YouTube 101/150 engeli görüldü. Gerçek oynatma doğrulanmadan kararlı yayın yapılmaz.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v68 yerel test paketidir. Canlı dağıtım doğrulanmadı.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v70 kaynak kodundadır; canlı dağıtım doğrulanmadı.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve QuickJS bileşenleri uygun sürüm ve mimari gerektirir.
 
 [Yol haritası](docs/ROADMAP_MASTER.md) · [Görev kaydı](docs/MASTER_GELISTIRME_TAKIBI.md) · [Proje durumu](PROJECT_STATUS.md) · [Sürüm notları](docs/promotion/RELEASE_NOTES.md)
