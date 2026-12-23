@@ -1,5 +1,7 @@
 <p align="center"><img width="84" src="docs/promotion/assets/logos/hayalos.png" alt="HayalOS"></p>
 
+![HayalOS Launcher](docs/promotion/assets/banners/kapak.png)
+
 # HayalOS Launcher
 
 HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve radyoyu bir araya getiren açık kaynaklı bir ana ekran uygulamasıdır. Kumandayla rafları düzenleyebilir, HayCast ile telefonunuzu kullanabilir ve HayBook’ta kendi kitaplarınızı okuyabilirsiniz.
@@ -12,7 +14,7 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Güncel özellikler
 
-**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 birleştirildi. Aşağıdaki özellikler ana dal kaynak kodunu anlatır; yayımlanan APK aynı sürümde olmayabilir.
+**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 ana dala birleştirildi. Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
 | 23 tema | 6 kumanda görünümü | 2 Player görünümü | 463 ayar katalog satırı |
 | --- | --- | --- | --- |
@@ -44,27 +46,41 @@ PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kur
 
 [Detaylı özellikler](docs/promotion/FEATURES.md) · [Birleştirme kaydı](https://github.com/yataypak/HayalOS-Launcher/pull/8)
 
-## Görsel galeri
+## Gerçek ekran görüntüleri
 
-Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+Görseller gerçek emülatör ve yerel Chromium çekimleridir. Mevcut temalar, sınav merkezi, telefon ana ekranı ve klasik PWA görünümü örnek olarak korunur. Yeni premium tasarımların son APK çekimleri henüz eklenmedi. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
 
-| Mistik | Light |
-| --- | --- |
-| ![Mistik tema renk örneği](docs/promotion/assets/themes/skin-mystic.webp) | ![Light tema renk örneği](docs/promotion/assets/themes/skin-light.webp) |
+<details><summary>Mistik teması</summary>
 
-*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+![Mistik teması](docs/promotion/assets/themes/skin-mystic.webp)
 
-[Tüm tema görselleri ve 23 renk paleti](docs/promotion/assets/themes/README.md)
+</details>
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
+<details><summary>Ayarlar Merkezi</summary>
+
+![Ayarlar Merkezi](docs/promotion/assets/themes/skin-mystic-settings.webp)
+
+</details>
+
+<details><summary>Sınav Merkezi</summary>
+
+![Sınav Merkezi](docs/promotion/assets/screenshots/exam.webp)
+
+</details>
+
+<details><summary>Telefon ana ekranı</summary>
+
+![Telefon ana ekranı](docs/promotion/assets/screenshots/home.png)
+
+</details>
+
+[20 mevcut temanın ana ekran ve ayar galerisi](docs/promotion/assets/themes/README.md) · [Üç yeni PWA görünümünün Chromium test görselleri](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli CI arşivi)
 
 ## Android 8 ve üzeri için APK
 
-[Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
+[Güncel APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases) — Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini yayımlanan sürümün kendi dosya listesinden seçin. APK imzası, boyutu ve SHA-256 bilgisi varsa seçilen paketin kaydından kontrol edin.
 
-Android 8 ve üzeri için cihazınıza uygun imzalı paketi seçin. Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini ilgili sürümün varlık listesinden kontrol edin. Paket boyutu, imza ve SHA-256 bilgileri yalnızca seçilen sürüme aittir.
-
-Android TV, Google TV, Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet hedeflenir. Üretici desteği değişebilir.
+Android TV, Google TV, Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet hedeflenir. Fiziksel cihaz ve üretici desteği değişir.
 
 ## Ana ekran ve temalar
 
@@ -78,7 +94,9 @@ Kendi kaynaklarınızı, favorilerinizi ve desteklenen yayınlarda EPG ile kayı
 
 ## HayCast ve PWA
 
-TV’de QR kodunu açın ve telefonunuzu onaylayın. Ekran paylaşımı için ayrı izin gerekir. PWA v70 test galerisi yukarıdaki bağlantıda yer alır.
+TV’de QR kodunu açın ve telefonunuzu onaylayın. Ekran paylaşımı için ayrı izin gerekir. Görüntüler Chromium’da yerel test sunucusuyla alınmıştır.
+
+<img src="docs/promotion/assets/pwa/kumanda.png" width="215" alt="HayCast kumanda"> <img src="docs/promotion/assets/pwa/klavye.png" width="215" alt="Klavye ve dokunmatik alan">
 
 ## HayBook
 

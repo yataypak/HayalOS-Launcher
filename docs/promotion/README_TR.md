@@ -1,10 +1,20 @@
 # HayalOS Launcher tanıtım paketi
 
-![HayalOS](assets/logos/hayalos.png)
+![Kapak](assets/banners/kapak.png)
 
-**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 birleştirildi. Aşağıdaki özellikler ana dal kaynak kodunu anlatır; yayımlanan APK aynı sürümde olmayabilir.
+HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve radyoyu bir araya getiren açık kaynaklı bir ana ekran uygulamasıdır. Kumandayla rafları düzenleyebilir, HayCast ile telefonunuzu kullanabilir ve HayBook’ta kendi kitaplarınızı okuyabilirsiniz.
 
-[Tanıtım sitesi](index.html) · [Forum](FORUM_TR.md) · [BBCode](FORUM_BBCODE.txt) · [Düz metin](FORUM_TR.txt) · [23 tema](assets/themes/README.md) · [Özellikler](FEATURES.md) · [Kurulum](INSTALLATION_GUIDE.md) · [Sürüm notları](RELEASE_NOTES.md) · [Bilinen sorunlar](KNOWN_ISSUES.md)
+- [Tanıtım sitesi](index.html) ve [site içeriği](WEBSITE_CONTENT_TR.md)
+- Forum için [Markdown](FORUM_TR.md), [BBCode](FORUM_BBCODE.txt) ve [düz metin](FORUM_TR.txt)
+- [Marka ve görsel kaynakları](BRAND_GUIDE.md) · [Tema galerisi](assets/themes/README.md)
+- [Özellikler](FEATURES.md) · [Kurulum](INSTALLATION_GUIDE.md) · [SSS](FAQ.md)
+- [Sürüm notları](RELEASE_NOTES.md) · [Bilinen sorunlar](KNOWN_ISSUES.md) · [APK özetleri](APK_SHA256.txt)
+
+https://hayalos.tech · info@hayalos.tech
+
+## Yeni tasarımlar ve gerçek görüntüler
+
+**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 ana dala birleştirildi. Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
 ### 23 tema ve kişiselleştirme
 
@@ -30,24 +40,18 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. HayLife, HayFeed ve HayUniverse kaldırıldı; HayBook korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
 
-## Ekran galerisi
+Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son tasarımların birebir ekran görüntüleri değildir. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
 
-Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+![Mistik teması](assets/themes/skin-mystic.webp)
 
-| Mistik | Light |
-| --- | --- |
-| ![Mistik tema renk örneği](assets/themes/skin-mystic.webp) | ![Light tema renk örneği](assets/themes/skin-light.webp) |
+![Ayarlar Merkezi](assets/themes/skin-mystic-settings.webp)
 
-*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+![Sınav Merkezi](assets/screenshots/exam.webp)
 
-[Tüm tema görselleri](assets/themes/README.md)
+![Telefon kumandası](assets/pwa/kumanda.png)
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
+![Klavye ve touchpad](assets/pwa/klavye.png)
 
-## APK
+![Telefon ana ekranı](assets/screenshots/home.png)
 
-[Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
-
-Android 8 ve üzeri için cihazınıza uygun imzalı paketi seçin. Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini ilgili sürümün varlık listesinden kontrol edin. Paket boyutu, imza ve SHA-256 bilgileri yalnızca seçilen sürüme aittir.
-
-https://hayalos.tech · info@hayalos.tech
+[Premium PWA Chromium galeri arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)

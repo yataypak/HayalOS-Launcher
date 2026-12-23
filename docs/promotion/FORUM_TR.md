@@ -1,10 +1,73 @@
-# HayalOS Launcher • Android TV için kişiselleştirilebilir ana ekran
+# HayalOS Launcher • Android TV’de kendi raflarınız, telefonda kumandanız
 
-![HayalOS](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/logos/hayalos.png)
+![HayalOS](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/banners/kapak.png)
 
-**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 birleştirildi. Aşağıdaki özellikler ana dal kaynak kodunu anlatır; yayımlanan APK aynı sürümde olmayabilir.
+HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve radyoyu bir araya getiren açık kaynaklı bir ana ekran uygulamasıdır. Kumandayla rafları düzenleyebilir, HayCast ile telefonunuzu kullanabilir ve HayBook’ta kendi kitaplarınızı okuyabilirsiniz.
 
-Android 8 ve üzeri: Android TV, Google TV, Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet hedeflenir.
+## Hangi cihazlarda?
+
+Android 8 ve üstü. Android TV, Google TV, Xiaomi Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet hedeflenir. Bazı üreticiler varsayılan ana ekran değişimini kısıtlar.
+
+## Geliştirme sürümünden
+
+**Filmden radyoya** — Film, dizi, TV ve radyoyu ayrı raflarda tutun. Rafların sırasını ve görünürlüğünü değiştirin. İzleme geçmişi olan içeriklere kaldığınız yerden dönün.
+
+**HayPlayer** — Kanal listeleri ve program rehberini açın. Kaynak sağlıyorsa kalite, altyazı ve ses parçası seçin. İzinli yayınlar için kayıt zamanlayın.
+
+**HayBook** — Kendi kitaplarınızı açın. Sayfanızı ve notlarınızı saklayın. Sesli okuma, çocuk kitaplığı ve deneme sınavlarını keşfedin.
+
+**Ayarlar Merkezi** — Geniş ekranlarda soldan bir kategori seçip sağda ayarları değiştirin. Arama ile bir ayara ulaşın. Dikey telefonda kategoriler ayrı sayfada açılır.
+
+**Saat ve widget’lar** — Saat, hava durumu ve namaz vakitlerini düzenleyin. Görünüm ayarlarıyla kartları, simgeleri ve alt menüyü kişiselleştirin.
+
+**Uygulamalar** — Favorileri seçin, uygulamaları klasörlere ayırın. OCR, çeviri, PDF ve QuickJS gibi ayrı bileşenleri ihtiyaç halinde kurun.
+
+![Tema](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/themes/skin-mystic.webp)
+
+HayCast’te QR koduyla TV’yi eşleyin. Dokunmatik alan veya Türkçe klavye ile giriş yapın. Görsel, yerel test sunucusuna bağlı mobil tarayıcıdan alınmıştır.
+
+![HayCast kumanda](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/pwa/kumanda.png)
+
+## Kurulum ve APK
+
+[Güncel APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases) — Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini yayımlanan sürümün kendi dosya listesinden seçin. APK imzası, boyutu ve SHA-256 bilgisi varsa seçilen paketin kaydından kontrol edin.
+
+[Güncel APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases) — Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini yayımlanan sürümün kendi dosya listesinden seçin. APK imzası, boyutu ve SHA-256 bilgisi varsa seçilen paketin kaydından kontrol edin.
+
+1. Ayarlarınızın ve kişisel dosyalarınızın yedeğini alın. Android 8 veya üstünü kullandığınızı doğrulayın.
+2. [GitHub sürümlerinden](https://github.com/yataypak/HayalOS-Launcher/releases) cihazınızın Android mimarisine uyan imzalı paketi indirin. Emin değilseniz Universal seçin. Ön sürüm etiketine dikkat edin.
+3. APK dosya özetini ilgili kayıttaki SHA-256 ile karşılaştırın. Mevcut kurulumla imza uyuşmuyorsa işlemi durdurun. Uygulamayı silmek verilerinizi kaybettirebilir.
+4. Sistem kurulum ekranından onay verin. Sadece kullandığınız dosya yöneticisine geçici yükleme izni tanıyın. İşlem bitince izni kapatın.
+5. İlk açılışta temayı ve gerekli izinleri seçin. Varsayılan ana ekran seçimi üreticiye bağlıdır. Seçim yoksa uygulamayı normal yoldan başlatın.
+6. Yön tuşları ile gezinin, OK ile açın ve Geri ile bir önceki ekrana dönün. HayCast için TV’de görünen QR kodunu okutun ve tanıdığınız cihazı onaylayın.
+
+## Ana dal
+
+- Mistik teması, ay ve safir tonlarıyla mevcut temaların sonuna eklendi.
+- Ayarlar Merkezi’nde kategori simgeleri ve sayı rozetleri ayrıldı. Dikey telefonda kategori seçimi ayrı sayfaya taşındı.
+- HayCast v70 kaynak kodu, açık ve koyu görünümler, bağlantı süresi ve yerel oturum kapatma sunuyor. Kayıtlı eşleştirme anahtarı bağlantı formunda gösterilmiyor.
+- HayBook’ta indirilen kitapların filtresi ve devam rafının sıralaması düzeltildi. HayPlayer’da kanal sayfası artık yayın adresi değişse de kanal ve kaynak kimliğini kullanıyor.
+- Fragman aramasında güvenilir kanallar ve yayıncı bilgileri dikkate alınıyor. Hız ve bellek için fiziksel cihaz ölçümü henüz yok.
+
+[Güncel APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases) — Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini yayımlanan sürümün kendi dosya listesinden seçin. APK imzası, boyutu ve SHA-256 bilgisi varsa seçilen paketin kaydından kontrol edin.
+
+GitHub kaydında ayrıntılı Türkçe değişiklik açıklaması bulunmuyor. Ana daldaki yenilikler bu eski pakete atfedilmez.
+
+## Bilinen sorunlar
+
+- İmzalı Android 13 testinde film ve dizi fragmanları için YouTube 101/150 engeli görüldü. Gerçek oynatma doğrulanmadan kararlı yayın yapılmaz.
+- Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
+- Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v70 kaynak kodundadır; canlı dağıtım doğrulanmadı.
+- Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve QuickJS bileşenleri uygun sürüm ve mimari gerektirir.
+
+## Destek
+
+[GitHub](https://github.com/yataypak/HayalOS-Launcher) · [Resmî site](https://hayalos.tech) · info@hayalos.tech
+
+## Yeni tasarımlar ve görsel galeri
+
+**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 ana dala birleştirildi. Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
 ### 23 tema ve kişiselleştirme
 
@@ -30,26 +93,32 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kurulur; HayCast/WebRTC temel APK'da korunur. HayLife, HayFeed ve HayUniverse kaldırıldı; HayBook korunur. Kullanıcı kaynakları ve kişisel verileri otomatik olarak silinmez.
 
-## APK ve kurulum
+Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son tasarımların birebir ekran görüntüleri değildir. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
 
-[Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
+**Mistik teması**
 
-Android 8 ve üzeri için cihazınıza uygun imzalı paketi seçin. Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini ilgili sürümün varlık listesinden kontrol edin. Paket boyutu, imza ve SHA-256 bilgileri yalnızca seçilen sürüme aittir.
+![Mistik teması](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/themes/skin-mystic.webp)
 
-Yedek alın, uygun imzalı APK'yı indirin, Android kurulum ekranından onaylayın. İmza uyuşmazsa işlemi durdurun. HayCast için TV’de QR kodunu okutun ve cihazı onaylayın.
+**Ayarlar Merkezi**
 
-## Tema görselleri ve PWA galerisi
+![Ayarlar Merkezi](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/themes/skin-mystic-settings.webp)
 
-Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
+**Sınav Merkezi**
 
-| Mistik | Light |
-| --- | --- |
-| ![Mistik tema renk örneği](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/themes/skin-mystic.webp) | ![Light tema renk örneği](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/main/docs/promotion/assets/themes/skin-light.webp) |
+![Sınav Merkezi](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/screenshots/exam.webp)
 
-*Tema renk referansları — 23 Aralık emülatör çekimleri; son APK görüntüsü değildir.*
+**Telefon kumandası**
 
-[Tüm tema görselleri](https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/promotion/assets/themes/README.md)
+![Telefon kumandası](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/pwa/kumanda.png)
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
+**Klavye ve touchpad**
 
-[Bilinen sorunlar](https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/promotion/KNOWN_ISSUES.md) · [hayalos.tech](https://hayalos.tech) · info@hayalos.tech
+![Klavye ve touchpad](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/pwa/klavye.png)
+
+**Telefon ana ekranı**
+
+![Telefon ana ekranı](https://raw.githubusercontent.com/yataypak/HayalOS-Launcher/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/screenshots/home.png)
+
+[Tüm tema galerisi](https://github.com/yataypak/HayalOS-Launcher/blob/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/themes/README.md) · [Premium PWA Chromium arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)
+
+Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v70 canlı röle dağıtımı ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.
