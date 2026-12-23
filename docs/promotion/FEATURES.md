@@ -1,6 +1,6 @@
 # HayalOS Launcher • Özellikler
 
-**Geliştirme dalı — 23 Aralık 2026:** Aşağıdaki yenilikler PR #8 kaynak koduna eklenmiştir; 4.4.0-ci.45 ön sürümünün özellikleri olarak sunulmaz. Yeni imzalı APK ve fiziksel cihaz doğrulaması tamamlanmadı.
+**Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 birleştirildi. Aşağıdaki özellikler ana dal kaynak kodunu anlatır; yayımlanan APK aynı sürümde olmayabilir.
 
 ### 23 tema ve kişiselleştirme
 
@@ -8,7 +8,7 @@ Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki
 
 ### HayPlayer
 
-Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri geliştirme dalındadır. Kaynak desteği gereklidir.
+Klasik ve Cinema Glass görünümü Ayarlar Merkezi'nden seçilir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri ana dal kaynak kodundadır. Kaynak desteği gereklidir.
 
 ### HayBook
 
@@ -30,8 +30,14 @@ PDF, OCR, çeviri ve QuickJS gibi ihtiyaç duyulan imzalı bileşenler ayrı kur
 
 Android 8 ve üzeri; Android TV, Google TV, Mi Box, Mi Stick, Fire TV Stick, telefon ve tablet. Varsayılan launcher yetkisi ve medya desteği üreticiye göre değişir.
 
-## Görseller ve indirme
+## Güncel görüntüler ve indirme
 
-Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son tasarımların birebir ekran görüntüleri değildir. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
+Eski ekran görüntüleri güncel tanıtımdan çıkarıldı. Yeni gerçek Android TV ve telefon ekranları doğrulandıktan sonra eklenebilir.
 
-[Galeriler](README_TR.md) · [Kurulum](INSTALLATION_GUIDE.md) · [APK seçenekleri](https://github.com/yataypak/HayalOS-Launcher/releases) · [Bilinen sorunlar](KNOWN_ISSUES.md)
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
+
+[Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
+
+Android 8 ve üzeri için cihazınıza uygun imzalı paketi seçin. Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini ilgili sürümün varlık listesinden kontrol edin. Paket boyutu, imza ve SHA-256 bilgileri yalnızca seçilen sürüme aittir.
+
+[Kurulum](INSTALLATION_GUIDE.md) · [Bilinen sorunlar](KNOWN_ISSUES.md)

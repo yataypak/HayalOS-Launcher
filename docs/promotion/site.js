@@ -10,24 +10,6 @@ $('mode').onclick = () => {
   mode(document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark')
   try { localStorage.setItem('hayalos-appearance', document.documentElement.dataset.mode) } catch {}
 }
-function displayTheme(){
-  const option = $('skin').selectedOptions[0]
-  const settings = $('view').getAttribute('aria-pressed') === 'true'
-  const path = settings ? option.dataset.settings : option.dataset.home
-  $('view').hidden = !option.dataset.settings
-  $('view').textContent = settings ? 'Ana ekranı göster' : 'Ayarları göster'
-  $('preview').hidden = !path
-  if(path) $('preview').src = path
-  $('preview').alt = option.text + (settings ? ' ayarları' : ' ana ekranı')
-  $('caption').textContent = path ? option.dataset.source : 'Bu temanın emülatör görüntüsü bekleniyor.'
-  $('description').textContent = option.dataset.note
-  $('palette').replaceChildren(...option.dataset.colors.split(',').map(color=>{
-    const swatch=document.createElement('span')
-    swatch.style.background=color
-    swatch.title=color
-    return swatch
-  }))
-}
-$('skin').onchange=()=>{ $('view').setAttribute('aria-pressed','false'); displayTheme() }
-$('view').onclick=()=>{ $('view').setAttribute('aria-pressed',String($('view').getAttribute('aria-pressed')!=='true')); displayTheme() }
+function displayTheme(){const option=$('skin').selectedOptions[0];$('description').textContent=option.dataset.note;$('caption').textContent=option.text+' — yeni gerçek ekran çekimi doğrulanmayı bekliyor.';$('palette').replaceChildren(...option.dataset.colors.split(',').map(color=>{const swatch=document.createElement('span');swatch.style.background=color;swatch.title=color;return swatch}))}
+$('skin').onchange=displayTheme
 displayTheme()

@@ -8,4 +8,4 @@
 
 - Premium tasarımlar kaynak kodda; gerçek yeni tema ve HayBook/HayCast ekranlarının görsel karşılaştırması tamamlanmadı.
 - 463 ayar katalog satırı için otomatik denetim kodları mevcut; son commitin sonuçları bekleniyor.
-- PR #8, güncel SHA için PR Validation, Android Tests ve imzalı Android 13 çalışma zamanı dahil APK iş akışı geçmeden main'e aktarılmaz.
+- PR #8 ana dala aktarıldı; son APK'nın tüm çalışma zamanı kontrolleri henüz doğrulanmış değildir.
