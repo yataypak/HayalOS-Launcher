@@ -11,6 +11,10 @@ import android.view.KeyEvent
 object LauncherMenuRoutingPolicy {
     private val activityMenuPages = setOf("home", "apps", "recent")
 
+    /** Call only after recognizing a real MENU alias or APP_SWITCH. */
+    fun normalizedMenuCode(keyCode:Int):Int =
+        if(keyCode==KeyEvent.KEYCODE_APP_SWITCH)keyCode else KeyEvent.KEYCODE_MENU
+
     fun shouldInterceptMenuAtActivity(
         page: String,
         overlayOpen: Boolean,

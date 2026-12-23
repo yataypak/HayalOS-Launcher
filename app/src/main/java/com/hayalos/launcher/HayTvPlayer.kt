@@ -2708,8 +2708,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_MENU -> {
-                        controlsVisible = true
-                        adaptiveTray = "none"; toolsDrawer = !toolsDrawer; libraryDialog = false; epgDialog = false
+                        if(event.nativeKeyEvent.repeatCount==0&&!event.nativeKeyEvent.isCanceled)dispatchRemoteAction("menu")
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_INFO -> {

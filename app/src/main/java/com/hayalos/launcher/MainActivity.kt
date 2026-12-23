@@ -101,9 +101,9 @@ internal fun isHayalMenuKey(event: android.view.KeyEvent): Boolean {
 
 class MainActivity : ComponentActivity() {
     internal var launcherMenuHandler: ((android.view.KeyEvent) -> Boolean)? = null
-    private val handledMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    private val handledMenuKeys=mutableMapOf<Triple<Int,Int,Int>,Long>()
     internal var keyDiagnosticsActive=false
-    private val backKeysDown=mutableSetOf<Pair<Int,Int>>()
+    private val backKeysDown=mutableMapOf<Triple<Int,Int,Int>,Long>()
     companion object {
         private var focusedActivity:java.lang.ref.WeakReference<MainActivity>?=null
         internal fun launcherHasWindowFocus():Boolean=focusedActivity?.get()?.hasWindowFocus()==true
@@ -111,14 +111,22 @@ class MainActivity : ComponentActivity() {
             focusedActivity?.get()?.takeIf{it.hasWindowFocus()}?.routeLauncherMenu(event)==true
     }
     private fun routeLauncherMenu(event:android.view.KeyEvent):Boolean{
+        if(keyDiagnosticsActive)return false
         if(!isHayalMenuKey(event)&&event.keyCode!=android.view.KeyEvent.KEYCODE_APP_SWITCH)return false
-        val id=event.deviceId to event.keyCode
-        if(event.action==android.view.KeyEvent.ACTION_UP)return handledMenuKeys.remove(id)
+        val id=Triple(event.deviceId,event.keyCode,event.scanCode)
+        if(event.action==android.view.KeyEvent.ACTION_UP){
+            val accepted=handledMenuKeys[id]==event.downTime
+            if(accepted)handledMenuKeys.remove(id)
+            return accepted
+        }
         if(event.action!=android.view.KeyEvent.ACTION_DOWN)return false
-        if(event.repeatCount>0)return id in handledMenuKeys
-        if(!HayalFocusHub.shouldAcceptKey("menu:${event.keyCode}", 90L))return true
-        if(launcherMenuHandler?.invoke(event)!=true)return false
-        handledMenuKeys.add(id)
+        if(handledMenuKeys[id]==event.downTime)return true
+        if(event.repeatCount>0||event.isCanceled)return false
+        val normalizedCode=LauncherMenuRoutingPolicy.normalizedMenuCode(event.keyCode)
+        val normalized=if(event.keyCode==normalizedCode)event else android.view.KeyEvent(event.downTime,event.eventTime,event.action,normalizedCode,event.repeatCount,event.metaState,event.deviceId,event.scanCode,event.flags,event.source)
+        // A distinct physical press is not a duplicate, even when it is part of a fast double tap.
+        if(launcherMenuHandler?.invoke(normalized)!=true)return false
+        handledMenuKeys[id]=event.downTime
         return true
     }
     // The Activity superclass dispatch path is required to preserve Android's standard key handling.
@@ -133,14 +141,18 @@ class MainActivity : ComponentActivity() {
             if(event.action==android.view.KeyEvent.ACTION_DOWN&&event.repeatCount==0){
                 HayalFocusHub.recordKeyEvent("Fiziksel",normalizedBack.keyCode,null)
             }
-            val key=event.deviceId to event.keyCode
+            val key=Triple(event.deviceId,event.keyCode,event.scanCode)
             if(event.action==android.view.KeyEvent.ACTION_DOWN){
+                if(event.repeatCount>0&&backKeysDown[key]==event.downTime)return true
                 val handled=super.dispatchKeyEvent(normalizedBack)
-                if(!handled)backKeysDown.add(key) else backKeysDown.remove(key)
+                if(event.repeatCount==0){
+                    if(!handled&&!event.isCanceled)backKeysDown[key]=event.downTime else backKeysDown.remove(key)
+                }
                 return true
             }
             if(event.action==android.view.KeyEvent.ACTION_UP){
-                val wasDown=backKeysDown.remove(key)
+                val wasDown=backKeysDown[key]==event.downTime
+                if(wasDown)backKeysDown.remove(key)
                 if(super.dispatchKeyEvent(normalizedBack))return true
                 if(wasDown&&!event.isCanceled)onBackPressedDispatcher.onBackPressed()
                 return true
@@ -304,7 +316,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) { focusedActivity=java.lang.ref.WeakReference(this); applyLauncherFullscreen() }
-        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear() }
+        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear();backKeysDown.clear() }
     }
 
     override fun onResume() {
