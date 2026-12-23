@@ -402,7 +402,7 @@ object HayalBackup {
         context: Context,
         includeWidgets: Boolean = true,
         includePrayer: Boolean = true,
-        includeFeedSources: Boolean = true,
+        @Suppress("UNUSED_PARAMETER") includeFeedSources: Boolean = false, // Legacy caller compatibility; retired feeds are no longer exported.
         includeUpdates: Boolean = true,
         includeDockAppearance: Boolean = true,
         includeIcons: Boolean = true,
@@ -417,7 +417,6 @@ object HayalBackup {
         val advanced = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
         val widgets = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
         val prayer = context.getSharedPreferences("hayalos_prayer", Context.MODE_PRIVATE)
-        val feeds = context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
         val updates = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
         val dockAppearance = context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
         val icons = context.getSharedPreferences("hayalos_icons", Context.MODE_PRIVATE)
@@ -427,7 +426,6 @@ object HayalBackup {
         root.put("advanced", encode(filterSafe(advanced.all)))
         if (includeWidgets) root.put("widgets", encode(filterSafe(widgets.all)))
         if (includePrayer) root.put("prayer", encode(filterSafe(prayer.all)))
-        if (includeFeedSources) root.put("feedSources", encode(filterSafe(feeds.all)))
         if (includeUpdates) root.put("updates", encode(filterSafe(updates.all)))
         if (includeDockAppearance) root.put("dockAppearance", encode(filterSafe(dockAppearance.all)))
         if (includeDockAppearance) {
@@ -473,7 +471,6 @@ object HayalBackup {
             require(launcher.isNotEmpty()) { "Yedek dosyasında ana launcher ayarı bulunamadı." }
             val widgets = root.optJSONObject("widgets")?.let(::decode)?.let(::filterSafe).orEmpty()
             val prayer = root.optJSONObject("prayer")?.let(::decode)?.let(::filterSafe).orEmpty()
-            val feeds = root.optJSONObject("feedSources")?.let(::decode)?.let(::filterSafe).orEmpty()
             val updates = root.optJSONObject("updates")?.let(::decode)?.let(::filterSafe).orEmpty()
             val dockAppearance = root.optJSONObject("dockAppearance")?.let(::decode)?.let(::filterSafe).orEmpty()
             val appearance = root.optJSONObject("appearance")
@@ -487,7 +484,6 @@ object HayalBackup {
             val advancedPrefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
             val widgetPrefs = context.getSharedPreferences("hayalos_widget_layout", Context.MODE_PRIVATE)
             val prayerPrefs = context.getSharedPreferences("hayalos_prayer", Context.MODE_PRIVATE)
-            val feedPrefs = context.getSharedPreferences("hayalos_feed_sources", Context.MODE_PRIVATE)
             val updatePrefs = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             val dockAppearancePrefs = context.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
             val iconPrefs = context.getSharedPreferences("hayalos_icons", Context.MODE_PRIVATE)
@@ -507,7 +503,6 @@ object HayalBackup {
                 add(advancedPrefs)
                 if (root.has("widgets")) add(widgetPrefs)
                 if (root.has("prayer")) add(prayerPrefs)
-                if (root.has("feedSources")) add(feedPrefs)
                 if (root.has("updates")) add(updatePrefs)
                 if (root.has("dockAppearance")) add(dockAppearancePrefs)
                 if (root.has("icons")) add(iconPrefs)
@@ -532,9 +527,6 @@ object HayalBackup {
             }
             if (root.has("prayer")) {
                 commits.add(replaceNonSensitive(prayerPrefs, prayer))
-            }
-            if (root.has("feedSources")) {
-                commits.add(replaceNonSensitive(feedPrefs, feeds))
             }
             if (root.has("updates")) {
                 commits.add(replaceNonSensitive(updatePrefs, updates))

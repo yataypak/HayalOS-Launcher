@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 private data class HayTvReadySource(
     val id: String, val title: String, val subtitle: String, val group: String,
@@ -51,9 +52,9 @@ private val hayTvReadySources = listOf(
     HayTvReadySource("tr-language", "Türkçe yayınlar", "Türkçe dilindeki ulusal ve uluslararası kanallar", "Türkiye",
         "https://dearbulut.github.io/iptv/api/v1/by-language/tur.json", "github.com/dearbulut/iptv",
         "Türkçe yayınlar JSON API üzerinden alınır; ülke filtresi yerine yayın dili kullanılır. Rehber eşleşmesi bulunan kanallarda XMLTV program bilgisi gösterilir.", type = "nexus", icon = Icons.Rounded.Language),
-    HayTvReadySource("tr-radio", "Türkiye • Radyo dizini", "Radio Browser üzerinden Türkiye istasyonları ve akış bilgileri", "Türkiye",
+    HayTvReadySource("tr-radio", "Türkiye • Radyo dizini", "Radio Browser topluluk dizini • yayıncı izinleri doğrulanmadı", "Türkiye",
         "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR&limit=500&hidebroken=true&order=votes&reverse=true", "github.com/RadioBrowser",
-        "İstasyonlar M3U yerine doğrudan JSON radyo dizininden keşfedilir. Radyo yayınlarında ortak bir XMLTV program rehberi bulunmadığından mevcutsa istasyon/akış metaverisi kullanılır.", type = "radio-browser", icon = Icons.Rounded.Radio),
+        "İstasyonlar M3U yerine JSON dizininden keşfedilir. Dizin kaydı yayın lisansı değildir. Gerçek ses kalitesi oynatma sırasında ölçülür; istasyon metaverisi varsa gösterilir.", type = "radio-browser", icon = Icons.Rounded.Radio),
     HayTvReadySource("verified-world", "Nexus • Çalışan dünya kanalları", "Üçüncü taraf küresel TV dizini • telif onayı gerekli", "Uluslararası",
         "https://dearbulut.github.io/iptv/api/v1/channels.online.json", "github.com/dearbulut/iptv",
         "Kanal, logo, yayın adresi ve sağlık bilgileri JSON API üzerinden alınır. EPG eşleşmesi bulunan kanalların program rehberi ayrıca yüklenir.", type = "nexus", icon = Icons.Rounded.Verified),
@@ -102,10 +103,17 @@ internal fun HayTvSourceCenter(
     error: String,
     onSelectSource: (IptvSource) -> Unit,
     onEditSource: (IptvSource) -> Unit,
-    onDeleteSource: (IptvSource) -> Unit
+    onDeleteSource: (IptvSource) -> Unit,
+    onPlayPlugin: (IptvEntry) -> Unit = {}
 ) {
     var section by remember { mutableStateOf("Kaynaklar") }
     val context = LocalContext.current
+    val pluginScope = rememberCoroutineScope()
+    var pluginAddress by remember { mutableStateOf("") }
+    var pluginBusy by remember { mutableStateOf(false) }
+    var pluginMessage by remember { mutableStateOf("") }
+    var pluginRepos by remember { mutableStateOf(LiveTvPluginRepositories.read(context)) }
+    var pluginResolver by remember { mutableStateOf<LiveTvPluginRepository?>(null) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     val firstSectionFocusRequester = remember { FocusRequester() }
@@ -138,7 +146,7 @@ internal fun HayTvSourceCenter(
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { firstSectionFocusRequester.requestFocus() } }
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080A12)) {
             Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17132A), Color(0xFF080A12), Color(0xFF090D17))))) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF4F46A5)))), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.PlaylistAdd, null, tint = Color.White, modifier = Modifier.size(25.dp))
                     }
@@ -150,7 +158,7 @@ internal fun HayTvSourceCenter(
                     HayTvIconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xB9161925)).border(1.dp, line, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code).forEach { (label, icon) ->
+                    listOf("Kaynaklar" to Icons.Rounded.Layers, "Hazır kaynaklar" to Icons.Rounded.AutoAwesome, "M3U / URL" to Icons.Rounded.Link, "Xtream" to Icons.Rounded.AccountCircle, "Stalker / MAC" to Icons.Rounded.Router, "Enigma2" to Icons.Rounded.Router, "TVHeadend" to Icons.Rounded.Router, "Dosya" to Icons.Rounded.FolderOpen, "GitHub / GitLab" to Icons.Rounded.Code, "JS Eklentileri" to Icons.Rounded.Extension).forEach { (label, icon) ->
                         val selected = section == label
                         var focused by remember(label) { mutableStateOf(false) }
                         Row(Modifier.then(if (label == "Kaynaklar") Modifier.focusRequester(firstSectionFocusRequester) else Modifier)
@@ -166,7 +174,7 @@ internal fun HayTvSourceCenter(
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(5.dp))
                 when (section) {
                     "Kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -250,38 +258,27 @@ internal fun HayTvSourceCenter(
                             }
                         }
                     }
-                    "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Hazır yayın katalogları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("Lisanslı içerik ve onay gerektiren harici dizinler. + ile ekle.", color = muted, fontSize = 11.sp)
+                    "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Column(Modifier.weight(1f)){
+                                Text("Hazır yayın katalogları",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                                Text("Eklemeden önce kaynak izinlerini kontrol et.",color=muted,fontSize=10.sp,maxLines=1)
                             }
-                            Icon(Icons.Rounded.Security, null, tint = Color(0xFF61D6B1), modifier = Modifier.size(22.dp))
+                            val (sourceSearchEditing, sourceSearchGate) = rememberTvKeyboardGate()
+                            OutlinedTextField(value=search,onValueChange={search=it},readOnly=!sourceSearchEditing,
+                                modifier=Modifier.weight(1f).then(sourceSearchGate),placeholder={Text("Kaynak ara…",color=muted,fontSize=11.sp)},
+                                leadingIcon={Icon(Icons.Rounded.Search,null,tint=muted)},trailingIcon={
+                                    if(search.isNotBlank())IconButton(onClick={search=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=muted)}
+                                },singleLine=true,colors=fieldColors)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            listOf("Tümü", "Türkiye", "Uluslararası", "Açık içerik").forEach { item ->
-                                FilterChip(modifier = Modifier.hayTvFocusOutline(), selected = category == item, onClick = { category = item }, label = { Text(item, fontSize = 9.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF5C3E9E), selectedLabelColor = Color.White, labelColor = muted))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                            listOf("Tümü","Türkiye","Uluslararası","Açık içerik").forEach{item->
+                                FilterChip(modifier=Modifier.hayTvFocusOutline(),selected=category==item,onClick={category=item},label={Text(item,fontSize=10.sp)},
+                                    colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF5C3E9E),selectedLabelColor=Color.White,labelColor=muted))
                             }
-                        }
-                        val (sourceSearchEditing, sourceSearchGate) = rememberTvKeyboardGate()
-                        OutlinedTextField(value = search, onValueChange = { search = it }, readOnly = !sourceSearchEditing, modifier = Modifier.fillMaxWidth().then(sourceSearchGate),
-                            placeholder = { Text("Kaynak veya kanal listesi ara…", color = muted) }, leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) }, singleLine = true,
-                            colors = fieldColors)
-                        TvTextEditActions(search, onValueChange = { search = it })
-                        Spacer(Modifier.height(9.dp))
-                        if(category=="Tümü"||category=="Türkiye"||category=="Uluslararası"){
-                            Text("Resmî yayıncı bağlantıları • kendi sayfasında açılır",color=muted,fontSize=11.sp)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                listOf("TRT canlı yayın" to "https://www.trt.net.tr/","TRT Radyo" to "https://radyo.trt.net.tr/","NASA Live" to "https://www.nasa.gov/live/").forEach{(title,link)->
-                                    HayTvTextButton(onClick={runCatching{uriHandler.openUri(link)}}){Text(title,color=accent,fontSize=11.sp)}
-                                }
-                            }
-                            Text("Yayıncıların kendi siteleri; HayPlayer akışına izinsiz aktarılmaz.",color=muted,fontSize=10.sp)
                         }
                         val visible = hayTvReadySources.filter { (category == "Tümü" || it.group == category) && (search.isBlank() || it.title.contains(search, true) || it.subtitle.contains(search, true) || it.repository.contains(search, true)) }
-                        LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                             items(visible, key = { it.id }) { item ->
                                 var addFocused by remember(item.id) { mutableStateOf(false) }
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
@@ -304,7 +301,47 @@ internal fun HayTvSourceCenter(
                                     }
                                 }
                             }
-                            if (visible.isEmpty()) item { Text("Bu bölümde eşleşen kaynak bulunamadı.", color = muted, modifier = Modifier.padding(20.dp)) }
+                            if (visible.isEmpty()) item { Text("Bu bölümde eşleşen kaynak bulunamadı.", color = muted, modifier = Modifier.padding(16.dp)) }
+                            if(category!="Açık içerik")item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                listOf("TRT" to "https://www.trt.net.tr/","TRT Radyo" to "https://radyo.trt.net.tr/","NASA Live" to "https://www.nasa.gov/live/").forEach{(title,link)->HayTvTextButton(onClick={runCatching{uriHandler.openUri(link)}}){Text(title,color=accent,fontSize=11.sp)}}
+                            }}
+                        }
+                    }
+                    "JS Eklentileri" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Kullanıcıya ait Nuvio JavaScript depoları", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Yalnızca güvenilir, kullanma hakkına sahip olduğun HTTPS manifestlerini ekle. Depoyu incelemek betik çalıştırmaz. Eklentiler ayrı QuickJS bileşeninde açık onayınla çalışır.", color = muted, fontSize = 12.sp)
+                        val (pluginEditing, pluginGate) = rememberTvKeyboardGate()
+                        OutlinedTextField(value = pluginAddress, onValueChange = { pluginAddress = it }, readOnly = !pluginEditing, modifier = Modifier.fillMaxWidth().then(pluginGate), label = { Text("Nuvio manifest HTTPS adresi") }, singleLine = true, colors = fieldColors)
+                        TvTextEditActions(pluginAddress, onValueChange = { pluginAddress = it })
+                        HayTvTextButton(enabled = !pluginBusy && pluginAddress.startsWith("https://", true), onClick = {
+                            val input = pluginAddress.trim()
+                            pluginBusy = true
+                            pluginMessage = ""
+                            pluginScope.launch {
+                                try {
+                                    val inspection = LiveTvPluginRepositories.inspect(input)
+                                    require(inspection.repository.platform == "NUVIO JS") { "Bu belge Nuvio JavaScript manifesti değil." }
+                                    LiveTvPluginRepositories.save(context, inspection.repository)
+                                    pluginRepos = LiveTvPluginRepositories.read(context)
+                                    pluginMessage = "Manifest kaydedildi; henüz kod çalıştırılmadı."
+                                } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                catch (e: Exception) { pluginMessage = "Manifest doğrulanamadı: " + (e.message ?: "Bilinmeyen hata") }
+                                finally { pluginBusy = false }
+                            }
+                        }) { Text(if (pluginBusy) "İnceleniyor…" else "Manifesti doğrula ve kaydet") }
+                        if (pluginMessage.isNotBlank()) Text(pluginMessage, color = muted, fontSize = 11.sp)
+                        pluginRepos.filter { it.platform == "NUVIO JS" }.forEach { repo ->
+                            Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(repo.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(repo.address, color = muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                HayTvTextButton(onClick = {
+                                    if (HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) pluginResolver = repo
+                                    else HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
+                                }) { Text("Akış ara") }
+                                HayTvTextButton(onClick = { LiveTvPluginRepositories.remove(context, repo.id); pluginRepos = LiveTvPluginRepositories.read(context) }) { Text("Kaldır") }
+                            }
                         }
                     }
                     else -> {
@@ -412,6 +449,10 @@ internal fun HayTvSourceCenter(
                 }
             }
         }
+    }
+
+    pluginResolver?.let { repo ->
+        NuvioStreamResolverDialog(repository = repo, accent = accent, onPlay = { entry -> pluginResolver = null; onPlayPlugin(entry) }, onDismiss = { pluginResolver = null })
     }
 
     pending?.let { item ->

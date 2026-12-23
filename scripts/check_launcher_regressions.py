@@ -13,6 +13,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         main = source("MainActivity.kt")
         self.assertNotIn("HayUniversePage(ui", main)
         self.assertNotIn("HayFeedPage(ui", main)
+        self.assertNotIn("FeedScreen(", main)
+        self.assertNotIn("HayFeed", source("Pages.kt"))
+        for removed in ("FeedScreen.kt", "FeedReader.kt"):
+            self.assertFalse((ROOT / removed).exists())
+        for file in ("TopIconAppearance.kt", "TvHome.kt"):
+            self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
+        self.assertIn('"haylife", "hayfeed", "hayuniverse" -> "home"', main)
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
@@ -164,8 +171,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("canVodRecord", player)
         self.assertIn("recordSeason", player)
         self.assertIn("posterFailed", home)
-        self.assertIn('val primary = listOf("movies", "series", "channels", "radio")', home)
-        self.assertIn('primary.filter { it in order } + order.filterNot { it in primary }', home)
+        self.assertIn('val defaultShelfOrder = listOf("movies", "series", "channels", "radio",', source("TvThemeCatalog.kt"))
+        self.assertIn('sections.shelfOrder().forEach { shelfKey ->', home)
+        self.assertIn('sections.moveShelf(key, next - from)', source("HayalSettingsCatalog.kt"))
+        self.assertIn('sections.setShelfOrder(before)', source("HayalSettingsCatalog.kt"))
         for label in ("Film İzle", "Dizi İzle", "TV İzle", "Radyo Dinle"):
             self.assertIn('MosaicContentShelf("' + label + '"', home)
         self.assertNotIn("androidx.compose.runtime.androidx.compose.runtime.key", source("Pages.kt"))
@@ -191,7 +200,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("manualSelectionGeneration!=generation", player)
         self.assertIn("recordWallEnd", player)
         self.assertIn("recordPlanProgram=program", player)
-        self.assertIn('listOf("Saat","EPG","Hızlı")', player)
+        self.assertIn('listOf("Hızlı","Saat","EPG")', player)
+        self.assertIn('listOf("Cihaz","USB","Bulut")', player)
+        self.assertIn("ActivityResultContracts.OpenDocumentTree()", player)
+        self.assertIn("recordPlans.take(25)", player)
         self.assertIn("acceptedRights", center)
         self.assertIn("CC BY 3.0", iptv)
         self.assertIn("TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI", pages)
@@ -213,6 +225,11 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("event.scanCode in setOf(127,139)", main)
         self.assertIn("routeLauncherMenu(event)", main)
         self.assertIn("handledMenuKeys.remove(id)", main)
+        self.assertIn("handledMenuKeys[id]==event.downTime", main)
+        self.assertIn("handledMenuKeys.clear();backKeysDown.clear()", main)
+        self.assertIn("Triple(event.deviceId,event.keyCode,event.scanCode)", main)
+        self.assertIn("LauncherMenuRoutingPolicy.normalizedMenuCode", main)
+        self.assertIn('if(event.nativeKeyEvent.repeatCount==0&&!event.nativeKeyEvent.isCanceled)dispatchRemoteAction("menu")', source("HayTvPlayer.kt"))
         self.assertIn("Back is owned by Android", main)
         self.assertIn("n.eventTime-n.downTime>=550L", ui)
         self.assertIn("routeMenuFromAccessibility(event)", service)
@@ -284,9 +301,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         extract = source("HayBookTextExtraction.kt")
         reader = source("HayBookPage.kt")
         service = Path(__file__).resolve().parents[1] / "ocrcomponent/src/main/java/com/hayalos/components/ocr/OcrService.kt"
-        pdf_service = Path(__file__).resolve().parents[1] / "pdfcomponent/src/main/java/com/hayalos/components/pdf/PdfTextService.kt"
         self.assertIn("TextRecognizerOptions.DEFAULT_OPTIONS", service.read_text())
+        pdf_service = Path(__file__).resolve().parents[1] / "pdfcomponent/src/main/java/com/hayalos/components/pdf/PdfTextService.kt"
         self.assertIn("PDFTextStripper", pdf_service.read_text())
+        self.assertNotIn("PDDocument.load", extract)
         for marker in ("HayalComponent.PDF", "HayalBinding.pdfText(ctx)", "HayalBinding.ocr(ctx)", "client.api.readPage", "bitmap.recycle()", "saveExtracted"):
             self.assertIn(marker, extract)
         self.assertIn("extractReadableBook()", reader)
@@ -482,7 +500,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_full_bleed_backdrops(self):
         scene = source("SignatureBackdrop.kt")
-        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea"):
+        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea", "polar", "copper", "pearl", "mystic", "aurora-glass", "obsidian-cinema", "solar-luxe"):
             self.assertIn('"skin-' + name + '"', scene)
         self.assertIn("SignatureSceneBackdrop(theme, modifier)", source("TvThemeCatalog.kt"))
         self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
@@ -499,14 +517,40 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 15)
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 22)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe"):
+            self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)
         self.assertIn('signatureLayoutId(themeId)', source("TvThemeCatalog.kt"))
         self.assertIn('signatureSkinCatalogV1', source("Model.kt"))
         home = source("TvHome.kt")
         self.assertIn("rotationZ=-90f", home)
-        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) 2', home)
+        self.assertIn('val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) when(homeTheme.id)', home)
+        self.assertIn('"skin-aurora-glass" -> continueCount; "skin-obsidian-cinema" -> 2; "skin-solar-luxe" -> 3.coerceAtMost(continueCount); else -> 2', home)
+        self.assertIn('if(homeTheme.id == "skin-solar-luxe") { continueContent(); heroContent() }', home)
+        self.assertIn('"skin-obsidian-cinema" -> if(compact) 166.dp else 260.dp', home)
+
+    def test_premium_visual_routes(self):
+        player = source("HayTvPlayer.kt")
+        self.assertIn('player_visual_style', player)
+        self.assertIn('LocalPlayerCinema provides premium', player)
+        self.assertIn('PremiumPlayerRibbon(', player)
+        self.assertIn('player_visual_style', source("HayalSettingsCatalog.kt"))
+        self.assertIn('showDetailPanel=wide&&maxWidth>=850.dp', source("HayBookPage.kt"))
+        self.assertIn('HayCastConnectionHero(', source("PhoneEditCenter.kt"))
+        self.assertIn('premiumControlShape', source("Widgets.kt"))
+        self.assertIn('settingsRowIcon(r.title)', source("Pages.kt"))
+        self.assertIn('libraryReturnFocus', source("HayBookPage.kt"))
+        self.assertIn('requestBookFocus(selectedShelfFocus,libraryReturnFocus', source("HayBookPage.kt"))
+        self.assertIn('pairingPanel(Modifier.fillMaxWidth())', source("PhoneEditCenter.kt"))
+        self.assertIn('restoreDeviceFocus=true', source("PhoneEditCenter.kt"))
+        self.assertIn('keyBringIntoView.bringIntoView()', player)
+        self.assertIn('"mini_player" -> enterMiniPlayer()', player)
+        self.assertIn('"pip" -> enterMiniPlayer()', player)
+        self.assertIn('controlsVisible = previousControls', player)
+        self.assertIn('focusIdentity = "cinema_category_$key"', player)
+        self.assertIn('category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++', player)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
@@ -560,8 +604,14 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("if (!granted)", player)
         self.assertIn("if (muted || effective <= 0f) yt.mute() else yt.unMute()", player)
         self.assertIn("yt.setVolume((effective * 100f).toInt().coerceIn(0, 100))", player)
-        self.assertEqual(2, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
-        self.assertEqual(2, player.count("onPause = { pauseForAudioFocus(player) }"))
+        # One shared focus request, used by initial playback and recovery.
+        self.assertEqual(1, player.count("onDuck = { gain -> updateAudioFocusGain(player, gain) }"))
+        self.assertEqual(1, player.count("onPause = { pauseForAudioFocus(player) }"))
+        self.assertIn("val focusGranted = shouldPlay && (HayalAudioFocusCoordinator.currentOwner()", player)
+        self.assertIn("player.playWhenReady = focusGranted", player)
+        self.assertIn("player.playWhenReady = false\n        player.setMediaItem(mediaItem)", player)
+        recovery = player.split("fun recoverPlayback()", 1)[1].split("LaunchedEffect(playbackStatsDialog", 1)[0]
+        self.assertIn("|| requestPlayerFocus(player)", recovery)
         self.assertGreaterEqual(player.count("requestPlayerFocus(player"), 5)
         self.assertNotIn("player.volume = gain", player)
         self.assertIn("runCatching { youtubePlayer?.pause() }", player)
@@ -570,7 +620,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         player = source("HayTvPlayer.kt")
         self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
         self.assertIn('recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null', player)
-        self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        scheduleRights=false\n        recordPlanProgram=null', player)
+        self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        recordTargetMode="Cihaz";recordTargetUri="";recordTargetError=""\n        scheduleRights=false\n        recordPlanProgram=null', player)
 
     def test_persistent_hls_recording_plan(self):
         player = source("HayTvPlayer.kt")

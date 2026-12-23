@@ -42,6 +42,7 @@ internal object HayBookTextExtraction {
                 size += text.toByteArray(Charsets.UTF_8).size
                 require(size <= 10 * 1024 * 1024) { "Metin boyutu sınırı aşıldı; eksik kitap kaydedilmedi." }
                 output += HayBookLibrary.paginate("Sayfa " + (index + 1) + "\n\n" + text.ifBlank { "[Bu sayfada metin tanınamadı.]" })
+                coroutineContext.ensureActive()
                 onProgress(index + 1, original.count)
             }
             if (book.format == "pdf") {
@@ -51,6 +52,7 @@ internal object HayBookTextExtraction {
                 }
                 val client = pdfExtractor ?: HayalBinding.pdfText(ctx).also { pdfExtractor = it }
                 val pdfFile = File(book.file)
+                require(pdfFile.isFile && pdfFile.length() <= 120L * 1024 * 1024) { "PDF dosyası okunamıyor veya boyut sınırı aşıldı." }
                 val sessionId = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use {
                     client.api.openDocument(it)
                 }
@@ -71,8 +73,7 @@ internal object HayBookTextExtraction {
             require(recognized > 0) { "Okunabilir metin bulunamadı. Görselin kalitesini ve yazı dilini kontrol et." }
             output
         } finally {
-            recognizer?.close()
-            pdfExtractor?.close()
+            try { recognizer?.close() } finally { pdfExtractor?.close() }
         }
     }
 

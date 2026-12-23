@@ -50,6 +50,8 @@ data class Stats(
 class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsRepository? = null) {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var persistedValues: Map<String, Any> = emptyMap()
+    // Retired launcher widgets must not be re-enabled by old backups or remote settings.
+    private val retiredFeatureKeys = setOf("wWorld", "wNote", "wNews", "wSports", "wExchange", "module.news", "module.sports", "module.finance")
     init { p.edit().remove("orbitCount").remove("curve").remove("iconSize").remove("sceneColors").remove("scene").apply() }
     private fun persist(key: String, value: Any, scopedKey: String? = null) {
         if (key == "theme" && value is Int) p.edit().putBoolean("signatureSkinCatalogV1", true).apply()
@@ -72,9 +74,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     }
 
     fun restoreFromDataStore(values: Map<String, Any>) {
-        persistedValues = values
+        persistedValues = values.filterKeys { it !in retiredFeatureKeys }
         fun int(key: String, state: MutableIntState) { (values[key] as? Int)?.let { state.intValue = it } }
-        fun bool(key: String, state: MutableState<Boolean>) { (values[key] as? Boolean)?.let { state.value = it } }
+        fun bool(key: String, state: MutableState<Boolean>) {
+            if (key in retiredFeatureKeys) state.value = false
+            else (values[key] as? Boolean)?.let { state.value = it }
+        }
         int("palette", palette); int("bg", bg); int("sort", sort); (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, p.getBoolean("signatureSkinCatalogV1", false)) }; int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("motionSpeed", motionSpeed); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
@@ -85,11 +90,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         bool("appShowUsageCount", appShowUsageCount)
         bool("wClock", wClock); bool("wWeather", wWeather); bool("wPrayer", wPrayer); bool("wSystem", wSystem)
         bool("wMedia", wMedia); bool("wRecent", wRecent); bool("wFav", wFav); bool("wQuick", wQuick)
-        bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar)
-        bool("wTimer", wTimer)
-        bool("wQuran", wQuran); bool("wContinue", wContinue); bool("wAppCards", wAppCards); bool("lite", lite)
+        bool("wDock", wDock); bool("wAnalog", wAnalog); bool("wCalendar", wCalendar); bool("wWorld", wWorld)
+        bool("wNote", wNote); bool("wTimer", wTimer); bool("wNews", wNews); bool("wSports", wSports)
+        bool("wExchange", wExchange); bool("wQuran", wQuran); bool("wContinue", wContinue); bool("wAppCards", wAppCards); bool("lite", lite)
         bool("module.lifestyle", moduleLifestyle); bool("module.prayer", modulePrayer)
-        bool("module.media", moduleMedia)
+        bool("module.news", moduleNews); bool("module.sports", moduleSports)
+        bool("module.finance", moduleFinance); bool("module.media", moduleMedia)
         (values["note"] as? String)?.let { note.value = it }
         (values["brand_name"] as? String)?.let { brandName.value = it }
         (values["brand_mark"] as? String)?.let { brandMark.value = it }
@@ -133,7 +139,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val wDock = mutableStateOf(p.getBoolean("wDock", true))
     val wAnalog = mutableStateOf(p.getBoolean("wAnalog", true))
     val wCalendar = mutableStateOf(p.getBoolean("wCalendar", true))
+    val wWorld = mutableStateOf(false)
+    val wNote = mutableStateOf(false)
     val wTimer = mutableStateOf(p.getBoolean("wTimer", true))
+    val wNews = mutableStateOf(false)
+    val wSports = mutableStateOf(false)
+    val wExchange = mutableStateOf(false)
     val wQuran = mutableStateOf(p.getBoolean("wQuran", true))
     val wContinue = mutableStateOf(p.getBoolean("wContinue", true))
     val wAppCards = mutableStateOf(p.getBoolean("wAppCards", true))
@@ -144,6 +155,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     /** İsteğe bağlı özellik grupları. Varsayılanlar mevcut kullanıcı deneyimini korur. */
     val moduleLifestyle = mutableStateOf(p.getBoolean("module.lifestyle", true))
     val modulePrayer = mutableStateOf(p.getBoolean("module.prayer", true))
+    val moduleNews = mutableStateOf(false)
+    val moduleSports = mutableStateOf(false)
+    val moduleFinance = mutableStateOf(false)
     val moduleMedia = mutableStateOf(p.getBoolean("module.media", true))
     /** Performans tasarrufu: arka plan sorgularını seyreltir. */
     val lite = mutableStateOf(p.getBoolean("lite", false))
@@ -155,8 +169,8 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     private fun widgetStates() = listOf(
         "wClock" to wClock, "wWeather" to wWeather, "wPrayer" to wPrayer, "wSystem" to wSystem,
         "wMedia" to wMedia, "wRecent" to wRecent, "wFav" to wFav, "wQuick" to wQuick,
-        "wDock" to wDock, "wAnalog" to wAnalog, "wCalendar" to wCalendar,
-        "wTimer" to wTimer, "wQuran" to wQuran, "wContinue" to wContinue, "wAppCards" to wAppCards
+        "wDock" to wDock, "wAnalog" to wAnalog, "wCalendar" to wCalendar, "wWorld" to wWorld,
+        "wNote" to wNote, "wTimer" to wTimer, "wNews" to wNews, "wSports" to wSports, "wExchange" to wExchange, "wQuran" to wQuran, "wContinue" to wContinue, "wAppCards" to wAppCards
     )
 
     fun setInt(key: String, s: MutableIntState, v: Int) {
@@ -165,8 +179,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         persist(key, safeValue)
     }
     fun setBool(key: String, s: MutableState<Boolean>, v: Boolean) {
-        s.value = v
-        persist(key, v)
+        val enabled = v && key !in retiredFeatureKeys
+        s.value = enabled
+        persist(key, enabled)
     }
 
     /** Tema bağımsız uygulama merkezi tercihleri. */
@@ -177,17 +192,22 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 
     /** Modül anahtarları tema düzeninden bağımsız, tek bir global tercihtir. */
     fun setModuleEnabled(key: String, s: MutableState<Boolean>, enabled: Boolean) {
-        s.value = enabled
-        persist("module.$key", enabled)
+        val active = enabled && "module.$key" !in retiredFeatureKeys
+        s.value = active
+        persist("module.$key", active)
     }
 
     fun setWidgetEnabled(key: String, enabled: Boolean) {
+        if (key in setOf("world", "notes", "news", "sports", "exchange")) return
         if (enabled) {
             when (key) {
-                "clock", "weather", "calendar", "timer", "analog" ->
+                "clock", "weather", "calendar", "world", "notes", "timer", "analog" ->
                     if (!moduleLifestyle.value) setModuleEnabled("lifestyle", moduleLifestyle, true)
                 "prayer", "quran" ->
                     if (!modulePrayer.value) setModuleEnabled("prayer", modulePrayer, true)
+                "news" -> if (!moduleNews.value) setModuleEnabled("news", moduleNews, true)
+                "sports" -> if (!moduleSports.value) setModuleEnabled("sports", moduleSports, true)
+                "exchange" -> if (!moduleFinance.value) setModuleEnabled("finance", moduleFinance, true)
                 "media", "continue" ->
                     if (!moduleMedia.value) setModuleEnabled("media", moduleMedia, true)
             }
@@ -205,7 +225,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             "quick" -> setBool("wQuick", wQuick, enabled)
             "analog" -> setBool("wAnalog", wAnalog, enabled)
             "calendar" -> setBool("wCalendar", wCalendar, enabled)
+            "world" -> setBool("wWorld", wWorld, enabled)
+            "notes" -> setBool("wNote", wNote, enabled)
             "timer" -> setBool("wTimer", wTimer, enabled)
+            "news" -> setBool("wNews", wNews, enabled)
+            "sports" -> setBool("wSports", wSports, enabled)
+            "exchange" -> setBool("wExchange", wExchange, enabled)
             "appcards" -> setBool("wAppCards", wAppCards, enabled)
         }
     }
@@ -306,6 +331,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setInt("glass", glass, 1); setInt("focusGrow", focusGrow, 1); setBool("bigText", bigText, false)
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, true)
+                setModuleEnabled("news", moduleNews, false)
+                setModuleEnabled("sports", moduleSports, false)
+                setModuleEnabled("finance", moduleFinance, false)
                 setModuleEnabled("media", moduleMedia, true)
             }
         }
@@ -343,8 +371,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         appHideSystemApps.value = false; appShowNewBadge.value = true; appShowUsageCount.value = false
         wClock.value = true; wWeather.value = true; wPrayer.value = true; wSystem.value = true
         wMedia.value = true; wRecent.value = true; wFav.value = true; wQuick.value = true; wDock.value = true
-        wAnalog.value = true; wCalendar.value = true; wTimer.value = true; wQuran.value = true; wContinue.value = true; wAppCards.value = true
-        moduleLifestyle.value = true; modulePrayer.value = true; moduleMedia.value = true
+        wAnalog.value = true; wCalendar.value = true; wWorld.value = false; wNote.value = false; wTimer.value = true; wNews.value = false; wSports.value = false; wExchange.value = false; wQuran.value = true; wContinue.value = true; wAppCards.value = true
+        moduleLifestyle.value = true; modulePrayer.value = true; moduleNews.value = false
+        moduleSports.value = false; moduleFinance.value = false; moduleMedia.value = true
         note.value = ""; brandName.value = "HAYALOS"; brandMark.value = "H"; brandTagline.value = "BEYOND THE SCREEN"; lite.value = false
     }
 }

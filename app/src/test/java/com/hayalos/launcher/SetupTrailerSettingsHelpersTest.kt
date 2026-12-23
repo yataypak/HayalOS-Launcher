@@ -71,6 +71,23 @@ class SetupTrailerSettingsHelpersTest {
     }
 
     @Test
+    fun trailerFallbackUsesVerifiedEmbedsAndNeverRepeatsRejectedIds() {
+        val blocked = TrailerCandidate("12345678901", "tr", official = true, source = "TMDB")
+        val second = TrailerCandidate("01234567890", "tr", official = true, source = "TMDB")
+        val verified = TrailerCandidate("AbC_123-xyZ", "en", official = true, source = "YouTube API")
+        val unverified = verified.copy(official = false)
+        assertEquals(blocked, HayalTrailerSupport.rankCandidates(listOf(unverified, blocked)).first())
+        assertEquals(verified, HayalTrailerSupport.rankCandidates(listOf(blocked, second, verified)).first())
+        assertEquals(verified, HayalTrailerSupport.nextFallbackCandidate(blocked.videoId, setOf(blocked.videoId), listOf(blocked, second, verified)))
+        assertEquals(second, HayalTrailerSupport.nextFallbackCandidate(verified.videoId, setOf(blocked.videoId), listOf(blocked, second, verified)))
+        assertNull(HayalTrailerSupport.nextFallbackCandidate(second.videoId, setOf(blocked.videoId, verified.videoId), listOf(blocked, second, verified)))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("150"))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("5"))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("HTML_5_PLAYER"))
+        assertFalse(HayalTrailerSupport.shouldTryNextCandidate("UNKNOWN"))
+    }
+
+    @Test
     fun trailerTimeoutBoundary() {
         assertFalse(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 5_000L))
         assertTrue(HayalTrailerSupport.shouldTimeout(ready = false, playing = false, elapsedMs = 12_000L))
@@ -92,7 +109,13 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals("2 KB", HayalComponentCatalog.formatBytesTr(2048L))
         assertEquals("10 sn", HayalComponentCatalog.formatEtaTr(10L))
         assertEquals("1 dk 5 sn", HayalComponentCatalog.formatEtaTr(65L))
-        assertEquals(5, HayalComponentCatalog.all().size)
+        assertEquals(HayalComponent.entries.toSet(), HayalComponentCatalog.all().map { it.component }.toSet())
+        assertFalse(HayalComponent.SPEECH.bundled)
+        assertFalse(HayalComponent.PDF.bundled)
+        assertFalse(HayalComponent.QUICKJS.bundled)
+        assertEquals(listOf(HayalComponent.SPEECH, HayalComponent.PDF, HayalComponent.OCR), HayalComponentCatalog.filterPendingForQueue(
+            listOf(HayalComponent.SPEECH, HayalComponent.PDF, HayalComponent.OCR), emptySet()
+        ))
     }
 
     @Test

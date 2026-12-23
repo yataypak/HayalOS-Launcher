@@ -162,7 +162,7 @@ internal object HayalMediaDetailMetadata {
         val meta=runCatching{json("https://v3-cinemeta.strem.io/meta/"+kind+"/"+id+".json").getJSONObject("meta")}.getOrNull()
         val cinemetaTrailers=meta?.optJSONArray("trailers").objects().mapNotNull{row->
             HayalTrailerSupport.cleanVideoId(row.field("source"))?.let{vid->
-                TrailerCandidate(videoId=vid,language="",title=row.field("type").ifBlank{"Fragman"},official=true,source="Cinemeta",isTeaser=row.field("type").equals("Teaser",true))
+                TrailerCandidate(videoId=vid,language="",title=row.field("type").ifBlank{"Fragman"},official=row.optBoolean("official"),source="Cinemeta",isTeaser=row.field("type").equals("Teaser",true))
             }
         }.distinctBy{it.videoId}
         val trailer=cinemetaTrailers.firstOrNull()?.videoId.orEmpty()

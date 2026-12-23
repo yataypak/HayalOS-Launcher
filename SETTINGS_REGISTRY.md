@@ -1,8 +1,8 @@
 # HayalOS Launcher — Ayarlar Kayıt Defteri (SETTINGS_REGISTRY)
 
-Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletilmiş katalog (`HayalSettingsCatalog.kt`) üzerinden kullanıcıya sunulan **gerçek, kalıcı ve canlı bağlı** ayarların eksiksiz dökümünü içerir.
+Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin beklediği satır sayılarını gösterir.
 
-> Hiçbir ayar göstermelik değildir: her satır kendi `SharedPreferences` deposunu veya gerçek Android sistem API'sini okur/yazar. Statik taban toplamı **655 gerçek ayar**dır (gizlenen uygulamalar ve Drive yedekleri varsa dinamik satırlar buna eklenir).
+> [SettingsScreenAuditTest.kt](app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) içinde 18 sekme için toplam **639 satır** denetlenir. Gizli uygulamalar ve yedekler gibi değişken kayıtlar cihazdaki sayıyı etkileyebilir.
 
 ---
 
@@ -10,13 +10,13 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 
 | Sekme ID | Ana Grup | Alt Kategori | Satır Sayısı | Kaynak Dosya | Birincil Depo / Mekanizma |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | Görünüm ve kişiselleştirme | Görünüm | 13 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
+| 1 | Görünüm ve kişiselleştirme | Görünüm | 12 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 2 | Görünüm ve kişiselleştirme | Ana ekran | 7 | `Pages.kt`, `Model.kt` | `hayalos_v2`, `hayalos_unified_home` |
 | 19 | Görünüm ve kişiselleştirme | **Üst menü ve ikonlar** | **179** | `HayalSettingsCatalog.kt`, `TvHome.kt`, `TopIconAppearance.kt` | `hayalos_top_nav_buttons`, `hayalos_top_menu_buttons`, `hayalos_top_menu_frame`, `hayalos_top_icon_appearance` |
 | 20 | Görünüm ve kişiselleştirme | **Raflar ve kartlar** | **262** | `HayalSettingsCatalog.kt`, `UnifiedHomeTheme.kt`, `TopIconAppearance.kt` | `hayalos_unified_home`, `hayalos_shelf_title_appearance` |
-| 3 | Görünüm ve kişiselleştirme | Widget'ler | 24 (5 + 19 widget) | `Pages.kt`, `StudioHome.kt` | `hayalos_v2`, `WidgetLayoutState` (`HayalWidgetKeys`) |
+| 3 | Görünüm ve kişiselleştirme | Widget'ler | 19 | `Pages.kt`, `StudioHome.kt` | `hayalos_v2`, `WidgetLayoutState` (`HayalWidgetKeys`) |
 | 5 | Görünüm ve kişiselleştirme | Dock | 18 | `Pages.kt`, `Model.kt`, `Widgets.kt` | `hayalos_v2`, `hayalos_dock_appearance` |
-| 6 | Görünüm ve kişiselleştirme | Akıllı sahneler | 15 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
+| 6 | Görünüm ve kişiselleştirme | Akıllı sahneler | 13 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 4 | Uygulama yönetimi | Uygulamalar | 16 (+ gizli uygulamalar) | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 8 | Kumanda ve medya | Kumanda | 10 | `Pages.kt`, `FocusAppearance.kt` | `hayalos_remote_focus`, `advanced` |
 | 9 | Kumanda ve medya | Ses ve medya | 8 | `Pages.kt`, `Advanced.kt` | `advanced` / Android `AudioManager` |
@@ -25,10 +25,10 @@ Bu belge, HayalOS Ayarlar Merkezi (`Pages.kt` → `SettingsPage`) ve genişletil
 | 10 | Güvenlik ve gizlilik | Bildirim ve izin merkezi | 12 | `Pages.kt`, `NotificationUi.kt` | `hayalos_notifications`, `SystemAccessHelper` |
 | 16 | Bağlantı ve aksesuarlar | Aksesuarlar | 5 | `Pages.kt` | Android Bluetooth / klavye / USB / HDMI / altyazı yöneticisi |
 | 12 | Sistem ve bakım | Güncellemeler | 6 | `Pages.kt`, `HayalUpdateManager.kt` | `hayalos_update` |
-| 13 | Sistem ve bakım | Yedekleme | 18 (+ Drive yedekleri) | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
-| 14 | Sistem ve bakım | Sistem | 32 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
+| 13 | Sistem ve bakım | Yedekleme | 17 | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
+| 14 | Sistem ve bakım | Sistem | 25 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
 | 18 | Cihaz bağlantısı | HayCast • Sistem Bağlantıları | 2 | `Pages.kt`, `PhoneEditCenter.kt` | `HayCast` eşleştirme deposu |
-| — | **Toplam (statik taban)** | **18 sekme (tümü dolu)** | **655** | — | — |
+| — | **Toplam (ekran testi)** | **18 sekme (tümü dolu)** | **639** | — | — |
 
 ---
 

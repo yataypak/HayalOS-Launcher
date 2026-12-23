@@ -221,7 +221,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(39.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("GÜNCELLEME MERKEZİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
-                Text("Sürüm • indirme • tanılama", color = Color(0xFF9FB0C1), fontSize = 9.sp)
+                Text("HayalOS Launcher  •  hayalos.tech", color = Color(0xFF9FB0C1), fontSize = 9.sp)
             }
             FocusBox(Modifier.size(34.dp), CircleShape, focusKey = "update_refresh", contentId = "update_refresh", onClick = { if (!checking) refreshKey++ }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -731,7 +731,7 @@ private fun GeminiAccessSetting(context: Context, onChanged: () -> Unit) {
         title = { Text("GitHub erişimi (isteğe bağlı)") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("HayalOS-Launcher herkese açık; güncelleme için anahtar gerekmez. API kotası için istersen yalnızca bu depoya Contents → Read-only izinli fine-grained token oluştur. Anahtar cihazda şifreli saklanır.")
+                Text("Destek • info@hayalos.tech\nGüncellemeler için anahtar gerekmez. API kotası için istersen yalnızca bu depoya Contents → Read-only izinli fine-grained token oluştur. Anahtar cihazda şifreli saklanır.")
                 androidx.compose.material3.OutlinedTextField(
                     value = input, onValueChange = { input = it }, enabled = !busy, singleLine = true,
                     label = { Text("GitHub okuma anahtarı") },

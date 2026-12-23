@@ -33,6 +33,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
@@ -237,39 +240,31 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "permissions") {
-    val categoryRailState = rememberHayalLazyListState("permissions_cats", permissionCategories.size, permissionCategories)
-    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("permissions_$selectedCategory")), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("İzin ve erişim merkezi", "${report.deviceFamily} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) • Gerçek Android API durumları", onBack)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                if (refresh > 0) "Son kontrol: güncel • Kategori: $selectedCategory" else "Merkezi izin denetimi hazır",
-                color = Ink.muted, fontSize = 10.sp
-            )
-            GlassButton("Yeniden kontrol et", Icons.Rounded.Settings) { refresh++ }
+    androidx.activity.compose.BackHandler(onBack=onBack)
+    Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f)){
+                Text("İzin ve erişim merkezi",color=Ink.text,fontSize=18.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                Text("${report.deviceFamily} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",color=Ink.muted,fontSize=10.sp,maxLines=1)
+            }
+            GlassButton("Yenile",Icons.Rounded.Settings){refresh++}
+            GlassButton("Ana ekran",Icons.Rounded.Home){onBack()}
         }
-        Panel(Modifier.fillMaxWidth(), "Merkezi durum özeti") {
-            Text(
-                "Verildi: ${report.countByState(SystemAccessState.GRANTED)} • " +
-                    "Verilmedi: ${report.countByState(SystemAccessState.DENIED)} • " +
-                    "Kısmen: ${report.countByState(SystemAccessState.PARTIAL)} • " +
-                    "Onay bekleniyor: ${report.countByState(SystemAccessState.AWAITING_USER_APPROVAL)} • " +
-                    "Bağlantı bekleniyor: ${report.countByState(SystemAccessState.AWAITING_SERVICE_CONNECTION)}",
-                color = Ink.text, fontSize = 10.sp
-            )
-            Text(
-                "Kısıtlandı: ${report.countByState(SystemAccessState.RESTRICTED_BY_SYSTEM)} • " +
-                    "Yapılandırma: ${report.countByState(SystemAccessState.CONFIGURATION_REQUIRED)} • " +
-                    "Desteklemiyor: ${report.countByState(SystemAccessState.UNSUPPORTED)} • " +
-                    "Gerekli değil: ${report.countByState(SystemAccessState.NOT_REQUIRED)}",
-                color = Ink.muted, fontSize = 10.sp
-            )
-        }
-        LazyRow(state = categoryRailState, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(permissionCategories.size, key = { permissionCategories[it] }) { idx ->
-                val cat = permissionCategories[idx]
-                GlassButton(cat, Icons.Rounded.Security, selected = selectedCategory == cat, focusKey = "perm_cat", contentId = cat, focusIndex = idx) { selectedCategory = cat }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            listOf("Verildi" to SystemAccessState.GRANTED,"Eksik" to SystemAccessState.DENIED,"Onay" to SystemAccessState.AWAITING_USER_APPROVAL,"Yapılandırma" to SystemAccessState.CONFIGURATION_REQUIRED).forEach{(label,state)->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha=.07f)).padding(horizontal=8.dp,vertical=4.dp)){
+                    Text(label,color=Ink.muted,fontSize=9.sp,maxLines=1)
+                    Text(report.countByState(state).toString(),color=stateColor(state),fontSize=14.sp,fontWeight=FontWeight.Bold)
+                }
             }
         }
+        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.width(116.dp).fillMaxHeight().verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                permissionCategories.forEachIndexed{idx,cat->
+                    GlassButton(cat,Icons.Rounded.Security,Modifier.fillMaxWidth(),selected=selectedCategory==cat,focusKey="perm_cat",contentId=cat,focusIndex=idx){selectedCategory=cat}
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("permissions_$selectedCategory")).focusGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         if (showCat("Temel", "Launcher", "HayCast")) Panel(Modifier.fillMaxWidth(), "Ağ, yerel ağ ve varsayılan ana ekran") {
             Text("İnternet bağlantısı: " + if (report.networkConnected) "Bağlı (${SystemAccessState.GRANTED.label})" else "Bağlantı yok", color = if (report.networkConnected) h.a else Ink.muted, fontSize = 11.sp)
             Text("Wi-Fi durumu (ACCESS_WIFI_STATE): ${report.wifiState.label}", color = stateColor(report.wifiState), fontSize = 11.sp)
@@ -523,6 +518,8 @@ fun PermissionCenterPage(ui: UiCtx, onBack: () -> Unit) {
             Text("Android izin yöneticisinden tüm izinleri ve son erişimleri görüntüleyebilirsin.", color = Ink.muted, fontSize = 10.sp)
             GlassButton("HayalOS uygulama izinleri", Icons.Rounded.Settings) {
                 openSystemSettingsSafe(ctx, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri = true)
+            }
+        }
             }
         }
     }

@@ -76,10 +76,7 @@ class PdfTextService : Service() {
         expired.forEach { session ->
             sessions.remove(session.id)?.close()
         }
-        while (sessions.size >= MAX_OPEN_SESSIONS) {
-            val oldest = sessions.values.minByOrNull { it.lastUsedAt } ?: break
-            sessions.remove(oldest.id)?.close()
-        }
+        check(sessions.size < MAX_OPEN_SESSIONS) { "En fazla iki PDF oturumu açılabilir. Önce açık oturumu kapatın." }
     }
 
     private fun requireSession(sessionId: String, callerUid: Int): PdfSession {
@@ -87,18 +84,23 @@ class PdfTextService : Service() {
         val session = sessions[sessionId] ?: error("PDF oturumu bulunamadı veya kapatıldı.")
         check(session.callerUid == callerUid) { "PDF oturum yetkisi geçersiz." }
         check(!session.closed) { "PDF oturumu kapatılmış." }
+        if (System.currentTimeMillis() - session.lastUsedAt > SESSION_IDLE_MS) {
+            sessions.remove(sessionId, session)
+            session.close()
+            error("PDF oturumunun süresi doldu.")
+        }
         session.lastUsedAt = System.currentTimeMillis()
         return session
     }
 
-    private fun openSession(pdf: ParcelFileDescriptor, callerUid: Int): String {
+    @Synchronized private fun openSession(pdf: ParcelFileDescriptor, callerUid: Int): String {
         ensureInitialized()
         synchronized(sessions) { pruneSessionsLocked() }
         val tempFile = File.createTempFile("hayal-pdf-", ".pdf", cacheDir)
         var doc: PDDocument? = null
         return try {
-            pdf.use { pfd ->
-                FileInputStream(pfd.fileDescriptor).use { input ->
+            run {
+                FileInputStream(pdf.fileDescriptor).use { input ->
                     tempFile.outputStream().use { output ->
                         val buf = ByteArray(65536)
                         var total = 0L
@@ -127,7 +129,7 @@ class PdfTextService : Service() {
     private val api = object : IPdfText.Stub() {
         override fun openDocument(pdf: ParcelFileDescriptor): String {
             val uid = verifyCaller()
-            return openSession(pdf, uid)
+            return pdf.use { openSession(it, uid) }
         }
 
         override fun pageCount(sessionId: String): Int {

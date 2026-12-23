@@ -245,6 +245,8 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     ui.home()
     pid = assert_process_alive("home")
     ui.wait("HayCast", tap=True)
+    ui.wait("Video / müzik aç")
+    save_screenshot(output_dir, "haycast-connection-center")
     ui.wait("Video / müzik aç", tap=True)
     ui.choose_media_file(file.name, kind)
     ui.wait("Kaynaklar", "Oynat / duraklat", "HAYTV KAYNAK MERKEZİ", timeout=45)
@@ -266,13 +268,13 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
 
 
 def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
-    ui.open_detail(kind, title)
-    pid = assert_process_alive(kind)
+    pid = ""
+    baseline = ""
 
     def events():
         if ui.shell("pidof", PACKAGE, check=False) != pid:
             raise RuntimeError(f"{title} oynatıcı işlemi değişti")
-        return adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"]).stdout
+        return adb(["logcat", "-d", "--pid", pid, "-s", "HayTrailer:I"]).stdout.removeprefix(baseline)
 
     def control(label: str, expected: str):
         count = events().count(expected)
@@ -293,16 +295,36 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
             print(f"[trailer-diag {kind}] logcat read failed: {diag_err}", flush=True)
 
     try:
-        ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
-        deadline = time.monotonic() + 25
-        while time.monotonic() < deadline:
-            log = events()
-            times = [int(t) for t in re.findall(r"playing second=(\d+)", log)]
-            if len(set(times)) >= 3 and max(times) - min(times) >= 2:
+        # The catalogue changes daily. Retry a different title only for a
+        # publisher-blocked embed, after confirming the app offered YouTube.
+        for index in range(3):
+            ui.open_detail(kind, title, card_index=index)
+            pid = assert_process_alive(kind)
+            baseline = ""
+            baseline = events()
+            ui.wait("Fragmanı oynat", "Fragman", tap=True, timeout=75)
+            deadline = time.monotonic() + 75
+            progressed = False
+            while time.monotonic() < deadline:
+                log = events()
+                samples = {}
+                for second, video_id in re.findall(r"playing second=(\d+) videoId=([A-Za-z0-9_-]{11})", log):
+                    samples.setdefault(video_id, set()).add(int(second))
+                if any(len(times) >= 3 and max(times) - min(times) >= 2 for times in samples.values()):
+                    progressed = True
+                    break
+                time.sleep(1)
+            if progressed:
                 break
-            time.sleep(1)
+            errors = re.findall(r"YouTube error=(\S+) videoId=([A-Za-z0-9_-]{11})", log)
+            summary = ", ".join(f"{video_id}: {code}" for code, video_id in dict.fromkeys(errors))
+            if samples or {code for code, _ in errors} != {"VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"}:
+                raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi" + (f" ({summary})" if summary else ""))
+            ui.wait("YouTube'da aç", timeout=8)
+            save_screenshot(output_dir, f"blocked-{kind}-{index}")
+            print(f"{title} • yayıncı gömülü oynatmayı engelledi (101/150), başlık {index+1}", flush=True)
         else:
-            raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi")
+            raise RuntimeError(f"{title} için oynatılabilen gömülü fragman bulunamadı")
         save_screenshot(output_dir, "trailer-" + kind)
         control("Fragmanı duraklat", "state=PAUSED")
         control("Fragmanı sürdür", "state=PLAYING")
@@ -434,6 +456,9 @@ def main() -> int:
 
     if logcat_proc.returncode or not logcat_text.strip():
         raise RuntimeError("Logcat okunamadı")
+    if failure_message:
+        (output_dir / "failed-stages.txt").write_text("Başarılı: " + ", ".join(steps_passed) + "\nHatalar: " + failure_message + "\n", encoding="utf-8")
+        print(f"::error::Release runtime test failed: {failure_message}", flush=True)
     findings = scan_logcat(logcat_text)
     if findings:
         print("::error::Fatal runtime or ART verifier errors detected in logcat:", flush=True)
@@ -447,8 +472,6 @@ def main() -> int:
         return 1
 
     if failure_message:
-        (output_dir / "failed-stages.txt").write_text("Başarılı: " + ", ".join(steps_passed) + "\nHatalar: " + failure_message + "\n", encoding="utf-8")
-        print(f"::error::Release runtime test failed: {failure_message}", flush=True)
         return 1
 
     summary = (

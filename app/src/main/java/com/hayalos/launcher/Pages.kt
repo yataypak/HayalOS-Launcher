@@ -78,6 +78,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -109,7 +111,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -231,6 +232,22 @@ fun PageHeader(title: String, subtitle: String, onBack: () -> Unit, right: @Comp
 
 data class SRow(val title: String, val desc: String, val value: String, val onClick: () -> Unit)
 
+private fun settingsRowIcon(title: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val key = title.lowercase(java.util.Locale.forLanguageTag("tr"))
+    return when {
+        listOf("renk","tema","görünüm","arka plan","palet","çerçeve","ikon","yazı").any { it in key } -> Icons.Rounded.Palette
+        listOf("kumanda","odak","tuş","hareket").any { it in key } -> Icons.Rounded.Tune
+        listOf("güncelle","sürüm","yenile").any { it in key } -> Icons.Rounded.Refresh
+        listOf("depolama","yedek","dosya","kayıt","önbellek").any { it in key } -> Icons.Rounded.Storage
+        listOf("bildirim","uyarı").any { it in key } -> Icons.Rounded.Notifications
+        listOf("oynat","ses","fragman","video","hayplayer").any { it in key } -> Icons.Rounded.PlayArrow
+        listOf("widget","saat","hava","raf","kart").any { it in key } -> Icons.Rounded.Dashboard
+        listOf("uygulama","dock").any { it in key } -> Icons.Rounded.Apps
+        listOf("gizlilik","güvenlik","izin").any { it in key } -> Icons.Rounded.Info
+        else -> Icons.Rounded.Tune
+    }
+}
+
 object SettingsPresentationPrefs {
     private const val FILE_NAME = "hayalos_settings_ui"
 
@@ -259,14 +276,39 @@ fun SettingsList(
     modifier: Modifier = Modifier,
     compactCards: Boolean = false,
     showDescriptions: Boolean = true,
-    firstFocus:FocusRequester?=null
+    firstFocus:FocusRequester?=null,
+    jumpTitle: String? = null,
+    onJumpHandled: () -> Unit = {}
 ) {
     val theme = LocalTheme.current
     val h = theme.hues
     val settingsSection = "settings_list_${LocalFocusSection.current}"
     val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size, itemIds = rows.map { it.title })
+    // Search navigates to a row without activating its potentially destructive action.
+    val jumpIndex = if (jumpTitle == null) -1 else rows.indexOfFirst { it.title == jumpTitle }
+    val jumpFocus = remember { FocusRequester() }
+    LaunchedEffect(jumpTitle, jumpIndex) {
+        if (jumpTitle != null) {
+            if (jumpIndex >= 0) {
+                listState.scrollToItem(jumpIndex)
+                androidx.compose.runtime.withFrameNanos { }
+                jumpFocus.safeRequest()
+            }
+            onJumpHandled()
+        }
+    }
+    // A restored lazy list may no longer have row zero in composition.
+    var lastFocusedTitle by rememberSaveable(settingsSection) { mutableStateOf("") }
+    val entryIndex by remember(listState, rows, lastFocusedTitle) {
+        androidx.compose.runtime.derivedStateOf {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            visible.firstOrNull { rows.getOrNull(it.index)?.title == lastFocusedTitle }?.index
+                ?: visible.firstOrNull { it.offset >= 0 }?.index
+                ?: listState.firstVisibleItemIndex
+        }
+    }
     LazyColumn(
-        modifier = modifier.focusRestorer().focusGroup(),
+        modifier = modifier.focusGroup(),
         state = listState,
         verticalArrangement = Arrangement.spacedBy(if (compactCards) 3.dp else 6.dp),
         contentPadding = PaddingValues(vertical = 4.dp)
@@ -275,19 +317,21 @@ fun SettingsList(
             val r = rows[i]
             FocusBox(
                 Modifier.fillMaxWidth().testTag("settings-row-$i")
+                    .then(if (i == jumpIndex) Modifier.focusRequester(jumpFocus) else Modifier)
+                    .then(if (i == entryIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                    .onFocusChanged { if (it.hasFocus) lastFocusedTitle = r.title }
                     .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value },
-                RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
+                premiumControlShape(theme,if (compactCards) 13.dp else 16.dp),
                 scaleOnFocus = false,
                 focusKey = "setting_row",
                 contentId = r.title,
                 focusIndex = i,
-                focusRequester = if (i == 0) firstFocus else null,
                 onClick = r.onClick
             ) { f ->
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
-                        .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
+                        .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 3.dp else 5.dp)
+                        .clip(premiumControlShape(theme,if (compactCards) 10.dp else 12.dp))
                         .background(if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
                             h.a.copy(alpha = if (f) .16f else .075f),
                             Color.White.copy(alpha = if (f) .065f else .025f),
@@ -297,12 +341,12 @@ fun SettingsList(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(if (compactCards) 30.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(if (compactCards) 26.dp else 32.dp).clip(premiumControlShape(theme,10.dp))
                             .background(h.a.copy(alpha = if (f) .25f else .13f))
-                            .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), RoundedCornerShape(10.dp)),
+                            .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), premiumControlShape(theme,10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Tune, null, tint = if (f) h.a else homeMuted(theme), modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
+                        Icon(settingsRowIcon(r.title), null, tint = if (f) homeFocus(theme) else homeMuted(theme), modifier = Modifier.size(if (compactCards) 15.dp else 18.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -708,7 +752,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             Text("${if (tab == "Tümü") "Tüm uygulamalar" else tab.substringAfter(":")} (${list.size})", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
             GlassButton(if (listMode) "Liste" else "Izgara", Icons.Rounded.Apps, selected = listMode) { listMode = !listMode; layoutPrefs.edit().putBoolean("list_mode", listMode).apply() }
         }
-        if (list.isEmpty()) {
+        if (list.isEmpty() && shortcuts.isEmpty()) {
             val emptyTitle = when {
                 query.isNotEmpty() -> "Aramana uygun uygulama bulunamadı"
                 tab == "Favoriler" -> "Favori uygulama bulunmuyor"
@@ -763,8 +807,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        if (list.isNotEmpty()) LazyVerticalGrid(
-            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+        if (list.isNotEmpty() || shortcuts.isNotEmpty()) LazyVerticalGrid(
+            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->
@@ -924,10 +968,50 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var hidden by remember { mutableStateOf(setOf<String>()) }
     var stoppedPackages by remember { mutableStateOf<Set<String>?>(null) }
-    val packageKeys=ui.apps.map{it.pkg}.distinct().sorted()
+    var disabledApps by remember { mutableStateOf<List<TvApp>>(emptyList()) }
+    val managedApps=(ui.apps+disabledApps).distinctBy{it.pkg}
+    val packageKeys=managedApps.map{it.pkg}.distinct().sorted()
     var usage by remember { mutableStateOf<Map<String,Long>>(emptyMap()) }
     var access by remember { mutableStateOf(false) }
     var closeTarget by remember { mutableStateOf<TvApp?>(null) }
+    var toolsTarget by remember { mutableStateOf<TvApp?>(null) }
+    var restartTarget by remember { mutableStateOf<TvApp?>(null) }
+    var exportTarget by remember { mutableStateOf<Pair<String,Boolean>?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    var preparedPackage by remember { mutableStateOf<HayalPreparedPackage?>(null) }
+    var packageBusy by remember { mutableStateOf(false) }
+    var packageStatus by remember { mutableStateOf("") }
+    var bridgeHelp by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit){onDispose{preparedPackage?.folder?.deleteRecursively()}}
+    val packagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null&&!store.guestMode&&!packageBusy){
+            preparedPackage?.folder?.deleteRecursively();preparedPackage=null
+            packageBusy=true;packageStatus="Paket okunuyor ve imzası doğrulanıyor…"
+            scope.launch{
+                try{preparedPackage=HayalPackageInstall.prepare(ctx,uri);packageStatus="Paket hazır."}
+                catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                catch(error:Exception){packageStatus=error.message?.take(180)?:"Paket okunamadı."}
+                finally{packageBusy=false}
+            }
+        }
+    }
+    val apkExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")){uri->
+        val target=exportTarget;exportTarget=null
+        if(uri!=null&&target!=null){exporting=true;scope.launch{
+            val result=runCatching{HayalAppTools.export(ctx,target.first,uri,false)}
+            exporting=false;Toast.makeText(ctx,if(result.isSuccess)"APK dışa aktarıldı." else "APK dışa aktarılamadı.",Toast.LENGTH_LONG).show()
+        }}
+    }
+    val splitsExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+        val target=exportTarget;exportTarget=null
+        if(uri!=null&&target!=null){exporting=true;scope.launch{
+            val result=runCatching{HayalAppTools.export(ctx,target.first,uri,true)}
+            exporting=false;Toast.makeText(ctx,if(result.isSuccess)"İmzalı APK parçaları ZIP olarak dışa aktarıldı." else "Paket dışa aktarılamadı.",Toast.LENGTH_LONG).show()
+        }}
+    }
+    LaunchedEffect(revision,store.guestMode){
+        disabledApps=if(store.guestMode)emptyList() else withContext(Dispatchers.IO){HayalAppTools.disabledLauncherApps(ctx)}
+    }
     var grid by rememberSaveable { mutableStateOf(true) }
     var multiSelect by remember { mutableStateOf(false) }
     var selectedPackages by remember { mutableStateOf(setOf<String>()) }
@@ -958,6 +1042,12 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
     var runningPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var privilegedPids by remember { mutableStateOf<Map<String,Set<Int>>?>(null) }
+    var bridgeStats by remember { mutableStateOf(Stats()) }
+    var bridgeReady by remember { mutableStateOf(HayalShizukuAccess.permissionGranted()) }
+    var externalKeys by remember { mutableStateOf(HayalShizukuAccess.externalKeysEnabled(ctx)) }
+    var freezeTarget by remember { mutableStateOf<Pair<TvApp,Boolean>?>(null) }
+    var appStates by remember { mutableStateOf<Map<String,Boolean>>(emptyMap()) }
     var notifActivePackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activeTab by rememberSaveable { mutableStateOf("running") } // "running" or "recent"
     var closeAllDialog by remember { mutableStateOf(false) }
@@ -966,7 +1056,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         if (store.guestMode) {
             stoppedPackages = emptySet()
             protectedPackages = emptySet()
-            runningPackages = emptySet()
+            runningPackages = emptySet();privilegedPids=null;appStates=emptyMap()
             notifActivePackages = emptySet()
             return@LaunchedEffect
         }
@@ -974,12 +1064,16 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             packageKeys.filterTo(mutableSetOf()) { pkg -> isProtectedSystemApp(ctx, pkg) }
         }
         while (true) {
+            val privileged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { HayalShizukuAccess.runningPids(ctx) }
+            bridgeReady=HayalShizukuAccess.permissionGranted()
+            privilegedPids=privileged
+            bridgeStats=withContext(Dispatchers.IO){readStats(ctx)}
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val stopped = packageKeys.filterTo(mutableSetOf()) { pkg ->
                     runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
                 }
-                val running = mutableSetOf<String>()
-                runCatching {
+                val running = privileged?.keys?.toMutableSet() ?: mutableSetOf<String>()
+                if(privileged==null)runCatching {
                     val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     am?.runningAppProcesses?.forEach { p ->
                         p.pkgList?.forEach { running.add(it) }
@@ -996,11 +1090,12 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             stoppedPackages = res.first
             runningPackages = res.second
             notifActivePackages = res.third
-            kotlinx.coroutines.delay(1800)
+            appStates=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){packageKeys.mapNotNull{pkg->runCatching{pkg to ctx.packageManager.getApplicationInfo(pkg,0).enabled}.getOrNull()}.toMap()}
+            kotlinx.coroutines.delay(if(privileged!=null)3500 else 1800)
         }
     }
 
-    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else ui.apps.distinctBy { it.pkg }.filter {
+    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else managedApps.filter {
         it.pkg != ctx.packageName && it.pkg !in hidden
     }
     val evidenceMap = allCandidateApps.associate { app ->
@@ -1026,7 +1121,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L) > 0L || app.pkg in notifActivePackages
     }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
 
-    val displayList = if (activeTab == "running") runningApps else recentApps
+    val displayList = when(activeTab){"running"->runningApps;"stopped"->allCandidateApps.filter{it.pkg in stoppedPackages.orEmpty()||appStates[it.pkg]==false};"all"->allCandidateApps;else->recentApps}
 
     LaunchedEffect(displayList) {
         val visibleSet = displayList.map { it.pkg }.toSet()
@@ -1099,17 +1194,49 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Arka Planda Çalışanlar (${runningApps.size})", Icons.Rounded.Dashboard, Modifier.weight(1f), selected = activeTab == "running") { activeTab = "running" }
                 GlassButton("Son Kullanılanlar (${recentApps.size})", Icons.Rounded.Apps, Modifier.weight(1f), selected = activeTab == "recent") { activeTab = "recent" }
+                GlassButton("Durdurulan", Icons.Rounded.Stop, Modifier.weight(1f), selected=activeTab=="stopped"){activeTab="stopped"}
+                GlassButton("Tümü", Icons.Rounded.Apps, Modifier.weight(1f), selected=activeTab=="all"){activeTab="all"}
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassButton("Sistem pencereleri", Icons.Rounded.Dashboard, Modifier.weight(1.2f)) { systemRecents() }
                 if (!store.guestMode) {
                     GlassButton(if (grid) "Liste" else "Izgara", Icons.Rounded.Apps, Modifier.weight(0.8f)) { grid = !grid }
-                    GlassButton("Tümünü Kapat", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
+                    GlassButton(if(selectedPackages.isEmpty())"Tümünü Kapat" else "Seçilenleri Kapat (${selectedPackages.size})", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
+                    GlassButton(if(multiSelect)"Seçimi bitir" else "Çoklu seç",Icons.Rounded.Check,Modifier.weight(1f)){multiSelect=!multiSelect;if(!multiSelect)selectedPackages=emptySet()}
                     GlassButton("Yenile", Icons.Rounded.Refresh, Modifier.weight(0.8f)) { hidden = emptySet(); revision++ }
                 }
             }
 
+            if(!store.guestMode){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    GlassButton(if(bridgeReady)"Sistem köprüsü bağlı" else "Shizuku yetkilendir",Icons.Rounded.Security,Modifier.weight(1f)){
+                        if(!bridgeReady){
+                            if(!HayalShizukuAccess.requestPermission()){
+                                val launch=ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                                if(launch!=null)runCatching{ctx.startActivity(launch)} else Toast.makeText(ctx,"Shizuku kurulu değil. Kur ve servisi başlat; sonra izin ver.",Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        revision++
+                    }
+                    GlassButton(if(externalKeys)"Harici tuşlar açık" else "Harici tuşlar kapalı",Icons.Rounded.Settings,Modifier.weight(1f)){
+                        if(bridgeReady||externalKeys){externalKeys=!externalKeys;HayalShizukuAccess.setExternalKeysEnabled(ctx,externalKeys)}
+                        else Toast.makeText(ctx,"Önce Shizuku izni ver.",Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    GlassButton(if(packageBusy)"Paket hazırlanıyor…" else "APK / APK arşivi yükle",Icons.Rounded.Add,Modifier.weight(1f)){
+                        if(!packageBusy){
+                            if(!ctx.packageManager.canRequestPackageInstalls())openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,packageUri=true,helpOnFailure="HayalOS için bilinmeyen kaynak yükleme iznini aç.")
+                            else runCatching{packagePicker.launch(arrayOf("*/*"))}.onFailure{packageStatus="Dosya seçici açılamadı."}
+                        }
+                    }
+                    GlassButton("Yetkilendirme rehberi",Icons.Rounded.Info,Modifier.weight(1f)){bridgeHelp=true}
+                }
+                if(packageStatus.isNotBlank())Text(packageStatus,color=homeMuted(theme),fontSize=11.sp)
+                Text("RAM %"+bridgeStats.ramPct+" • "+bridgeStats.ramText+"   |   Depolama: "+bridgeStats.storageText+"   |   "+bridgeStats.net,color=homeMuted(theme),fontSize=11.sp)
+                Text(if(privilegedPids!=null)"Süreçler: yetkili PID görünümü (önbellekteki süreçler de dahil)." else "Süreçler: Android'in sınırlı görünümü. Daha geniş erişim için Shizuku gerekir.",color=homeMuted(theme),fontSize=10.sp)
+            }
             Text(
                 buildString {
                     append("Android 8+ ve 14+ üçüncü taraf süreç görünürlüğünü ve toplu kapatmayı kısıtlar. ")
@@ -1144,7 +1271,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val columns = if (!grid) 1 else if (maxWidth >= 850.dp) 4 else if (maxWidth >= 540.dp) 3 else 2
                 val recentGridState = rememberHayalLazyGridState("recent_grid_${grid}_$activeTab", displayList.size, displayList.map { it.pkg })
-                LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize().focusRestorer(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
+                LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
                     items(displayList.size, key = { displayList[it].pkg }) { idx ->
                         val app = displayList[idx]
                         val evidence = evidenceMap[app.pkg] ?: AppRuntimeEvidence.STOPPED
@@ -1154,12 +1281,14 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         val durationMs = usageDuration[app.pkg] ?: 0L
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
-                                ui.open(app)
+                                if(multiSelect){if(!isProtected)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg}else ui.open(app)
                             }) {
                                 Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Image(app.icon, app.label, Modifier.size(44.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text((if(app.pkg in selectedPackages)"✓ " else "")+app.label, color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        privilegedPids?.get(app.pkg)?.takeIf{it.isNotEmpty()}?.let{Text("PID: "+it.sorted().take(4).joinToString(),color=homeMuted(theme),fontSize=9.sp,maxLines=1)}
+                                        if(appStates[app.pkg]==false)Text("Donduruldu / devre dışı",color=homeMuted(theme),fontSize=9.sp)
                                         Text(
                                             when {
                                                 isProtected -> evidence.label
@@ -1177,8 +1306,9 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx) { ui.open(app) }
-                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { openAppInfo(app.pkg) }
+                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { toolsTarget=app }
                                 if (!isProtected) GlassButton("Kapat", Icons.Rounded.Close, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { closeTarget = app }
+                                if(!isProtected&&bridgeReady&&appStates[app.pkg]!=null)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
                             }
                         }
                     }
@@ -1207,8 +1337,67 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             )
         }
+        if(bridgeHelp)AlertDialog(onDismissRequest={bridgeHelp=false},title={Text("Sistem köprüsü • yetkilendirme")},text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(HayalBridgeGuide.deviceInstructions())
+                Text("1. Shizuku uygulamasını güvenilir kaynaktan kur. 2. Cihazında desteklenen yöntemle servisi başlat. 3. HayalOS için kullanıcı iznini ver. 4. Harici tuşları yalnızca kullanacaksan aç.")
+                Text("Root gerekmez. ADB ayarının açık olması tek başına HayalOS'a shell yetkisi vermez. Bağımsız ADB istemcisi henüz yok.",fontSize=12.sp)
+                TextButton(onClick={openSystemSettingsSafe(ctx,primaryAction=Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,helpOnFailure="Geliştirici seçeneklerini cihaz ayarlarından aç.")}){Text("Geliştirici seçenekleri")}
+                TextButton(onClick={if(!HayalShizukuAccess.requestPermission()){if(!launchPkg(ctx,"moe.shizuku.privileged.api"))Toast.makeText(ctx,"Önce Shizuku kur ve servisi başlat.",Toast.LENGTH_LONG).show()};revision++}){Text("Shizuku aç / izin ver")}
+            }
+        },confirmButton={TextButton(onClick={bridgeHelp=false}){Text("Tamam")}})
+        preparedPackage?.let{pkg->
+            AlertDialog(onDismissRequest={preparedPackage=null;pkg.folder.deleteRecursively()},title={Text("Paket kurulumu")},text={
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(pkg.label);Text(pkg.packageName);Text("Sürüm: "+pkg.version+" • "+pkg.apks.size+" APK")
+                    Text("İmzalar doğrulandı. Android paket, sürüm ve cihaz uyumluluğunu ayrıca denetleyecek. Yalnız güvendiğin kaynaktan gelen uygulamayı kur.")
+                }
+            },confirmButton={TextButton(onClick={
+                preparedPackage=null;packageBusy=true;packageStatus="Android kurulum onayı hazırlanıyor…"
+                scope.launch{
+                    try{HayalPackageInstall.install(ctx,pkg);packageStatus="Paket Android yükleyicisine gönderildi; sonuç sistem onayına bağlı."}
+                    catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                    catch(error:Exception){packageStatus=error.message?.take(180)?:"Kurulum başlatılamadı.";pkg.folder.deleteRecursively()}
+                    finally{packageBusy=false}
+                }
+            }){Text("Kurulumu başlat")}},dismissButton={TextButton(onClick={preparedPackage=null;pkg.folder.deleteRecursively()}){Text("Vazgeç")}})
+        }
+        toolsTarget?.let{app->
+            val packageInfo=remember(app.pkg,revision){runCatching{ctx.packageManager.getPackageInfo(app.pkg,0)}.getOrNull()}
+            val files=remember(app.pkg,revision){runCatching{HayalAppTools.apkFiles(ctx,app.pkg)}.getOrDefault(emptyList())}
+            AlertDialog(onDismissRequest={toolsTarget=null},title={Text(app.label)},text={
+                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text(app.pkg,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text("Sürüm: "+packageInfo?.versionName.orEmpty())
+                    Text("APK boyutu: "+android.text.format.Formatter.formatFileSize(ctx,files.sumOf{it.length()}))
+                    Text("Uygulama bilgileri ekranından izinleri, önbelleği ve depolamayı Android'in izin verdiği ölçüde yönetebilirsin.",fontSize=12.sp)
+                    TextButton(onClick={toolsTarget=null;openAppInfo(app.pkg)}){Text("İzinler / depolama / önbellek")}
+                    if(bridgeReady&&app.pkg !in protectedPackages&&!app.system&&appStates[app.pkg]==true)TextButton(onClick={toolsTarget=null;restartTarget=app}){Text("Uygulamayı yeniden başlat")}
+                    TextButton(enabled=files.isNotEmpty()&&!exporting,onClick={
+                        val split=files.size>1;exportTarget=app.pkg to split;toolsTarget=null
+                        runCatching{if(split)splitsExport.launch(app.pkg+".zip")else apkExport.launch(app.pkg+".apk")}.onFailure{exportTarget=null;Toast.makeText(ctx,"Dosya seçici açılamadı.",Toast.LENGTH_SHORT).show()}
+                    }){Text(if(files.size>1)"APK parçalarını dışa aktar (ZIP)" else "APK dışa aktar")}
+                    if(app.pkg !in protectedPackages&&!app.system)TextButton(onClick={
+                        toolsTarget=null
+                        runCatching{ctx.startActivity(Intent(Intent.ACTION_DELETE,android.net.Uri.parse("package:"+app.pkg)))}.onFailure{openAppInfo(app.pkg)}
+                    }){Text("Android ile kaldır")}
+                }
+            },confirmButton={TextButton(onClick={toolsTarget=null}){Text("Kapat")}})
+        }
+        restartTarget?.let{app->
+            AlertDialog(onDismissRequest={restartTarget=null},title={Text("Yeniden başlat")},text={Text(app.label+" önce zorla durdurulacak, ardından yeniden açılacak. Kaydedilmemiş veriler kaybolabilir.")},
+                confirmButton={TextButton(onClick={restartTarget=null;scope.launch{
+                    val stopped=withContext(Dispatchers.IO){HayalShizukuAccess.forceStop(ctx,app.pkg)}
+                    if(stopped){if(!launchPkg(ctx,app.pkg))Toast.makeText(ctx,"Durduruldu ancak uygulama yeniden açılamadı.",Toast.LENGTH_LONG).show()}
+                    else Toast.makeText(ctx,"Durdurma doğrulanmadı; yeniden başlatılmadı.",Toast.LENGTH_LONG).show()
+                    revision++
+                }}){Text("Yeniden başlat")}},dismissButton={TextButton(onClick={restartTarget=null}){Text("Vazgeç")}})
+        }
+        freezeTarget?.let{(app,enable)->
+            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+(if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir."))},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
+        }
         if (closeAllDialog) {
-            val closable = runningApps.filter { app ->
+            val closable = (if(selectedPackages.isEmpty())runningApps else allCandidateApps.filter{it.pkg in selectedPackages}).filter { app ->
                 app.pkg !in protectedPackages && app.pkg != ctx.packageName && app.pkg != "moe.shizuku.privileged.api" &&
                     runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 }.getOrDefault(false)
             }
@@ -1242,17 +1431,10 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                             shizukuReady -> {
                                 val targets = closable.toList()
                                 scope.launch {
-                                    var stopped = 0
-                                    var failed: TvApp? = null
-                                    for (target in targets) {
-                                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            HayalShizukuAccess.forceStop(ctx, target.pkg)
-                                        }
-                                        if (!ok) { failed = target; break }
-                                        stopped++
-                                    }
-                                    Toast.makeText(ctx, "$stopped/${targets.size} uygulama Shizuku ile durdurulup doğrulandı." + if (failed != null) " ${failed!!.label} için Android Uygulama Bilgileri açılıyor." else "", Toast.LENGTH_LONG).show()
-                                    failed?.let { openAppInfo(it.pkg) }
+                                    val results=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.forceStopBatch(ctx,targets.map{it.pkg})}
+                                    val stopped=results.values.count{it}
+                                    Toast.makeText(ctx,"$stopped/${targets.size} uygulama durdurulup doğrulandı. ${targets.size-stopped} başarısız/korumalı.",Toast.LENGTH_LONG).show()
+                                    selectedPackages=emptySet()
                                     revision++
                                 }
                             }
@@ -1330,7 +1512,7 @@ fun SearchPage(ui: UiCtx, apps: List<TvApp>, onBack: () -> Unit) {
                 Text("Uygulama adının bir bölümünü deneyebilirsin.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
             }
         } else LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp), modifier = Modifier.focusRestorer(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            columns = GridCells.Adaptive(120.dp), modifier = Modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(5.dp)
         ) {
             items(results, key = { it.pkg }) { app ->
@@ -1407,7 +1589,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
     CompositionLocalProvider(LocalFocusSection provides "notif") {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         PageHeader("Bildirim merkezi", "${list.size} bildirim • $unreadCount okunmadı • ${if (listenerConnected) "canlı bağlantı" else "bildirim erişimi bekleniyor"}", onBack)
-        LazyRow(state = notifActionsState, modifier = Modifier.fillMaxWidth().focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(state = notifActionsState, modifier = Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { GlassButton("Tümünü okundu say", Icons.Rounded.DoneAll) { HayalNotificationListener.markAllRead(); stateVersion++ } }
             item { GlassButton("Temizle", Icons.Rounded.Delete) { HayalNotificationListener.clearAll(); list = emptyList(); stateVersion++ } }
             item { GlassButton("Uygulama bildirimi", Icons.Rounded.Notifications) {
@@ -1500,7 +1682,7 @@ fun NotifPage(ui: UiCtx, onBack: () -> Unit) {
             }
         }
         if (visibleList.isEmpty()) Text("Henüz bildirim alınmadı. Bazı Android TV cihazları uygulama bildirimlerini sistem genelinde göstermeyebilir.", color = homeMuted(theme), fontSize = 12.sp)
-        LazyColumn(state = notifListState, modifier = Modifier.weight(1f).fillMaxWidth().focusRestorer(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(state = notifListState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(visibleList.size, key = { visibleList[it].key }) { nIdx ->
                 val n = visibleList[nIdx]
                 val app = ui.apps.firstOrNull { it.pkg == n.packageName }
@@ -1619,7 +1801,6 @@ private fun backupJson(ctx: Context): String {
         ctx,
         includeWidgets = options.getBoolean("include_widgets", true),
         includePrayer = options.getBoolean("include_prayer", true),
-        includeFeedSources = options.getBoolean("include_feeds", true),
         includeUpdates = options.getBoolean("include_updates", true),
         includeDockAppearance = options.getBoolean("include_dock", true),
         includeIcons = options.getBoolean("include_icons", true),
@@ -1801,8 +1982,10 @@ private fun SettingsCategoryItem(
 ) {
     val theme = LocalTheme.current
     val hues = theme.hues
-    val categoryIcon = when (label) {
-        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Settings
+    val categoryName = label.substringBeforeLast(" (")
+    val count = label.substringAfterLast(" (", "").removeSuffix(")")
+    val categoryIcon = when (categoryName) {
+        "Görünüm", "Görünüm ve kişiselleştirme" -> Icons.Rounded.Palette
         "Ana ekran" -> Icons.Rounded.Home
         "Widget'ler" -> Icons.Rounded.Dashboard
         "Uygulamalar", "Uygulama yönetimi" -> Icons.Rounded.Apps
@@ -1818,12 +2001,13 @@ private fun SettingsCategoryItem(
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
     }
-    FocusBox(modifier, RoundedCornerShape(13.dp), selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
+    val shape = premiumControlShape(theme,13.dp)
+    FocusBox(modifier, shape, selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
         val active = selected || focused
         Row(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                .background(hayalSurfaceBrush(LocalTheme.current, active))
-                .border(if(focused)2.dp else 1.dp, hayalOutline(LocalTheme.current, focused), RoundedCornerShape(13.dp))
+            Modifier.fillMaxSize().clip(shape)
+                .background(hayalSurfaceBrush(theme, active))
+                .border(if(focused)2.dp else 1.dp, hayalOutline(theme, focused), shape)
                 .artFrame(theme, active).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1835,10 +2019,14 @@ private fun SettingsCategoryItem(
                 Icon(categoryIcon, null, tint = if (active) hues.a else homeMuted(theme), modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(9.dp))
-            Text(label, color = if (active) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current),
-                fontSize = 10.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            Text(categoryName, modifier = Modifier.weight(1f), color = if (active) homeInk(theme) else homeMuted(theme),
+                fontSize = 11.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
+            if (count.isNotEmpty()) {
+                Text(count, color = if (active) homeInk(theme) else homeMuted(theme), fontSize = 10.sp,
+                    modifier = Modifier.background(hues.a.copy(alpha = .12f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+                Spacer(Modifier.width(5.dp))
+            }
             if (selected) Box(Modifier.width(3.dp).height(19.dp).clip(CircleShape).background(hues.a.copy(alpha=if(focused)1f else .45f)))
         }
     }
@@ -1897,6 +2085,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             else -> visibleTabs.firstOrNull()?.first ?: 1
         }
     }
+    var jumpTitle by remember { mutableStateOf<String?>(null) }
     var settingQuery by rememberSaveable { mutableStateOf("") }
     var appearanceEditorTarget by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var settingsViewMode by remember { mutableStateOf(SettingsCenterStore.viewMode(ctx)) }
@@ -2079,7 +2268,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var showDockResetConfirm by rememberSaveable { mutableStateOf(false) }
     val backupWidgets = remember(backupSettingsRevision) { backupOptions.getBoolean("include_widgets", true) }
     val backupPrayer = remember(backupSettingsRevision) { backupOptions.getBoolean("include_prayer", true) }
-    val backupFeeds = remember(backupSettingsRevision) { backupOptions.getBoolean("include_feeds", true) }
     val backupUpdates = remember(backupSettingsRevision) { backupOptions.getBoolean("include_updates", true) }
     val backupDock = remember(backupSettingsRevision) { backupOptions.getBoolean("include_dock", true) }
     val backupIcons = remember(backupSettingsRevision) { backupOptions.getBoolean("include_icons", true) }
@@ -2165,9 +2353,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     fun rowsForTab(targetTab: Int): List<SRow> = when (targetTab) {
         0 -> emptyList()
         1 -> listOf(
-            SRow("Tema galerisi", "Ana yerleşim aynı kalır; renk, stil ve arka plan değişir.", activeTheme.title) { ui.go("theme_install") },
-            SRow("Widget Stüdyosu", "Widget ekle, gizle, boyutlandır, sırala ve düzenle", "Aç") { ui.go("studio") },
-            SRow("Icon Studio", "Özel uygulama ve sistem simgelerini düzenle", "Aç") { ui.go("icons") },
+            SRow("Kişiselleştirme merkezi", "Tema, widget yerleşimi, özel simgeler ve duvar kâğıdı tek merkezde", activeTheme.title) { ui.go("theme_install") },
             SRow("Panel şeffaflığı", "Cam yüzey yoğunluğu", glassNames[c.glass.intValue.coerceIn(0, 2)]) {
                 val prev = c.glass.intValue
                 undoStack.push("Panel şeffaflığı") { c.setInt("glass", c.glass, prev) }; undoRevision++
@@ -2195,7 +2381,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 undoStack.push("Animasyonlar") { c.setBool("anim", c.anim, prev) }; undoRevision++
                 c.flip("anim", c.anim)
             },
-            SRow("Duvar kâğıdı", "Ana ekran arka planını seç ve görseli değiştir", "Duvar Kâğıdı Merkezi") { ui.go("wallpaper") },
             SRow("Ana ekran arka planı • Gelişmiş görünüm", "Arka planın renk, çerçeve, boyut ve efekt ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "background.main" to "Ana sayfa arka planı" },
             SRow("Dock menüsü • Genel görünüm", "Dock çerçevesi, zemin, boyut ve efektlerini seçili temaya özel düzenle", "Düzenle") { appearanceEditorTarget = "dock.container" to "Dock menüsü" },
             SRow("Üst menü saati • Görünüm", "Saat bileşeninin renk, yazı tipi, boyut ve animasyon ayarlarını düzenle", "Düzenle") { appearanceEditorTarget = "top.clock" to "Üst menü saati" },
@@ -2555,7 +2740,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (isHayalOsDefaultHome(ctx)) "HayalOS şu anda varsayılan HOME uygulaması." else "Home tuşu ve cihaz açılışında HayalOS'u kullan.",
                 if (isHayalOsDefaultHome(ctx)) "Etkin" else "Seç"
             ) { requestHayalOsHomeRole(ctx) },
-            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; Vosk, ML Kit çeviri ve OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
+            SRow("Modül ve bileşen merkezi", "Modülleri aç/kapat; ses, PDF, QuickJS, çeviri ve OCR bileşenlerini yönet", "Yönet") { ui.go("modules") },
             SRow("Android görüntü ayarları", "Ekran çözünürlüğü, yazı ölçeği ve görüntü davranışını açar", "Aç") { ui.system(Settings.ACTION_DISPLAY_SETTINGS) },
             SRow("Android ağ ayarları", "Wi‑Fi, Ethernet ve bağlantı durumunu Android ayarlarında yönetir", "Aç") { ui.system(Settings.ACTION_WIFI_SETTINGS) },
             SRow("Tarih ve saat", "Sistem saati, tarih, saat dilimi ve otomatik zaman ayarlarını açar", "Aç") { ui.system(Settings.ACTION_DATE_SETTINGS) },
@@ -2569,7 +2754,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Varsayılan uygulamalar", "Varsayılan açıcı, tarayıcı ve desteklenen sistem uygulamalarını yönetir", "Aç") { ui.system(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) },
             SRow("Hesap eşitleme", "Cihazda kayıtlı hesapların senkronizasyon ayarlarını açar", "Aç") { ui.system(Settings.ACTION_SYNC_SETTINGS) },
             SRow("Kablosuz ekran ve yayın", "Desteklenen Android cihazlarda kablosuz ekran ve yayın bağlantılarını yönetir", "Yayın ayarları") { ui.system(Settings.ACTION_CAST_SETTINGS) },
-            SRow("Yazdırma hizmetleri", "Android cihazdaki yazdırma servislerini ve yazıcı bağlantılarını yönetir", "Yazdırma") { ui.system(Settings.ACTION_PRINT_SETTINGS) },
             SRow("Gizlilik ve izin denetimi", "Android gizlilik paneli ve uygulama veri erişimi kontrollerini açar", "Gizlilik") { ui.system(Settings.ACTION_PRIVACY_SETTINGS) },
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") { ui.system(Settings.ACTION_DATA_USAGE_SETTINGS) },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
@@ -2608,20 +2792,31 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     val rows = rowsForTab(tab)
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
-            1 to 15, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
+            1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
             5 to 18, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
-            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 26, 16 to 5, 18 to 2
+            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 25, 16 to 5, 18 to 2
         )
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
 
-    CompositionLocalProvider(LocalFocusSection provides "settings_$tab") {
+    CompositionLocalProvider(LocalFocusSection provides if (settingQuery.isBlank()) "settings_$tab" else "settings_search") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
         if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
-        val artSettingsSidebar = maxWidth >= 720.dp && !shortLandscape
+        val artSettingsSidebar = maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)
+        val portrait = maxHeight > maxWidth && compact
+        var showCategories by rememberSaveable { mutableStateOf(true) }
+        val categoriesOnly = portrait && showCategories && settingQuery.isBlank()
+        fun goBack() {
+            when {
+                settingQuery.isNotBlank() -> settingQuery = ""
+                portrait && !showCategories -> showCategories = true
+                else -> onBack()
+            }
+        }
+        androidx.activity.compose.BackHandler(enabled = portrait && !showCategories) { goBack() }
         val scaleSpec = LocalDisplayScale.current
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
@@ -2632,18 +2827,21 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
                 rowsForTab(tabId).map { row ->
                     IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
-                        row.onClick()
-                        when (tabId) {
-                            19 -> catalogRevision19++
-                            20 -> catalogRevision20++
-                            21 -> catalogRevision21++
+                        // Do not persist a different view mode just to reveal an advanced result.
+                        if (SettingsCenterStore.isAdvancedOnlyRow(row.title)) {
+                            settingsViewMode = SettingsViewMode.ADVANCED
                         }
+                        settingsQuickFilter = "all"
+                        showCategories = false
+                        settingQuery = ""
+                        tab = tabId
+                        jumpTitle = row.title
                     }
                 }
             }
             SettingsCenterStore.filterRows(globalIndex, query, settingsViewMode).map { r ->
                 val prefix = if (r.tabId != tab) "[${r.tabLabel}] " else ""
-                SRow(prefix + r.title, r.desc, r.value, r.onClick)
+                SRow(prefix + r.title, r.desc, "Ayara git", r.onClick)
             }
         } else {
             if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
@@ -2664,15 +2862,18 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(if (activeTheme.isArtReferenceTheme()) "Ayarlar" else "HAYALOS  /  AYARLAR MERKEZİ", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
+                    Text("Ayarlar", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme),
                         fontSize = if (shortLandscape) 13.sp else 19.sp,
                         fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!shortLandscape) Text("$totalIndexedCount gerçek ayar • Tema: ${activeTheme.title} • ${if (c.bigText.value) "Büyük yazı" else "Standart yazı"}",
+                    if (!shortLandscape) Text("${android.os.Build.MODEL}  ·  Android ${android.os.Build.VERSION.RELEASE}  ·  $totalIndexedCount ayar",
                         color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FocusBox(Modifier.height(42.dp).width(54.dp), RoundedCornerShape(12.dp), onClick = { goBack() }) { focused ->
+                    Text("Geri", color = if (focused) homeFocus(activeTheme) else homeInk(activeTheme), fontSize = 12.sp)
                 }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
                 OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
-                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).then(settingsKeyboardGate),
+                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).testTag("settings-search").then(settingsKeyboardGate),
                     singleLine=true,placeholder={Text("Ayar ara",color=homeMuted(activeTheme),fontSize=11.sp)},
                     textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=homeInk(activeTheme),unfocusedTextColor=homeInk(activeTheme),focusedBorderColor=LocalTheme.current.hues.a,unfocusedBorderColor=hayalOutline(activeTheme)))
@@ -2755,11 +2956,25 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            if (!artSettingsSidebar) LazyRow(
+            if (categoriesOnly) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("settings-groups"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(settingsGroups.size) { index ->
+                        val group = settingsGroups[index]
+                        val count = group.second.sumOf { tabCountMap[it] ?: 0 }
+                        SettingsCategoryItem("${group.first} ($count)", mainGroup == index,
+                            Modifier.fillMaxWidth().height(54.dp).testTag("settings-group-$index")) {
+                            settingsQuickFilter = "all"
+                            openSettingsGroup(index)
+                            showCategories = false
+                        }
+                    }
+                }
+            }
+            if (!artSettingsSidebar && !portrait) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp).testTag("settings-groups")
-                    .focusRestorer().focusGroup()
+                    .focusGroup()
             ) {
                 items(settingsGroups.size) { index ->
                     val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
@@ -2772,15 +2987,15 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!categoriesOnly) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (artSettingsSidebar) {
                 val railShape = RoundedCornerShape(if (activeTheme.isParchmentTheme()) 10.dp else 14.dp)
-                Column(Modifier.width(195.dp).fillMaxHeight().clip(railShape)
+                Column(Modifier.width(if (compact) 160.dp else 204.dp).fillMaxHeight().clip(railShape)
                     .background(hayalSurfaceBrush(activeTheme)).artFrame(activeTheme).padding(7.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Ayarlar menüsü", color = homeInk(activeTheme), fontFamily = artTitleFont(activeTheme), fontSize = 18.sp)
+                    Text("KATEGORİLER", color = homeMuted(activeTheme), fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.padding(6.dp))
                     ReferenceArtUnderline(activeTheme, Modifier.fillMaxWidth(.72f).height(6.dp))
-                    LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LazyColumn(Modifier.weight(1f).testTag("settings-groups").focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(settingsGroups.size) { index ->
                             val grpCount = settingsGroups[index].second.sumOf { tabCountMap[it] ?: 0 }
                             SettingsCategoryItem("${settingsGroups[index].first} ($grpCount)", mainGroup == index, Modifier.testTag("settings-group-$index").fillMaxWidth().height(43.dp)) {
@@ -2801,13 +3016,13 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 29.dp else if (compact) 43.dp else 48.dp).testTag("settings-tabs")
-                    .focusRestorer().focusGroup()
+                    .focusGroup()
             ) {
                 items(displayedSubcategories.size) { index ->
                     val (targetTab, title) = displayedSubcategories[index]
                     val tCount = tabCountMap[targetTab] ?: 0
                     SettingsCategoryItem("$title ($tCount)", tab == targetTab,
-                        Modifier.testTag("settings-category-$targetTab").focusProperties{down=firstSettingsFocus}.width(if (compact) 152.dp else 188.dp)
+                        Modifier.testTag("settings-category-$targetTab").then(if (filteredRows.isEmpty()) Modifier else Modifier.focusProperties{down=firstSettingsFocus}).width(if (compact) 152.dp else 188.dp)
                             .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
                         tab = targetTab
                     }
@@ -2842,9 +3057,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.key(tab, settingsViewMode){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
+                    androidx.compose.runtime.key(tab, settingsViewMode, query.isNotEmpty()){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
                         compactCards = compactSettingCards || shortLandscape,
-                        showDescriptions = showSettingDescriptions && !shortLandscape,firstFocus=firstSettingsFocus)}
+                        showDescriptions = showSettingDescriptions && !shortLandscape, firstFocus = firstSettingsFocus,
+                        jumpTitle = jumpTitle, onJumpHandled = { jumpTitle = null })}
                 }
             }
             }
@@ -3071,7 +3287,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
                 if (customShelfCards.isNotEmpty()) {
                     Text("Eklenen kartlar", color = hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(customShelfCards, key = { it.id }) { card ->
                             Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(dlgFill.copy(alpha = .045f)).padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -3131,7 +3347,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if (mediaFeedApps.isEmpty()) {
                     Text("Başlatılabilir uygulama bulunamadı.", color = feedMuted, fontSize = 10.sp)
                 } else {
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(mediaFeedApps, key = { it.packageName }) { app ->
                             val checked = mediaFeedSelection == null || app.packageName in mediaFeedSelection.orEmpty()
                             FocusBox(Modifier.fillMaxWidth().height(42.dp), RoundedCornerShape(9.dp), onClick = {
@@ -3232,11 +3448,14 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val sections = listOf(
         "İlk kurulum ve gezinme" to listOf(
+            "HayalOS Launcher • https://hayalos.tech • info@hayalos.tech",
+            "Dikey ekranda Ayarlar bölümünden bir kategori seç. Geri ile kategori listesine dön. Arama sırasında Geri önce sorguyu temizler.",
+            "HayCast kumandasında üstteki cihaz adına dokunarak TV değiştir. Üstteki çıkış düğmesi yerel oturumu kapatır. TV üzerindeki yetkiyi kaldırmak için eşleştirilmiş cihazları kullan.",
             "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
             "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
             "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Ana ekranda Menü tuşu uygulamaları açar.",
             "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
-            "Ayarlar ekranında 655 temel ayar kategorilere ayrılmıştır. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
+            "Ayarlar kategorilere ayrılmıştır. Satır sayısı cihazına ve etkin özelliklere göre değişir. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
         ),
         "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
             "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
@@ -3247,7 +3466,7 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
         ),
         "HayBook kitaplık, okuma ve sınavlar" to listOf(
             "Üst menüdeki HayBook sekmesinden kişisel e-kitap kitaplığına, okuma geçmişine, sesli okumaya ve çeviri/sözlük araçlarına ulaş.",
-            "İsteğe bağlı Vosk ses tanıma, ML Kit çeviri ve OCR bileşenleri Kurulum veya Ayarlar → Sistem üzerinden indirilebilir."
+            "İsteğe bağlı ses tanıma, PDF, QuickJS, çeviri ve OCR bileşenleri Ayarlar üzerinden kurulabilir."
         ),
         "HayCast PWA telefon kumandası" to listOf(
             "HayCast ile telefon tarayıcısından QR kodu okutarak tam ekran dokunmatik kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.",
@@ -3585,6 +3804,18 @@ fun HayalAboutPage(onBack: () -> Unit) {
                 color = Ink.muted,
                 fontSize = 10.sp
             )
+            fun visit(action: String, address: String) {
+                runCatching { context.startActivity(Intent(action, android.net.Uri.parse(address))) }
+                    .onFailure { android.widget.Toast.makeText(context, "Bağlantıyı açabilecek bir uygulama bulunamadı.", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("hayalos.tech", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
+                    visit(Intent.ACTION_VIEW, "https://hayalos.tech")
+                }
+                GlassButton("info@hayalos.tech", Icons.Rounded.Info, Modifier.weight(1f)) {
+                    visit(Intent.ACTION_SENDTO, "mailto:info@hayalos.tech")
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }

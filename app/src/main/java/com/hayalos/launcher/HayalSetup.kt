@@ -87,7 +87,7 @@ private val setupChapters = listOf(
     SetupChapter("Kontrol", "Kumanda ve giriş yöntemi", "TV kumandası, dokunmatik ekran, fare veya gamepad ile en rahat kullanım düzenini seçin.", Icons.Rounded.SettingsRemote, HayalMascotMood.REMOTE),
     SetupChapter("Gerekli izinler", "Özelliklerinizi hazırlayın", "Her kartta iznin amacı, mevcut durumu ve Android'de nasıl açılacağı açıklanır. Yalnızca kullanacağınız işlevler için izin verin.", Icons.Rounded.Security, HayalMascotMood.SHIELD),
     SetupChapter("Bildirim izni", "Gelişmelerden haberdar olun", "HayalOS bildirimleri ve diğer uygulamaların bildirim erişimi birbirinden ayrı izinlerdir.", Icons.Rounded.Notifications, HayalMascotMood.NOTIFY),
-    SetupChapter("Bileşen seçimi", "Modüler bileşenler", "Temel APK küçük tutulur. Ses tanıma, çeviri ve OCR bileşenlerini yalnızca ihtiyacınız varsa seçin.", Icons.Rounded.Extension, HayalMascotMood.MODULES),
+    SetupChapter("Bileşen seçimi", "Modüler bileşenler", "Temel APK küçük tutulur. Ses tanıma ve PDF hazırdır; çeviri ve OCR bileşenlerini ihtiyacınız varsa seçin.", Icons.Rounded.Extension, HayalMascotMood.MODULES),
     SetupChapter("İndirme", "Bileşen kurulum merkezi", "Seçilen imzalı bileşenler sırayla indirilir, SHA-256 ve imza doğrulamasından geçip Android onayına gönderilir.", Icons.Rounded.CloudDownload, HayalMascotMood.DOWNLOAD),
     SetupChapter("Launcher ayarı", "HayalOS ile başlayın", "Desteklenen cihazlarda Home tuşu HayalOS'u açar. Android'in varsayılan ana ekran seçimini kendiniz onaylayın.", Icons.Rounded.Home, HayalMascotMood.HOME),
     SetupChapter("Tamamlandı", "HayalOS hazır", "Kurulum tercihlerinizi gözden geçirin. Kapalı izinler zorla etkinleştirilmez; daha sonra Ayarlar bölümünden değiştirilebilir.", Icons.Rounded.CheckCircle, HayalMascotMood.CELEBRATE)
@@ -151,8 +151,11 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SetupThemePicker(ui: UiCtx) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(3.dp)) {
-        itemsIndexed(Themes) { index, theme ->
+    val row = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = ui.cfg.theme.intValue.coerceIn(0, Themes.lastIndex)
+    )
+    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(3.dp)) {
+        itemsIndexed(Themes, key = { _, theme -> theme.id }) { index, theme ->
             val selected = ui.cfg.theme.intValue == index
             FocusBox(Modifier.width(222.dp).height(164.dp), RoundedCornerShape(16.dp), selected = selected,
                 onClick = { ui.cfg.setInt("theme", ui.cfg.theme, index) }) { focused ->
@@ -468,7 +471,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     HayalBrandMark(Modifier.size(48.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("HayalOS Launcher ${BuildConfig.VERSION_NAME}", color = SetupGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("Küçük temel APK + isteğe bağlı imzalı bileşenler. Mevcut verileriniz ve ayarlarınız korunur.", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                        Text("İmzalı ek bileşenler isteğe bağlıdır.\nhayalos.tech  •  info@hayalos.tech", color = Color(0xFFD2DEEA), fontSize = 11.sp)
                                     }
                                 }
                                 Text("• Tüm izinler isteğe bağlıdır ve dilediğiniz an Ayarlar'dan değiştirilebilir.\n• Kurulum sırasında kaldığınız yerden güvenle devam edebilirsiniz.\n• Düşük bellekli cihazlarda hafif animasyon modu otomatik devreye girer.", color = Color(0xFFBFD0E0), fontSize = 11.sp, lineHeight = 18.sp)
@@ -516,6 +519,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 SetupSection("Bağlantı ve kontrol", "Yerel bağlantı ve kumanda erişimleri.")
                                 if(Build.VERSION.SDK_INT>=31)SetupStatus("Yakındaki cihazlar / Bluetooth","HayCast Bluetooth bağlantısı için.",stateText(report.bluetoothState),"Yakındaki cihazlar iznini onayla.",Icons.Rounded.Bluetooth,"Bluetooth izni", feature = "HayCast BLE / Kumanda", privacy = "Yalnızca eşleşme ve yerel bağlantı içindir; tarama izni (BLUETOOTH_SCAN) talep edilmez.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_BLUETOOTH_SETTINGS) }, onLater = deferredLater){if(report.bluetoothState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else if(report.bluetoothSupported)askMany(arrayOf(Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE)) else Toast.makeText(ctx,"Bu cihazda Bluetooth donanımı tespit edilemedi.",Toast.LENGTH_SHORT).show()}
                                 SetupStatus("Kumanda köprüsü / erişilebilirlik","Gelişmiş kumanda ve uygulama değiştirme için özel erişim; normal launcher için zorunlu değil.",stateText(report.remoteAccessibilityState),"Erişilebilirlik > HayalOS Sistem Uygulama Değiştirici > etkinleştir. Android 13+ kısıtlarsa Uygulama Bilgileri > Kısıtlanmış ayarlara izin ver.",Icons.Rounded.SettingsRemote,"Erişilebilirlik", feature = "HayCast / Uygulama Değiştirici", privacy = "Parola ve hassas giriş alanları okunmaz ve ekran önizlemesi gizlenir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                                SetupStatus("Gelişmiş sistem köprüsü","Gerçek süreç görünümü, uygulama durdurma ve isteğe bağlı harici tuşlar.",stateText(report.shizukuState),HayalBridgeGuide.deviceInstructions(),Icons.Rounded.Security,"Shizuku aç / izin ver",feature="HayCast / Uygulama Yönetimi",privacy="İsteğe bağlı kullanıcı yetkisi; serbest shell veya otomatik root yok.",onOpenSettings={setupSystem(ctx,Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)},onLater=deferredLater){if(!HayalShizukuAccess.requestPermission()&&!launchPkg(ctx,"moe.shizuku.privileged.api"))Toast.makeText(ctx,"Shizuku kur ve servisi başlat.",Toast.LENGTH_LONG).show()}
                                 SetupSection("Güncellemeler ve zamanlama", "İndirme ve planlı görevler için Android sistem erişimleri.")
                                 if(Build.VERSION.SDK_INT>=31)SetupStatus("Kesin alarm","Namaz vakitleri ve zamanlı hatırlatmalar için. Kapalıysa kesin zaman garanti edilmez.",stateText(report.exactAlarmState),"Özel uygulama erişimi > Alarmlar ve hatırlatıcılar > HayalOS.",Icons.Rounded.Notifications,"Alarm erişimi", feature = "Namaz Vakitleri / Kayıt Planı", privacy = "Yalnızca kullanıcının ayarladığı vakit ve kayıt hatırlatmaları için kullanılır.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true)}
                                 SetupStatus("APK yükleme","Güncellemeler ve imzalı bileşenler. Her APK ayrı kullanıcı onayı ister.",stateText(report.installState),"Bilinmeyen uygulamaları yükle > HayalOS > bu kaynaktan izin ver.",Icons.Rounded.Extension,"Yükleme izni", feature = "Güncelleme Merkezi", privacy = "Her paket için SHA-256 sertifika doğrulaması ve Android sistem yükleyici onayı gerekir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true)}
@@ -551,7 +555,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SetupAction("Tümünü seç", Icons.Rounded.CheckCircle, Modifier.weight(1f)) {
-                                        val next = HayalComponent.entries.filterNot { HayalComponents.isInstalled(ctx, it) }.toSet()
+                                        val next = HayalComponent.optional.filterNot { HayalComponents.isInstalled(ctx, it) }.toSet()
                                         selectedComponents = next
                                         HayalComponentCatalog.saveSelection(ctx, next)
                                     }
@@ -706,14 +710,14 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     "Medya" to stateText(report.mediaState),
                                     "Konum" to stateText(report.locationState),
                                     "Kumanda köprüsü" to stateText(report.remoteAccessibilityState),
-                                    "Modüler bileşenler" to "${HayalComponent.entries.count { HayalComponents.isInstalled(ctx, it) }} / ${HayalComponent.entries.size} kurulu"
+                                    "Modüler bileşenler" to "${HayalComponent.optional.count { HayalComponents.isInstalled(ctx, it) }} / ${HayalComponent.optional.size} kurulu"
                                 ).forEach { (name,value) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.06f)).padding(8.dp)){
                                         Text(name,color=Color.White,fontSize=12.sp,modifier=Modifier.weight(1f));Text(value,color=SetupGold,fontSize=11.sp)
                                     }
                                 }
                                 SetupAction("İzinleri gözden geçir",Icons.Rounded.Security,Modifier.fillMaxWidth()){step=4}
-                                Text("HayPlayer, HayBook, HayCast, uygulamalar ve oyunlar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
+                                Text("HayPlayer, HayBook, HayCast ve uygulamalar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
                             }
                         }
                     }
@@ -762,4 +766,12 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
         confirmButton={TextButton(onClick={showRestrictedHelp=false;setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)}){Text("Uygulama bilgilerini aç")}},
         dismissButton={TextButton(onClick={showRestrictedHelp=false}){Text("Kapat")}}
     )
+}
+
+internal object HayalBridgeGuide {
+    fun deviceInstructions():String=when{
+        isFireTvDevice()->"Fire TV: Cihazım / Fire TV > Geliştirici seçenekleri. Modelin desteklediği ADB bağlantısını ve Shizuku başlatma yöntemini kullan."
+        android.os.Build.VERSION.SDK_INT>=33->"Android 13+: Geliştirici seçeneklerinde Kablosuz hata ayıklama görünüyorsa Shizuku eşleştirme rehberini kullan. Üretici menüyü sunmuyorsa bilgisayar üzerinden başlat."
+        else->"Android 8–12: TV üreticisinin sunduğu hata ayıklama seçeneklerini kullan. Kablosuz eşleştirme görünmüyorsa Shizuku'nun bilgisayar üzerinden başlatma yöntemini izle."
+    }
 }

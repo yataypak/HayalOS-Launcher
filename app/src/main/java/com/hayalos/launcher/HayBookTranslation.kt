@@ -20,6 +20,7 @@ internal object HayBookTranslation {
                 coroutineContext.ensureActive()
                 onProgress(i, sources.size, code)
                 try { service.api.prepare(code, "tr", true) }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (e: Exception) { failures += code }
             }
             onProgress(sources.size, sources.size, "")
@@ -44,6 +45,7 @@ internal object HayBookTranslation {
             selected.forEachIndexed{i,page->
                 coroutineContext.ensureActive()
                 val translated=service.api.translate(source, "tr", page)
+                coroutineContext.ensureActive()
                 require(translated.isNotBlank()){"Çeviri boş döndü: "+(i+1)}
                 output.append("Kaynak sayfa ").append(first+i+1).append("\n").append(translated).append("\n\n")
                 onProgress(i+1,selected.size)

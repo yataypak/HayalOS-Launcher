@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,24 +112,32 @@ class LauncherSettingsAndWidgetStateTest {
         assertTrue(cfg.wCalendar.value)
         assertTrue(cfg.wFav.value)
         assertTrue(cfg.wQuick.value)
+        assertFalse(cfg.wNote.value)
         assertTrue(cfg.wTimer.value)
-        assertEquals(true, prefs.getBoolean("wClock", false))
 
-        cfg.applyPreset("cinema")
-        assertEquals("midnight", Themes[cfg.theme.intValue].id)
-        assertEquals(cfg.theme.intValue, Cfg(prefs).theme.intValue)
-        assertEquals(0, cfg.glass.intValue)
-        assertEquals(false, cfg.wSystem.value)
-        assertEquals(false, cfg.wQuick.value)
-        assertEquals(false, cfg.wPrayer.value)
+        // Retired feed widgets must stay disabled even when an older backup requests them.
+        cfg.restoreFromDataStore(mapOf(
+            "wNews" to true, "wSports" to true, "wExchange" to true, "wNote" to true,
+            "module.news" to true, "module.sports" to true, "module.finance" to true
+        ))
+        cfg.setWidgetEnabled("news", true)
+        cfg.setWidgetEnabled("sports", true)
+        cfg.setWidgetEnabled("exchange", true)
+        assertFalse(cfg.wNews.value)
+        assertFalse(cfg.wSports.value)
+        assertFalse(cfg.wExchange.value)
+        assertFalse(cfg.wNote.value)
+        assertFalse(cfg.moduleNews.value)
+        assertFalse(cfg.moduleSports.value)
+        assertFalse(cfg.moduleFinance.value)
 
         cfg.applyPreset("focus")
         assertEquals(false, cfg.anim.value)
         assertEquals(false, cfg.boot.value)
         assertTrue(cfg.lite.value.not())
-        assertEquals(false, cfg.modulePrayer.value)
-        assertEquals(false, cfg.moduleMedia.value)
-        assertEquals(false, prefs.getBoolean("wMedia", true))
+        assertEquals(false, cfg.moduleNews.value)
+        assertEquals(false, cfg.wNews.value)
+        assertEquals(false, prefs.getBoolean("wNews", false))
 
         cfg.applyPreset("family")
         assertEquals("skin-light", Themes[cfg.theme.intValue].id)
@@ -229,13 +238,13 @@ class LauncherSettingsAndWidgetStateTest {
         first.setInt("theme", first.theme, 1)
         first.setGlobalBool("appShowLabels", first.appShowLabels, false)
         first.setBool("wClock", first.wClock, false)
-        first.setModuleEnabled("media", first.moduleMedia, false)
+        first.setModuleEnabled("news", first.moduleNews, false)
         first.saveNote("Kalıcı not")
 
         val recreated = Cfg(prefs)
         assertEquals(1, recreated.theme.intValue)
         assertEquals(false, recreated.appShowLabels.value)
-        assertEquals(false, recreated.moduleMedia.value)
+        assertEquals(false, recreated.moduleNews.value)
         assertEquals("Kalıcı not", recreated.note.value)
 
         // Tema kapsamındaki widget görünürlüğü DataStore'dan geri yüklenir.

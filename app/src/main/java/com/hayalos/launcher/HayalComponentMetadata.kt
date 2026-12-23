@@ -79,6 +79,7 @@ internal object HayalComponentCatalog {
             sections = "HayBook PDF metin çıkarma ve sesli okuma dönüşümü",
             requiredPermissions = "Ek Android izni gerektirmez (yalnız seçilen PDF okunur)",
             privacyNote = "PDF dosyaları cihazda işlenir; sunucuya gönderilmez.",
+            versionLabel = "v2 (PDF oturum protokolü)",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
         HayalComponent.QUICKJS -> ComponentDescriptor(
@@ -87,6 +88,7 @@ internal object HayalComponentCatalog {
             sections = "HayPlayer Nuvio JS eklenti depoları",
             requiredPermissions = "İnternet (yalnız eklenti çalıştırıldığında)",
             privacyNote = "Aynı imzalı ayrı APK olarak yalnızca talep edildiğinde çalışır.",
+            versionLabel = "v2 (güvenli ağ protokolü)",
             estimatedSizeLabel = "Gerçek boyut GitHub Release üzerinden alınır"
         )
     }

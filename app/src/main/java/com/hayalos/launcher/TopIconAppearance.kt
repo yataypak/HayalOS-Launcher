@@ -90,11 +90,7 @@ object TopIconAppearancePrefs {
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
             val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
-            val readKey = when (key) {
-                "haybook" -> if (p.all.keys.any { it.startsWith("haybook_") }) "haybook" else "haylife"
-                "nav_haybook" -> if (p.all.keys.any { it.startsWith("nav_haybook_") }) "nav_haybook" else "nav_haylife"
-                else -> key
-            }
+            val readKey = key
             cache[key] = TopIconAppearance(
                 shape = (p.getInt("${readKey}_shape", 2).let { saved -> if (readKey == "prayer" && saved == 1 && !p.contains("${readKey}_shape")) 2 else saved }).coerceIn(0, shapes.lastIndex),
                 color = p.getInt("${readKey}_color", 0).coerceIn(0, palette.size),

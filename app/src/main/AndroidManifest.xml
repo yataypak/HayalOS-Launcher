@@ -179,6 +179,15 @@
                 <data android:mimeType="application/dash+xml" />
             </intent-filter>
         </activity>
+        <activity android:name=".HayCastPhoneSenderActivity" android:exported="true"
+            android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="haycast" android:host="share" />
+            </intent-filter>
+        </activity>
         <activity android:name=".HayCastPhoneShareActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".HayCastCapturePermissionActivity" android:exported="false" android:excludeFromRecents="true" android:screenOrientation="sensor" />
         <activity android:name=".ComponentInstallActivity" android:exported="false" android:screenOrientation="unspecified" />
@@ -189,6 +198,7 @@
 
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <receiver android:name=".HayalUpdateInstallReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+        <receiver android:name=".HayalPackageStatusReceiver" android:exported="false" />
         <receiver android:name=".HayalInstallStatusReceiver" android:enabled="true" android:exported="false" />
         <service android:name=".AdhanPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".HayCastCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />

@@ -112,7 +112,7 @@ internal fun Modifier.hideHayTvKeyboardOnFocus(isTelevision: Boolean, keyboardCo
     onFocusChanged { if (isTelevision && it.isFocused) keyboardController?.hide() }
 
 private data class HayCategory(val title: String, val icon: ImageVector, val count: Int = 0, val accent: Color = Color(0xFF72C9FF), val filterKey: String = title)
-private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String)
+private data class HayTvTrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String, val mediaGroup: androidx.media3.common.TrackGroup? = null)
 
 private fun hayTranslateCategoryTitle(raw: String): String {
     val key = raw.trim().lowercase(Locale("tr", "TR"))
@@ -311,7 +311,12 @@ private class HayTvPlayerSession(
     var scheduleStatus by mutableStateOf(HayTvScheduledRecording.status(context))
     var recordDuration by mutableIntStateOf(30)
     var recordDelay by mutableIntStateOf(0)
-    var recordPlanMode by mutableStateOf("Saat")
+    var recordPlanMode by mutableStateOf("Hızlı")
+    var recordTargetMode by mutableStateOf("Cihaz")
+    var recordTargetUri by mutableStateOf("")
+    var recordTargetError by mutableStateOf("")
+    var recordPlanDate by mutableStateOf("")
+    var recordPlans by mutableStateOf(HayTvScheduledRecording.plans(context))
     var recordStartText by mutableStateOf("")
     var recordEndText by mutableStateOf("")
     var recordTomorrow by mutableStateOf(false)
@@ -331,6 +336,7 @@ private class HayTvPlayerSession(
     var trackDialogType by mutableIntStateOf(C.TRACK_TYPE_UNKNOWN)
     var trackDialogTitle by mutableStateOf("")
     var trackChoices by mutableStateOf<List<HayTvTrackChoice>>(emptyList())
+    var highestVideoQuality by mutableStateOf(prefs.getBoolean("quality_highest",false))
     var reconnectAttempts by mutableIntStateOf(0)
     var reconnectJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
     var playbackRequested by mutableStateOf(true)
@@ -617,7 +623,7 @@ private fun HayTvPlayerSession.PlayerFocusEffects(
 ) {
     // Drawer and modal changes are the only automatic focus resets. Ordinary D-pad
     // movement must not be overridden by recomposition or the channel index changing.
-    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, shownChannels.isEmpty()) {
+    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, playerControlsLocked, shownChannels.isEmpty()) {
         if (libraryDialog) receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
         if (!playerModalOpen) {
             withFrameNanos { }
@@ -678,8 +684,11 @@ internal fun HayTvPlayerPage(
 ) {
     val context = LocalContext.current
     val session = remember(context) { HayTvPlayerSession(context, initialCatalog, initialSources) }
-    session.PlayerContent(onBack, initialStreamUrl, onOpenApps, onOpenHayCast, initialEntry,
-        initialCatalog, initialSources, initialPrograms)
+    val premium = remember(context) { context.getSharedPreferences("haytv_player", android.content.Context.MODE_PRIVATE).getString("player_visual_style", "classic") == "cinema" }
+    CompositionLocalProvider(LocalPlayerCinema provides premium) {
+        session.PlayerContent(onBack, initialStreamUrl, onOpenApps, onOpenHayCast, initialEntry,
+            initialCatalog, initialSources, initialPrograms)
+    }
 }
 
 @Composable
@@ -709,11 +718,13 @@ private fun HayTvPlayerSession.PlayerContent(
     }
     val player = remember(context) {
         val buffer = when (initialBufferProfile) {
-            "fast" -> intArrayOf(2_000, 12_000, 500, 1_000)
+            "fast" -> intArrayOf(2_000, 12_000, 350, 1_100)
             "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
-            else -> intArrayOf(15_000, 50_000, 1_500, 3_000)
+            else -> intArrayOf(15_000, 50_000, 650, 1_800)
         }
         ExoPlayer.Builder(context)
+            .setBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+                .setInitialBitrateEstimate(7_000_000L).build())
             .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true))
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
@@ -727,6 +738,69 @@ private fun HayTvPlayerSession.PlayerContent(
     val playerLifecycleOwner = LocalLifecycleOwner.current
     PlayerAudioLifecycle(player)
 
+    var driveRecordAccount by remember { mutableStateOf("") }
+    var driveRetryId by remember { mutableStateOf("") }
+    var driveSelectionBusy by remember { mutableStateOf(false) }
+    var driveUploadStatuses by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    fun driveSelectionError(message:String){
+        if(driveRetryId.isNotBlank())recordExportStatus=message
+        else if(recordPlanDialog&&recordTargetMode=="Bulut"){recordTargetUri="";recordTargetError=message}
+        driveRetryId="";driveSelectionBusy=false;driveRecordAccount=""
+    }
+    fun finishDriveSelection(account:String){
+        if(driveRetryId.isNotBlank()){
+            val id=driveRetryId
+            runCatching{HayTvDriveRecording.enqueue(context,account,id)}
+                .onSuccess{recordExportStatus="Google Drive aktarımı sıraya alındı.";driveUploadStatuses=driveUploadStatuses+(id to HayTvDriveRecording.status(context,id))}
+                .onFailure{recordExportStatus="Google Drive aktarımı başlatılamadı."}
+            driveRetryId=""
+        }else if(recordPlanDialog&&recordTargetMode=="Bulut"){
+            recordTargetUri=HayTvDriveRecording.PREFIX+account;recordTargetError=""
+        }
+        driveSelectionBusy=false
+    }
+    val recordDriveConsent=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
+        if(result.resultCode==android.app.Activity.RESULT_OK&&driveRecordAccount.isNotBlank()){
+            val auth=runCatching{com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data)}.getOrNull()
+            if(auth!=null&&HayTvDriveRecording.granted(auth))finishDriveSelection(driveRecordAccount)
+            else driveSelectionError("Google Drive dosya izni doğrulanamadı.")
+        }else driveSelectionError("Google Drive izni verilmedi.")
+    }
+    val recordDrivePicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+        val name=result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+        val type=result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE).orEmpty()
+        if(result.resultCode==android.app.Activity.RESULT_OK&&type=="com.google"&&name.isNotBlank()&&(driveRetryId.isNotBlank()||recordPlanDialog&&recordTargetMode=="Bulut")){
+            driveRecordAccount=name
+            com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).authorize(HayTvDriveRecording.authorization(name))
+                .addOnSuccessListener{auth->
+                    if(driveSelectionBusy&&driveRecordAccount==name){
+                        if(auth.hasResolution()){
+                            val pending=auth.pendingIntent
+                            if(pending!=null)runCatching{recordDriveConsent.launch(androidx.activity.result.IntentSenderRequest.Builder(pending.intentSender).build())}.onFailure{driveSelectionError("Google izin ekranı açılamadı.")}
+                            else driveSelectionError("Google izin ekranı bulunamadı.")
+                        }else if(HayTvDriveRecording.granted(auth))finishDriveSelection(name)
+                        else driveSelectionError("Google Drive dosya izni alınamadı.")
+                    }
+                }.addOnFailureListener{if(driveSelectionBusy&&driveRecordAccount==name)driveSelectionError("Google Drive yetkilendirmesi başarısız. Google Play Hizmetleri ve OAuth yapılandırmasını kontrol et.")}
+        }else driveSelectionError("Google hesabı seçilmedi.")
+    }
+    fun chooseRecordingDrive(retryId:String=""){
+        if(driveSelectionBusy)return
+        driveRetryId=retryId
+        driveRecordAccount=""
+        if(retryId.isBlank()){recordTargetUri="";recordTargetError=""}
+        driveSelectionBusy=true
+        runCatching{
+            recordDrivePicker.launch(android.accounts.AccountManager.newChooseAccountIntent(null,null,arrayOf("com.google"),null,null,null,null))
+        }.onFailure{driveSelectionError("Google hesap seçici bu cihazda açılamadı.")}
+    }
+    val recordTargetPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
+        if(uri!=null){
+            val result=runCatching{context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)}
+            if(result.isSuccess){recordTargetUri=uri.toString();recordTargetError=""}
+            else{recordTargetUri="";recordTargetError="Klasör için kalıcı yazma izni alınamadı."}
+        }
+    }
     val recordExportFile=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
         if(uri!=null)scope.launch{
             recordExportStatus="Yedekleniyor…"
@@ -815,6 +889,7 @@ private fun HayTvPlayerSession.PlayerContent(
     val entryPlaybackKey = currentChannel?.let { "${it.sourceId}|${it.id}" }.orEmpty()
     LaunchedEffect(entryPlaybackKey) {
         if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}
+        recordTargetMode="Cihaz";recordTargetUri="";recordTargetError=""
         scheduleRights=false
         recordPlanProgram=null
     }
@@ -858,8 +933,14 @@ private fun HayTvPlayerSession.PlayerContent(
         finally { portalResolving = false }
     }
     val playableEntry = if (needsPortalResolution) resolvedPortalEntry else currentChannel
-    var alternateIndex by remember(entryPlaybackKey, playableEntry?.streamUrl) { mutableIntStateOf(0) }
-    val playbackUrls = listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()
+    val readyDirectoryEntry = playableEntry?.sourceId in setOf("hayalos-builtin-nexus-tr", "hayalos-builtin-radio-tr")
+    val playbackUrls = remember(entryPlaybackKey, playableEntry?.streamUrl, playableEntry?.alternateUrls, readyDirectoryEntry) {
+        val urls = (listOfNotNull(playableEntry?.streamUrl?.takeIf { it.isNotBlank() }) + playableEntry?.alternateUrls.orEmpty()).distinct()
+        if (readyDirectoryEntry) HayTvReadyStreamPolicy.order(urls,
+            prefs.getString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey), null), System.currentTimeMillis())
+        else urls
+    }
+    var alternateIndex by remember(entryPlaybackKey, playbackUrls) { mutableIntStateOf(0) }
     var localTimeshiftEnabled by remember(entryPlaybackKey) { mutableStateOf(false) }
     var recordingActive by remember(entryPlaybackKey) { mutableStateOf(false) }
     var recordingPaused by remember(entryPlaybackKey) { mutableStateOf(false) }
@@ -873,12 +954,16 @@ private fun HayTvPlayerSession.PlayerContent(
     var localTimeshiftUrl by remember(entryPlaybackKey) { mutableStateOf<String?>(null) }
     val providerPlaybackUrl = playbackUrls.getOrNull(alternateIndex).orEmpty()
     val activePlaybackUrl = localTimeshiftUrl ?: archiveSelection?.first ?: providerPlaybackUrl
+    var firstProgressMs by remember(entryPlaybackKey, activePlaybackUrl) { mutableLongStateOf(-1L) }
     val localTimeshiftSource = sources.firstOrNull { it.id == currentChannel?.sourceId }
     val canLocalTimeshift = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true && archiveSelection == null &&
         (localTimeshiftSource?.type == "hls" || currentChannel?.versionLabel.equals("HLS", true) || providerPlaybackUrl.substringBefore('?').endsWith(".m3u8", true))
     val canVodRecord=currentChannel?.kind in setOf("movie","episode") && archiveSelection==null && providerPlaybackUrl.startsWith("https://") && (providerPlaybackUrl.substringBefore('?').endsWith(".m3u8",true)||HayTvRecordings.directExtension(providerPlaybackUrl)!=null)
     val canRecord=canLocalTimeshift||canVodRecord
     var recordingMeta by remember(entryPlaybackKey){mutableStateOf(HayRecordingMeta())}
+    var localRecordId by remember(entryPlaybackKey){mutableStateOf("")}
+    var localRecordTitle by remember(entryPlaybackKey){mutableStateOf("")}
+    var localRecordTarget by remember(entryPlaybackKey){mutableStateOf("")}
 
     var recordSeason by remember(entryPlaybackKey){mutableStateOf(Regex("(?i)S([0-9]+)E").find(currentChannel?.name.orEmpty())?.groupValues?.get(1)?:Regex("[0-9]+").find(currentChannel?.group.orEmpty())?.value.orEmpty())}
     var recordEpisode by remember(entryPlaybackKey){mutableStateOf(currentChannel?.name.orEmpty())}
@@ -890,6 +975,7 @@ private fun HayTvPlayerSession.PlayerContent(
         recordScheduledAt=0L; scheduleRemaining=0
         localTimeshiftEnabled=false;localTimeshiftUrl=null
         recordingLimit=seconds.coerceIn(60,7200);recordingElapsed=0
+        localRecordId="haytv-dvr-"+java.util.UUID.randomUUID()
         recordControl.paused=false;recordControl.stopRequested=false
         recordingPaused=false;recordingFinishing=false;recordingActive=true
     }
@@ -901,10 +987,10 @@ private fun HayTvPlayerSession.PlayerContent(
     fun toggleRecordingPause(){
         if(recordingActive&&!recordingFinishing){recordingPaused=!recordingPaused;recordControl.paused=recordingPaused}
     }
-    LaunchedEffect(entryPlaybackKey,canLocalTimeshift,mayPlaySelectedEntry,providerPlaybackUrl,loading){
+    LaunchedEffect(entryPlaybackKey,canRecord,mayPlaySelectedEntry,providerPlaybackUrl,loading){
         if(!detailRecordHandled&&detailRecordRequest!=null&&currentChannel?.sourceId==detailRecordRequest.first&&currentChannel?.id==detailRecordRequest.second&&mayPlaySelectedEntry&&providerPlaybackUrl.isNotBlank()&&!loading){
             detailRecordHandled=true
-            if(canLocalTimeshift&&entryPlaybackKey !in lockedChannelKeys){controlsVisible=true;recordPlanDialog=true}
+            if(canRecord&&entryPlaybackKey !in lockedChannelKeys){controlsVisible=true;recordPlanMode="Hızlı";recordPlanDialog=true}
             else android.widget.Toast.makeText(context,"Bu yayın için yerel HLS kayıt desteği bulunamadı.",android.widget.Toast.LENGTH_LONG).show()
         }
     }
@@ -940,9 +1026,12 @@ private fun HayTvPlayerSession.PlayerContent(
         if (!canRecord || !mayPlaySelectedEntry || entryPlaybackKey in lockedChannelKeys || currentChannel == null) { recordingActive = false; return@LaunchedEffect }
         try {
             if(canVodRecord&&HayTvRecordings.directExtension(providerPlaybackUrl)!=null){
-                HayTvRecordings.saveDirect(context,providerPlaybackUrl,localTimeshiftSource,currentChannel.name,recordingMeta,recordControl)
+                HayTvRecordings.saveDirect(context,providerPlaybackUrl,localTimeshiftSource,localRecordTitle.ifBlank{currentChannel.name},recordingMeta,recordControl,localRecordId)
             }else HayTvLocalTimeshift(context, providerPlaybackUrl, localTimeshiftSource,
-                maxWindowSeconds = recordingLimit, maxBytes = 2L * 1024 * 1024 * 1024, recordingTitle = currentChannel.name, recordingControl = recordControl, recordingMeta=recordingMeta,vod=canVodRecord).record { }
+                maxWindowSeconds = recordingLimit, maxBytes = 2L * 1024 * 1024 * 1024, recordingTitle = localRecordTitle.ifBlank{currentChannel.name}, recordingControl = recordControl, recordingMeta=recordingMeta,vod=canVodRecord,recordingId=localRecordId).record { }
+            if(localRecordTarget.startsWith(HayTvDriveRecording.PREFIX)){
+                HayTvDriveRecording.enqueue(context,localRecordTarget.removePrefix(HayTvDriveRecording.PREFIX),localRecordId)
+            }else if(localRecordTarget.isNotBlank()) HayTvRecordingStorage.copyToTree(context,localRecordTarget,localRecordId)
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
         catch (_: Exception) { android.widget.Toast.makeText(context, "Kayıt durdu. Varsa tamamlanan bölümler Kayıtlarım bölümünde saklandı.", android.widget.Toast.LENGTH_LONG).show() }
         finally { recordingActive = false; recordingPaused = false; recordingFinishing = false; recordingRevision += 1 }
@@ -1014,8 +1103,13 @@ private fun HayTvPlayerSession.PlayerContent(
     val latestYoutubePlaying = rememberUpdatedState(youtubeIsPlaying)
     LaunchedEffect(currentChannel?.sourceId, currentChannel?.id) { radioNowPlaying = "" }
     fun openTrackPicker(type: Int, title: String) {
+        if (youtubeVideoId != null) {
+            android.widget.Toast.makeText(context, "YouTube akışının parça ve kalite seçimi YouTube tarafından yönetilir.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val choices = buildList {
-            add(HayTvTrackChoice(-1, -1, "Otomatik"))
+            add(HayTvTrackChoice(-1, -1, if(type==C.TRACK_TYPE_VIDEO)"Otomatik • ağ hızına göre" else "Otomatik"))
+            if(type==C.TRACK_TYPE_VIDEO)add(HayTvTrackChoice(-3,-1,"En yüksek desteklenen kalite"))
             if (type == C.TRACK_TYPE_TEXT) add(HayTvTrackChoice(-2, -1, "Altyazıyı kapat"))
             player.currentTracks.groups.forEachIndexed { groupIndex, group ->
                 if (group.type == type) {
@@ -1033,7 +1127,7 @@ private fun HayTvPlayerSession.PlayerContent(
                             }
                             else -> format.label?.takeIf { it.isNotBlank() } ?: "Parça ${trackIndex + 1}"
                         }
-                        add(HayTvTrackChoice(groupIndex, trackIndex, label))
+                        add(HayTvTrackChoice(groupIndex, trackIndex, label, group.mediaTrackGroup))
                     }
                 }
             }
@@ -1045,7 +1139,7 @@ private fun HayTvPlayerSession.PlayerContent(
             else "Bu yayında çözünürlük seçenekleri henüz yüklenmedi veya yayın tek kalite sunuyor."
             return
         }
-        trackChoices = choices
+        trackChoices = if(type==C.TRACK_TYPE_VIDEO)choices.filter{it.groupIndex<0}+choices.filter{it.groupIndex>=0}.sortedWith(compareByDescending<HayTvTrackChoice>{player.currentTracks.groups[it.groupIndex].getTrackFormat(it.trackIndex).height}.thenByDescending{player.currentTracks.groups[it.groupIndex].getTrackFormat(it.trackIndex).bitrate}) else choices
         trackDialogTitle = title
         trackDialogType = type
     }
@@ -1063,6 +1157,8 @@ private fun HayTvPlayerSession.PlayerContent(
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempts = 0
+        trackDialogType = C.TRACK_TYPE_UNKNOWN
+        trackChoices = emptyList()
     }
     val isLiveContent = currentChannel?.kind == "live" && currentChannel?.let(::hayIsRadioEntry) != true
     val guideSource = if (isLiveContent) sources.firstOrNull { it.id == currentChannel?.sourceId } else null
@@ -1257,16 +1353,16 @@ private fun HayTvPlayerSession.PlayerContent(
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
             if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
-            if (channels.isNotEmpty() && selectedRadioSource == null) return@LaunchedEffect
+            if (channels.any { it.sourceId == radioSource.id } && pendingHomeOpen?.first != radioSource.id) return@LaunchedEffect
             if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kullanmak için Hazır kaynaklar bölümünden onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
             val generation=manualSelectionGeneration
             loading = true
             try {
-                val directory = runCatching { RadioBrowserCatalog.load() }
+                val directory = runCatching { loadHayTvEntries(context, radioSource, preferCache = true) }
                     .getOrDefault(emptyList())
                     .map { it.copy(sourceId = radioSource.id) }
                 if (directory.isNotEmpty()) {
-                    IptvHomeContentRepository.save(context, radioSource, directory)
+                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, radioSource, directory) }
                     val merged = (allEntries.filterNot {
                         it.sourceId == "radio-browser" || it.sourceId == radioSource.id
                     } + directory).distinctBy { it.sourceId + "|" + it.id }
@@ -1300,12 +1396,15 @@ private fun HayTvPlayerSession.PlayerContent(
                 HayTvSourceConsent.accept(context,builtIn.address,builtIn.type)
                 activeSourceId = builtIn.id
                 if (builtIn.type == "radio-browser") {
+                    val refreshed = loadHayTvEntries(context, builtIn)
+                    allEntries = allEntries.filterNot { it.sourceId == builtIn.id } + refreshed
+                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, builtIn, refreshed) }
                     setMediaMode("radio", builtIn.id)
                     sourceCenterLoading = false
                     return@launch
                 }
                 var builtInEntries = allEntries.filter { it.sourceId == builtIn.id }
-                if (builtInEntries.isEmpty()) {
+                if (builtInEntries.isEmpty() || TurkiyeCatalog.includes(builtIn)) {
                     builtInEntries = runCatching {
                         loadHayTvEntries(context, builtIn).map { it.copy(sourceId = builtIn.id) }
                     }.getOrDefault(emptyList())
@@ -1514,8 +1613,10 @@ private fun HayTvPlayerSession.PlayerContent(
     fun stepChannelPage(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
-        val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
-        val item = navigationItems[(currentPosition + delta * 10).coerceIn(0, navigationItems.lastIndex)]
+        // Refreshes can change logos, stream addresses and EPG fields without changing the channel.
+        val active = channels.getOrNull(channelIndex) ?: currentChannel
+        val currentPosition = navigationItems.indexOfFirst { it.id == active?.id && it.sourceId == active?.sourceId }
+        val item = navigationItems[hayTvChannelPageIndex(currentPosition, delta, navigationItems.size)]
         openEntry(item)
     }
 
@@ -1549,6 +1650,23 @@ private fun HayTvPlayerSession.PlayerContent(
         pauseActivePlayer()
         runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
         onBack()
+    }
+
+    fun enterMiniPlayer() {
+        if (android.os.Build.VERSION.SDK_INT < 26 || !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
+            return
+        }
+        val activity = context as? Activity
+        val previousControls = controlsVisible
+        controlsVisible = false
+        val entered = runCatching {
+            activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) == true
+        }.getOrDefault(false)
+        if (!entered) {
+            controlsVisible = previousControls
+            playbackError = "Mini oynatıcı açılamadı. Cihazın PIP iznini kontrol edin."
+        }
     }
 
     fun handlePlayerBack() {
@@ -1635,7 +1753,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val lastKey = prefs.getString("last_successful_entry", null) ?: recentEntryKeys.firstOrNull()
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
             ?: loadableSources.firstOrNull { it.id == lastKey?.substringBefore("|") }
-            ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") }
+            ?: loadableSources.firstOrNull { !it.id.startsWith("hayalos-builtin-") && it.id != HAYALOS_OPEN_FILMS.id }
             ?: loadableSources.firstOrNull()
         // Harici uygulamadan paylaşılan video varsa IPTV kataloglarını bekletme;
         // doğrudan paylaşılan bağlantıyı aç ve kullanıcı isterse kaynaklara sonra döner.
@@ -1810,7 +1928,9 @@ private fun HayTvPlayerSession.PlayerContent(
         )
         httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
-        httpDataSourceFactory.setConnectTimeoutMs(timeoutMs).setReadTimeoutMs(timeoutMs)
+        val packaged = source?.let(TurkiyeCatalog::includes) == true
+        httpDataSourceFactory.setConnectTimeoutMs(if (packaged) 5000 else timeoutMs)
+            .setReadTimeoutMs(if (packaged) 10000 else timeoutMs)
         val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
         val explicitStreamMime = when {
             lowerStream.endsWith(".m3u8") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
@@ -1831,6 +1951,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             }
             explicitStreamMime != null -> explicitStreamMime
+            packaged && hayIsRadioEntry(item) -> null
             lowerStream.substringAfterLast('.', "").isBlank() &&
                 (stream.startsWith("http://", true) || stream.startsWith("https://", true)) ->
                 withContext(Dispatchers.IO) { detectIptvStreamMimeType(stream, source) }
@@ -1845,26 +1966,29 @@ private fun HayTvPlayerSession.PlayerContent(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setMaxVideoSize(Int.MAX_VALUE,Int.MAX_VALUE)
+            .setMaxVideoBitrate(Int.MAX_VALUE)
+            .clearViewportSizeConstraints()
+            .setForceLowestBitrate(false)
+            .setForceHighestSupportedBitrate(highestVideoQuality)
             .setPreferredAudioLanguages(*IptvPreferences.preferredAudioLanguages(context).toTypedArray())
             .setPreferredTextLanguages(*IptvPreferences.preferredTextLanguages(context).toTypedArray())
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
+        // The previous channel may have been playing. Do not inherit its playWhenReady
+        // before the new media has passed lifecycle and audio-focus checks.
+        player.playWhenReady = false
         player.setMediaItem(mediaItem)
         player.prepare()
-        if (item.kind != "live" && archiveSelection == null) {
+        if (item.kind in setOf("movie", "episode") && archiveSelection == null) {
             val resumeAt = subtitleResumePosition ?: prefs.getLong("resume_${item.sourceId}_${item.id}", 0L)
             if (subtitleResumePosition != null || resumeAt > 15_000L) player.seekTo(resumeAt)
             subtitleResumePosition = null
         }
         player.setPlaybackSpeed(playbackSpeed)
         val shouldPlay = playbackRequested && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        if (shouldPlay && HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PLAYER) {
-            updateAudioFocusGain(player, 1f)
-            HayalAudioFocusCoordinator.request(context, HayalAudioFocusCoordinator.Owner.PLAYER,
-                onPause = { pauseForAudioFocus(player) },
-                onDuck = { gain -> updateAudioFocusGain(player, gain) })
-        }
-        player.playWhenReady = shouldPlay
+        val focusGranted = shouldPlay && (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PLAYER || requestPlayerFocus(player))
+        player.playWhenReady = focusGranted
     }
     LaunchedEffect(entryPlaybackKey) { lastResumeSavedBucket = -1L }
     LaunchedEffect(entryPlaybackKey,position,duration,isPlaying) {
@@ -2091,13 +2215,7 @@ private fun HayTvPlayerSession.PlayerContent(
             "seek_back" -> seekBy(-seekSeconds * 1000L)
             "seek_forward" -> seekBy(seekSeconds * 1000L)
             "play_pause", "media_toggle" -> togglePlayback()
-            "mini_player" -> {
-                if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                    controlsVisible = false
-                    runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
-                        .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                }
-            }
+            "mini_player" -> enterMiniPlayer()
             "home" -> exitPlayerPlayback()
             "apps" -> { pauseActivePlayer(); onOpenApps?.invoke() ?: onBack() }
             "prev", "item_prev" -> stepChannel(-steps)
@@ -2152,16 +2270,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             "quality" -> openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi")
             "lock_controls" -> { playerControlsLocked = !playerControlsLocked; android.widget.Toast.makeText(context, if (playerControlsLocked) "Oynatıcı kontrolleri kilitlendi" else "Oynatıcı kontrolleri açıldı", android.widget.Toast.LENGTH_SHORT).show() }
-            "pip" -> {
-                if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                    controlsVisible = false
-                    runCatching {
-                        (context as? Activity)?.enterPictureInPictureMode(
-                            PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                        )
-                    }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
-            }
+            "pip" -> enterMiniPlayer()
             "sources" -> { controlsVisible = true; sourceCenterError = ""; toolsDrawer = false; libraryDialog = false; sourceCenterVisible = true }
             "settings" -> settingsDialog = true
             "quick_settings" -> { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
@@ -2274,6 +2383,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val itemKey = currentChannelIdForRetry.value ?: return
         if (!latestRecoveryEnabled.value || !latestPlaybackRequested.value || !playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         if (reconnectJob?.isActive == true) return
+        if (currentChannelForTracks.value?.sourceId?.startsWith("hayalos-builtin-") == true && latestAlternate.value()) return
         if (reconnectAttempts >= 3) {
             if (latestAlternate.value()) return
             if (needsPortalResolution && !portalAutoRefreshed && archiveSelection == null && !localTimeshiftEnabled) {
@@ -2288,7 +2398,8 @@ private fun HayTvPlayerSession.PlayerContent(
         playbackError = "Yeniden bağlanılıyor ($attempt/3)…"
         reconnectJob = scope.launch {
             delay(attempt * 1500L)
-            if (currentChannelIdForRetry.value == itemKey && latestPlaybackRequested.value && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            if (currentChannelIdForRetry.value == itemKey && latestPlaybackRequested.value && playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PLAYER || requestPlayerFocus(player))) {
                 if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
                 else if (player.isCurrentMediaItemSeekable) player.seekTo(resumePosition)
                 player.prepare()
@@ -2313,6 +2424,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 append("\nSes: ").append(audio?.codecs ?: audio?.sampleMimeType ?: "—")
                 append(" / ").append(audio?.channelCount?.takeIf { it > 0 } ?: "—").append(" kanal")
                 append("\nTampon: ").append(player.totalBufferedDuration.coerceAtLeast(0L) / 1000).append(" sn")
+                append("\nİlk ölçülen oynatma ilerlemesi: ").append(if (firstProgressMs >= 0) "$firstProgressMs ms" else "Ölçülmedi")
                 append("\nAtlanan kare: ").append(counters?.droppedBufferCount ?: 0)
                 append("\nCanlı yayın: ").append(if (player.isCurrentMediaItemLive) "Evet" else "Hayır")
                 append("\nSarılabilir: ").append(if (player.isCurrentMediaItemSeekable) "Evet" else "Hayır")
@@ -2327,15 +2439,19 @@ private fun HayTvPlayerSession.PlayerContent(
     val latestReadyItem = rememberUpdatedState(currentChannel)
     val latestRadioMode = rememberUpdatedState(mediaMode == "radio" || currentChannel?.let(::hayIsRadioEntry) == true)
     val latestReadyPlaybackAllowed = rememberUpdatedState(mayPlaySelectedEntry)
-    LaunchedEffect(player, activePlaybackUrl) {
+    LaunchedEffect(player, activePlaybackUrl, entryPlaybackKey) {
         var bufferingSince = 0L
         var readySince = 0L
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        var initialPosition: Long? = null
+        var successRecorded = false
         while (true) {
             delay(1000L)
             val now = android.os.SystemClock.elapsedRealtime()
             val active = playerLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && player.playWhenReady
             if (active && player.playbackState == Player.STATE_BUFFERING) {
                 readySince = 0L
+                initialPosition = null
                 if (bufferingSince == 0L) bufferingSince = now
                 if (now - bufferingSince >= 25_000L) {
                     latestRecovery.value()
@@ -2346,7 +2462,22 @@ private fun HayTvPlayerSession.PlayerContent(
                 if (active && player.isPlaying) {
                     if (readySince == 0L) readySince = now
                     if (now - readySince >= 30_000L) reconnectAttempts = 0
-                } else readySince = 0L
+                    val item = player.currentMediaItem
+                    if (item?.mediaId == entryPlaybackKey && item.localConfiguration?.uri?.toString() == activePlaybackUrl) {
+                        val position = player.currentPosition
+                        val initial = initialPosition
+                        if (initial == null) initialPosition = position
+                        else if (position - initial >= 1_000L) {
+                            if (firstProgressMs < 0L) firstProgressMs = now - startedAt
+                            if (!successRecorded && readyDirectoryEntry && activePlaybackUrl == providerPlaybackUrl &&
+                                archiveSelection == null && !localTimeshiftEnabled && !recordingActive && now - readySince >= 3_000L) {
+                                prefs.edit().putString(HayTvReadyStreamPolicy.preferenceKey(entryPlaybackKey),
+                                    HayTvReadyStreamPolicy.successRecord(activePlaybackUrl, System.currentTimeMillis())).apply()
+                                successRecorded = true
+                            }
+                        }
+                    }
+                } else { readySince = 0L; initialPosition = null }
             }
         }
     }
@@ -2396,7 +2527,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     playbackError = ""
                 }
                 if (playbackState == Player.STATE_READY && player.playWhenReady && latestReadyPlaybackAllowed.value) {
-                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording") }?.let { item ->
+                    latestReadyItem.value?.takeIf { it.kind != "series" && it.sourceId !in setOf("external-share", "haytv-recording", "nuvio-session") }?.let { item ->
                         val key = item.sourceId + "|" + item.id
                         prefs.edit().putString("last_successful_entry", key).apply()
                     }
@@ -2577,8 +2708,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_MENU -> {
-                        controlsVisible = true
-                        adaptiveTray = "none"; toolsDrawer = !toolsDrawer; libraryDialog = false; epgDialog = false
+                        if(event.nativeKeyEvent.repeatCount==0&&!event.nativeKeyEvent.isCanceled)dispatchRemoteAction("menu")
                         return@onPreviewKeyEvent true
                     }
                     android.view.KeyEvent.KEYCODE_INFO -> {
@@ -2840,8 +2970,9 @@ private fun HayTvPlayerSession.PlayerContent(
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
-            val bottomInfo = infoPanelPosition == "bottom" && adaptiveTray == "none"
-            val rightInfo = infoPanelPosition == "right"
+            val cinemaLayout = LocalPlayerCinema.current && wide && maxWidth >= 760.dp && maxHeight >= 390.dp && adaptiveTray == "none" && !playerControlsLocked
+            val bottomInfo = (cinemaLayout || infoPanelPosition == "bottom") && adaptiveTray == "none"
+            val rightInfo = !cinemaLayout && infoPanelPosition == "right"
             val infoTitle = (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
             val infoSubtitle = if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik"
             val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
@@ -2850,7 +2981,12 @@ private fun HayTvPlayerSession.PlayerContent(
                 if (!bottomInfo && !rightInfo) {
                     PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
-                if (!rightInfo) Spacer(Modifier.weight(1f))
+                if (cinemaLayout) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Text("HAYPLAYER  /  CINEMA",color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                        Text(infoTitle,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                } else if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
@@ -2859,9 +2995,27 @@ private fun HayTvPlayerSession.PlayerContent(
                     PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
             }
+            if (cinemaLayout) {
+                PremiumPlayerRibbon(
+                    Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = 64.dp),
+                    mediaMode, category, visibleCategoryItems.map { it.title to it.filterKey },
+                    onMode = { target ->
+                        if (mediaMode != target) setMediaMode(target)
+                        else if (target == "series" && selectedSeries != null) {
+                            selectedSeries = null; channels = allEntries.filter { it.kind == "series" }
+                            channelIndex = 0; category = "Tümü"; player.pause()
+                        }
+                        browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++
+                    },
+                    onCategory = { target ->
+                        category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++
+                    },
+                    onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }
+                )
+            }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
                 color = Color.White, fontSize = 9.sp, modifier = Modifier.align(if (rightInfo) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(start = horizontal, end = horizontal, top = if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
+                    .padding(start = horizontal, end = horizontal, top = if (cinemaLayout) 154.dp else if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // One real channel rail, compact by default; the expanded chooser replaces it.
             val slimHeight = if (wide) 39.dp else 36.dp
@@ -2970,6 +3124,19 @@ private fun HayTvPlayerSession.PlayerContent(
                         HayPlayerKey(Icons.Rounded.GridView, if (compactControls) "İçerik" else "$modeLabel / İçerik", keyHeight, Modifier.focusRequester(adaptiveBrowseFocus),
                             selected = true, enabled = !playerControlsLocked, description = "İçerik seç") { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels" }
                     }
+                    if (cinemaLayout) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            HayPlayerKey(Icons.Rounded.Star,"Favori",28.dp,selected=currentChannel?.let { IptvVault.isFavorite(favorites,it.id,it.sourceId) } == true) { dispatchRemoteAction("favorite_toggle") }
+                            HayPlayerKey(Icons.Rounded.ClosedCaption,"Altyazı",28.dp) { openTrackPicker(C.TRACK_TYPE_TEXT,"Altyazı") }
+                            HayPlayerKey(Icons.Rounded.Audiotrack,"Ses dili",28.dp) { openTrackPicker(C.TRACK_TYPE_AUDIO,"Ses dili") }
+                            HayPlayerKey(Icons.Rounded.HighQuality,"Kalite",28.dp) { openTrackPicker(C.TRACK_TYPE_VIDEO,"Görüntü kalitesi") }
+                            HayPlayerKey(Icons.Rounded.Speed,"Hız",28.dp) { dispatchRemoteAction("speed") }
+                            HayPlayerKey(Icons.Rounded.Tv,"Oran",28.dp) { cycleAspectMode() }
+                            HayPlayerKey(Icons.Rounded.PictureInPictureAlt,"PIP",28.dp) { dispatchRemoteAction("pip") }
+                            HayPlayerKey(Icons.Rounded.Search,"Ara",28.dp) { searchDialog=true }
+                            HayPlayerKey(Icons.Rounded.Lock,"Kilitle",28.dp) { dispatchRemoteAction("lock_controls") }
+                        }
+                    }
                     val toolsKey: @Composable () -> Unit = {
                         HayPlayerKey(if (playerControlsLocked) Icons.Rounded.Lock else Icons.Rounded.Settings, if (compactControls) "" else "Araçlar", keyHeight, Modifier.focusRequester(adaptiveToolsFocus), description = "Araçlar") {
                             adaptiveToolsTab = 0; toolsDrawer = true; libraryDialog = false; epgDialog = false
@@ -3062,7 +3229,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 loading = true; sourceError = ""
                                 runCatching {
                                     val entries = loadHayTvEntries(context, item)
-                                    IptvHomeContentRepository.save(context, item, entries)
+                                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                                     val loaded = entries.map { it.copy(sourceId = item.id) }
                                     require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                         "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
@@ -3117,7 +3284,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 runCatching {
                                     val entries = loadHayTvEntries(context, item)
                                     require(entries.isNotEmpty()) { "Kaynak boş içerik döndürdü." }
-                                    IptvHomeContentRepository.save(context, item, entries)
+                                    launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                                     allEntries = allEntries.filterNot { it.sourceId == item.id } +
                                         entries.map { it.copy(sourceId = item.id) }
                                     if (item.id == activeSourceId) setMediaMode(mediaMode)
@@ -3166,7 +3333,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         sourceCenterError = ""
                         runCatching {
                             val entries = loadHayTvEntries(context, item)
-                            IptvHomeContentRepository.save(context, item, entries)
+                            launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, item, entries) }
                             val loaded = entries.map { it.copy(sourceId = item.id) }
                             require(loaded.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                 "Bu kaynakta TV, film veya dizi içeriği bulunamadı."
@@ -3197,7 +3364,16 @@ private fun HayTvPlayerSession.PlayerContent(
                     sourceCenterVisible = false
                     sourceDialog = true
                 },
-                onDeleteSource = { item -> deleteSourceId = item.id }
+                onDeleteSource = { item -> deleteSourceId = item.id },
+                onPlayPlugin = { resolved ->
+                    val entry = resolved.copy(sourceId = "nuvio-session")
+                    allEntries = allEntries.filterNot { it.sourceId == "nuvio-session" } + entry
+                    selectedSeries = null
+                    sourceCenterVisible = false
+                    sourceError = ""
+                    controlsVisible = true
+                    openEntry(entry)
+                }
             )
         }
         portalTestReport?.let { report ->
@@ -3366,26 +3542,28 @@ private fun HayTvPlayerSession.PlayerContent(
             recordingMeta=HayRecordingMeta(currentChannel?.kind.orEmpty(),selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate)
             recordVodDialog=false;beginRecording(7200);recordFocusPulse++
         }){Text("Kaydet")}},dismissButton={HayTvTextButton(onClick={recordVodDialog=false}){Text("Vazgeç")}})
-        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null},title={Text("Zamanlı kayıt • "+(currentChannel?.name.orEmpty()))},text={
+        if(recordPlanDialog)HayTvAlertDialog(onDismissRequest={recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null},title={Text("Kayıt • "+(currentChannel?.name.orEmpty()))},text={
             LaunchedEffect(Unit){
                 val fmt=SimpleDateFormat("HH:mm",Locale.getDefault())
+                if(recordPlanDate.isBlank())recordPlanDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date())
                 if(recordStartText.isBlank())recordStartText=fmt.format(Date(System.currentTimeMillis()+60000L))
                 if(recordEndText.isBlank())recordEndText=fmt.format(Date(System.currentTimeMillis()+31*60000L))
             }
             Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    listOf("Saat","EPG","Hızlı").forEach{mode->HayPlayerKey(null,mode,32.dp,Modifier.weight(1f),selected=recordPlanMode==mode){recordPlanMode=mode;recordPlanError=""}}
+                    (if(canLocalTimeshift)listOf("Hızlı","Saat","EPG")else listOf("Hızlı","Saat")).forEach{mode->HayPlayerKey(null,if(mode=="Hızlı")"Şimdi kaydet" else if(mode=="Saat")"Saat / tarih" else "EPG seç",32.dp,Modifier.weight(1f),selected=recordPlanMode==mode){recordPlanMode=mode;recordPlanError=""}}
                 }
                 when(recordPlanMode){
                     "Saat"->{
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            HayPlayerKey(null,"Bugün",30.dp,Modifier.weight(1f),selected=!recordTomorrow){recordTomorrow=false}
-                            HayPlayerKey(null,"Yarın",30.dp,Modifier.weight(1f),selected=recordTomorrow){recordTomorrow=true}
+                            HayPlayerKey(null,"Bugün",30.dp,Modifier.weight(1f),selected=!recordTomorrow){recordTomorrow=false;recordPlanDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date())}
+                            HayPlayerKey(null,"Yarın",30.dp,Modifier.weight(1f),selected=recordTomorrow){recordTomorrow=true;recordPlanDate=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(Date(System.currentTimeMillis()+86400000L))}
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                             HayalGatedTextField(recordStartText,{recordStartText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Başlangıç HH:mm")},singleLine=true)
                             HayalGatedTextField(recordEndText,{recordEndText=it.filter{c->c.isDigit()||c==':'}.take(5)},modifier=Modifier.weight(1f),label={Text("Bitiş HH:mm")},singleLine=true)
                         }
+                        HayalGatedTextField(recordPlanDate,{recordPlanDate=it.filter{c->c.isDigit()||c=='-'}.take(10)},modifier=Modifier.fillMaxWidth(),label={Text("Tarih YYYY-MM-DD")},singleLine=true)
                         Text("Bitiş saati başlangıçtan önceyse ertesi güne geçer.",color=HayTextMuted,fontSize=11.sp)
                     }
                     "EPG"->{
@@ -3397,18 +3575,37 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                     }
                     else->{
-                        Text("Başlangıç",color=HayTextMuted)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            listOf(0,5,15,30,60).forEach{m->HayPlayerKey(null,if(m==0)"Şimdi" else "+$m dk",32.dp,Modifier.weight(1f),selected=recordDelay==m){recordDelay=m}}
-                        }
+                        Text("Şimdi başlat • kayıt süresi",color=HayTextMuted)
                         Text("Kayıt süresi",color=HayTextMuted)
                         listOf(listOf(5,10,15,30),listOf(45,60,90,120)).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{m->HayPlayerKey(null,"$m dk",32.dp,Modifier.weight(1f),selected=recordDuration==m){recordDuration=m}}}}
                     }
                 }
+                if(currentChannel?.kind=="episode"){
+                    Text("Dizi: "+selectedSeries?.name.orEmpty(),color=HayTextMuted)
+                    HayalGatedTextField(recordSeason,{recordSeason=it.take(20)},label={Text("Sezon")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    HayalGatedTextField(recordEpisode,{recordEpisode=it.take(160)},label={Text("Bölüm adı / numarası")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                }
+                Text("Kayıt yeri",color=HayTextMuted)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    listOf("Cihaz","USB","Bulut").forEach{target->
+                        HayPlayerKey(null,target,34.dp,Modifier.weight(1f),selected=recordTargetMode==target){
+                            recordTargetMode=target;recordTargetUri="";recordTargetError=""
+                            if(target=="Bulut")chooseRecordingDrive() else if(target=="USB")runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
+                        }
+                    }
+                }
+                if(recordTargetMode!="Cihaz"){
+                    HayPlayerKey(Icons.Rounded.FolderOpen,if(recordTargetMode=="Bulut"){if(recordTargetUri.isBlank())"Google Drive hesabı seç" else "Google Drive hesabı seçildi • değiştir"}else if(recordTargetUri.isBlank())"Hedef klasör seç" else "Hedef klasör seçildi • değiştir",36.dp,Modifier.fillMaxWidth()){
+                        if(recordTargetMode=="Bulut")chooseRecordingDrive() else runCatching{recordTargetPicker.launch(null)}.onFailure{recordTargetError="Android klasör seçici açılamadı."}
+                    }
+                    if(recordTargetMode=="Bulut"&&recordTargetUri.startsWith(HayTvDriveRecording.PREFIX))Text("Hesap: "+recordTargetUri.removePrefix(HayTvDriveRecording.PREFIX),fontSize=11.sp,color=HayTextMuted)
+                    Text("Kayıt cihazda hazırlanır; bitince USB klasörüne veya seçilen Google Drive hesabına aktarılır. Yerel kopya korunur.",fontSize=11.sp,color=HayTextMuted)
+                }
+                if(recordTargetError.isNotBlank())Text(recordTargetError,color=Color(0xFFFFA099),fontSize=11.sp)
                 HayPlayerKey(null,if(backgroundRecordPlan)"Arka plan kaydı: Açık" else "Arka plan kaydı: Kapalı",36.dp,Modifier.fillMaxWidth(),selected=backgroundRecordPlan){backgroundRecordPlan=!backgroundRecordPlan}
                 HayPlayerKey(null,if(scheduleRights)"Kayıt hakkım var ✓" else "Kayıt hakkım olduğunu onaylıyorum",36.dp,Modifier.fillMaxWidth(),selected=scheduleRights){scheduleRights=!scheduleRights}
-                Text(if(backgroundRecordPlan)"Player kapansa da Android planı saklar. Uyku, ağ ve pil kısıtları başlangıcı geciktirebilir." else "Bu seçenek yalnız Player açık ve aynı kanal seçiliyken çalışır.",fontSize=11.sp,color=HayTextMuted)
-                Text("Yalnız kayıt izni bulunan şifresiz yayınlar. Sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
+                Text(if(backgroundRecordPlan)"En fazla 20 plan, aynı anda 4 arka plan kaydı. Android uyku, ağ ve pil kısıtları başlangıcı geciktirebilir." else "Bu seçenek yalnız Player açık ve aynı içerik seçiliyken çalışır.",fontSize=11.sp,color=HayTextMuted)
+                Text("Yalnız kayıt izni bulunan şifresiz yayınlar. Kayıt başına sınır: 2 saat / 2 GB.",fontSize=11.sp,color=HayTextMuted)
                 if(recordPlanError.isNotBlank())Text(recordPlanError,color=Color(0xFFFFA099),fontSize=12.sp)
             }
         },confirmButton={HayTvTextButton(onClick={
@@ -3417,27 +3614,40 @@ private fun HayTvPlayerSession.PlayerContent(
                 val parts=text.split(':');if(parts.size!=2)return null
                 val hour=parts[0].toIntOrNull()?:return null;val minute=parts[1].toIntOrNull()?:return null
                 if(hour !in 0..23||minute !in 0..59)return null
-                return java.util.Calendar.getInstance().apply{timeInMillis=now;add(java.util.Calendar.DATE,dayOffset);set(java.util.Calendar.HOUR_OF_DAY,hour);set(java.util.Calendar.MINUTE,minute);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
+                if(!recordPlanDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return null
+                val format=SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).apply{isLenient=false}
+                val date=runCatching{format.parse(recordPlanDate)}.getOrNull()?:return null
+                return java.util.Calendar.getInstance().apply{timeInMillis=date.time;add(java.util.Calendar.DATE,dayOffset);set(java.util.Calendar.HOUR_OF_DAY,hour);set(java.util.Calendar.MINUTE,minute);set(java.util.Calendar.SECOND,0);set(java.util.Calendar.MILLISECOND,0)}.timeInMillis
             }
             val start:Long?;val end:Long?
             when(recordPlanMode){
                 "EPG"->{val program=recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now};start=program?.startMillis?.coerceAtLeast(now);end=program?.endMillis}
-                "Saat"->{val offset=if(recordTomorrow)1 else 0;start=parseClock(recordStartText,offset);val sameDay=parseClock(recordEndText,offset);end=if(start!=null&&sameDay!=null&&sameDay<start)parseClock(recordEndText,offset+1)else sameDay}
-                else->{start=now+recordDelay*60000L;end=start+recordDuration*60000L}
+                "Saat"->{val offset=0;start=parseClock(recordStartText,offset);val sameDay=parseClock(recordEndText,offset);end=if(start!=null&&sameDay!=null&&sameDay<start)parseClock(recordEndText,offset+1)else sameDay}
+                else->{start=now;end=start+recordDuration*60000L}
             }
             val actualStart=start?.coerceAtLeast(now)
             if(actualStart==null||end==null||start==null||start<now-60000L||end-actualStart !in 60000L..7200000L){recordPlanError="Geçerli bir başlangıç ve bitiş seç. Kayıt süresi 1–120 dakika olmalı."}
             else if(!scheduleRights){recordPlanError="Kayıt hakkını onaylamalısın."}
-            else if(!canLocalTimeshift||recordingActive||entryPlaybackKey in lockedChannelKeys||!mayPlaySelectedEntry){recordPlanError="Bu yayın kayıt için uygun değil veya kayıt zaten devam ediyor."}
+            else if(!canRecord||entryPlaybackKey in lockedChannelKeys||!mayPlaySelectedEntry){recordPlanError="Bu yayın kayıt için uygun değil."}
+            else if(driveSelectionBusy){recordPlanError="Google hesap yetkilendirmesinin tamamlanmasını bekle."}
+            else if(recordTargetMode!="Cihaz"&&recordTargetUri.isBlank()){recordPlanError="USB klasörünü veya Google Drive hesabını seç."}
+            else if(currentChannel?.kind=="episode"&&(recordSeason.isBlank()||recordEpisode.isBlank())){recordPlanError="Sezon ve bölüm bilgisi gerekli."}
             else if(backgroundRecordPlan){
                 val channel=currentChannel
-                if(channel==null||localTimeshiftSource?.type=="stalker"||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil."}
-                else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,channel.name,actualStart,end)){
-                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false;recordPlanProgram=null
+                if(channel==null||localTimeshiftSource==null||localTimeshiftSource.type in setOf("stalker","stremio")||channel.sourceId in setOf("nuvio-session","external-share","haycast-received","haytv-recording")||channel.sourceId.isBlank()){recordPlanError="Bu kaynak arka plan kaydı için uygun değil. Şimdi kaydet ve arka planı kapat seçeneğini kullan."}
+                else if(HayTvScheduledRecording.schedule(context,channel.sourceId,channel.id,
+                    if(recordPlanMode=="EPG")recordPlanProgram?.title?:channel.name else if(recordPlanMode=="Hızlı"&&channel.kind=="live")currentProgram?.title?:channel.name else channel.name,actualStart,end,
+                    HayRecordingMeta(channel.kind,selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate,channel.name),channel.seriesId,recordTargetUri,recordTargetMode)){
+                    scheduleStatus=HayTvScheduledRecording.status(context);recordPlans=HayTvScheduledRecording.plans(context);recordPlanDialog=false;toolsDrawer=false;scheduleRights=false;recordPlanProgram=null
                     android.widget.Toast.makeText(context,"Arka plan kayıt planı kaydedildi.",android.widget.Toast.LENGTH_LONG).show()
-                }else recordPlanError="Başka bir kayıt planı var veya plan oluşturulamadı. Kayıtlarım bölümünü kontrol et."
+                }else recordPlanError="Plan oluşturulamadı. En fazla 20 plan ve aynı anda 4 kayıt desteklenir."
             }
+            else if(recordingActive||recordScheduledAt>0L){recordPlanError="Mevcut yerel kayıt devam ediyor. Ek kayıt için arka plan kaydını seç."}
+            else if(canVodRecord&&actualStart>now+1000L){recordPlanError="Film/dizi zamanlı kaydı için arka plan seçeneği gerekli."}
             else{
+                localRecordTitle=if(recordPlanMode=="EPG")recordPlanProgram?.title.orEmpty() else if(recordPlanMode=="Hızlı"&&currentChannel?.kind=="live")currentProgram?.title?:currentChannel?.name.orEmpty() else currentChannel?.name.orEmpty()
+                recordingMeta=HayRecordingMeta(currentChannel?.kind.orEmpty(),selectedSeries?.name.orEmpty(),recordSeason,recordEpisode,recordYear,recordDate,currentChannel?.name.orEmpty())
+                localRecordTarget=recordTargetUri
                 recordPlanError="";recordPlanDialog=false;toolsDrawer=false;controlsVisible=true;scheduleRights=false;recordPlanProgram=null
                 recordingLimit=((end-actualStart)/1000L).toInt()
                 recordWallEnd=if(recordPlanMode=="Hızlı")0L else end
@@ -3448,14 +3658,17 @@ private fun HayTvPlayerSession.PlayerContent(
         if (recordingsDialog) HayTvAlertDialog(onDismissRequest = { recordingsDialog = false }, title = { Text("Kayıtlarım") }, text = {
             LaunchedEffect(recordings.size,recordingDelete){if(recordings.isNotEmpty()&&recordingDelete==null){withFrameNanos{};runCatching{recordListFocus.requestFocus()}}}
             LaunchedEffect(Unit){
-                while(true){val next=HayTvScheduledRecording.status(context);if(next!=scheduleStatus){scheduleStatus=next;recordingRevision++};delay(2000L)}
+                while(true){val next=HayTvScheduledRecording.status(context);val plans=HayTvScheduledRecording.plans(context);if(next!=scheduleStatus||plans!=recordPlans){scheduleStatus=next;recordPlans=plans;recordingRevision++};driveUploadStatuses=recordings.associate{it.id to HayTvDriveRecording.status(context,it.id)};delay(2000L)}
             }
             LazyColumn(Modifier.heightIn(max = 360.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 item {
                     Text(scheduleStatus,fontSize=12.sp,color=HayTextMuted)
-                    if(HayTvScheduledRecording.active(context))HayPlayerKey(Icons.Rounded.Close,"Arka plan kaydını iptal et",36.dp,Modifier.fillMaxWidth()){HayTvScheduledRecording.cancel(context);scheduleStatus=HayTvScheduledRecording.status(context)}
+                    recordPlans.take(25).forEach{plan->
+                        Text(plan.title+" • "+plan.status,color=HayTextMuted,fontSize=11.sp)
+                        if(plan.active)HayPlayerKey(Icons.Rounded.Close,"Bu kaydı iptal et",34.dp,Modifier.fillMaxWidth()){HayTvScheduledRecording.cancel(context,plan.id);recordPlans=HayTvScheduledRecording.plans(context);scheduleStatus=HayTvScheduledRecording.status(context)}
+                    }
                 }
-                item { Text("USB / harici bellek veya yüklü bulut sağlayıcısı seçebilirsin.",fontSize=11.sp);if(recordExportStatus.isNotBlank())Text(recordExportStatus,fontSize=11.sp);HayPlayerKey(Icons.Rounded.Storage,"Tüm kayıtları yedekle",36.dp,Modifier.fillMaxWidth(),enabled=recordings.isNotEmpty()){recordExportIds=recordings.map{it.id}.toSet();recordExportFile.launch("HayalOS-kayitlar.zip")} }
+                item { Text("Kayıtları ZIP olarak yedekleyebilir veya Google Drive hesabına aktarabilirsin.",fontSize=11.sp);if(recordExportStatus.isNotBlank())Text(recordExportStatus,fontSize=11.sp);HayPlayerKey(Icons.Rounded.Storage,"Tüm kayıtları yedekle",36.dp,Modifier.fillMaxWidth(),enabled=recordings.isNotEmpty()){recordExportIds=recordings.map{it.id}.toSet();recordExportFile.launch("HayalOS-kayitlar.zip")} }
                 if (recordings.isEmpty()) item { Text("Henüz tamamlanmış kayıt yok.") }
                 itemsIndexed(recordings, key = { _,record -> record.id }) { index,record ->
                     if(index==0||recordings[index-1].meta.kind!=record.meta.kind||recordings[index-1].meta.series!=record.meta.series||recordings[index-1].meta.season!=record.meta.season)Text(when(record.meta.kind){"episode"->"Diziler / "+record.meta.series+" / Sezon "+record.meta.season;"movie"->"Filmler";else->"TV kayıtları"},color=HayPurpleBright,fontSize=12.sp,fontWeight=FontWeight.Bold)
@@ -3467,6 +3680,10 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                         HayPlayerKey(Icons.Rounded.Storage,"Yedekle",38.dp,Modifier.widthIn(min=78.dp)){recordExportIds=setOf(record.id);recordExportFile.launch("HayalOS-"+record.id+".zip")}
                         HayPlayerKey(Icons.Rounded.Delete,"Sil",38.dp,Modifier.widthIn(min=74.dp)){recordingDelete=record}
+                    }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        HayPlayerKey(Icons.Rounded.Storage,"Drive’a aktar / yeniden dene",32.dp,Modifier.weight(1f),enabled=!driveSelectionBusy){chooseRecordingDrive(record.id)}
+                        Text(driveUploadStatuses[record.id].orEmpty(),fontSize=10.sp,color=HayTextMuted,modifier=Modifier.weight(1f))
                     }
                 }
             }
@@ -3711,10 +3928,10 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                         if ((canRecord && entryPlaybackKey !in lockedChannelKeys) || recordingActive) {
                             ToolAction(Icons.Rounded.FiberManualRecord, if (recordingActive) "Kayıt kontrolleri" else "Yayını kaydet", "İzinli şifresiz HLS • 2 saat / 2 GB") {
-                                if(!recordingActive){if(canVodRecord){recordRights=false;recordVodDialog=true}else beginRecording(7200)}
+                                if(!recordingActive){scheduleRights=false;recordPlanMode="Hızlı";recordTargetMode="Cihaz";recordTargetUri="";recordPlanDialog=true}
                                 toolsDrawer=false;controlsVisible=true;recordFocusPulse++
                             }
-                            if(!recordingActive&&canLocalTimeshift)ToolAction(Icons.Rounded.Schedule,"Zamanlı kayıt","Başlangıç gecikmesi ve kayıt süresi"){recordPlanDialog=true}
+                            if(canRecord)ToolAction(Icons.Rounded.Schedule,"Zamanlı / EPG kaydı","Başlangıç, bitiş ve hedef klasörü"){recordPlanMode="Saat";scheduleRights=false;recordTargetMode="Cihaz";recordTargetUri="";recordPlanDialog=true}
                             if(recordScheduledAt>0L)ToolAction(Icons.Rounded.Close,"Planlanan kaydı iptal et"){recordScheduledAt=0L;scheduleRemaining=0;recordWallEnd=0L}
                         }
                         if ((canLocalTimeshift || localTimeshiftEnabled) && !recordingActive) {
@@ -4043,10 +4260,21 @@ private fun HayTvPlayerSession.PlayerContent(
                     Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if(trackDialogType==C.TRACK_TYPE_VIDEO){
+                        val format=player.videoFormat
+                        Text(if(format!=null&&format.height>0)"Aktif: "+format.width+" × "+format.height+" • "+(if(format.bitrate>0)(format.bitrate/1000).toString()+" kbps" else "bitrate bilinmiyor") else "Aktif çözünürlük henüz ölçülemedi.",fontSize=12.sp,color=HayTextMuted)
+                        Text("Yalnız kaynağın sunduğu ve cihazın desteklediği kaliteler. En yüksek seçim yavaş ağda takılabilir.",fontSize=11.sp,color=HayTextMuted)
+                    }
                     trackChoices.forEach { choice ->
                         HayTvTextButton(
                             onClick = {
-                                if (choice.groupIndex == -2) {
+                                if (trackDialogType==C.TRACK_TYPE_VIDEO && choice.groupIndex<0) {
+                                    highestVideoQuality=choice.groupIndex == -3
+                                    prefs.edit().putBoolean("quality_highest",highestVideoQuality).apply()
+                                    player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                                        .clearViewportSizeConstraints().setMaxVideoSize(Int.MAX_VALUE,Int.MAX_VALUE).setMaxVideoBitrate(Int.MAX_VALUE)
+                                        .setForceLowestBitrate(false).setForceHighestSupportedBitrate(highestVideoQuality).build()
+                                } else if (choice.groupIndex == -2) {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
                                 } else if (choice.groupIndex < 0) {
                                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -4054,20 +4282,23 @@ private fun HayTvPlayerSession.PlayerContent(
                                         .clearOverridesOfType(trackDialogType)
                                         .build()
                                 } else {
-                                    val group = player.currentTracks.groups.getOrNull(choice.groupIndex)
+                                    val group = player.currentTracks.groups.firstOrNull { it.mediaTrackGroup == choice.mediaGroup }
                                     if (group != null && group.type == trackDialogType && choice.trackIndex in 0 until group.length && group.isTrackSupported(choice.trackIndex)) {
                                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                                             .setTrackTypeDisabled(trackDialogType, false)
                                             .clearOverridesOfType(trackDialogType)
                                             .addOverride(TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex))
                                             .build()
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Yayın parçaları değişti. Kalite veya parça listesini yeniden açın.", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                                 trackDialogType = C.TRACK_TYPE_UNKNOWN
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
+                            val selected=if(trackDialogType==C.TRACK_TYPE_VIDEO&&choice.groupIndex<0)(choice.groupIndex == -3)==highestVideoQuality && !player.trackSelectionParameters.overrides.values.any{it.type==C.TRACK_TYPE_VIDEO} else if(choice.groupIndex>=0)player.currentTracks.groups.firstOrNull{it.mediaTrackGroup==choice.mediaGroup}?.let{choice.trackIndex in 0 until it.length && it.isTrackSelected(choice.trackIndex)}==true else false
+                            Text((if(selected)"✓ " else "")+choice.label, color = Color.White, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -4662,33 +4893,61 @@ private fun PlayerTopAction(
 }
 
 private val HayPlayerGold = Color(0xFFE7C58E)
-private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
-    if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
+private val LocalPlayerCinema = compositionLocalOf { false }
+@Composable private fun playerAccent(): Color = if (LocalPlayerCinema.current) Color(0xFFD9B6FF) else HayPlayerGold
+@Composable private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
+    if (LocalPlayerCinema.current) {
+        if (selected) listOf(Color(0xDD6843AC), Color(0xD527194B)) else listOf(Color(0xD21D2B48), Color(0xB10B1125))
+    } else if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
 )
-private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(listOf(Color(0xF5263646), Color(0xFA0D1722)))
-private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
-    if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
+@Composable private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(if (LocalPlayerCinema.current) listOf(Color(0xF51C2541), Color(0xFA0B1020)) else listOf(Color(0xF5263646), Color(0xFA0D1722)))
+@Composable private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
+    if (LocalPlayerCinema.current) {
+        if (selected) listOf(Color(0xFF7040BA), Color(0xFF352064)) else listOf(Color(0xFF283550), Color(0xFF131D33))
+    } else if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
     else listOf(Color(0xFF43566A), Color(0xFF253443), Color(0xFF111C28))
 )
 
+@Composable private fun PremiumPlayerRibbon(modifier: Modifier, mode: String, category: String, categories: List<Pair<String, String>>, onMode: (String) -> Unit, onCategory: (String) -> Unit, onBrowse: () -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(hayPlayerPanelBrush()).border(1.dp, playerAccent().copy(alpha=.45f), RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            HayPlayerKey(Icons.Rounded.LiveTv, "TV", 30.dp, Modifier.weight(1f), selected = mode == "live", focusIdentity = "cinema_mode_live") { onMode("live") }
+            HayPlayerKey(Icons.Rounded.Movie, "Film", 30.dp, Modifier.weight(1f), selected = mode == "movie", focusIdentity = "cinema_mode_movie") { onMode("movie") }
+            HayPlayerKey(Icons.Rounded.Theaters, "Dizi", 30.dp, Modifier.weight(1f), selected = mode == "series", focusIdentity = "cinema_mode_series") { onMode("series") }
+            HayPlayerKey(Icons.Rounded.Radio, "Radyo", 30.dp, Modifier.weight(1f), selected = mode == "radio", focusIdentity = "cinema_mode_radio") { onMode("radio") }
+            HayPlayerKey(Icons.Rounded.GridView, "İçerikler", 30.dp, Modifier.weight(1f), focusIdentity = "cinema_browse") { onBrowse() }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            categories.forEach { (label, key) ->
+                androidx.compose.runtime.key(key) {
+                    HayPlayerKey(null, label, 28.dp, selected = key == category, description = "Kategori: $label", focusIdentity = "cinema_category_$key") { onCategory(key) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, onClick: () -> Unit) {
+    modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, focusIdentity: String = "", onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val section = LocalFocusSection.current
-    val keyId = remember(label, description, icon?.name) { buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() } }) }
+    val keyId = remember(label, description, icon?.name, focusIdentity) { buildStableFocusKey("hp_key", focusIdentity.ifBlank { description.ifBlank { label.ifBlank { icon?.name.orEmpty() } } }) }
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled, isFocusedProvider = { focused })
-    val shape = RoundedCornerShape(8.dp)
-    Row(modifier.focusRequester(requester).height(height).widthIn(min = height - 2.dp).onFocusChanged {
+    val shape = RoundedCornerShape(if (LocalPlayerCinema.current) 13.dp else 8.dp)
+    val accent = playerAccent()
+    val keyBringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(focused) { if(focused) runCatching { keyBringIntoView.bringIntoView() } }
+    Row(modifier.focusRequester(requester).bringIntoViewRequester(keyBringIntoView).height(height).widthIn(min = height - 2.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) HayalFocusHub.rememberItem(section, keyId) else HayalFocusHub.reportFocusLost(section, keyId)
     }
         .shadow(if (focused) 5.dp else 2.dp, shape).clip(shape).background(hayPlayerKeyBrush(selected || focused))
-        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) HayPlayerGold else Color(0xFF53677C), shape)
+        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else if (selected) accent else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = if (label.isEmpty()) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-        if (icon != null) Icon(icon, description.ifBlank { null }, tint = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) HayPlayerGold else Color.White, modifier = Modifier.size(if (height > 34.dp) 20.dp else 16.dp))
-        if (label.isNotEmpty()) Text(label, color = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) HayPlayerGold else Color.White,
+        if (icon != null) Icon(icon, description.ifBlank { null }, tint = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) accent else Color.White, modifier = Modifier.size(if (height > 34.dp) 20.dp else 16.dp))
+        if (label.isNotEmpty()) Text(label, color = if (!enabled) HayTextMuted.copy(.4f) else if (selected || focused) accent else Color.White,
             fontSize = if (height > 34.dp) 12.sp else 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -4699,7 +4958,8 @@ private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String
     val section = LocalFocusSection.current
     val keyId = remember(title, icon.name) { buildStableFocusKey("hp_tool", title) }
     val requester = rememberHayalFocusRequester(section, keyId, contentId = title, enabled = enabled, isFocusedProvider = { focused })
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if(LocalPlayerCinema.current) 13.dp else 8.dp)
+    val accent = playerAccent()
     Column(modifier.focusRequester(requester).heightIn(min = 58.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) HayalFocusHub.rememberItem(section, keyId, contentId = title) else HayalFocusHub.reportFocusLost(section, keyId)
@@ -4707,7 +4967,7 @@ private fun HayPlayerToolTile(icon: ImageVector, title: String, subtitle: String
         .background(hayPlayerKeyBrush(focused)).border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0xFF53677C), shape)
         .clickable(enabled = enabled, onClick = onClick).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Icon(icon, null, tint = if (enabled) HayPlayerGold else HayTextMuted.copy(.4f), modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = if (enabled) accent else HayTextMuted.copy(.4f), modifier = Modifier.size(22.dp))
         Text(title, color = if (enabled) Color.White else HayTextMuted.copy(.4f), fontSize = 10.sp, textAlign = TextAlign.Center)
         if (subtitle.isNotBlank()) Text(subtitle, color = HayTextMuted, fontSize = 9.sp, textAlign = TextAlign.Center)
     }
@@ -4895,7 +5155,10 @@ internal fun HayTvMultiViewDialog(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
+        }
     }
     val multiPrefs = remember(context) { context.getSharedPreferences("haytv_multiview", android.content.Context.MODE_PRIVATE) }
     var slotCount by remember { mutableIntStateOf(multiPrefs.getInt("slot_count", 2).coerceIn(2, 4)) }
@@ -5214,7 +5477,7 @@ internal fun HayTvMultiViewDialog(
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
-                                                volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                                volume = 0f // Wait for audio focus before the first decoded sample.
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = appInForeground
                                                 prepare()
@@ -5224,13 +5487,13 @@ internal fun HayTvMultiViewDialog(
                                     LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
                                         val audible = appInForeground && !allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]
                                         if (streamPlayer != null && audible) {
-                                            HayalAudioFocusCoordinator.request(
+                                            val granted = HayalAudioFocusCoordinator.request(
                                                 context = context,
                                                 owner = HayalAudioFocusCoordinator.Owner.MULTIVIEW,
                                                 onPause = { streamPlayer.volume = 0f },
                                                 onDuck = { scale -> streamPlayer.volume = (slotVolumes[slotIndex] * scale).coerceIn(0f, 1f) }
                                             )
-                                            streamPlayer.volume = slotVolumes[slotIndex]
+                                            streamPlayer.volume = if (granted) slotVolumes[slotIndex] else 0f
                                         } else {
                                             streamPlayer?.volume = 0f
                                             if (slotIndex == focusedSlot) HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
@@ -5308,6 +5571,11 @@ internal fun HayTvMultiViewDialog(
                                                 when (playbackState) {
                                                     Player.STATE_BUFFERING -> { tileBuffering = true; tileError = false }
                                                     Player.STATE_READY -> { tileBuffering = false; tileError = false }
+                                                    Player.STATE_ENDED -> {
+                                                        tileBuffering = false
+                                                        tileErrorMessage = "Canlı yayın sona erdi."
+                                                        tileError = true
+                                                    }
                                                     Player.STATE_IDLE -> tileBuffering = false
                                                 }
                                             }

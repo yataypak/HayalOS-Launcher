@@ -17,12 +17,23 @@ def launch():
 
 
 def tree():
-    # A failed dump must never leave a previous screen available for matching.
-    path = "/sdcard/hayalos-window.xml"
-    result = shell("uiautomator", "dump", path, check=False)
-    if "dumped to" not in result:
-        return None
-    return ElementTree.fromstring(shell("cat", path))
+    # Android 13 can lose an accessibility child during a window transition.
+    # Limit traversal to important nodes and never reuse a stale XML snapshot.
+    for attempt in range(3):
+        if attempt:
+            time.sleep(0.35 * attempt)
+        path = f"/sdcard/hayalos-window-{time.monotonic_ns()}.xml"
+        try:
+            result = shell("uiautomator", "dump", "--compressed", path, check=False)
+            if "dumped to" in result:
+                root = ElementTree.fromstring(shell("cat", path, check=False))
+                if root.tag == "hierarchy" and root.find("node") is not None:
+                    return root
+        except (ElementTree.ParseError, subprocess.TimeoutExpired):
+            pass
+        finally:
+            shell("rm", "-f", path, check=False)
+    return None
 
 
 DETAIL_HEADERS = {
@@ -177,12 +188,13 @@ def scroll_to(*labels, tap=False, attempts=5):
     raise RuntimeError(f"Kaydırma sonrası bulunamadı: {labels}")
 
 
-def open_detail(kind, title):
+def open_detail(kind, title, card_index=0):
     home()
     time.sleep(3)
     w, h = map(int, re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1])
     headers = detail_headers(kind, title)
     for attempt in range(14):
+        remaining = card_index
         root = tree()
         if root is not None:
             for node in root.iter("node"):
@@ -190,6 +202,9 @@ def open_detail(kind, title):
                     continue
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 if y2-y1 < 35 or x2-x1 < 35:
+                    continue
+                if remaining:
+                    remaining -= 1
                     continue
                 shell("input", "tap", (x1+x2)//2, (y1+y2)//2)
                 wait(*headers)

@@ -38,6 +38,14 @@ val TvThemeBackgrounds = listOf(
 internal fun AppTheme.isArtReferenceTheme() = id == "gold-parchment" || id == "watercolor"
 internal fun AppTheme.isSignatureTheme() = id == "midnight" || id in SignatureSkins
 internal fun AppTheme.isParchmentTheme() = id == "gold-parchment"
+internal fun premiumControlRadius(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp = when(theme.id) {
+    "skin-aurora-glass" -> 15.dp
+    "skin-obsidian-cinema" -> 5.dp
+    "skin-solar-luxe" -> 21.dp
+    else -> fallback
+}
+internal fun premiumControlShape(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp) =
+    androidx.compose.foundation.shape.RoundedCornerShape(premiumControlRadius(theme, fallback))
 internal fun artTitleFont(theme: AppTheme): androidx.compose.ui.text.font.FontFamily =
     if (theme.isArtReferenceTheme()) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.Default
 
@@ -324,18 +332,22 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     fun shelfOrder(): List<String> {
         revision.intValue
         val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
-        val primary = listOf("movies","series","channels","radio")
-        return primary + (saved.filter { it in shelfKeys && it !in primary } + shelfKeys.filterNot { it in primary }).distinct()
+        return normalizeShelfOrder(saved)
+    }
+    fun setShelfOrder(order: List<String>) {
+        val normalized = normalizeShelfOrder(order)
+        if (normalized == shelfOrder()) return
+        prefs.edit().putString("$themeId.shelfOrder", normalized.joinToString(",")).apply()
+        revision.intValue++
     }
     fun moveShelf(key: String, delta: Int) {
         val order = shelfOrder().toMutableList()
         val from = order.indexOf(key)
-        if (from < 4) return
-        val to = (from + delta).coerceIn(4, order.lastIndex)
+        if (from < 0) return
+        val to = (from + delta.coerceIn(-order.size, order.size)).coerceIn(0, order.lastIndex)
         if (from == to) return
         order.add(to, order.removeAt(from))
-        prefs.edit().putString("$themeId.shelfOrder", order.joinToString(",")).apply()
-        revision.intValue++
+        setShelfOrder(order)
     }
     fun reset() {
         val editor = prefs.edit()
@@ -346,6 +358,9 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     companion object {
         private val revision = androidx.compose.runtime.mutableIntStateOf(0)
         val shelfKeys = listOf("favorite_tv", "favorite_radio", "movies", "series", "channels", "radio", "widgets")
+        val defaultShelfOrder = listOf("movies", "series", "channels", "radio", "favorite_tv", "favorite_radio", "widgets")
+        internal fun normalizeShelfOrder(order: List<String>): List<String> =
+            (order.filter { it in shelfKeys } + defaultShelfOrder).distinct()
         val sizeKeys = setOf("top", "poster", "continue", "dock", "favorite_tv", "favorite_radio", "movies", "series", "channels", "radio")
     }
 }
@@ -356,6 +371,15 @@ internal fun hayalSurface(theme: AppTheme, video: Boolean = false): Color =
 
 internal fun hayalSurfaceBrush(theme: AppTheme, selected: Boolean = false, video: Boolean = false, accent: Color = homeCardOutline(theme)): Brush {
     val base = hayalSurface(theme, video)
+    if (!video && theme.id in setOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe")) {
+        val mix = if(selected) .25f else .08f
+        val top = androidx.compose.ui.graphics.lerp(base,accent,mix)
+        return when(theme.id) {
+            "skin-aurora-glass" -> Brush.linearGradient(listOf(top.copy(alpha=.94f),base.copy(alpha=.94f),androidx.compose.ui.graphics.lerp(base,theme.hues.c,.12f).copy(alpha=.94f)))
+            "skin-obsidian-cinema" -> Brush.verticalGradient(listOf(top,base,androidx.compose.ui.graphics.lerp(base,Color.Black,.18f)))
+            else -> Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(top,Color.White,.35f),base,top))
+        }
+    }
     if (theme.isSignatureTheme()) { val alpha = if(theme.id == "midnight" || video) base.alpha else if(theme.light) .97f else .92f; return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base,accent,if(selected) .20f else .06f).copy(alpha=alpha),base.copy(alpha=alpha))) }
     if (theme.isArtReferenceTheme()) {
         if (video) return Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(base, theme.hues.a, if (selected) .44f else .23f), base))

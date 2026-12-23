@@ -86,7 +86,15 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .followSslRedirects(false)
+            .dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<java.net.InetAddress> {
+                    if (isRestrictedPluginHost(hostname)) throw java.net.UnknownHostException("Yerel ağ engellendi.")
+                    val addresses = okhttp3.Dns.SYSTEM.lookup(hostname)
+                    if (addresses.isEmpty() || addresses.any { !isPublicPluginAddress(it) }) throw java.net.UnknownHostException("Genel ağ adresi gerekli.")
+                    return addresses
+                }
+            })
             .proxy(java.net.Proxy.NO_PROXY)
             .dispatcher(okhttp3.Dispatcher(
                 java.util.concurrent.Executors.newCachedThreadPool { runnable ->
@@ -331,7 +339,7 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
                         try {
                             performNativeFetch(url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls)
                         } catch (t: Throwable) {
-                            Log.e(TAG, "Async fetch bridge error for $method $url: ${t.message}")
+                            Log.e(TAG, "Async plugin fetch bridge error")
                             gson.toJson(
                                 mapOf(
                                     "ok" to false,
@@ -553,10 +561,10 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
         followRedirects: Boolean,
         inFlightCalls: MutableSet<Call>
     ): String {
-        Log.d(TAG, "Fetch: $method $url bodyKind=$bodyKind")
+        Log.d(TAG, "Plugin fetch: $method")
         return try {
-            require(url.startsWith("https://", true) || url.startsWith("http://", true)) {
-                "Yalnızca HTTP(S) adreslerine izin verilir."
+            require(url.startsWith("https://", true) && URL(url).userInfo == null) {
+                "Yalnızca kimlik bilgisiz HTTPS adreslerine izin verilir."
             }
             val parsedHost = runCatching { URL(url).host.orEmpty().lowercase().trim('[', ']') }.getOrDefault("")
             require(parsedHost.isNotBlank() && !isRestrictedPluginHost(parsedHost)) {
@@ -576,8 +584,9 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
                         val key = k.toString()
                         // If callers set Accept-Encoding manually, OkHttp will not transparently decompress.
                         // Strip it so OkHttp can negotiate and decode automatically.
-                        if (!key.equals("Accept-Encoding", ignoreCase = true)) {
-                            headers[key] = v.toString()
+                        val value = v.toString()
+                        if (key.lowercase() !in setOf("accept-encoding", "host", "authorization", "proxy-authorization", "cookie", "connection", "content-length") && key.matches(Regex("[A-Za-z0-9-]{1,64}")) && value.length <= 2048 && value.none { it.isISOControl() }) {
+                            headers[key] = value
                         }
                     }
                 }
@@ -649,7 +658,7 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
                             }
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to read/decode response body for $url: ${e.message}")
+                        Log.w(TAG, "Plugin response could not be decoded")
                         BoundedReadResult(ByteArray(0), false)
                     }
 
@@ -668,14 +677,14 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
                         "truncated" to decodedRead.truncated
                     )
 
-                    Log.d(TAG, "Fetch result: ${httpResponse.code} ${httpResponse.message} url=$url bodyLen=${responseBody.length} bodyPreview=${responseBody.take(300)}")
+                    Log.d(TAG, "Plugin fetch result: ${httpResponse.code}, bytes=${decodedRead.bytes.size}")
                     gson.toJson(result)
                 }
             } finally {
                 inFlightCalls.remove(call)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Fetch error: ${e.message}")
+            Log.e(TAG, "Plugin fetch error")
             gson.toJson(mapOf(
                 "ok" to false,
                 "status" to 0,
@@ -729,6 +738,13 @@ internal class NuvioJsPluginRuntime(private val tmdbApiKey: String = "") {
             truncated = stream.read() != -1
         }
         return BoundedReadResult(out.toByteArray(), truncated)
+    }
+
+    private fun isPublicPluginAddress(address: java.net.InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress) return false
+        val b = address.address.map { it.toInt() and 255 }
+        if (b.size == 4) return b[0] in 1..223 && b[0] != 127 && !(b[0] == 100 && b[1] in 64..127) && !(b[0] == 192 && b[1] == 0) && !(b[0] == 198 && b[1] in 18..19) && !(b[0] == 198 && b[1] == 51 && b[2] == 100) && !(b[0] == 203 && b[1] == 0 && b[2] == 113)
+        return b.size == 16 && b[0] in 0x20..0x3f && !(b[0] == 0x20 && b[1] == 1 && b[2] == 0x0d && b[3] == 0xb8)
     }
 
     private fun isRestrictedPluginHost(host: String): Boolean {

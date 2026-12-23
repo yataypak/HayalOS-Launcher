@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -90,8 +91,11 @@ internal fun HayalMediaDetailDialog(
     var trailerEnded by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerMuted by remember(activeMedia.id) { mutableStateOf(false) }
     var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var activeTrailerSurface by remember(activeMedia.id) { mutableStateOf<Any?>(null) }
 
     var translatedSynopsis by remember(activeMedia.id) { mutableStateOf("") }
+    var synopsisRetry by remember(activeMedia.id){mutableIntStateOf(0)}
+    var synopsisTranslating by remember(activeMedia.id){mutableStateOf(false)}
     var discoveredVideos by remember(activeMedia.id) { mutableStateOf<List<DetailYouTube>>(emptyList()) }
     var discoveryRevision by remember(activeMedia.id) { mutableIntStateOf(0) }
     var discoveryLoading by remember(activeMedia.id) { mutableStateOf(false) }
@@ -139,6 +143,8 @@ internal fun HayalMediaDetailDialog(
 
     fun requestTrailerFocus(force: Boolean = false): Boolean {
         if (!force && trailerMuted) return true
+        // Avoid abandoning and reacquiring focus on every WebView callback.
+        if (HayalAudioFocusCoordinator.currentOwner() == HayalAudioFocusCoordinator.Owner.PREVIEW) return true
         val granted = HayalAudioFocusCoordinator.request(
             context = ctx,
             owner = HayalAudioFocusCoordinator.Owner.PREVIEW,
@@ -155,6 +161,12 @@ internal fun HayalMediaDetailDialog(
             }
         )
         if (!granted) {
+            if(!force){
+                trailerMuted=true
+                runCatching{trailerPlayer?.mute()}
+                Toast.makeText(ctx,"Ses odağı alınamadı; fragman sessiz oynatılıyor.",Toast.LENGTH_SHORT).show()
+                return true
+            }
             Toast.makeText(ctx, "Ses odağı alınamadı. Fragmanı sessiz oynatabilirsiniz.", Toast.LENGTH_SHORT).show()
         }
         return granted
@@ -187,9 +199,10 @@ internal fun HayalMediaDetailDialog(
         val merged = HayalTrailerSupport.rankCandidates(trailerCandidates + incoming)
         trailerCandidates = merged
         val currentPreferred = merged.firstOrNull { it.videoId == trailerId }
-        val top = merged.firstOrNull { it.videoId !in failedTrailerIds } ?: merged.firstOrNull()
+        val top = merged.firstOrNull { it.videoId !in failedTrailerIds }
         if (!trailerPlaying && top != null) {
-            val shouldSwitch = trailerId.isBlank() ||
+            val shouldSwitch = trailerId.isBlank() || trailerId in failedTrailerIds ||
+                (top.official && currentPreferred?.official != true) ||
                 (top.language.startsWith("tr", true) && !trailerLanguage.startsWith("tr", true)) ||
                 (currentPreferred == null)
             if (shouldSwitch) {
@@ -224,6 +237,8 @@ internal fun HayalMediaDetailDialog(
         trailerRunning = false
         trailerEnded = false
         val normalized = HayalTrailerSupport.normalizeErrorCode(code)
+        // Reject callbacks from the outgoing surface before selecting an alternative.
+        activeTrailerSurface = null
         failedTrailerIds = failedTrailerIds + trailerId
         if (trailerPlaying && HayalTrailerSupport.shouldTryNextCandidate(normalized)) {
             val fallback = HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)
@@ -233,6 +248,17 @@ internal fun HayalMediaDetailDialog(
             }
         }
         trailerError = normalized
+    }
+
+    // Metadata/API discovery may complete after the first candidate has been rejected.
+    // Resume the original play request only for a new, not-yet-tried candidate.
+    LaunchedEffect(trailerCandidates, trailerError, trailerPlaying, trailerUserPaused, trailerEnded) {
+        if (trailerPlaying && !trailerUserPaused && !trailerEnded && trailerError.isNotBlank() &&
+            HayalTrailerSupport.shouldTryNextCandidate(trailerError)) {
+            HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)?.let {
+                selectTrailerCandidate(it, autoStart = true)
+            }
+        }
     }
 
     fun toggleFavorite() {
@@ -269,8 +295,8 @@ internal fun HayalMediaDetailDialog(
             val metaCandidates = buildList {
                 if (meta != null) {
                     addAll(meta.trailers)
-                    if (meta.trailer.isNotBlank()) {
-                        add(TrailerCandidate(meta.trailer, meta.trailerLanguage, "Fragman", true, meta.attribution))
+                    if (meta.trailer.isNotBlank() && meta.trailers.none { it.videoId == meta.trailer }) {
+                        add(TrailerCandidate(meta.trailer, meta.trailerLanguage, "Fragman", false, meta.attribution))
                     }
                 }
             }
@@ -312,12 +338,14 @@ internal fun HayalMediaDetailDialog(
         extraProviders = HayalMediaDetailMetadata.watchHub(activeMedia.kind, imdb)
     }
 
-    LaunchedEffect(activeMedia.id, metadata?.description, metadata?.synopsisLanguage) {
-        translatedSynopsis = ""
-        val details = metadata ?: return@LaunchedEffect
-        if (details.synopsisLanguage != "tr" && details.description.isNotBlank()) {
-            translatedSynopsis = HayalDetailDiscovery.turkishSynopsis(ctx, details.description, details.synopsisLanguage)
-        }
+    val synopsisSource=metadata?.description.orEmpty().ifBlank{activeMedia.description.ifBlank{chosen.description}}
+    val synopsisLanguage=metadata?.synopsisLanguage.orEmpty().ifBlank{"en"}
+    LaunchedEffect(activeMedia.id,synopsisSource,synopsisLanguage,synopsisRetry) {
+        translatedSynopsis=""
+        synopsisTranslating=synopsisSource.isNotBlank()&&synopsisLanguage!="tr"
+        try {
+            if(synopsisSource.isNotBlank())translatedSynopsis=if(synopsisLanguage=="tr")synopsisSource else HayalDetailDiscovery.turkishSynopsis(ctx,synopsisSource,synopsisLanguage)
+        } finally { synopsisTranslating=false }
     }
 
     LaunchedEffect(activeMedia.id, metadata?.imdb, metadata?.trailer, metadata?.originalTitle, metadata?.turkishTitle, discoveryRevision) {
@@ -333,7 +361,7 @@ internal fun HayalMediaDetailDialog(
             )
             discoveredVideos = found
             val apiTrailers = found.filter { !it.fullMovie }.map {
-                TrailerCandidate(it.id, it.language, it.title, official = true, source = "YouTube API")
+                TrailerCandidate(it.id, it.language, it.title, official = it.trustedPublisher, source = "YouTube API")
             }
             if (apiTrailers.isNotEmpty()) mergeTrailerCandidates(apiTrailers)
         } finally {
@@ -497,7 +525,7 @@ internal fun HayalMediaDetailDialog(
     val backdrop = metadata?.backdrop.orEmpty().ifBlank { poster }
     val actors = extraActors.ifEmpty { metadata?.cast.orEmpty() }
         .ifEmpty { activeMedia.cast.split(',').map { it.trim() }.filter { it.isNotBlank() }.map { DetailActor(it) } }
-    val description = translatedSynopsis.ifBlank { metadata?.description.orEmpty().ifBlank { activeMedia.description.ifBlank { chosen.description } } }
+    val description = if(synopsisLanguage=="tr")synopsisSource else translatedSynopsis
 
     fun play() {
         stopTrailer()
@@ -597,7 +625,8 @@ internal fun HayalMediaDetailDialog(
         }
     }
 
-    // Timeout guard for stuck BUFFERING / UNSTARTED trailers with auto-fallback.
+    // Watch the initial start only; playback stalls are handled separately.
+    var trailerRecoveryCount by remember(activeMedia.id,trailerId,trailerRetryNonce,trailerFullscreen){mutableIntStateOf(0)}
     LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused, trailerEnded) {
         if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused || trailerEnded) return@LaunchedEffect
         if (!HayalTrailerSupport.isValidVideoId(trailerId)) {
@@ -605,12 +634,29 @@ internal fun HayalMediaDetailDialog(
             return@LaunchedEffect
         }
         val started = System.currentTimeMillis()
-        while (trailerPlaying && trailerError.isBlank() && !trailerRunning && !trailerUserPaused && !trailerEnded) {
+        while (trailerPlaying && trailerError.isBlank() && !trailerEverStarted && !trailerRunning && !trailerUserPaused && !trailerEnded) {
             delay(500L)
-            if (HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
+            if (!trailerEverStarted && !trailerUserPaused && !trailerEnded && HayalTrailerSupport.shouldTimeout(trailerReady, trailerRunning, System.currentTimeMillis() - started)) {
                 handleTrailerError("TIMEOUT")
                 break
             }
+        }
+    }
+
+    // The embedded surface uses our transport controls; only recover an unsolicited
+    // pause, never an explicit pause, loss of focus, ended video or closed dialog.
+    LaunchedEffect(trailerPlaying,trailerReady,trailerRunning,trailerLoading,trailerUserPaused,trailerEnded,trailerId,trailerRetryNonce,trailerFullscreen){
+        if(!trailerPlaying||!trailerReady||trailerRunning||trailerLoading||trailerUserPaused||trailerEnded||trailerError.isNotBlank())return@LaunchedEffect
+        while(trailerPlaying&&trailerReady&&!trailerRunning&&!trailerLoading&&!trailerUserPaused&&!trailerEnded&&trailerError.isBlank()){
+            delay(1200)
+            if(!trailerPlaying||trailerRunning||trailerLoading||trailerUserPaused||trailerEnded)break
+            if(trailerRecoveryCount>=2){
+                handleTrailerError("TIMEOUT")
+                break
+            }
+            val active=trailerPlayer?:break
+            trailerRecoveryCount++
+            if(requestTrailerFocus())runCatching{active.play()}
         }
     }
 
@@ -686,24 +732,37 @@ internal fun HayalMediaDetailDialog(
                 if (trailerPlaying && trailerError.isBlank() && validId) {
                     key(trailerId, fullscreen, trailerRetryNonce) {
                         var surfacePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
+                        val surfaceToken = remember { Any() }
+                        DisposableEffect(surfaceToken) {
+                            activeTrailerSurface = surfaceToken
+                            onDispose {
+                                if (activeTrailerSurface === surfaceToken) activeTrailerSurface = null
+                            }
+                        }
                         YouTubeStreamSurface(
                             videoId = trailerId,
                             autoPlay = initialPlay,
-                            onPlayerReady = {
+                            onPlayerReady = ready@{
+                                if (activeTrailerSurface !== surfaceToken) return@ready
                                 surfacePlayer = it
                                 trailerReady = true
                                 trailerPlayer = it
                                 if (trailerMuted) it.mute() else it.unMute()
-                                if (initialPlay && !trailerMuted && !requestTrailerFocus()) {
-                                    trailerUserPaused = true
-                                    runCatching { it.pause() }
-                                }
+
                             },
-                            onPlayerError = { handleTrailerError(it) },
+                            beforeAutoPlay = { active ->
+                                val allowed=activeTrailerSurface === surfaceToken && trailerPlaying&&!trailerUserPaused&&!trailerEnded&&requestTrailerFocus()
+                                if(trailerMuted)active.mute()
+                                allowed
+                            },
+                            onPlayerError = { if (activeTrailerSurface === surfaceToken) handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
-                                    if (playing && !trailerMuted &&
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
+                                    if(playing && (trailerUserPaused || trailerEnded || !trailerPlaying)) {
+                                        trailerRunning=false
+                                        runCatching{surfacePlayer?.pause()}
+                                    } else if (playing && !trailerMuted &&
                                         HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PREVIEW &&
                                         !requestTrailerFocus()
                                     ) {
@@ -718,15 +777,12 @@ internal fun HayalMediaDetailDialog(
                                             trailerEnded = false
                                             trailerLoading = false
                                             trailerError = ""
-                                        } else if (trailerEverStarted && !trailerLoading && !trailerEnded) {
-                                            trailerUserPaused = true
-                                            releaseTrailerFocus()
-                                        }
+                                        } // Buffering and transient player pauses are not user pause requests.
                                     }
                                 }
                             },
                             onCurrentSecond = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerSecond = it
                                 }
                             },
@@ -734,7 +790,7 @@ internal fun HayalMediaDetailDialog(
                             startSecond=initialSecond,
                             onFullscreenRequest = { trailerFullscreen = !fullscreen },
                             onLoadingChanged = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerLoading = it
                                 }
                             },
@@ -748,7 +804,7 @@ internal fun HayalMediaDetailDialog(
                             },
                             muted = trailerMuted,
                             onEnded = {
-                                if (trailerPlayer == null || trailerPlayer === surfacePlayer) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
                                     trailerRunning = false
                                     trailerLoading = false
                                     trailerEnded = true
@@ -1180,13 +1236,18 @@ internal fun HayalMediaDetailDialog(
                                         )
                                     }
                                     Text(
-                                        description.ifBlank { if (lookupDone) "Konu bilgisi bulunamadı." else "İçerik bilgileri yükleniyor…" },
+                                        description.ifBlank { if(synopsisTranslating) "Türkçe açıklama hazırlanıyor…" else if (lookupDone && synopsisSource.isNotBlank()) "Türkçe konu bilgisi henüz alınamadı. Çeviri bileşenini ve ağ bağlantısını kontrol et." else if(lookupDone) "Konu bilgisi bulunamadı." else "Türkçe içerik bilgileri yükleniyor…" },
                                         color = homeInk(theme).copy(alpha = 0.88f),
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
                                         maxLines = if (wide) 3 else 4,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if(description.isBlank()&&synopsisSource.isNotBlank()&&lookupDone&&!synopsisTranslating){
+                                        DetailButton("Türkçe açıklamayı yeniden al",Icons.Rounded.Refresh,Modifier.fillMaxWidth(),focusKey="detail_synopsis_retry"){
+                                            if(!HayalComponents.isInstalled(ctx,HayalComponent.TRANSLATION))HayalComponents.openInstaller(ctx,HayalComponent.TRANSLATION) else synopsisRetry++
+                                        }
+                                    }
                                     if (description.length > 170) {
                                         FocusBox(
                                             modifier = Modifier.widthIn(min = 120.dp),

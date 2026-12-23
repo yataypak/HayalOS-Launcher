@@ -49,6 +49,7 @@ internal class HayCastWebRtcCaptureService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var phoneHash = ""
+    private var phoneLink: PhoneBroadcast? = null
     private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
     private var source: VideoSource? = null
@@ -74,6 +75,7 @@ internal class HayCastWebRtcCaptureService : Service() {
             stopStreaming()
             return START_NOT_STICKY
         }
+        if (running) return START_NOT_STICKY
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val resultData = intent?.intentExtra(EXTRA_RESULT_DATA)
         phoneHash = intent?.getStringExtra(EXTRA_PHONE_HASH).orEmpty()
@@ -82,12 +84,22 @@ internal class HayCastWebRtcCaptureService : Service() {
             return START_NOT_STICKY
         }
         try {
+            if (intent?.getBooleanExtra("phone_sender", false) == true) {
+                val link = PhoneBroadcast.pending
+                PhoneBroadcast.pending = null
+                check(link != null && link.id == phoneHash)
+                phoneLink = link
+                link.onClosed = { mainHandler.post { stopStreaming() } }
+                check(link.connected)
+            }
             val notification = buildNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            runningHash = phoneHash
+            running = true
             stopped = false
             val generation = ++startGeneration
             Thread({
@@ -111,7 +123,7 @@ internal class HayCastWebRtcCaptureService : Service() {
 
     private fun loadIceServers(): List<PeerConnection.IceServer> {
         val result = mutableListOf<PeerConnection.IceServer>()
-        val iceConfig = HayCastRelayClient.getIceServers()
+        val iceConfig = phoneLink?.servers ?: if (HayTvPhoneRemote.localLive(phoneHash)) org.json.JSONArray() else HayCastRelayClient.getIceServers()
         for (index in 0 until iceConfig.length()) {
             val entry = iceConfig.optJSONObject(index) ?: continue
             val urls = entry.optJSONArray("urls") ?: continue
@@ -158,11 +170,12 @@ internal class HayCastWebRtcCaptureService : Service() {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val scale = minOf(1f, 1280f / metrics.widthPixels.coerceAtLeast(1), 720f / metrics.heightPixels.coerceAtLeast(1))
+        val scale = minOf(1f, 1920f / maxOf(metrics.widthPixels, metrics.heightPixels, 1),
+            1080f / minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1))
         val width = ((metrics.widthPixels * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((metrics.heightPixels * scale).toInt() / 2 * 2).coerceAtLeast(2)
 
-        source = factory!!.createVideoSource(false)
+        source = factory!!.createVideoSource(true)
         textureHelper = SurfaceTextureHelper.create("HayCast-WebRTC-Capture", eglContext)
         capturer = ScreenCapturerAndroid(resultData, object : MediaProjection.Callback() {
             override fun onStop() {
@@ -186,9 +199,12 @@ internal class HayCastWebRtcCaptureService : Service() {
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 if (newState == PeerConnection.PeerConnectionState.FAILED ||
-                    newState == PeerConnection.PeerConnectionState.DISCONNECTED ||
                     newState == PeerConnection.PeerConnectionState.CLOSED) {
                     mainHandler.post { stopStreaming() }
+                } else if (newState == PeerConnection.PeerConnectionState.DISCONNECTED) {
+                    mainHandler.postDelayed({
+                        if (peer?.connectionState() == PeerConnection.PeerConnectionState.DISCONNECTED) stopStreaming()
+                    }, 12000L)
                 }
             }
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
@@ -208,7 +224,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         }) ?: throw IllegalStateException("WebRTC PeerConnection oluşturulamadı.")
 
         videoSender = peer!!.addTrack(track, listOf("haycast-screen-stream"))
-        serviceScope.launch {
+        serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             HayTvPhoneRemote.relaySignals.collect { event ->
                 if (stopped || event.optString("phoneHash") != phoneHash) return@collect
                 val kind = event.optString("kind")
@@ -243,13 +259,16 @@ internal class HayCastWebRtcCaptureService : Service() {
                         if (remoteDescriptionSet) {
                             peer?.addIceCandidate(candidate)
                         } else {
-                            synchronized(pendingRemoteCandidates) { pendingRemoteCandidates.add(candidate) }
+                            synchronized(pendingRemoteCandidates) { if (pendingRemoteCandidates.size < 128) pendingRemoteCandidates.add(candidate) }
                         }
                     }
                 }
             }
         }
         createOffer()
+        mainHandler.postDelayed({
+            if (!stopped && !remoteDescriptionSet) stopStreaming()
+        }, 45000L)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_ACTIVE, true)
             .putString(KEY_PHONE_HASH, phoneHash)
@@ -263,7 +282,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         val (bitrate, fps) = when (profile.lowercase()) {
             "low" -> 450_000 to 15
             "medium" -> 1_000_000 to 20
-            "high" -> 2_500_000 to 24
+            "high" -> 4_500_000 to 30
             else -> 1_500_000 to 24
         }
         encoding.maxBitrateBps = bitrate
@@ -302,13 +321,17 @@ internal class HayCastWebRtcCaptureService : Service() {
     }
 
     private fun sendSignal(kind: String, signal: JSONObject) {
-        if (!HayCastRelayClient.sendWebRtcSignal(phoneHash, kind, signal)) {
+        if (!(phoneLink?.send(kind, signal) ?: HayCastRelayClient.sendWebRtcSignal(phoneHash, kind, signal))) {
             android.util.Log.w(TAG, "WebRTC signal could not be queued ($kind)")
         }
     }
 
     private fun stopStreaming() {
         if (stopped) return
+        phoneLink?.close()
+        phoneLink = null
+        runningHash = ""
+        running = false
         stopped = true
         startGeneration++
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, false).remove(KEY_PHONE_HASH).apply()
@@ -357,7 +380,7 @@ internal class HayCastWebRtcCaptureService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("HayCast canlı ekran aktarımı")
-            .setContentText("TV ekranı eşleştirilmiş telefona aktarılıyor")
+            .setContentText(if (phoneLink == null) "TV ekranı eşleştirilmiş telefona aktarılıyor" else "Telefon ekranı TV’ye aktarılıyor")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(0, "Aktarımı durdur", pending)
@@ -385,11 +408,11 @@ internal class HayCastWebRtcCaptureService : Service() {
         private val FACTORY_LOCK = Any()
         @Volatile private var factoryInitialized = false
 
-        fun isStreaming(context: Context): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ACTIVE, false)
+        @Volatile private var runningHash = ""
+        @Volatile private var running = false
+        fun isStreaming(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = running
 
-        fun activePhoneHash(context: Context): String =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PHONE_HASH, "").orEmpty()
+        fun activePhoneHash(@Suppress("UNUSED_PARAMETER") context: Context): String = runningHash
 
         fun start(context: Context, resultCode: Int, resultData: Intent, phoneHash: String) {
             val intent = Intent(context, HayCastWebRtcCaptureService::class.java)
@@ -397,6 +420,7 @@ internal class HayCastWebRtcCaptureService : Service() {
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
                 .putExtra(EXTRA_RESULT_DATA, resultData)
                 .putExtra(EXTRA_PHONE_HASH, phoneHash)
+                .putExtra("phone_sender", PhoneBroadcast.pending?.id == phoneHash)
             ContextCompat.startForegroundService(context, intent)
         }
 

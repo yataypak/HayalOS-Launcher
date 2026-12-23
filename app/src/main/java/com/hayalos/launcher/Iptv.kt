@@ -186,7 +186,7 @@ internal object HayTvSourceConsent {
     private fun prefs(ctx:Context)=ctx.getSharedPreferences("haytv_source_consent_v2",Context.MODE_PRIVATE)
     fun accepted(ctx:Context,address:String,type:String)=prefs(ctx).getBoolean(type+"|"+address.trim(),false)
     fun accept(ctx:Context,address:String,type:String){prefs(ctx).edit().putBoolean(type+"|"+address.trim(),true).apply()}
-    fun builtInAllowed(ctx:Context,source:IptvSource)=source.type=="open-films"||accepted(ctx,source.address,source.type)
+    fun builtInAllowed(ctx:Context,source:IptvSource)=TurkiyeCatalog.includes(source)||source.type=="open-films"||accepted(ctx,source.address,source.type)
 }
 
 internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
@@ -217,6 +217,53 @@ internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
         address = "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR"
     )
 )
+
+/** The packaged directory needs no network lookup. Remote refresh remains opt-in. */
+internal object TurkiyeCatalog {
+    fun includes(source: IptvSource) = HAYALOS_BUILTIN_IPTV_SOURCES.any {
+        it.id == source.id && it.type == source.type && it.address == source.address
+    }
+
+    private val lists = mutableMapOf<String, List<IptvEntry>>()
+
+    @Synchronized
+    fun read(context: Context, source: IptvSource): List<IptvEntry> = lists.getOrPut(source.id) {
+        require(includes(source))
+        val radio = source.type == "radio-browser"
+        val json = context.assets.open("turkiye.json").bufferedReader().use { JSONObject(it.readText()) }
+        val rows = json.getJSONArray(if (radio) "radio" else "tv")
+        (0 until rows.length()).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val urls = row.optJSONArray("urls") ?: return@mapNotNull null
+            val clean = HayTvReadyStreamPolicy.clean((0 until urls.length()).map { urls.optString(it) })
+            val id = row.optString("id")
+            val name = row.optString("name")
+            if (clean.isEmpty() || id.isBlank() || name.isBlank()) return@mapNotNull null
+            IptvEntry(id, name, clean.first(), row.optString("group"),
+                row.optString("logo"), if (radio) "radio" else "live",
+                description = "Topluluk yayın dizini; yayıncı kullanım izni doğrulanmadı. Gerçek kalite oynatma sırasında ölçülür.",
+                sourceId = source.id, epgId = if (radio) "" else id,
+                alternateUrls = clean.drop(1))
+        }.distinctBy { it.id }
+    }
+
+    fun merge(local: List<IptvEntry>, fresh: List<IptvEntry>): List<IptvEntry> {
+        val updates = fresh.mapNotNull { item ->
+            val urls = HayTvReadyStreamPolicy.clean(listOf(item.streamUrl) + item.alternateUrls)
+            if (urls.isEmpty() || item.id.isBlank() || item.name.isBlank()) null else item.copy(
+                streamUrl = urls.first(), alternateUrls = urls.drop(1), versionLabel = "",
+                description = "Topluluk yayın dizini; yayıncı kullanım izni doğrulanmadı. Gerçek kalite oynatma sırasında ölçülür.")
+        }.associateBy { it.id }.toMutableMap()
+        val entries = local.map { item ->
+            val other = updates.remove(item.id) ?: return@map item
+            val alternatives = HayTvReadyStreamPolicy.clean(item.alternateUrls + other.streamUrl + other.alternateUrls)
+                .filterNot { it == item.streamUrl }
+            item.copy(alternateUrls = alternatives)
+        }
+        val known = entries.map { it.streamUrl }.toSet()
+        return entries + updates.values.filterNot { it.streamUrl in known }
+    }
+}
 
 internal data class IptvProgram(
     val channelId: String,
@@ -256,8 +303,46 @@ internal data class IptvEntry(
     val portalEpisodeNumber: String = ""
 )
 
+/** Verified filenames from https://www.tvlogo.org/turkey/; remote references, not bundled artwork. */
+private object HayalTurkeyChannelLogos {
+    private fun key(raw: String): String = java.text.Normalizer.normalize(
+        raw.lowercase(Locale.ROOT).replace('ı', 'i'), java.text.Normalizer.Form.NFD
+    ).replace(Regex("\\p{Mn}+"), "").filter { it.isLetterOrDigit() }
+
+    private val files = listOf(
+        "24", "360", "a-haber", "a-news", "a-para", "a-spor", "a2", "ada-tv",
+        "agro-tv", "akit-tv", "aksu-tv", "altas-tv", "atv-avrupa", "atv", "bengu-turk", "berat-tv",
+        "beyaz-tv", "beykent-tv", "bloomberg-ht", "brt-1", "brt-2", "bursaspor-tv", "cay-tv", "cem-tv",
+        "ciftci-tv", "cnn-turk", "diyanet-tv", "dost-tv", "dream-turk", "ege-tv", "ekoturk", "euro-d",
+        "euro-star", "fenerbahce-tv", "flash-tv", "galatasaray-tv", "gaziantep-olay-tv", "guneydogu-tv", "haber-global", "haberturk",
+        "halk-tv", "kanal-15", "kanal-16", "kanal-23", "kanal-26", "kanal-33", "kanal-42", "kanal-58",
+        "kanal-7-avrupa", "kanal-7", "kanal-avrupa", "kanal-b", "kanal-d", "kanal-ege", "kanal-firat", "kanal-t",
+        "kanal-urfa", "kanal-v", "kanal-z", "kardelen-tv", "kocaeli-tv", "kon-tv", "kral-pop", "kral-tv",
+        "krt", "lalegul-tv", "line-tv", "manisa-tv", "mavi-karadeniz", "milyon-tv", "minika-cocuk", "minika-go",
+        "now", "ntv", "power-tv", "powerturk", "rehber-tv", "rumeli-tv", "s-sport-2", "s-sport-plus",
+        "s-sport", "semerkand-tv", "show-max", "show", "show-turk", "spor-smart-hd", "sports-tv", "star-tv",
+        "tarim-turk", "tarim-tv", "tatlises-tv", "tay-tv", "tbmm-tv", "tek-rumeli", "tele1", "tempo-tv",
+        "teve2", "tgrt-belgesel", "tgrt-eu", "tgrt-haber", "tjk-tv", "trt-1", "trt-2", "trt-3",
+        "trt-4k", "trt-arabi", "trt-avaz", "trt-belgesel", "trt-cocuk", "trt-haber", "trt-kurdi", "trt-muzik",
+        "trt-spor", "trt-spor-yildiz", "trt-turk", "trt-world", "turk-haber", "tv-35", "tv-den", "tv-kayseri",
+        "tv1", "tv100", "tv264", "tv4", "tv5", "tv52", "tv8-int", "tv8",
+        "tv85", "tvnet"
+    ).associateBy(::key)
+    private val aliases = mapOf("showtv" to "show", "startv" to "star-tv", "star" to "star-tv",
+        "nowtv" to "now", "24tv" to "24", "360tv" to "360", "trtspor2" to "trt-spor-yildiz", "trtspor2hd" to "trt-spor-yildiz",
+        "tv8bucuk" to "tv85", "teve2tv" to "teve2", "kanaldtv" to "kanal-d")
+    fun url(entry: IptvEntry): String? {
+        if (entry.kind != "live" || hayRadioKind(entry.kind, entry.group, entry.sourceId, url = entry.streamUrl)) return null
+        val raw = key(entry.name)
+        val stripped = raw.removeSuffix("fullhd").removeSuffix("fhd").removeSuffix("uhd").removeSuffix("hd").removeSuffix("sd")
+        val slug = files[raw] ?: aliases[raw] ?: files[stripped] ?: aliases[stripped] ?: return null
+        return "https://www.tvlogo.org/turkey/$slug-tr.png"
+    }
+}
+
 /** Returns a usable station logo URL even when a playlist omits tvg-logo. */
 internal fun hayChannelLogoUrl(entry: IptvEntry): String {
+    HayalTurkeyChannelLogos.url(entry)?.let { return it }
     entry.logo.trim().takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }?.let { return it }
     val normalized = java.text.Normalizer.normalize(entry.name.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
@@ -697,7 +782,8 @@ object IptvHomeContentRepository {
                     val loaded = try {
                         if(source.id != BUILTIN_CINEMETA_ID) {
                             val cached = IptvVault.readCatalog(appContext,source,CATALOG_REFRESH_INTERVAL_MS)
-                            if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
+                            if (TurkiyeCatalog.includes(source)) loadHayTvEntries(appContext, source, preferCache = false)
+                            else if(cached.isNotEmpty()) cached else if(source.type == "stremio") IptvRepository.loadStremio(source,homePreview=true) else IptvRepository.load(appContext,source)
                         } else IptvRepository.loadPublicHomeCatalogue(source.copy(timeoutSeconds = 8))
                     } catch(cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                       catch(_: Exception) { emptyList() }
@@ -1328,8 +1414,11 @@ internal object IptvRepository {
         return normalizeCommunityPlaylistAddress(address)
     }
 
-    suspend fun load(context: Context, source: IptvSource): List<IptvEntry> =
+    suspend fun load(context: Context, source: IptvSource, refresh: Boolean = false): List<IptvEntry> =
         withContext(Dispatchers.IO) {
+            if (TurkiyeCatalog.includes(source) && (!refresh || !HayTvSourceConsent.accepted(context,source.address,source.type))) {
+                return@withContext TurkiyeCatalog.read(context, source)
+            }
             when (source.type) {
                 "url", "hls", "dash" -> {
                     val address = source.address.trim()
@@ -2973,7 +3062,7 @@ private data class IptvGenre(val id: String, val title: String, val emoji: Strin
 private data class IptvCountry(val id: String, val title: String, val flag: String, val terms: List<String>)
 
 private val iptvLiveGenres = listOf(
-    IptvGenre("national", "Ulusal", "🇹🇷", listOf("ulusal", "national", "yerel", "ulusal kanal")),
+    IptvGenre("national", "Ulusal", "🇹🇷", listOf("ulusal", "national", "ulusal kanal")),
     IptvGenre("sports", "Spor", "⚽", listOf("spor", "sport", "sports", "football", "futbol")),
     IptvGenre("news", "Haber", "📰", listOf("haber", "news", "son dakika")),
     IptvGenre("series", "Dizi", "🎭", listOf("dizi", "series", "drama", "serial")),
@@ -3921,7 +4010,8 @@ internal fun YouTubeStreamSurface(
     onPlayerReleased: () -> Unit = {},
     muted: Boolean = false,
     onPlayerStateChanged: (PlayerConstants.PlayerState) -> Unit = {},
-    onEnded: () -> Unit = {}
+    onEnded: () -> Unit = {},
+    beforeAutoPlay: (YouTubePlayer) -> Boolean = { true }
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val readyCallback by rememberUpdatedState(onPlayerReady)
@@ -3934,6 +4024,7 @@ internal fun YouTubeStreamSurface(
     val currentMuted by rememberUpdatedState(muted || mutedPreview)
     val rawStateCallback by rememberUpdatedState(onPlayerStateChanged)
     val endedCallback by rememberUpdatedState(onEnded)
+    val autoPlayGate by rememberUpdatedState(beforeAutoPlay)
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanVideoId(videoId) }
     if (cleanId == null) {
         LaunchedEffect(videoId) {
@@ -3966,7 +4057,7 @@ internal fun YouTubeStreamSurface(
                     keepScreenOn = !mutedPreview
                     lifecycleOwner.lifecycle.addObserver(this)
                     val options = IFramePlayerOptions.Builder(viewContext)
-                        .controls(if (mutedPreview) 0 else 1)
+                        .controls(if (mutedPreview || embeddedTrailer) 0 else 1)
                         .fullscreen(if(embeddedTrailer && !mutedPreview)1 else 0)
                         .origin(HayalTrailerSupport.referrerOrigin(viewContext.packageName))
                         .rel(0)
@@ -3991,7 +4082,7 @@ internal fun YouTubeStreamSurface(
                             readyCallback(youTubePlayer)
                             val safeStart = startSecond.coerceAtLeast(0f)
                             if (currentMuted) youTubePlayer.mute() else youTubePlayer.unMute()
-                            if (autoPlay) youTubePlayer.loadVideo(cleanId, safeStart)
+                            if (autoPlay && autoPlayGate(youTubePlayer)) youTubePlayer.loadVideo(cleanId, safeStart)
                             else {
                                 sawPlaybackOrCue = true
                                 youTubePlayer.cueVideo(cleanId, safeStart)
@@ -4002,6 +4093,7 @@ internal fun YouTubeStreamSurface(
                             if (released) return
                             loadingCallback(false)
                             stateCallback(false)
+                            if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "YouTube error=${error.name} videoId=$cleanId")
                             errorCallback(error.name)
                         }
 
@@ -4019,7 +4111,7 @@ internal fun YouTubeStreamSurface(
                                 }
                                 lastSample = currentSec
                                 if (currentSec in 1..15 || (currentSec > 15 && currentSec % 5 == 0)) {
-                                    android.util.Log.i("HayTrailer", "playing second=$currentSec")
+                                    android.util.Log.i("HayTrailer", "playing second=$currentSec videoId=$cleanId")
                                 }
                             }
                             secondCallback(second)
@@ -4064,10 +4156,12 @@ internal fun YouTubeStreamSurface(
             },
             onReset = null,
             onRelease = { view ->
-                released = true
-                player?.pause()
-                lifecycleOwner.lifecycle.removeObserver(view)
-                view.release()
+                if (!released) {
+                    released = true
+                    runCatching { player?.pause() }
+                    lifecycleOwner.lifecycle.removeObserver(view)
+                    view.release()
+                }
                 if (embeddedTrailer && !mutedPreview) android.util.Log.i("HayTrailer", "released")
                 player = null
                 releasedCallback()
@@ -4084,6 +4178,25 @@ internal fun YouTubeStreamSurface(
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
     if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu hazır kaynak için önce yayın ve telif onayı gerekli.")
+    if (TurkiyeCatalog.includes(source)) {
+        val local = IptvRepository.load(context, source)
+        if (!HayTvSourceConsent.accepted(context,source.address,source.type)) return local
+        return withContext(Dispatchers.IO) {
+            // Preserve the last discovery result during temporary network failures.
+            // Discovery is not a signed/authorized publisher catalogue; refresh stays opt-in.
+            val cached = IptvVault.readCatalog(context,source,7L * 86_400_000L)
+            val extra = if (preferCache) cached else try {
+                val fresh = IptvRepository.load(context,source,refresh=true)
+                val usable = fresh.filter { HayTvReadyStreamPolicy.clean(listOf(it.streamUrl) + it.alternateUrls).isNotEmpty() }
+                if (usable.isNotEmpty()) {
+                    IptvVault.saveCatalog(context,source,usable)
+                    usable
+                } else cached
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+              catch (_: Exception) { cached }
+            TurkiyeCatalog.merge(local,extra)
+        }
+    }
     if (preferCache && !source.address.startsWith("content://")) {
         val cached = withContext(Dispatchers.IO) { IptvVault.readCatalog(context, source, 15 * 60_000L) }
         if (cached.isNotEmpty()) return cached

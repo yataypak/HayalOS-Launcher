@@ -33,6 +33,14 @@ internal object HayBookLibrary{
     private const val TEXT_LIMIT=12*1024*1024
     private fun root(c:Context)=File(c.filesDir,"haybook").apply{mkdirs()}
     private fun prefs(c:Context)=c.getSharedPreferences("haybook_library_v1",Context.MODE_PRIVATE)
+    /** Downloaded editions are identified by provenance, not by the file format. */
+    fun isDownloaded(b: HayBookRecord): Boolean = when {
+        b.origin == "Kullanıcı HTTPS bağlantısı" -> true
+        b.origin.startsWith("Gutenberg #") || b.origin.startsWith("Vikikaynak • ") -> true
+        b.origin.startsWith("Tanzil Quran Text") || b.origin.startsWith("Elmalılı meal") -> true
+        b.origin.startsWith("Ehliyet kaynağı • ") -> true
+        else -> false
+    }
     fun isAudio(b:HayBookRecord)=b.format in audioTypes
     private fun name(c:Context,u:Uri)=runCatching{c.contentResolver.query(u,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0)else null}}.getOrNull()?:u.lastPathSegment.orEmpty()
     fun isBookUri(c:Context,u:Uri):Boolean=name(c,u).substringAfterLast('.',"").lowercase() in bookTypes || runCatching{c.contentResolver.getType(u)}.getOrNull() in setOf("application/pdf","application/epub+zip","text/plain","application/x-fictionbook+xml","application/vnd.comicbook+zip","text/html","application/xhtml+xml","text/markdown","application/vnd.openxmlformats-officedocument.wordprocessingml.document")

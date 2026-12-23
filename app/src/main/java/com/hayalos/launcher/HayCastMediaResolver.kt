@@ -20,7 +20,7 @@ internal object HayCastMediaResolver {
         val initial = safeHttpUrl(input) ?: return null
         if (isDirectVideo(initial)) return initial
 
-        val (connection, finalUrl) = openPublicConnection(initial) ?: return null
+        val (connection, finalUrl) = runCatching { openPublicConnection(initial) }.getOrNull() ?: return null
         return try {
             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
             if (type.startsWith("video/") || type.startsWith("audio/") || type.contains("mpegurl") || type.contains("dash+xml") || isDirectVideo(finalUrl)) return finalUrl
@@ -64,15 +64,22 @@ internal object HayCastMediaResolver {
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 HayCast/1.0")
             connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,video/*,audio/*;q=0.9,*/*;q=0.7")
             connection.setRequestProperty("Range", "bytes=0-${MAX_PAGE_BYTES - 1}")
-            connection.connect()
-            val code = connection.responseCode
-            if (code in 300..399) {
-                val location = connection.getHeaderField("Location")
-                connection.disconnect()
-                if (location.isNullOrBlank() || redirectCount >= 5) return null
-                current = runCatching { URI(safe).resolve(location).toString() }.getOrNull() ?: return null
-            } else {
-                return connection to safe
+            var handedOff = false
+            try {
+                connection.connect()
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                    if (location.isNullOrBlank() || redirectCount >= 5) return null
+                    val next = runCatching { URI(safe).resolve(location).toString() }.getOrNull() ?: return null
+                    if (safe.startsWith("https:", true) && !next.startsWith("https:", true)) return null
+                    current = next
+                } else if (code in 200..299) {
+                    handedOff = true
+                    return connection to safe
+                } else return null
+            } finally {
+                if (!handedOff) connection.disconnect()
             }
         }
         return null

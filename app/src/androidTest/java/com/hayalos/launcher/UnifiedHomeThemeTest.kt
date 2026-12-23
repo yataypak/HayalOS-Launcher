@@ -9,10 +9,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
     @Test fun signatureSkinsPreserveGeometryAndOldIndices() {
-        assertEquals(16, Themes.size)
+        assertEquals(23, Themes.size)
         assertEquals("midnight", Themes.first().id)
-        assertEquals(16, Themes.map { it.id }.toSet().size)
-        assertEquals(1, Themes.count { it.light })
+        assertEquals("skin-sea", Themes[15].id)
+        assertEquals(listOf("skin-polar", "skin-copper", "skin-pearl", "skin-mystic"), Themes.drop(16).take(4).map { it.id })
+        assertEquals(4, Themes.drop(16).take(4).map { homeDockPalette(it) }.distinct().size)
+        assertEquals(23, Themes.map { it.id }.toSet().size)
+        assertEquals(2, Themes.count { it.light })
+        assertEquals(listOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe"), Themes.drop(20).map { it.id })
+        assertEquals(3, Themes.drop(20).map { homeDockPalette(it) }.distinct().size)
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())
             assertEquals(10, homePalette(theme).size)
@@ -23,21 +28,33 @@ class UnifiedHomeThemeTest {
             assertEquals(i, unifiedThemeIndex(i,true))
         }
     }
+    @Test fun premiumShapesAreDistinctAndOldDefaultsArePreserved() {
+        assertEquals(15f, premiumControlRadius(Themes[20], androidx.compose.ui.unit.Dp(8f)).value)
+        assertEquals(5f, premiumControlRadius(Themes[21], androidx.compose.ui.unit.Dp(8f)).value)
+        assertEquals(21f, premiumControlRadius(Themes[22], androidx.compose.ui.unit.Dp(8f)).value)
+        Themes.take(20).forEach { assertEquals(8f, premiumControlRadius(it, androidx.compose.ui.unit.Dp(8f)).value) }
+    }
+
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sections = UnifiedHomeSections(context, "test_shelf_order")
         try {
             sections.reset()
             val original = sections.shelfOrder()
-            sections.moveShelf("channels", -1)
             assertEquals(listOf("movies", "series", "channels", "radio"), original.take(4))
-            assertEquals(original, sections.shelfOrder())
+            sections.moveShelf("channels", -1)
+            assertEquals(listOf("movies", "channels", "series", "radio"), sections.shelfOrder().take(4))
             sections.moveShelf("favorite_radio", -1)
             val reordered = UnifiedHomeSections(context, "test_shelf_order").shelfOrder()
             assertEquals(original.indexOf("favorite_radio") - 1, reordered.indexOf("favorite_radio"))
-            assertEquals(original.take(4), reordered.take(4))
+            assertEquals(listOf("movies", "channels", "series", "radio"), reordered.take(4))
             assertEquals(original.toSet(), reordered.toSet())
             assertEquals(original.size, reordered.size)
+            sections.setShelfOrder(listOf("radio", "unknown", "radio", "movies"))
+            assertEquals(listOf("radio", "movies", "series", "channels"), sections.shelfOrder().take(4))
+            assertEquals(original.toSet(), sections.shelfOrder().toSet())
+            sections.setShelfOrder(reordered)
+            assertEquals(reordered, sections.shelfOrder())
             sections.reset()
             assertEquals(original, sections.shelfOrder())
         } finally { sections.reset() }

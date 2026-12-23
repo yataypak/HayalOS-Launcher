@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "notes": "Yalnızca gerçek yayıncı kanıtı incelenmiş kayıtlar girilir. Boş kayıt listesi hiçbir yayıncı izninin henüz belgelenmediği anlamına gelir. Topluluk dizini veya erişilebilir URL izin değildir.",
+  "grants": []
+}

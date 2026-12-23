@@ -729,7 +729,8 @@ internal fun LiveTvExperience(
                         HayalDialogFocusGuard(detailDialogId)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(themeColor(Color(0xFF08121D), LocalTheme.current)), contentAlignment = Alignment.Center) {
-                                if (channel.logo.isNotBlank()) AsyncImage(channel.logo, channel.name, Modifier.fillMaxSize().padding(4.dp))
+                                val channelLogo = hayChannelLogoUrl(channel)
+                                if (channelLogo.isNotBlank()) AsyncImage(channelLogo, channel.name, Modifier.fillMaxSize().padding(4.dp), contentScale=androidx.compose.ui.layout.ContentScale.Fit)
                                 else Icon(Icons.Rounded.LiveTv, null, tint = accent, modifier = Modifier.size(24.dp))
                             }
                             Column {
@@ -1534,7 +1535,7 @@ private fun localizedLiveCategory(raw: String): Pair<String, String?> {
 }
 
 @Composable
-private fun NuvioStreamResolverDialog(
+internal fun NuvioStreamResolverDialog(
     repository: LiveTvPluginRepository,
     accent: Color,
     onPlay: (IptvEntry) -> Unit,
@@ -1550,6 +1551,11 @@ private fun NuvioStreamResolverDialog(
     var episodeInput by rememberSaveable(repository.address) { mutableStateOf("1") }
     var loadingScrapers by remember(repository.address) { mutableStateOf(true) }
     var resolving by remember(repository.address) { mutableStateOf(false) }
+    var approved by remember(repository.address, selectedScraper?.id) { mutableStateOf(false) }
+    var resultId by remember(repository.address) { mutableStateOf("") }
+    var resultType by remember(repository.address) { mutableStateOf("movie") }
+    var resultSeason by remember(repository.address) { mutableStateOf<Int?>(null) }
+    var resultEpisode by remember(repository.address) { mutableStateOf<Int?>(null) }
     var statusMessage by remember(repository.address) { mutableStateOf("") }
     var streams by remember(repository.address) { mutableStateOf<List<LiveTvPluginRepositories.NuvioResolvedStream>>(emptyList()) }
 
@@ -1558,7 +1564,7 @@ private fun NuvioStreamResolverDialog(
         statusMessage = "Sağlayıcı betikleri yükleniyor..."
         runCatching { LiveTvPluginRepositories.loadScrapers(repository.address) }
             .onSuccess { list ->
-                scrapers = list.filter { it.enabled }.ifEmpty { list }
+                scrapers = list.filter { it.enabled }.distinctBy { it.id }
                 selectedScraper = scrapers.firstOrNull()
                 statusMessage = if (scrapers.isEmpty()) "Bu manifestte çalıştırılabilir JavaScript sağlayıcı bulunamadı."
                 else "${scrapers.size} sağlayıcı hazır. Seçtiğin eklenti yalnızca onayınla QuickJS içinde çalışır."
@@ -1624,6 +1630,10 @@ private fun NuvioStreamResolverDialog(
                                 )
                             }
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = approved, onCheckedChange = { approved = it })
+                            Text("Seçili üçüncü taraf betiğini çalıştırmayı ve yalnızca izinli yayınları kullanmayı onaylıyorum.", color = Color.White, fontSize = 10.sp)
+                        }
                         LiveAction(
                             if (resolving) "QUICKJS ÇALIŞIYOR..." else "QUICKJS İLE AKIŞ ARA",
                             Icons.Rounded.PlayArrow,
@@ -1631,6 +1641,12 @@ private fun NuvioStreamResolverDialog(
                         ) {
                             val scraper = selectedScraper
                             if (resolving || scraper == null) return@LiveAction
+                            if (!approved) { statusMessage = "Önce eklenti çalıştırma onayını ver."; return@LiveAction }
+                            val queryId = tmdbId.trim()
+                            val queryType = mediaType
+                            val querySeason = if (queryType == "series") seasonInput.toIntOrNull() else null
+                            val queryEpisode = if (queryType == "series") episodeInput.toIntOrNull() else null
+                            if (queryType == "series" && ((querySeason ?: 0) <= 0 || (queryEpisode ?: 0) <= 0)) { statusMessage = "Geçerli sezon ve bölüm gir."; return@LiveAction }
                             if (!HayalComponents.isInstalled(context, HayalComponent.QUICKJS)) {
                                 HayalComponents.openInstaller(context, HayalComponent.QUICKJS)
                                 statusMessage = "Nuvio JS motoru (QuickJS) kurulu değil. Kurulum ekranı açıldı."
@@ -1641,17 +1657,16 @@ private fun NuvioStreamResolverDialog(
                             statusMessage = "${scraper.name} QuickJS sürecinde çalıştırılıyor..."
                             scope.launch {
                                 runCatching {
-                                    val tmdbToken = HayalMediaDetailMetadata.token(context)
                                     LiveTvPluginRepositories.resolveStreams(
                                         context = context,
                                         scraper = scraper,
-                                        tmdbId = tmdbId,
-                                        mediaType = mediaType,
-                                        season = if (mediaType == "series") seasonInput.toIntOrNull() else null,
-                                        episode = if (mediaType == "series") episodeInput.toIntOrNull() else null,
-                                        tmdbApiKey = tmdbToken
+                                        tmdbId = queryId,
+                                        mediaType = queryType,
+                                        season = querySeason,
+                                        episode = queryEpisode
                                     )
                                 }.onSuccess { found ->
+                                    resultId = queryId; resultType = queryType; resultSeason = querySeason; resultEpisode = queryEpisode
                                     streams = found
                                     statusMessage = if (found.isEmpty()) "Eklenti oynatılabilir HTTP(S) akışı döndürmedi."
                                     else "${found.size} yayın akışı bulundu."
@@ -1686,8 +1701,10 @@ private fun NuvioStreamResolverDialog(
                                 val entry = LiveTvPluginRepositories.toIptvEntry(
                                     stream = stream,
                                     mediaTitle = stream.title,
-                                    mediaType = mediaType,
-                                    itemId = tmdbId.trim()
+                                    mediaType = resultType,
+                                    itemId = resultId,
+                                    season = resultSeason,
+                                    episode = resultEpisode
                                 )
                                 onPlay(entry)
                             }

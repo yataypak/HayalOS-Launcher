@@ -58,6 +58,7 @@ internal object HayalTrailerSupport {
             }
             .sortedWith(
                 compareByDescending<TrailerCandidate> { it.official }
+                    .thenByDescending { it.source.equals("YouTube API", ignoreCase = true) }
                     .thenByDescending { it.language.startsWith("tr", ignoreCase = true) }
                     .thenByDescending { !it.isTeaser }
                     .thenByDescending { it.language.startsWith("en", ignoreCase = true) }
@@ -88,6 +89,7 @@ internal object HayalTrailerSupport {
         "INVALID_PARAMETER_IN_REQUEST",
         "VIDEO_NOT_FOUND",
         "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "HTML_5_PLAYER",
         "PLAYER_CONFIGURATION_153",
         "TIMEOUT" -> true
         else -> false
@@ -101,7 +103,7 @@ internal object HayalTrailerSupport {
         "VIDEO_NOT_FOUND" ->
             "Fragman YouTube'da kaldırılmış, gizli veya bulunamıyor (Hata 100)."
         "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER" ->
-            "Bu fragman yayıncı/telif ayarları nedeniyle gömülü oynatmaya kapalı (Hata 101/150). Resmi YouTube uygulamasında veya tarayıcıda açabilirsiniz."
+            "Bu fragman YouTube üzerinde gömülü oynatmaya kapalı (Hata 101/150). Başka bir fragman seçebilir veya YouTube’da açabilirsiniz."
         "PLAYER_CONFIGURATION_153" ->
             "YouTube istemci/yönlendirici (Referer/Origin) doğrulaması reddedildi (Hata 153). Cihaz WebView sürümünü güncelleyin veya resmi YouTube uygulamasında açın."
         "TIMEOUT" ->

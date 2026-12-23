@@ -161,7 +161,7 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
-    fun all455CatalogRowsMutatePersistAndUndoCleanly() {
+    fun all463CatalogRowsMutatePersistAndUndoCleanly() {
         val ctx = InMemoryPrefsContext()
 
         verifyCatalogRowsMutatePersistAndUndo(
@@ -173,15 +173,32 @@ class Hayal650SettingsAuditTest {
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
             loader = { _, onMutate -> HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight", onMutate) },
-            expectedCount = 262,
+            expectedCount = 269,
             expectedTabId = HayalSettingsCatalog.TAB_SHELVES_CARDS
         )
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
             loader = { _, onMutate -> HayalSettingsCatalog.hayPlayerRows(ctx, onMutate) },
-            expectedCount = 14,
+            expectedCount = 15,
             expectedTabId = HayalSettingsCatalog.TAB_PLAYER_MEDIA
         )
+    }
+
+    @Test
+    fun playerVisualStylePersistsAndCanBeUndone() {
+        val ctx = InMemoryPrefsContext()
+        val undo = SettingsUndoStack(maxEntries = 10)
+        fun row() = HayalSettingsCatalog.hayPlayerRows(ctx) { label, revert -> undo.push(label, revert) }
+            .single { it.title == "HayPlayer arayüz tasarımı" }
+        assertEquals("Klasik", row().value)
+        row().onClick()
+        assertEquals("Cinema Glass", row().value)
+        assertEquals("cinema", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        assertFalse(undo.popAndUndo().isNullOrBlank())
+        assertEquals("Klasik", row().value)
+        row().onClick()
+        row().onClick()
+        assertEquals("Klasik", row().value)
     }
 
     @Test
@@ -275,7 +292,7 @@ class Hayal650SettingsAuditTest {
         val allCatalogRows = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> } +
             HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> } +
             HayalSettingsCatalog.hayPlayerRows(ctx) { _, _ -> }
-        assertEquals(455, allCatalogRows.size)
+        assertEquals(463, allCatalogRows.size)
         val subtitleHits = SettingsCenterStore.filterRows(allCatalogRows, "altyazi", SettingsViewMode.ADVANCED)
         assertTrue(subtitleHits.any { it.tabId == HayalSettingsCatalog.TAB_PLAYER_MEDIA })
         val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)

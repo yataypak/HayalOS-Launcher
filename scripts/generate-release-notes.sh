@@ -137,4 +137,6 @@ done
   echo "---"
   echo "Sürüm: $TAG"
   echo "Kaynak commit: $TARGET_SHA"
+  echo
+  echo "HayalOS Launcher · https://hayalos.tech · info@hayalos.tech"
 } > "$OUTPUT_FILE"

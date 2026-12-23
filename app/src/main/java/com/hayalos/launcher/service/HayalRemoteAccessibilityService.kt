@@ -39,7 +39,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     private var lastBackPackage=""
     private var lastBackAt=0L
     private var backCount=0
-    private val routedMenuKeys=mutableSetOf<Pair<Int,Int>>()
+    private val routedMenuKeys=mutableMapOf<Triple<Int,Int,Int>,Long>()
     private val escapeHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private fun escapeEnabled()=escapePrefs.getBoolean("longBackHome",true)
     private fun externalPackage():String {
@@ -70,13 +70,17 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event:android.view.KeyEvent):Boolean{
         // Secondary route for physical MENU, only while HayalOS owns the focused window.
         if(com.hayalos.launcher.isHayalMenuKey(event)||event.keyCode==android.view.KeyEvent.KEYCODE_APP_SWITCH){
-            val id=event.deviceId to event.keyCode
-            if(event.action==android.view.KeyEvent.ACTION_UP&&routedMenuKeys.remove(id)){
+            val id=Triple(event.deviceId,event.keyCode,event.scanCode)
+            if(event.action==android.view.KeyEvent.ACTION_UP&&routedMenuKeys[id]==event.downTime){
+                routedMenuKeys.remove(id)
                 com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event);return true
             }
             if(event.action==android.view.KeyEvent.ACTION_DOWN){
-                if(event.repeatCount>0&&id in routedMenuKeys)return true
-                if(event.repeatCount==0&&com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys.add(id);return true}
+                if(routedMenuKeys[id]==event.downTime)return true
+                if(event.repeatCount==0){
+                    routedMenuKeys.remove(id)
+                    if(com.hayalos.launcher.MainActivity.routeMenuFromAccessibility(event)){routedMenuKeys[id]=event.downTime;return true}
+                }
             }
         }
         val isBack=com.hayalos.launcher.isHayalBackKey(event)
@@ -367,7 +371,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
                                 Bitmap.createScaledBitmap(softwareBitmap, 960, height, true)
                             } else softwareBitmap
                             ByteArrayOutputStream().use { output ->
-                                scaled.compress(Bitmap.CompressFormat.JPEG, 62, output)
+                                scaled.compress(Bitmap.CompressFormat.JPEG, com.hayalos.launcher.HayCastPreviewPrefs.read(this@HayalRemoteAccessibilityService).quality, output)
                                 HayTvPhoneRemote.publishScreenSnapshot(output.toByteArray())
                             }
                             if (scaled !== softwareBitmap) scaled.recycle()
@@ -533,6 +537,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         activeService = null
         forceStopJob?.cancel()
         escapeHandler.removeCallbacks(escapeHome)
+        routedMenuKeys.clear()
         escapePrefs.unregisterOnSharedPreferenceChangeListener(escapeListener)
         serviceScope?.cancel()
         serviceScope = null
