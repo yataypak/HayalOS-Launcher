@@ -3359,10 +3359,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
         }
 
-        sections.shelfOrder().let { order ->
-            val primary = listOf("movies", "series", "channels", "radio")
-            primary.filter { it in order } + order.filterNot { it in primary }
-        }.forEach { shelfKey ->
+        sections.shelfOrder().forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
                 Column(Modifier.then(if (sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {

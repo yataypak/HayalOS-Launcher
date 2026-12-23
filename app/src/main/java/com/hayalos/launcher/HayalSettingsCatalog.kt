@@ -157,7 +157,7 @@ internal object HayalSettingsCatalog {
         return out
     }
 
-    /** Tab 20: Ana Ekran Bölümleri, Boyutları ve 8 Raf × 30 Kart Görünüm Ayarı (262 gerçek ayar). */
+    /** Tab 20: Ana ekran bölümleri, boyutları, raf sırası ve kart görünümü (269 gerçek ayar). */
     fun shelvesAndCardRows(
         ctx: Context,
         themeId: String,
@@ -185,7 +185,23 @@ internal object HayalSettingsCatalog {
             }
         }
 
-        // Per-shelf visual customization (8 × 21 = 168)
+        // Every movable shelf can be placed at any position. Undo restores the entire order.
+        UnifiedHomeSections.defaultShelfOrder.forEach { key ->
+            val label = homeSectionLabels.first { it.first == key }.second
+            val order = sections.shelfOrder()
+            val index = order.indexOf(key)
+            out += IndexedSettingRow(tabId, tabLabel, "Raf sırası: $label", "Her basışta bir sonraki sıraya taşır. Son sıradan ilk sıraya geçer.", "${index + 1} / ${order.size}") {
+                val before = sections.shelfOrder()
+                val from = before.indexOf(key)
+                if (from >= 0) {
+                    val next = (from + 1) % before.size
+                    onMutate("$label raf sırası") { sections.setShelfOrder(before) }
+                    sections.moveShelf(key, next - from)
+                }
+            }
+        }
+
+        // Per-shelf visual customization (8 × 30 = 240)
         shelfLabels.forEach { (key, label) ->
             val a = ShelfTitleAppearancePrefs.get(ctx, key)
             fun updateShelf(prop: String, next: ShelfTitleAppearance) {

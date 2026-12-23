@@ -171,8 +171,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("canVodRecord", player)
         self.assertIn("recordSeason", player)
         self.assertIn("posterFailed", home)
-        self.assertIn('val primary = listOf("movies", "series", "channels", "radio")', home)
-        self.assertIn('primary.filter { it in order } + order.filterNot { it in primary }', home)
+        self.assertIn('val defaultShelfOrder = listOf("movies", "series", "channels", "radio",', source("TvThemeCatalog.kt"))
+        self.assertIn('sections.shelfOrder().forEach { shelfKey ->', home)
+        self.assertIn('sections.moveShelf(key, next - from)', source("HayalSettingsCatalog.kt"))
+        self.assertIn('sections.setShelfOrder(before)', source("HayalSettingsCatalog.kt"))
         for label in ("Film İzle", "Dizi İzle", "TV İzle", "Radyo Dinle"):
             self.assertIn('MosaicContentShelf("' + label + '"', home)
         self.assertNotIn("androidx.compose.runtime.androidx.compose.runtime.key", source("Pages.kt"))

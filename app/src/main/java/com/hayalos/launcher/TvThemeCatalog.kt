@@ -332,18 +332,22 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     fun shelfOrder(): List<String> {
         revision.intValue
         val saved = prefs.getString("$themeId.shelfOrder", null).orEmpty().split(",")
-        val primary = listOf("movies","series","channels","radio")
-        return primary + (saved.filter { it in shelfKeys && it !in primary } + shelfKeys.filterNot { it in primary }).distinct()
+        return normalizeShelfOrder(saved)
+    }
+    fun setShelfOrder(order: List<String>) {
+        val normalized = normalizeShelfOrder(order)
+        if (normalized == shelfOrder()) return
+        prefs.edit().putString("$themeId.shelfOrder", normalized.joinToString(",")).apply()
+        revision.intValue++
     }
     fun moveShelf(key: String, delta: Int) {
         val order = shelfOrder().toMutableList()
         val from = order.indexOf(key)
-        if (from < 4) return
-        val to = (from + delta).coerceIn(4, order.lastIndex)
+        if (from < 0) return
+        val to = (from + delta.coerceIn(-order.size, order.size)).coerceIn(0, order.lastIndex)
         if (from == to) return
         order.add(to, order.removeAt(from))
-        prefs.edit().putString("$themeId.shelfOrder", order.joinToString(",")).apply()
-        revision.intValue++
+        setShelfOrder(order)
     }
     fun reset() {
         val editor = prefs.edit()
@@ -354,6 +358,9 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     companion object {
         private val revision = androidx.compose.runtime.mutableIntStateOf(0)
         val shelfKeys = listOf("favorite_tv", "favorite_radio", "movies", "series", "channels", "radio", "widgets")
+        val defaultShelfOrder = listOf("movies", "series", "channels", "radio", "favorite_tv", "favorite_radio", "widgets")
+        internal fun normalizeShelfOrder(order: List<String>): List<String> =
+            (order.filter { it in shelfKeys } + defaultShelfOrder).distinct()
         val sizeKeys = setOf("top", "poster", "continue", "dock", "favorite_tv", "favorite_radio", "movies", "series", "channels", "radio")
     }
 }
