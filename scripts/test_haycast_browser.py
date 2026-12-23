@@ -50,6 +50,41 @@ try:
         assert page.locator("#inputFold").is_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         capture("kumanda")
+        # Select each new style through the same UI a user operates. Keep all original controls.
+        def change_style(style):
+            page.locator("#pwaEdge").click()
+            page.locator("#pwaDrawer [data-open=settings]").click()
+            page.locator("#pref_style").select_option(style)
+            page.locator("#savePwaPrefs").click()
+            page.locator("#close").click()
+            assert page.locator("html").get_attribute("data-key-style") == style
+            assert page.evaluate("JSON.parse(localStorage.getItem('haycast_pwa_preferences_v2')).style") == style
+
+        original_actions = sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)"))
+        def group_order():
+            return page.locator(".remote-shell").evaluate("(e) => Array.from(e.children, n => n.id || n.className)")
+        original_order = group_order()
+        new_orders = []
+        for style in ("orbit", "mosaic", "frost"):
+            change_style(style)
+            assert page.locator(".remote-shell").get_attribute("data-premium-layout") == style
+            order = group_order()
+            assert sorted(order) == sorted(original_order) and order != original_order
+            new_orders.append(tuple(order))
+            assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
+            assert page.locator(".dpad [data-action=ok]").is_visible()
+            page.locator(".dpad [data-action=ok]").click()
+            page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Komut TV')")
+            for width, height in ((390, 844), (320, 640), (844, 390)):
+                page.set_viewport_size({"width": width, "height": height})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (style, width)
+            page.set_viewport_size({"width":390,"height":844})
+            page.evaluate("window.scrollTo(0,0)")
+            capture("kumanda-" + style)
+        assert len(set(new_orders)) == 3
+        change_style("3d")
+        assert group_order() == original_order
+        assert page.locator(".remote-shell").get_attribute("data-premium-layout") is None
         page.locator("#dayMode").click()
         assert page.locator("html.day").count() == 1
         capture("acik")

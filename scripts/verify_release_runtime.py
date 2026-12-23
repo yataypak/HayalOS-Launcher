@@ -245,6 +245,8 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     ui.home()
     pid = assert_process_alive("home")
     ui.wait("HayCast", tap=True)
+    ui.wait("Video / müzik aç")
+    save_screenshot(output_dir, "haycast-connection-center")
     ui.wait("Video / müzik aç", tap=True)
     ui.choose_media_file(file.name, kind)
     ui.wait("Kaynaklar", "Oynat / duraklat", "HAYTV KAYNAK MERKEZİ", timeout=45)

@@ -28,6 +28,13 @@ class UnifiedHomeThemeTest {
             assertEquals(i, unifiedThemeIndex(i,true))
         }
     }
+    @Test fun premiumShapesAreDistinctAndOldDefaultsArePreserved() {
+        assertEquals(15f, premiumControlRadius(Themes[20], androidx.compose.ui.unit.Dp(8f)).value)
+        assertEquals(5f, premiumControlRadius(Themes[21], androidx.compose.ui.unit.Dp(8f)).value)
+        assertEquals(21f, premiumControlRadius(Themes[22], androidx.compose.ui.unit.Dp(8f)).value)
+        Themes.take(20).forEach { assertEquals(8f, premiumControlRadius(it, androidx.compose.ui.unit.Dp(8f)).value) }
+    }
+
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sections = UnifiedHomeSections(context, "test_shelf_order")
