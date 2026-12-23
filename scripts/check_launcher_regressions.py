@@ -550,7 +550,9 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('"pip" -> enterMiniPlayer()', player)
         self.assertIn('controlsVisible = previousControls', player)
         self.assertIn('focusIdentity = "cinema_category_$key"', player)
-        self.assertIn('category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++', player)
+        self.assertIn('category = target; browseChannelIndex = 0; browseFocusSignal++', player)
+        self.assertIn('onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }', player)
+        self.assertIn('LaunchedEffect(browseFocusSignal, channelRailSection, visibleChannels.isEmpty())', player)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
