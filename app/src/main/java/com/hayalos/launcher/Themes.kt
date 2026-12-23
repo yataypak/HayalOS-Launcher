@@ -110,6 +110,10 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-ts", "Trabzonspor", "Bordo ve mavi", 0xFF242337, 0xFF39334B, 0xFFA9D4E8, 0xFFE1A5B5, 0xFF8A91B3, 0xFF8A536E, 0xFF587FA5, 0xFFA66B83, 0xFF6C94AD, 0xFF776B94, light = false),
     signatureSkin("skin-sunset", "Gün Batımı", "Mercan ve amber", 0xFF322225, 0xFF4A3338, 0xFFF2BD9B, 0xFFE7A68C, 0xFFC29280, 0xFFAD7562, 0xFFBB8C53, 0xFF9A677B, 0xFF837CA1, 0xFFAD806E, light = false),
     signatureSkin("skin-sea", "Sahil", "Okyanus ve kum", 0xFF102D38, 0xFF224451, 0xFFA2DBDF, 0xFFE3D0A5, 0xFF79A6AB, 0xFF4B8C9F, 0xFF609E9C, 0xFF8E9C7C, 0xFF6284AA, 0xFF97A6A0, light = false),
+    // Append only: existing installations persist the catalogue index.
+    signatureSkin("skin-polar", "Kutup Işıkları", "Buz mavisi ve nane", 0xFF051426, 0xFF102F43, 0xFF80F8DA, 0xFFB3CBFF, 0xFF55ADBC, 0xFF126C78, 0xFF31558C, 0xFF43528B, 0xFF286D6B, 0xFF3C608A, light = false),
+    signatureSkin("skin-copper", "Bakır Atlas", "Antrasit ve işlenmiş bakır", 0xFF151719, 0xFF302725, 0xFFFFBF85, 0xFFFFE3B9, 0xFFD3976D, 0xFF8B4F37, 0xFF6E5945, 0xFF73494B, 0xFF455E62, 0xFF885B37, light = false),
+    signatureSkin("skin-pearl", "Gece Sedefi", "İnci pembesi ve ametist", 0xFF190D29, 0xFF39203F, 0xFFFFC6ED, 0xFFDBD0FF, 0xFFB598D5, 0xFF7F456F, 0xFF634986, 0xFF754D70, 0xFF475B86, 0xFF8D4E66, light = false),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else 0

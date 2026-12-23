@@ -31,6 +31,71 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
         fun leaf(x:Float,y:Float,s:Float,c:Color) {val q=pt(x,y);val z=h*s;rotate(r.nextFloat()*360f,q){drawPath(Path().apply{moveTo(q.x,q.y);cubicTo(q.x-z,q.y-z*.65f,q.x-z,q.y+z*.5f,q.x,q.y+z*1.35f);cubicTo(q.x+z,q.y+z*.55f,q.x+z,q.y-z*.65f,q.x,q.y);close()},c)}}
         fun mosque(x:Float,y:Float,s:Float) {val q=pt(x,y);val z=h*s;val c=Color(0xFF062B32);drawRect(c,Offset(q.x-z*.64f,q.y-z*.35f),Size(z*1.28f,z*.35f));drawPath(Path().apply{moveTo(q.x-z*.64f,q.y-z*.35f);cubicTo(q.x-z*.65f,q.y-z*.7f,q.x-z*.2f,q.y-z*.78f,q.x,q.y-z);cubicTo(q.x+z*.2f,q.y-z*.78f,q.x+z*.65f,q.y-z*.7f,q.x+z*.64f,q.y-z*.35f);close()},c);for(sign in listOf(-1f,1f)){val mx=q.x+sign*z*.89f;drawRect(c,Offset(mx-z*.07f,q.y-z*1.12f),Size(z*.14f,z*1.12f));drawPath(Path().apply{moveTo(mx-z*.12f,q.y-z*1.12f);lineTo(mx,q.y-z*1.42f);lineTo(mx+z*.12f,q.y-z*1.12f);close()},c)}}
         when(theme.id) {
+            "skin-polar" -> {
+                glow(Color(0x953577B7), .90f, .04f, .67f)
+                glow(Color(0x85359994), .15f, .43f, .42f)
+                repeat(78) {
+                    drawCircle(Color.White.copy(alpha = .18f + r.nextFloat() * .5f),
+                        h * (.0006f + r.nextFloat() * .0011f), pt(r.nextFloat(), r.nextFloat() * .64f))
+                }
+                // Transparent curtains, each with a sharply lit lower edge.
+                repeat(3) { i ->
+                    val offset = i * .088f
+                    val curtain = Path().apply {
+                        moveTo(0f, h*(.47f-offset))
+                        cubicTo(.36f*w, h*(.05f+offset), .64f*w, .67f*h, w, h*(.14f+offset))
+                    }
+                    val light = listOf(Color(0xFF4CFFC9),Color(0xFF4FCEFC),Color(0xFFA787FF))[i]
+                    drawPath(curtain,light.copy(alpha=.58f),style=Stroke(h*.0018f))
+                    curtain.lineTo(w,0f); curtain.lineTo(0f,0f); curtain.close()
+                    drawPath(curtain, Brush.verticalGradient(listOf(Color.Transparent, light.copy(alpha=.28f)), 0f, .43f*h))
+                }
+                ridge(.72f,Color(0xFF103858),.23f)
+                ridge(.80f,Color(0xFF092738),.17f)
+                wave(.89f,Color(0xFF061626),.09f)
+            }
+            "skin-copper" -> {
+                glow(Color(0x88652F20),.87f,.21f,.72f)
+                val metal = Brush.linearGradient(listOf(Color(0xFF734332),Color(0xFFFFDCAC),Color(0xFFA45A35),Color(0xFFFFB572)),pt(.45f,0f),pt(1f,.8f))
+                val origin = pt(.86f,.31f)
+                val unit = minOf(w,h)
+                for (i in 1..9) {
+                    val radius = unit * (.065f + i*i*.006f)
+                    drawCircle(metal,radius,origin,alpha=if(i==3 || i==6) .88f else .34f,
+                        style=Stroke(unit * if(i==6) .006f else .0018f))
+                }
+                repeat(12) { i ->
+                    val y = h*(.28f+i*.043f)
+                    val contour = Path().apply {
+                        moveTo(0f,y)
+                        cubicTo(.32f*w,y-.19f*h,.47f*w,y+.54f*h,w,y+.25f*h)
+                    }
+                    drawPath(contour,metal,alpha=if(i%4==0) .65f else .18f,style=Stroke(unit*.002f))
+                }
+                drawCircle(metal,unit*.031f,origin)
+            }
+            "skin-pearl" -> {
+                glow(Color(0xAA643489),.05f,.78f,.77f)
+                glow(Color(0xAA883960),.95f,.32f,.73f)
+                val pearl=pt(.81f,.28f)
+                val radius=minOf(w,h)*.105f
+                val silk=Brush.linearGradient(listOf(Color(0xFFD8AEFF),Color(0xFF7841AA),Color(0xFFFFACDB)),pt(0f,.8f),pt(1f,.15f))
+                repeat(9) { i ->
+                    val y=.70f+i*.028f
+                    val fold=Path().apply {
+                        moveTo(0f,h*y)
+                        cubicTo(w*.44f,h*(y+.32f), w*.60f,h*(y-.61f+i*.03f), w,h*(y-.20f))
+                        lineTo(w,h);lineTo(0f,h);close()
+                    }
+                    drawPath(fold,silk,alpha=.10f)
+                    drawPath(fold,silk,alpha=.40f,style=Stroke(h*.0014f))
+                }
+                drawCircle(Brush.radialGradient(listOf(Color.White,Color(0xFFF2BCD9),Color(0xFF693A8A),Color(0xFFDEBAFF)),
+                    pearl-Offset(radius*.33f,radius*.42f),radius*1.54f),radius,pearl)
+                rotate(-22f,pearl) {
+                    drawOval(silk,pearl-Offset(radius*1.88f,radius*.37f),Size(radius*3.76f,radius*.74f),style=Stroke(radius*.018f))
+                }
+            }
             "skin-nature" -> {glow(Color(0xFFD7D88A).copy(alpha=.32f),.56f,.04f,.7f);ridge(.45f,Color(0xFF385C43),.2f);ridge(.60f,Color(0xFF244C38),.17f);repeat(56){i->tree(i/55f,.82f+r.nextFloat()*.1f,.13f+r.nextFloat()*.24f,Color(0xFF173A29).copy(alpha=.72f))};wave(.91f,Color(0xFF648F8C),.15f);wave(.96f,Color(0xFF355B5A),.08f);repeat(18){i->drawLine(Color(0xFFC2E0D8).copy(alpha=.25f),pt(.72f+i*.013f,.83f),pt(.68f+i*.015f,.98f),h*.0018f)};repeat(45){i->leaf(if(i%2==0)r.nextFloat()*.10f else .9f+r.nextFloat()*.1f,if(i<25)r.nextFloat()*.18f else .85f+r.nextFloat()*.15f,.017f+r.nextFloat()*.035f,Color(0xFF81A547).copy(alpha=.65f))}}
             "skin-love" -> {glow(Color(0xFFD35E76).copy(alpha=.45f),.38f,.22f,1f);repeat(8){i->wave(.74f+i*.045f,Color(0xFFD78D9A).copy(alpha=.09f+i*.015f),.19f)};for(center in listOf(pt(.035f,.19f),pt(.96f,.96f),pt(.07f,.99f))){val s=h*.078f;repeat(26){i->val a=i*2.39996f;val d=s*(.2f+i*.022f);val q=Offset(center.x+cos(a)*d,center.y+sin(a)*d);rotate(a*180f/PI.toFloat(),q){drawOval(Brush.radialGradient(listOf(Color(0xFFE35D78),Color(0xFF7F203D)),q,s),Offset(q.x-s*.44f,q.y-s*.32f),Size(s*.88f,s*.64f))}}};repeat(20){leaf(r.nextFloat(),.83f+r.nextFloat()*.17f,.014f,Color(0xFFD57588).copy(alpha=.48f))}}
             "skin-islamic" -> {glow(Color(0xFF69A6A0).copy(alpha=.42f),.5f,.1f,.86f);for(i in 0..5)mosque(i*.21f,.98f,.12f+if(i%2==0).055f else 0f);mosque(.52f,.15f,.10f);val q=pt(.65f,.035f);drawCircle(Color(0xFFF0D69A),h*.026f,q);drawCircle(Color(0xFF12474C),h*.024f,Offset(q.x+h*.012f,q.y-h*.007f));val step=h*.082f;for(ix in 0..(w/step).toInt())for(iy in 0..(h/step).toInt()){if(ix<2||ix>w/step-2||iy<1||iy>h/step-2){val star=Path().apply{repeat(16){i->val a=i*PI/8;val rad=step*(if(i%2==0).50f else .25f);val x=ix*step+cos(a).toFloat()*rad;val y=iy*step+sin(a).toFloat()*rad;if(i==0)moveTo(x,y)else lineTo(x,y)};close()};drawPath(star,Color(0xFFE0BE73).copy(alpha=.48f),style=Stroke(h*.0012f))}};for(x in listOf(.025f,.975f)){drawLine(theme.hues.c,pt(x,0f),pt(x,.13f),1f);glow(theme.hues.c.copy(alpha=.35f),x,.16f,.15f);drawRect(theme.hues.c.copy(alpha=.6f),pt(x-.009f,.135f),Size(w*.018f,h*.06f))}}

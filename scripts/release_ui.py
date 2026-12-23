@@ -17,12 +17,23 @@ def launch():
 
 
 def tree():
-    # A failed dump must never leave a previous screen available for matching.
-    path = "/sdcard/hayalos-window.xml"
-    result = shell("uiautomator", "dump", path, check=False)
-    if "dumped to" not in result:
-        return None
-    return ElementTree.fromstring(shell("cat", path))
+    # Android 13 can lose an accessibility child during a window transition.
+    # Limit traversal to important nodes and never reuse a stale XML snapshot.
+    for attempt in range(3):
+        if attempt:
+            time.sleep(0.35 * attempt)
+        path = f"/sdcard/hayalos-window-{time.monotonic_ns()}.xml"
+        try:
+            result = shell("uiautomator", "dump", "--compressed", path, check=False)
+            if "dumped to" in result:
+                root = ElementTree.fromstring(shell("cat", path, check=False))
+                if root.tag == "hierarchy" and root.find("node") is not None:
+                    return root
+        except (ElementTree.ParseError, subprocess.TimeoutExpired):
+            pass
+        finally:
+            shell("rm", "-f", path, check=False)
+    return None
 
 
 DETAIL_HEADERS = {

@@ -151,8 +151,11 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SetupThemePicker(ui: UiCtx) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(3.dp)) {
-        itemsIndexed(Themes) { index, theme ->
+    val row = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = ui.cfg.theme.intValue.coerceIn(0, Themes.lastIndex)
+    )
+    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(3.dp)) {
+        itemsIndexed(Themes, key = { _, theme -> theme.id }) { index, theme ->
             val selected = ui.cfg.theme.intValue == index
             FocusBox(Modifier.width(222.dp).height(164.dp), RoundedCornerShape(16.dp), selected = selected,
                 onClick = { ui.cfg.setInt("theme", ui.cfg.theme, index) }) { focused ->

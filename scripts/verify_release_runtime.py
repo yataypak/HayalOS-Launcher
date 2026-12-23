@@ -454,6 +454,9 @@ def main() -> int:
 
     if logcat_proc.returncode or not logcat_text.strip():
         raise RuntimeError("Logcat okunamadı")
+    if failure_message:
+        (output_dir / "failed-stages.txt").write_text("Başarılı: " + ", ".join(steps_passed) + "\nHatalar: " + failure_message + "\n", encoding="utf-8")
+        print(f"::error::Release runtime test failed: {failure_message}", flush=True)
     findings = scan_logcat(logcat_text)
     if findings:
         print("::error::Fatal runtime or ART verifier errors detected in logcat:", flush=True)
@@ -467,8 +470,6 @@ def main() -> int:
         return 1
 
     if failure_message:
-        (output_dir / "failed-stages.txt").write_text("Başarılı: " + ", ".join(steps_passed) + "\nHatalar: " + failure_message + "\n", encoding="utf-8")
-        print(f"::error::Release runtime test failed: {failure_message}", flush=True)
         return 1
 
     summary = (

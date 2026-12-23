@@ -5083,7 +5083,10 @@ internal fun HayTvMultiViewDialog(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
+        }
     }
     val multiPrefs = remember(context) { context.getSharedPreferences("haytv_multiview", android.content.Context.MODE_PRIVATE) }
     var slotCount by remember { mutableIntStateOf(multiPrefs.getInt("slot_count", 2).coerceIn(2, 4)) }
@@ -5402,7 +5405,7 @@ internal fun HayTvMultiViewDialog(
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
                                         entry?.let {
                                             ExoPlayer.Builder(context).build().apply {
-                                                volume = if (!allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]) slotVolumes[slotIndex] else 0f
+                                                volume = 0f // Wait for audio focus before the first decoded sample.
                                                 setMediaItem(MediaItem.fromUri(it.streamUrl))
                                                 playWhenReady = appInForeground
                                                 prepare()
@@ -5412,13 +5415,13 @@ internal fun HayTvMultiViewDialog(
                                     LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
                                         val audible = appInForeground && !allMuted && slotIndex == focusedSlot && !mutedSlots[slotIndex]
                                         if (streamPlayer != null && audible) {
-                                            HayalAudioFocusCoordinator.request(
+                                            val granted = HayalAudioFocusCoordinator.request(
                                                 context = context,
                                                 owner = HayalAudioFocusCoordinator.Owner.MULTIVIEW,
                                                 onPause = { streamPlayer.volume = 0f },
                                                 onDuck = { scale -> streamPlayer.volume = (slotVolumes[slotIndex] * scale).coerceIn(0f, 1f) }
                                             )
-                                            streamPlayer.volume = slotVolumes[slotIndex]
+                                            streamPlayer.volume = if (granted) slotVolumes[slotIndex] else 0f
                                         } else {
                                             streamPlayer?.volume = 0f
                                             if (slotIndex == focusedSlot) HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.MULTIVIEW)
@@ -5496,6 +5499,11 @@ internal fun HayTvMultiViewDialog(
                                                 when (playbackState) {
                                                     Player.STATE_BUFFERING -> { tileBuffering = true; tileError = false }
                                                     Player.STATE_READY -> { tileBuffering = false; tileError = false }
+                                                    Player.STATE_ENDED -> {
+                                                        tileBuffering = false
+                                                        tileErrorMessage = "Canlı yayın sona erdi."
+                                                        tileError = true
+                                                    }
                                                     Player.STATE_IDLE -> tileBuffering = false
                                                 }
                                             }

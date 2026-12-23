@@ -2,7 +2,8 @@
 import json, re, sys, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
-from audit_ready_catalog import inspect_url
+import datetime as dt
+from audit_ready_catalog import inspect_url, audit, digest, approval_reason, CATALOG, RIGHTS
 from urllib.request import Request, urlopen
 
 SOURCES = {
@@ -91,8 +92,36 @@ def radio():
         row['urls'][url]=(s['bitrate'],url.startswith('https:'))
     for row in rows.values():row['urls']=sorted(row['urls'],key=row['urls'].get,reverse=True)
     return list(rows.values())
-if __name__=='__main__':
-    tv,stations=television(),radio()
+
+def approved_refresh(current, candidates, rights, today):
+    """Do not turn discovery into publishing. Never import third-party artwork."""
+    audit(candidates, rights, today)
+    grants = {(g["channel_id"], g["stream_sha256"]): g for g in rights["grants"]}
+    result = dict(current)
+    for kind in ("tv", "radio"):
+        rows = {row["id"]: dict(row) for row in current[kind]}
+        for item in candidates[kind]:
+            allowed = []
+            for url in item["urls"]:
+                if inspect_url(url) != "eligible_syntax":
+                    continue
+                key = (item["id"], digest(url.strip()))
+                grant = grants.get(key)
+                if approval_reason(grant, *key, today) == "documented_approval" and "redistribution" in grant["scopes"]:
+                    allowed.append(url.strip())
+            if allowed:
+                row = rows.setdefault(item["id"], dict(item, logo="", urls=[]))
+                row["urls"] = list(dict.fromkeys(allowed + row["urls"]))
+        result[kind] = list(rows.values())
+    return result
+
+
+if __name__ == "__main__":
+    tv, stations = television(), radio()
     assert len(tv)>100 and len(stations)>400 and all(t['urls'] for t in tv+stations)
-    print(len(tv),'TV,',sum(t['group'].startswith('Yerel') for t in tv),'yerel,',len(stations),'radyo')
-    Path('app/src/main/assets/turkiye.json').write_text(json.dumps({'tv':tv,'radio':stations,'sources':list(SOURCES.values())},ensure_ascii=False,indent=1)+'\n')
+    current = json.loads(CATALOG.read_text())
+    result = approved_refresh(current, {"tv": tv, "radio": stations}, json.loads(RIGHTS.read_text()), dt.date.today())
+    if current != result:
+        CATALOG.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
+    else:
+        print("İzinli yeni yayın bulunamadı. Katalog korunuyor.")

@@ -11,6 +11,17 @@ class CatalogAuditTest(unittest.TestCase):
         self.catalog = {"tv": [], "radio": [{"id": "r1", "name": "Test", "urls": [self.url, self.url, "https://radio.example.org/live?token=secret"]}]}
         self.grant = {"channel_id": "r1", "stream_sha256": digest(self.url), "status": "approved", "publisher": "Test yayıncı", "scopes": ["embedded_playback"], "territories": ["TR"], "evidence_url": "https://radio.example.org/permission", "reviewed_on": "2026-12-22", "expires_on": "2026-12-31"}
 
+    def test_refresh_requires_redistribution_and_embedded_rights(self):
+        from turkiye_catalog import approved_refresh
+        empty = {"tv": [], "radio": []}
+        def refresh(grant):
+            return approved_refresh(empty, self.catalog, {"schema_version": 1, "grants": [grant]}, self.today)
+        self.assertEqual(refresh(self.grant), empty)
+        granted = dict(self.grant, scopes=["embedded_playback", "redistribution"])
+        self.assertEqual(refresh(granted)["radio"][0]["urls"], [self.url])
+        self.assertEqual(refresh(dict(granted, expires_on="2026-12-22")), empty)
+        self.assertEqual(refresh(dict(granted, channel_id="other")), empty)
+
     def counts(self, grants):
         return audit(self.catalog, {"schema_version": 1, "grants": grants}, self.today)["sections"]["radio"]["counts"]
 
