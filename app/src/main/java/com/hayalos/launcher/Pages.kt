@@ -266,6 +266,16 @@ fun SettingsList(
     val h = theme.hues
     val settingsSection = "settings_list_${LocalFocusSection.current}"
     val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size, itemIds = rows.map { it.title })
+    // A restored lazy list may no longer have row zero in composition.
+    var lastFocusedTitle by rememberSaveable(settingsSection) { mutableStateOf("") }
+    val entryIndex by remember(listState, rows, lastFocusedTitle) {
+        androidx.compose.runtime.derivedStateOf {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            visible.firstOrNull { rows.getOrNull(it.index)?.title == lastFocusedTitle }?.index
+                ?: visible.firstOrNull { it.offset >= 0 }?.index
+                ?: listState.firstVisibleItemIndex
+        }
+    }
     LazyColumn(
         modifier = modifier.focusGroup(),
         state = listState,
@@ -276,18 +286,19 @@ fun SettingsList(
             val r = rows[i]
             FocusBox(
                 Modifier.fillMaxWidth().testTag("settings-row-$i")
+                    .then(if (i == entryIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                    .onFocusChanged { if (it.hasFocus) lastFocusedTitle = r.title }
                     .semantics { if (r.value == "Açık" || r.value == "Kapalı") stateDescription = r.value },
                 RoundedCornerShape(if (compactCards) 13.dp else 16.dp),
                 scaleOnFocus = false,
                 focusKey = "setting_row",
                 contentId = r.title,
                 focusIndex = i,
-                focusRequester = if (i == 0) firstFocus else null,
                 onClick = r.onClick
             ) { f ->
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 7.dp else 10.dp)
+                        .padding(horizontal = if (compactCards) 9.dp else 12.dp, vertical = if (compactCards) 3.dp else 5.dp)
                         .clip(RoundedCornerShape(if (compactCards) 10.dp else 12.dp))
                         .background(if (theme.isArtReferenceTheme() || theme.isSignatureTheme()) hayalSurfaceBrush(theme, f) else Brush.horizontalGradient(listOf(
                             h.a.copy(alpha = if (f) .16f else .075f),
@@ -298,7 +309,7 @@ fun SettingsList(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(if (compactCards) 30.dp else 36.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(if (compactCards) 26.dp else 32.dp).clip(RoundedCornerShape(10.dp))
                             .background(h.a.copy(alpha = if (f) .25f else .13f))
                             .border(1.dp, h.a.copy(alpha = if (f) .48f else .20f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
@@ -2974,7 +2985,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     val (targetTab, title) = displayedSubcategories[index]
                     val tCount = tabCountMap[targetTab] ?: 0
                     SettingsCategoryItem("$title ($tCount)", tab == targetTab,
-                        Modifier.testTag("settings-category-$targetTab").focusProperties{down=firstSettingsFocus}.width(if (compact) 152.dp else 188.dp)
+                        Modifier.testTag("settings-category-$targetTab").then(if (filteredRows.isEmpty()) Modifier else Modifier.focusProperties{down=firstSettingsFocus}).width(if (compact) 152.dp else 188.dp)
                             .height(if (shortLandscape) 27.dp else if (compact) 39.dp else 44.dp)) {
                         tab = targetTab
                     }
@@ -3399,6 +3410,9 @@ fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val sections = listOf(
         "İlk kurulum ve gezinme" to listOf(
+            "HayalOS Launcher • https://hayalos.tech • info@hayalos.tech",
+            "Dikey ekranda Ayarlar bölümünden bir kategori seç. Geri ile kategori listesine dön. Arama sırasında Geri önce sorguyu temizler.",
+            "HayCast kumandasında üstteki cihaz adına dokunarak TV değiştir. Üstteki çıkış düğmesi yerel oturumu kapatır. TV üzerindeki yetkiyi kaldırmak için eşleştirilmiş cihazları kullan.",
             "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
             "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
             "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Ana ekranda Menü tuşu uygulamaları açar.",

@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.ui.platform.testTag
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -86,6 +87,19 @@ class SettingsScreenAuditTest {
                 .assertIsDisplayed().performClick()
         }
         assertEquals("$title geri alınamadı", original, displayedValue(node))
+    }
+
+    @Test fun focusEntersScrolledSettingsWithoutJumpingToStart() {
+        val entry = androidx.compose.ui.focus.FocusRequester()
+        val rows = List(100) { SRow("Ayar $it", "", "Açık") {} }
+        screen.setContent {
+            SettingsList(rows, androidx.compose.ui.Modifier.testTag("scrolled-settings"), firstFocus = entry)
+        }
+        screen.onNodeWithTag("scrolled-settings").performScrollToIndex(50)
+        screen.waitForIdle()
+        screen.runOnIdle { entry.requestFocus() }
+        screen.onNodeWithTag("settings-row-50").assertIsFocused()
+        screen.onNodeWithTag("settings-row-0").assertDoesNotExist()
     }
 
     @Test fun settingsAcrossAllTabsRenderAndDispatch() {

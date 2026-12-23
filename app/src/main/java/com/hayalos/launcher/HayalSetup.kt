@@ -471,7 +471,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     HayalBrandMark(Modifier.size(48.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("HayalOS Launcher ${BuildConfig.VERSION_NAME}", color = SetupGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("Küçük temel APK + isteğe bağlı imzalı bileşenler. Mevcut verileriniz ve ayarlarınız korunur.", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                        Text("İmzalı ek bileşenler isteğe bağlıdır.\nhayalos.tech  •  info@hayalos.tech", color = Color(0xFFD2DEEA), fontSize = 11.sp)
                                     }
                                 }
                                 Text("• Tüm izinler isteğe bağlıdır ve dilediğiniz an Ayarlar'dan değiştirilebilir.\n• Kurulum sırasında kaldığınız yerden güvenle devam edebilirsiniz.\n• Düşük bellekli cihazlarda hafif animasyon modu otomatik devreye girer.", color = Color(0xFFBFD0E0), fontSize = 11.sp, lineHeight = 18.sp)
@@ -717,7 +717,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 SetupAction("İzinleri gözden geçir",Icons.Rounded.Security,Modifier.fillMaxWidth()){step=4}
-                                Text("HayPlayer, HayBook, HayCast, uygulamalar ve oyunlar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
+                                Text("HayPlayer, HayBook, HayCast ve uygulamalar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
                             }
                         }
                     }

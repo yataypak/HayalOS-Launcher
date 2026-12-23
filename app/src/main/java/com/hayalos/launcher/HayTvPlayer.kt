@@ -1610,8 +1610,10 @@ private fun HayTvPlayerSession.PlayerContent(
     fun stepChannelPage(delta: Int) {
         val navigationItems = if (mediaMode == "series" && selectedSeries != null) channels else shownChannels
         if (navigationItems.isEmpty()) return
-        val currentPosition = navigationItems.indexOf(currentChannel).let { if (it < 0) 0 else it }
-        val item = navigationItems[(currentPosition + delta * 10).coerceIn(0, navigationItems.lastIndex)]
+        // Refreshes can change logos, stream addresses and EPG fields without changing the channel.
+        val active = channels.getOrNull(channelIndex) ?: currentChannel
+        val currentPosition = navigationItems.indexOfFirst { it.id == active?.id && it.sourceId == active?.sourceId }
+        val item = navigationItems[hayTvChannelPageIndex(currentPosition, delta, navigationItems.size)]
         openEntry(item)
     }
 
