@@ -1,5 +1,12 @@
 # HayalOS Launcher • geliştirme durumu
 
+## [PR #11](https://github.com/yataypak/HayalOS-Launcher/pull/11) · [34 bölümde görevler](docs/MASTER_TASK_CHECKLIST.md)
+
+- `55dd0f2` sürümü #10 çalışmasını içeriyor. Klasik görünüm korunuyor. Cinema Glass ve Canlı Merkez ayrı seçiliyor. Kitap geçmişi etiketi ve geç dönen röle yanıtları düzeltildi.
+- [PWA v71 galerisi](docs/screenshots/pwa-v71/) yedi Chromium görüntüsü içerir. Üç kumanda görünümü, iki yönlü WebRTC ve dokunma hareketleri test sunucusunda geçti. Fiziksel TV ve telefon testi bekliyor.
+- 42 kaynak denetimi ve 7 Python testi geçti. [GitHub kontrolleri](https://github.com/yataypak/HayalOS-Launcher/pull/11/checks) imzalı Android çalıştırması dahil ayrıca izlenmeli. Önceki sürümde YouTube gömülü oynatmayı reddetti.
+- Öncelik Android çalıştırma, iki cihazda eşleştirme ve oynatma, ardından imzalı güncelleme. Yeni sürüm doğrulanmadan eski paketler ve dallar korunur.
+
 **Kalıcı kapsam kararı** • [HayFeed tamamen kaldırıldı](docs/MASTER_TASK_CHECKLIST.md). Son kullanıcı talimatı önceki geliştirme listesinin 15. bölümünü ve 26. bölümdeki ilgili işi iptal eder. Eski yedeklerden veya isteğe bağlı modüllerden geri getirmeyin.
 
 [PR #8](https://github.com/yataypak/HayalOS-Launcher/pull/8) · `fix/optional-components-integration` · [Görev takibi](docs/MASTER_GELISTIRME_TAKIBI.md) · [Yol haritası](docs/ROADMAP_MASTER.md)
