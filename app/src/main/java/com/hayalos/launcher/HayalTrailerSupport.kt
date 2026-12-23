@@ -89,6 +89,7 @@ internal object HayalTrailerSupport {
         "INVALID_PARAMETER_IN_REQUEST",
         "VIDEO_NOT_FOUND",
         "VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER",
+        "HTML_5_PLAYER",
         "PLAYER_CONFIGURATION_153",
         "TIMEOUT" -> true
         else -> false

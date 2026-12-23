@@ -82,6 +82,9 @@ class SetupTrailerSettingsHelpersTest {
         assertEquals(second, HayalTrailerSupport.nextFallbackCandidate(verified.videoId, setOf(blocked.videoId), listOf(blocked, second, verified)))
         assertNull(HayalTrailerSupport.nextFallbackCandidate(second.videoId, setOf(blocked.videoId, verified.videoId), listOf(blocked, second, verified)))
         assertTrue(HayalTrailerSupport.shouldTryNextCandidate("150"))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("5"))
+        assertTrue(HayalTrailerSupport.shouldTryNextCandidate("HTML_5_PLAYER"))
+        assertFalse(HayalTrailerSupport.shouldTryNextCandidate("UNKNOWN"))
     }
 
     @Test

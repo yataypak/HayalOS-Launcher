@@ -623,7 +623,7 @@ private fun HayTvPlayerSession.PlayerFocusEffects(
 ) {
     // Drawer and modal changes are the only automatic focus resets. Ordinary D-pad
     // movement must not be overridden by recomposition or the channel index changing.
-    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, shownChannels.isEmpty()) {
+    LaunchedEffect(controlsVisible, playerPanelOpen, epgDialog, toolsDrawer, libraryDialog, playerModalOpen, adaptiveTray, playerControlsLocked, shownChannels.isEmpty()) {
         if (libraryDialog) receivedMediaFiles = HayTvPhoneRemote.receivedMediaFiles()
         if (!playerModalOpen) {
             withFrameNanos { }
@@ -1652,6 +1652,23 @@ private fun HayTvPlayerSession.PlayerContent(
         onBack()
     }
 
+    fun enterMiniPlayer() {
+        if (android.os.Build.VERSION.SDK_INT < 26 || !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
+            return
+        }
+        val activity = context as? Activity
+        val previousControls = controlsVisible
+        controlsVisible = false
+        val entered = runCatching {
+            activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) == true
+        }.getOrDefault(false)
+        if (!entered) {
+            controlsVisible = previousControls
+            playbackError = "Mini oynatıcı açılamadı. Cihazın PIP iznini kontrol edin."
+        }
+    }
+
     fun handlePlayerBack() {
         when {
             remoteTestMode -> remoteTestMode = false
@@ -2198,13 +2215,7 @@ private fun HayTvPlayerSession.PlayerContent(
             "seek_back" -> seekBy(-seekSeconds * 1000L)
             "seek_forward" -> seekBy(seekSeconds * 1000L)
             "play_pause", "media_toggle" -> togglePlayback()
-            "mini_player" -> {
-                if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                    controlsVisible = false
-                    runCatching { (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
-                        .onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                }
-            }
+            "mini_player" -> enterMiniPlayer()
             "home" -> exitPlayerPlayback()
             "apps" -> { pauseActivePlayer(); onOpenApps?.invoke() ?: onBack() }
             "prev", "item_prev" -> stepChannel(-steps)
@@ -2259,16 +2270,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             "quality" -> openTrackPicker(C.TRACK_TYPE_VIDEO, "Görüntü kalitesi")
             "lock_controls" -> { playerControlsLocked = !playerControlsLocked; android.widget.Toast.makeText(context, if (playerControlsLocked) "Oynatıcı kontrolleri kilitlendi" else "Oynatıcı kontrolleri açıldı", android.widget.Toast.LENGTH_SHORT).show() }
-            "pip" -> {
-                if (android.os.Build.VERSION.SDK_INT >= 26 && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                    controlsVisible = false
-                    runCatching {
-                        (context as? Activity)?.enterPictureInPictureMode(
-                            PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                        )
-                    }.onFailure { playbackError = "Mini oynatıcı bu cihazda desteklenmiyor." }
-                } else playbackError = "Mini oynatıcı bu cihazda desteklenmiyor."
-            }
+            "pip" -> enterMiniPlayer()
             "sources" -> { controlsVisible = true; sourceCenterError = ""; toolsDrawer = false; libraryDialog = false; sourceCenterVisible = true }
             "settings" -> settingsDialog = true
             "quick_settings" -> { controlsVisible = true; toolsDrawer = true; libraryDialog = false }
@@ -2998,9 +3000,18 @@ private fun HayTvPlayerSession.PlayerContent(
                 PremiumPlayerRibbon(
                     Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = 64.dp),
                     mediaMode, category, visibleCategoryItems.map { it.title to it.filterKey },
-                    onMode = { target -> if (mediaMode != target) setMediaMode(target) },
-                    onCategory = { target -> category = target; browseChannelIndex = 0 },
-                    onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels" }
+                    onMode = { target ->
+                        if (mediaMode != target) setMediaMode(target)
+                        else if (target == "series" && selectedSeries != null) {
+                            selectedSeries = null; channels = allEntries.filter { it.kind == "series" }
+                            channelIndex = 0; category = "Tümü"; player.pause()
+                        }
+                        browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++
+                    },
+                    onCategory = { target ->
+                        category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++
+                    },
+                    onBrowse = { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels"; browseFocusSignal++ }
                 )
             }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
@@ -4901,24 +4912,28 @@ private val LocalPlayerCinema = compositionLocalOf { false }
 @Composable private fun PremiumPlayerRibbon(modifier: Modifier, mode: String, category: String, categories: List<Pair<String, String>>, onMode: (String) -> Unit, onCategory: (String) -> Unit, onBrowse: () -> Unit) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(hayPlayerPanelBrush()).border(1.dp, playerAccent().copy(alpha=.45f), RoundedCornerShape(14.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            HayPlayerKey(Icons.Rounded.LiveTv, "TV", 30.dp, Modifier.weight(1f), selected = mode == "live") { onMode("live") }
-            HayPlayerKey(Icons.Rounded.Movie, "Film", 30.dp, Modifier.weight(1f), selected = mode == "movie") { onMode("movie") }
-            HayPlayerKey(Icons.Rounded.Theaters, "Dizi", 30.dp, Modifier.weight(1f), selected = mode == "series") { onMode("series") }
-            HayPlayerKey(Icons.Rounded.Radio, "Radyo", 30.dp, Modifier.weight(1f), selected = mode == "radio") { onMode("radio") }
-            HayPlayerKey(Icons.Rounded.GridView, "İçerikler", 30.dp, Modifier.weight(1f)) { onBrowse() }
+            HayPlayerKey(Icons.Rounded.LiveTv, "TV", 30.dp, Modifier.weight(1f), selected = mode == "live", focusIdentity = "cinema_mode_live") { onMode("live") }
+            HayPlayerKey(Icons.Rounded.Movie, "Film", 30.dp, Modifier.weight(1f), selected = mode == "movie", focusIdentity = "cinema_mode_movie") { onMode("movie") }
+            HayPlayerKey(Icons.Rounded.Theaters, "Dizi", 30.dp, Modifier.weight(1f), selected = mode == "series", focusIdentity = "cinema_mode_series") { onMode("series") }
+            HayPlayerKey(Icons.Rounded.Radio, "Radyo", 30.dp, Modifier.weight(1f), selected = mode == "radio", focusIdentity = "cinema_mode_radio") { onMode("radio") }
+            HayPlayerKey(Icons.Rounded.GridView, "İçerikler", 30.dp, Modifier.weight(1f), focusIdentity = "cinema_browse") { onBrowse() }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            categories.forEach { (label, key) -> HayPlayerKey(null, label, 28.dp, selected = key == category, description = "Kategori: $label") { onCategory(key) } }
+            categories.forEach { (label, key) ->
+                androidx.compose.runtime.key(key) {
+                    HayPlayerKey(null, label, 28.dp, selected = key == category, description = "Kategori: $label", focusIdentity = "cinema_category_$key") { onCategory(key) }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, onClick: () -> Unit) {
+    modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, description: String = label, focusIdentity: String = "", onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val section = LocalFocusSection.current
-    val keyId = remember(label, description, icon?.name) { buildStableFocusKey("hp_key", description.ifBlank { label.ifBlank { icon?.name.orEmpty() } }) }
+    val keyId = remember(label, description, icon?.name, focusIdentity) { buildStableFocusKey("hp_key", focusIdentity.ifBlank { description.ifBlank { label.ifBlank { icon?.name.orEmpty() } } }) }
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled, isFocusedProvider = { focused })
     val shape = RoundedCornerShape(if (LocalPlayerCinema.current) 13.dp else 8.dp)
     val accent = playerAccent()

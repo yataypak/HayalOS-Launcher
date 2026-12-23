@@ -538,6 +538,11 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn('settingsRowIcon(r.title)', source("Pages.kt"))
         self.assertIn('libraryReturnFocus', source("HayBookPage.kt"))
         self.assertIn('keyBringIntoView.bringIntoView()', player)
+        self.assertIn('"mini_player" -> enterMiniPlayer()', player)
+        self.assertIn('"pip" -> enterMiniPlayer()', player)
+        self.assertIn('controlsVisible = previousControls', player)
+        self.assertIn('focusIdentity = "cinema_category_$key"', player)
+        self.assertIn('category = target; browseChannelIndex = 0; adaptiveTray = "channels"; browseFocusSignal++', player)
 
     def test_professional_theme_and_single_player_rail(self):
         player = source("HayTvPlayer.kt")
