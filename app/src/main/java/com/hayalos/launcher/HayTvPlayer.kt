@@ -3032,6 +3032,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 } else if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
                 if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
+                if (expandedGuide) HayPlayerKey(Icons.Rounded.Tune, "Arayüz", keyHeight, description = "Player ayarları ve arayüz tasarımı") { settingsDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
                 if (rightInfo) {
                     Spacer(Modifier.weight(1f))
@@ -3110,12 +3111,22 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                     }
                     if (vertical) {
+                        val entryIsFav = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
                         Row(cardModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${absoluteIndex + 1}", color = if (selected || remoteFocused) playerAccent() else HayTextMuted,
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 18.dp),
+                                textAlign = TextAlign.End, maxLines = 1)
                             logo()
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(entry.name, color = Color.White, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(if (selected) "Seçili" else entry.group.ifBlank { modeLabel }, color = if (selected) playerAccent() else HayTextMuted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            Icon(
+                                if (entryIsFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = if (entryIsFav) "Favori" else null,
+                                tint = if (entryIsFav) Color(0xFFFF6B9E) else HayTextMuted.copy(alpha = 0.55f),
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     } else {
                         Column(cardModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -3197,7 +3208,16 @@ private fun HayTvPlayerSession.PlayerContent(
                                 Text(program.title, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        HayPlayerKey(Icons.Rounded.CalendarMonth, "Tüm yayın akışı", 28.dp, Modifier.fillMaxWidth(), focusIdentity = "cinema_epg") { epgDialog = true }
+                        if (canRecord && entryPlaybackKey !in lockedChannelKeys && mayPlaySelectedEntry) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                HayPlayerKey(Icons.Rounded.CalendarMonth, "Akış", 28.dp, Modifier.weight(1f), focusIdentity = "cinema_epg") { epgDialog = true }
+                                HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 28.dp, Modifier.weight(1f), selected = recordingActive, focusIdentity = "cinema_record") {
+                                    recordPlanMode = "Hızlı"; scheduleRights = false; recordTargetMode = "Cihaz"; recordTargetUri = ""; recordPlanDialog = true
+                                }
+                            }
+                        } else {
+                            HayPlayerKey(Icons.Rounded.CalendarMonth, "Tüm yayın akışı", 28.dp, Modifier.fillMaxWidth(), focusIdentity = "cinema_epg") { epgDialog = true }
+                        }
                     }
                 }
                 LaunchedEffect(browseFocusSignal, channelRailSection, visibleChannels.isEmpty()) {
