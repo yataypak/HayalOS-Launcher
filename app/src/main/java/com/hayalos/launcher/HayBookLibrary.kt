@@ -288,7 +288,10 @@ internal object HayBookLibrary{
         "Yüksek Ökçeler",
         "Perili Köşk",
         "Kütük",
-        "Bomba"
+        "Bomba",
+        "Binecek Şey",
+        "Pireler",
+        "Elma"
     )
     fun downloadTurkishStory(c:Context,title:String):HayBookRecord{
         require(title in turkishStoryTitles){"Desteklenmeyen eser"}
@@ -314,6 +317,16 @@ internal object HayBookLibrary{
         }
     }
     fun installed(c:Context,b:HayBookCatalog):HayBookRecord?=findInstalledMatch(books(c),b)
+    internal fun catalogPage(items:List<HayBookCatalog>, page:Int, size:Int):List<HayBookCatalog> {
+        require(size in 1..120)
+        val distinct = items.distinctBy { catalogOrigin(it) }
+        val lastPage = ((distinct.size - 1) / size).coerceAtLeast(0)
+        return distinct.drop(page.coerceIn(0,lastPage)*size).take(size)
+    }
+    internal fun catalogPageCount(items:List<HayBookCatalog>, size:Int):Int {
+        require(size in 1..120)
+        return ((items.distinctBy { catalogOrigin(it) }.size + size - 1) / size).coerceAtLeast(1)
+    }
     fun coverUrl(b:HayBookCatalog):String?=if(b.wikiPage.isNotBlank())null else "https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg"
     private fun openBookConnection(address:String):HttpURLConnection{
         var url=URL(address)

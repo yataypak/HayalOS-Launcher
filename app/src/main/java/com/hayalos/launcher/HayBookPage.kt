@@ -260,6 +260,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var ageFilter by rememberSaveable{mutableStateOf("Tümü")}
     var languageFilter by rememberSaveable{mutableStateOf("Tümü")}
     var genreFilter by rememberSaveable{mutableStateOf("Tümü")}
+    var libraryCatalogPage by rememberSaveable(query,genreFilter,languageFilter,ageFilter){mutableIntStateOf(0)}
     var tagRefresh by remember{mutableIntStateOf(0)}
     var favorites by remember{mutableStateOf(HayBookLibrary.favorites(ctx))}
     var page by rememberSaveable{mutableIntStateOf(0)}
@@ -721,10 +722,21 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         val langCodes=mapOf("Türkçe" to "tr","İngilizce" to "en","Arapça" to "ar","Almanca" to "de","Fransızca" to "fr","İspanyolca" to "es")
                         val ready=catalog.filter{(languageFilter=="Tümü"||it.language==langCodes[languageFilter])&&(genreFilter=="Tümü"||it.category==genreFilter)&&(query.isBlank()||(it.title+" "+it.author).contains(query,true))&&ageFilter=="Tümü"}
                         ready.groupBy{it.category}.forEach{(genre,items)->
+                            val expanded = genreFilter==genre
+                            val pages = HayBookLibrary.catalogPageCount(items,24)
+                            val currentPage = libraryCatalogPage.coerceIn(0,pages-1)
                             BookShelfHeader(genre,items.size)
-                            BookShelfRow("cat_$genre"){items.distinctBy{it.title.lowercase()}.take(if(genreFilter==genre)60 else 5).forEach{item->
-                                BookShelfTile(item.title,item.author,HayBookLibrary.coverUrl(item),item.language.uppercase()+" • İndir / oku",wide,contentId="cat_${genre}_${item.title}_${item.language}"){download(item)}
-                            };BookKey(if(genreFilter==genre)"Tüm raflar" else "Tümünü gör",Icons.Rounded.ArrowForward,Modifier.width(100.dp).height(54.dp)){genreFilter=if(genreFilter==genre)"Tümü" else genre}}
+                            BookShelfRow("cat_${genre}_${if(expanded)currentPage else 0}"){
+                                HayBookLibrary.catalogPage(items,if(expanded)currentPage else 0,if(expanded)24 else 5).forEach{item->
+                                    BookShelfTile(item.title,item.author,HayBookLibrary.coverUrl(item),item.language.uppercase()+" • İndir / oku",wide,contentId="cat_${genre}_${item.id}_${item.language}"){download(item)}
+                                }
+                                BookKey(if(expanded)"Tüm raflar" else "Tümünü gör",Icons.Rounded.ArrowForward,Modifier.width(100.dp).height(54.dp)){genreFilter=if(expanded)"Tümü" else genre}
+                            }
+                            if(expanded && pages>1) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){libraryCatalogPage=(currentPage-1).coerceAtLeast(0)}
+                                Text("${currentPage+1} / $pages",color=BookMuted,fontSize=12.sp,modifier=Modifier.align(Alignment.CenterVertically))
+                                BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){libraryCatalogPage=(currentPage+1).coerceAtMost(pages-1)}
+                            }
                         }
                         if(query.isBlank()&&ageFilter=="Tümü"&&genreFilter=="Tümü"&&languageFilter=="Tümü"){
                             BookShelfHeader("Dinî ve antik eserler",0)

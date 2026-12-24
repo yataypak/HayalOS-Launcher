@@ -33,12 +33,14 @@ def inspect_url(raw):
     try:
         parsed = urlsplit(url)
         host = (parsed.hostname or "").lower().rstrip(".")
-        _ = parsed.port
+        port = parsed.port
+        if port is not None and not 1 <= port <= 65535:
+            return "invalid"
         if parsed.scheme not in ("http", "https") or parsed.username is not None or parsed.password is not None or parsed.fragment:
             return "invalid"
         if not HOST.fullmatch(host) or host.endswith(BLOCKED_SUFFIXES) or host in ("localhost", "localtest.me") or host.endswith(".localtest.me"):
             return "nonpublic_host"
-        if any(k.lower() in SENSITIVE for k, _ in parse_qsl(parsed.query, keep_blank_values=True)):
+        if any(k.strip().lower() in SENSITIVE for k, _ in parse_qsl(parsed.query, keep_blank_values=True)):
             return "session_or_secret"
         return "eligible_syntax"
     except (ValueError, UnicodeError):

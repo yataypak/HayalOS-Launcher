@@ -10,7 +10,10 @@ class HayTvReadyStreamPolicyTest {
             good, good, "file:///etc/passwd", "http://127.0.0.1/live",
             "https://server.internal/live", "https://user:pass@radio.example.com/live",
             "https://radio.example.com/live?token=abc", "https://radio.example.com/live?sid=abc",
-            "https://radio.example.com/live?listenerid=abc", "https://radio.example.com/live bad")))
+            "https://radio.example.com/live?listenerid=abc", "https://radio.example.com/live bad",
+            "https://radio.example.com/live?%74oken=x", "https://radio.example.com/live?%20token%20=x",
+            "https://radio.example.com:0/live", "https://radio.example.com:65536/live")))
+        assertTrue(HayTvReadyStreamPolicy.isUsableUrl("https://radio.example.com/live?label=a%26token%3Db"))
     }
     @Test fun recentFailureDefersEvenPreviouslySuccessfulUrlWithoutRemovingIt() {
         val first = "https://one.example.com/live.m3u8"

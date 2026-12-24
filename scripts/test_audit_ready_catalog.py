@@ -43,7 +43,7 @@ class CatalogAuditTest(unittest.TestCase):
                 self.assertEqual(self.counts([{**self.grant, **change}])["documented_approval_channels"], 0)
 
     def test_private_and_temporary_links_rejected(self):
-        for url in ("http://127.0.0.1/live", "https://device.internal/live", "https://u:p@radio.example.org/live", "https://radio.example.org/live?%74oken=x"):
+        for url in ("http://127.0.0.1/live", "https://device.internal/live", "https://u:p@radio.example.org/live", "https://radio.example.org/live?%74oken=x", "https://radio.example.org/live?%20token%20=x", "https://radio.example.org:0/live", "https://radio.example.org:65536/live"):
             self.assertNotEqual(inspect_url(url), "eligible_syntax")
 
 

@@ -14,14 +14,17 @@ internal object HayTvReadyStreamPolicy {
         val uri = URI(raw)
         val host = uri.host?.lowercase(Locale.ROOT)?.trimEnd('.') ?: return false
         if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("https", "http") ||
-            uri.userInfo != null || uri.fragment != null ||
+            uri.userInfo != null || uri.fragment != null || (uri.port != -1 && uri.port !in 1..65535) ||
             !host.matches(Regex("[a-z0-9.-]+\\.[a-z]{2,63}")) ||
             host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost") ||
             host.endsWith(".lan") || host.endsWith(".test") || host.endsWith(".invalid") ||
             host.endsWith(".home") || host.endsWith(".onion") ||
             host == "localhost" || host == "localtest.me" || host.endsWith(".localtest.me")) return false
         val temporaryKeys = setOf("token", "access_token", "auth", "password", "signature", "sig", "expires", "key", "session", "sid", "listenerid")
-        uri.query.orEmpty().split('&').none { it.substringBefore('=').lowercase(Locale.ROOT) in temporaryKeys }
+        uri.rawQuery.orEmpty().split('&').none {
+            val key = java.net.URLDecoder.decode(it.substringBefore('='), "UTF-8").trim().lowercase(Locale.ROOT)
+            key in temporaryKeys
+        }
     }.getOrDefault(false)
 
     fun clean(urls: List<String>): List<String> = urls.map(String::trim).filter(::isUsableUrl).distinct()

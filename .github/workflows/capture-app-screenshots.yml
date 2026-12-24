@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   source:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     outputs:
       run_id: ${{ steps.source.outputs.run_id }}
@@ -28,6 +28,9 @@ jobs:
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY/actions"
           latest=$(gh api "$api/workflows/android.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0]')
+          test "$(jq -r .head_repository.full_name <<< "$latest")" = "$GITHUB_REPOSITORY"
+          test "$(jq -r .head_branch <<< "$latest")" = main
+          test "$(jq -r .conclusion <<< "$latest")" = success
           id=$(jq -er '.id' <<< "$latest")
           gh api "$api/runs/$id/jobs" --jq '.jobs[] | select(.name=="Android 13 Release APK Çalışma Zamanı Testi") | .conclusion' | grep -Fx success
           echo "run_id=$id" >> "$GITHUB_OUTPUT"
@@ -53,6 +56,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ needs.source.outputs.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: HayalOS-signed-release-APK-${{ needs.source.outputs.number }}
@@ -110,6 +114,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           pattern: gallery-*
@@ -117,7 +123,15 @@ jobs:
       - name: Doğrulanmış galeriyi ve çevrimdışı kılavuzu güncelle
         env:
           APK_SHA: ${{ needs.source.outputs.sha }}
+          SOURCE_RUN: ${{ needs.source.outputs.run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          if [[ "$latest" != "$SOURCE_RUN" ]]; then
+            echo "Yeni bir doğrulanmış APK var; eski galeri yayımlanmadı."
+            exit 0
+          fi
           python3 scripts/install_gallery.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

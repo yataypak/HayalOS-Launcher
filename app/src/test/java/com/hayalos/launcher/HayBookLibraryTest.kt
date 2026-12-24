@@ -47,4 +47,15 @@ class HayBookLibraryTest {
         org.junit.Assert.assertEquals("yield", hayExamMediaScene(" yield "))
     }
 
+    @Test fun catalogPaginationDoesNotHideDifferentAuthorsWithSameTitle() {
+        val books = (1..73).map { HayBookCatalog(it, "Aynı başlık", "Yazar $it") }
+        val duplicated = books + books.first()
+        assertEquals(4, HayBookLibrary.catalogPageCount(duplicated,24))
+        val all = (0..3).flatMap { HayBookLibrary.catalogPage(duplicated,it,24) }
+        assertEquals(books, all)
+        assertEquals(books.last(), HayBookLibrary.catalogPage(duplicated,99,24).last())
+        assertEquals(books.first(), HayBookLibrary.catalogPage(duplicated,-1,24).first())
+        assertTrue(HayBookLibrary.catalogPage(emptyList(),0,24).isEmpty())
+    }
+
 }
