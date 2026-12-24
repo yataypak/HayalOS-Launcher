@@ -31,6 +31,7 @@ internal fun hayExamChoice(raw:String,options:List<String>):Int?{
     return null
 }
 internal fun hayExamNext(raw:String)=normalizeHayVoice(raw)=="sonraki soru"
+internal fun hayExamPrev(raw:String)=normalizeHayVoice(raw)=="onceki soru"
 
 internal class HayVoiceState {
     var enabled by mutableStateOf(false)
@@ -116,7 +117,7 @@ internal class HayVoiceState {
                 val accepted=callback(if(strictExam)choices.take(1) else choices)
                 state.heard=if(accepted)choices.firstOrNull().orEmpty() else ""
                 state.failures=0
-                state.status=if(accepted)"Komut alındı" else if(strictExam)"Dinliyorum • Şık A–E / Sonraki soru" else "Komut anlaşılmadı"
+                state.status=if(accepted)"Komut alındı" else if(strictExam)"Dinliyorum • Şık A–E / Önceki-Sonraki soru" else "Komut anlaşılmadı"
                 complete(450)
             }
             override fun onPartialResults(partialResults:Bundle?){}

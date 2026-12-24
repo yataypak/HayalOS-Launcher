@@ -141,7 +141,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 ## Görev kapatma kaydı
 
-Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır. *(24 Aralık 2026 yerel doğrulama: 104/104 JVM birim testi, Debug + AndroidTest APK ve 43/43 kaynak denetimi geçti; fragman CI ayrımı, ikinci ekran decoder fallback, güncelleme resume yenilemesi, MENU odak temizliği, yarım DVR klasör kurtarma ve Drive `401` yenileme kodlandı; emülatör, keystore/imzalı yayın ve fiziksel cihaz testleri harici ortam bekliyor.)*
+Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır. *(24 Aralık 2026 nihai yerel doğrulama: **107/107** JVM birim testi, Debug + AndroidTest APK, `compile_applet`, **43/43** kaynak denetimi, **63** PWA v72 kontrolü ve 6 modül temel Lint **0 hata** geçti; aktarım sahipliği, canlı player `syncPref`, `hayExamPrev`, Drive `POST 401` yenileme, API 26 uyumluluğu ve `hardware.wifi required="false"` eklendi. Fiziksel cihaz/harici erişim listesi: [FINAL_DEVICE_TESTS.md](FINAL_DEVICE_TESTS.md).)*
 
 - [ ] İsteğe bağlı imzalı ses tanıma, çeviri, OCR ve PDF (`HayalOS-PDF.apk`) paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/PDFBox/QuickJS yerel kütüphanelerinin kalmadığını cihazda ölç.
 

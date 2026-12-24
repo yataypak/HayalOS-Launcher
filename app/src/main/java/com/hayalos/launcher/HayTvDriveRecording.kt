@@ -185,15 +185,24 @@ internal object HayTvDriveRecording {
             savedLocation
         } else {
             val metadata = JSONObject().put("name", file.name).put("parents", org.json.JSONArray().put(parent))
-            val created = client.newCall(
-                request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum", currentAccess)
-                    .header("X-Upload-Content-Type", mime)
-                    .header("X-Upload-Content-Length", total.toString())
-                    .post(metadata.toString().toRequestBody(jsonType)).build()
-            ).execute().use { response ->
-                if (retryableHttp(response.code)) throw IOException("Drive geçici olarak erişilemiyor.")
-                check(response.isSuccessful) { "Drive aktarımı başlatılamadı (" + response.code + ")." }
-                response.header("Location") ?: error("Drive aktarım adresi yok.")
+            var created: String? = null
+            while (created == null) {
+                val (code, headerLocation, ok) = client.newCall(
+                    request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum", currentAccess)
+                        .header("X-Upload-Content-Type", mime)
+                        .header("X-Upload-Content-Length", total.toString())
+                        .post(metadata.toString().toRequestBody(jsonType)).build()
+                ).execute().use { response ->
+                    Triple(response.code, response.header("Location"), response.isSuccessful)
+                }
+                if (shouldRefreshAuth(code, refreshAccess != null, retriedAuth)) {
+                    currentAccess = refreshAccess!!.invoke()
+                    retriedAuth = true
+                    continue
+                }
+                if (retryableHttp(code)) throw IOException("Drive geçici olarak erişilemiyor.")
+                check(ok) { "Drive aktarımı başlatılamadı ($code)." }
+                created = headerLocation ?: error("Drive aktarım adresi yok.")
             }
             require(isValidResumableUrl(created)) { "Geçersiz Drive aktarım adresi." }
             saveSession(ctx, sKey, created)

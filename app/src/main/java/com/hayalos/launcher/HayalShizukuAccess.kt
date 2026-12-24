@@ -46,7 +46,7 @@ object HayalShizukuAccess {
         if(Looper.myLooper()==Looper.getMainLooper())return failure
         if(!permissionGranted()){synchronized(lock){closeLocked()};return failure}
         val uid=runCatching{Shizuku.getUid()}.getOrDefault(-1)
-        if(uid!=Process.ROOT_UID&&uid!=2000)return failure
+        if(uid!=0&&uid!=2000)return failure
         return synchronized(lock){
             idleTask?.cancel(false)
             try{

@@ -144,9 +144,17 @@ class HayTvScheduledRecordingWorker(ctx:Context,params:WorkerParameters):Corouti
                 catch(_:Exception){
                     if(target.startsWith(HayTvDriveRecording.PREFIX)){
                         val account=target.removePrefix(HayTvDriveRecording.PREFIX)
-                        runCatching{HayTvDriveRecording.enqueue(ctx,account,recordId)}
-                        message="Kayıt tamamlandı; Drive aktarımı yeniden denenecek."
-                        return@withContext Result.success()
+                        return@withContext runCatching{HayTvDriveRecording.enqueue(ctx,account,recordId)}
+                            .fold(
+                                onSuccess={
+                                    message="Kayıt tamamlandı; Drive aktarımı yeniden denenecek."
+                                    Result.success()
+                                },
+                                onFailure={
+                                    message="Kayıt tamamlandı; Drive kuyruğuna eklenemedi. Yerel kayıt korundu."
+                                    Result.failure()
+                                }
+                            )
                     }
                     message="Hedefe aktarım başarısız; yerel kayıt korundu.";return@withContext Result.failure()
                 }

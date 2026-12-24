@@ -198,3 +198,22 @@ https://hayalos.tech · info@hayalos.tech
   - `:app:lintAnalyzeDebug` 6 dakikalık komut zaman aşımını aştığı için tamamlanamadı; `:updater:testDebugUnitTest` `NO-SOURCE`.
 - **`BLOCKED` kalan harici gereksinimler**: İmzalama anahtarı/keystore ve GitHub push/release/dal silme (`.git` ve kimlik bilgisi yok), Android 13 emülatör çalışma zamanı ve güncel ekran görüntüleri (`verify_release_runtime.py` / `capture-app-screenshots.py`), fiziksel Mi Box/Mi Stick/Google TV/Fire TV/telefon testi, gerçek Drive `HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID`, Cloudflare `wrangler deploy` belirteci ve belgelenmiş yayıncı yayın izinleri.
 
+### Nihai kod denetimi, güvenlik/uyumluluk düzeltmeleri ve Lint doğrulaması • 24 Aralık 2026
+- **Uygulanan gerçek kaynak düzeltmeleri (`VERIFIED` yerel birim/derleme)**:
+  - **HayCast dosya aktarımı sahiplik güvenliği** (`HayTvPhoneRemote.kt`): `/transfer/chunk`, `/transfer/complete`, `/transfer/cancel` uç noktalarına ve `/transfer/start` devam eşleştirmesine `isTransferOwnedBy` oturum sahiplik kontrolü eklendi; yabancı veya boş oturumların başka cihazın aktarımını bozması/iptal etmesi engellendi.
+  - **HayPlayer canlı ayar eşitlemesi** (`HayTvPlayer.kt`): `syncPref` ile `haytv_player` tercihleri (sarma, en-boy, altyazı, bilgi paneli konumu/ölçeği, kontrol gizleme, kumanda profili/eşikleri, gamepad, kalite) aktif oturuma anında yansıtılır; sabit `"Bilgi paneli konumu: Sol üst"` metni etkileşimli `Sol / Sağ / Alt` seçiciye dönüştürüldü.
+  - **HayBook sınav güvenilirliği ve sesli komut** (`HayBookExamPage.kt`, `HayBookVoice.kt`): `MutableCollectionMutableState` uyarısı giderilerek sınav oturum listeleri `rememberSaveable(stateSaver = listSaver(...))` ile değişmez `List` olarak saklandı; `"önceki soru"` sesli komutu (`hayExamPrev`) eklendi ve `step(-1)` ile bağlandı.
+  - **Kayıt ve Drive kurtarma doğruluğu** (`HayTvScheduledRecording.kt`, `HayTvDriveRecording.kt`): `HayTvDriveRecording.enqueue` başarısız olduğunda `Result.success()` yerine doğru mesajla `Result.failure()` döndürülür; resumable yükleme oturumu başlangıcında (`POST`) `HTTP 401` alınırsa `shouldRefreshAuth` ile erişim belirteci bir kez yenilenir.
+  - **Android uyumluluk / Lint düzeltmeleri** (`AndroidManifest.xml`, `Pages.kt`, `HayalShizukuAccess.kt`, `HayalShizukuUserService.kt`): Ethernet-only TV kutuları için `android.hardware.wifi required="false"` eklendi; API 29/28 `ACTION_PRIVACY_SETTINGS`/`ACTION_DATA_USAGE_SETTINGS` çağrıları `Build.VERSION.SDK_INT` ile API 26 uyumlu fallback'lere bağlandı; `Process.ROOT_UID` yerine `ROOT_UID = 0` kullanıldı.
+- **Eklenen regresyon testleri**: `HayBookLibraryTest` (`examVoiceNavigationCommands`), `HayCastFileTransferStoreTest` (`transferOwnershipRejectsForeignOrBlankSessions`), `Hayal650SettingsAuditTest` (`infoPanelPositionCyclesPersistsAndCanBeUndone`).
+- **Doğrulanan sonuçlar (`VERIFIED`)**:
+  - `python3 scripts/check_launcher_regressions.py` → **43/43** geçti (`0.162s`).
+  - `python3 scripts/check_haycast_remote.py` → 63 statik kontrol, `v72` PWA/asset/relay eşitliği ve V8/gamepad geçti.
+  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → **5/5** geçti (`0.041s`).
+  - `node --test scripts/test_haycast_relay.mjs` → **1/1** geçti (`369ms`).
+  - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → geçti.
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → **107/107** JVM testi geçti (`17 XML`, `fail=0 err=0 skip=0`, Debug ve AndroidTest APK derlendi).
+  - `compile_applet` → `Build succeeded - the applet is compiled`.
+  - **Lint (düzeltme öncesi temel koşu, 6 modül)**: `:app:lintDebug` (5 dk 6 sn, **0 hata**, 560 uyarı, 33 ipucu), `:updater`, `:ocrcomponent`, `:pdfcomponent`, `:speechcomponent`, `:translationcomponent` (**0 hata**). Not: `speechcomponent` içindeki üçüncü taraf `vosk-android:0.3.47` ve `jna:5.13.0` `.so` dosyalarında `Aligned16KB` uyarısı kayıtlıdır.
+- **Veri denetimi özeti**: 463 ayar katalog satırı (179 + 269 + 15); HayBook `catalog.json` 852 kayıt (55 yinelenen `(title, author)` Gutenberg baskı grubu var, yer imi güvenliği için kör silme yapılmadı), `editions.json` 62 eser, `turkish_children.json` 40 metin, `ehliyet.json` 100 soru; IPTV `turkiye.json` 144 TV / 690 radyo (**0 belgelenmiş yayın izni**).
+- **Fiziksel cihaz ve harici erişim planı**: [docs/FINAL_DEVICE_TESTS.md](docs/FINAL_DEVICE_TESTS.md) (`DEVICE_TEST_PENDING` / `EXTERNAL_ACCESS_PENDING`).

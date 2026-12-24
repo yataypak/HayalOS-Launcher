@@ -11,4 +11,13 @@ class HayBookLibraryTest {
         assertFalse(HayBookLibrary.isDownloaded(book.copy(origin = origin)))
  }
  @Test fun emptyText(){assertTrue(HayBookLibrary.paginate("   ").isEmpty())}
+ @Test fun examVoiceNavigationCommands() {
+    assertTrue(hayExamPrev("Önceki soru"))
+    assertTrue(hayExamPrev("onceki soru"))
+    assertTrue(hayExamPrev("  ÖNCEKİ   SORU! "))
+    assertFalse(hayExamPrev("Sonraki soru"))
+    assertFalse(hayExamPrev("önceki"))
+    assertTrue(hayExamNext("Sonraki soru"))
+    assertFalse(hayExamNext("Önceki soru"))
+ }
 }

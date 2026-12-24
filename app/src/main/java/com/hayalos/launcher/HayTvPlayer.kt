@@ -476,6 +476,29 @@ private class HayTvPlayerSession(
         }
     }
 
+    internal fun syncPref(key: String?) {
+        when (key) {
+            "start_with_favorites" -> startWithFavorites = prefs.getBoolean("start_with_favorites", false)
+            "radio_screen_off" -> radioScreenOff = prefs.getBoolean("radio_screen_off", false)
+            "controls_hide_seconds" -> controlsHideSeconds = prefs.getInt("controls_hide_seconds", 8).coerceIn(0, 60)
+            "seek_seconds" -> seekSeconds = prefs.getInt("seek_seconds", 10).coerceIn(5, 60)
+            "player_aspect_mode" -> aspect = prefs.getInt("player_aspect_mode", 0).coerceIn(0, 2)
+            "subtitle_text_size" -> subtitleTextSize = prefs.getFloat("subtitle_text_size", 18f).coerceIn(12f, 32f)
+            "subtitle_text_color" -> subtitleTextColor = prefs.getInt("subtitle_text_color", android.graphics.Color.WHITE)
+            "info_panel_position" -> infoPanelPosition = (prefs.getString("info_panel_position", "left") ?: "left")
+                .takeIf { it in listOf("left", "right", "bottom") } ?: "left"
+            "info_panel_scale" -> infoPanelScale = prefs.getFloat("info_panel_scale", 1f).coerceIn(.8f, 1.2f)
+            "quality_highest" -> highestVideoQuality = prefs.getBoolean("quality_highest", false)
+            "remote_active_profile" -> remoteProfile = prefs.getString("remote_active_profile", "tv").orEmpty()
+                .takeIf { it in listOf("tv", "box", "universal", "gamepad") } ?: "tv"
+            "remote_long_ms" -> remoteLongMs = prefs.getInt("remote_long_ms", 550).coerceIn(350, 1200)
+            "remote_double_ms" -> remoteDoubleMs = prefs.getInt("remote_double_ms", 300).coerceIn(200, 600)
+            "remote_auto_detect" -> remoteAutoDetect = prefs.getBoolean("remote_auto_detect", false)
+            "remote_joystick_enabled" -> remoteJoystickEnabled = prefs.getBoolean("remote_joystick_enabled", true)
+            "remote_joystick_threshold" -> remoteJoystickThreshold = prefs.getFloat("remote_joystick_threshold", .60f).coerceIn(.40f, .85f)
+        }
+    }
+
     fun updateAudioFocusGain(player: ExoPlayer, gain: Float) {
         audioFocusGain = gain.coerceIn(0f, 1f)
         runCatching { applyPlayerVolume(player) }
@@ -692,10 +715,12 @@ internal fun HayTvPlayerPage(
     var visualStyle by remember(prefs) {
         mutableStateOf(prefs.getString("player_visual_style", "classic") ?: "classic")
     }
-    DisposableEffect(prefs) {
+    DisposableEffect(prefs, session) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
             if (key == "player_visual_style") {
                 visualStyle = shared.getString("player_visual_style", "classic") ?: "classic"
+            } else {
+                session.syncPref(key)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -4821,7 +4846,16 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 }
                 Text("Kanal şeridi: Referans düzeninde yatay", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Text("Bilgi paneli konumu: Sol üst", color = HayTextMuted, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val panelPosLabel = when (infoPanelPosition) { "right" -> "Sağ"; "bottom" -> "Alt"; else -> "Sol" }
+                    Text("Bilgi paneli konumu: $panelPosLabel", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    HayTvTextButton(onClick = {
+                        val opts = listOf("left", "right", "bottom")
+                        val next = opts[(opts.indexOf(infoPanelPosition).coerceAtLeast(0) + 1) % opts.size]
+                        infoPanelPosition = next
+                        prefs.edit().putString("info_panel_position", next).apply()
+                    }) { Text("Değiştir") }
+                }
                 Text("Bilgi paneli boyutu: ${(infoPanelScale * 100).toInt()}%", color = Color.White)
                 HayTvSlider(value = infoPanelScale, onValueChange = {
                     infoPanelScale = it.coerceIn(.8f, 1.2f)

@@ -430,10 +430,14 @@ internal object HayTvPhoneRemote {
                             val sha256 = body.optString("sha256")
                             val resumeId = body.optString("resumeId")
                             val owner = browserDeviceSession(session)?.id.orEmpty()
+                            require(owner.isNotBlank()) { "Geçerli cihaz oturumu bulunamadı." }
                             val transfer = if (resumeId.isNotBlank()) {
-                                require(transferOwners[resumeId] == owner && owner.isNotBlank()) { "Aktarım bu cihaz oturumuna ait değil." }
+                                require(isTransferOwnedBy(transferOwners[resumeId], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
                                 store.resumeById(resumeId, name, type, size, sha256) ?: throw IllegalArgumentException("Aktarım artık bulunamadı.")
-                            } else store.findResumable(name, size, type, sha256) ?: store.begin(name, type, size, sha256)
+                            } else {
+                                store.findResumable(name, size, type, sha256)?.takeIf { isTransferOwnedBy(transferOwners[it.id], owner) }
+                                    ?: store.begin(name, type, size, sha256)
+                            }
                             transferOwners[transfer.id] = owner
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).put("integrity", transfer.sha256.isNotBlank()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
@@ -444,11 +448,14 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val body = JSONObject(fields["postData"].orEmpty())
+                            val id = body.optString("id")
+                            val owner = browserDeviceSession(session)?.id.orEmpty()
+                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
                             val encoded = body.optString("data")
                             require(encoded.length <= 700_000) { "Aktarım parçası çok büyük." }
                             val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
                             require(bytes.size in 1..MAX_TRANSFER_CHUNK_BYTES) { "Aktarım parçası boyutu geçersiz." }
-                            val transfer = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).append(body.optString("id"), body.optLong("offset", -1L), bytes)
+                            val transfer = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).append(id, body.optLong("offset", -1L), bytes)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("received", transfer.receivedBytes).put("total", transfer.totalBytes).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım parçası reddedildi.").toString()) }
                     }
@@ -457,6 +464,8 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
+                            val owner = browserDeviceSession(session)?.id.orEmpty()
+                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
                             val file = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).complete(id)
                             transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("name", file.name.substringAfter('-')).put("bytes", file.length()).toString())
@@ -467,6 +476,8 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
+                            val owner = browserDeviceSession(session)?.id.orEmpty()
+                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
                             val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).cancel(id)
                             transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("cancelled", removed).toString())
@@ -985,6 +996,9 @@ internal object HayTvPhoneRemote {
 
     internal fun isPendingSessionExpired(createdAt: Long, now: Long): Boolean =
         now >= createdAt && now - createdAt >= PENDING_SESSION_TTL_MS
+
+    internal fun isTransferOwnedBy(recordedOwner: String?, requesterOwner: String): Boolean =
+        requesterOwner.isNotBlank() && recordedOwner == requesterOwner
 
     private fun isExpectedHost(session: NanoHTTPD.IHTTPSession): Boolean {
         val port = server?.listeningPort ?: return false

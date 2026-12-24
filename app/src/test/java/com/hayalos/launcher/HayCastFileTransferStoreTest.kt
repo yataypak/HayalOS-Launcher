@@ -61,4 +61,13 @@ class HayCastFileTransferStoreTest {
         assertNull(store.resumeById(t.id, "clip.mp4", "video/mp4", 5L, ""))
         assertNull(store.resumeById(t.id, "clip.mp4", "application/octet-stream", 4L, ""))
     }
+
+    @Test fun transferOwnershipRejectsForeignOrBlankSessions() {
+        assertTrue(HayTvPhoneRemote.isTransferOwnedBy("device-a", "device-a"))
+        assertFalse(HayTvPhoneRemote.isTransferOwnedBy("device-a", "device-b"))
+        assertFalse(HayTvPhoneRemote.isTransferOwnedBy(null, "device-a"))
+        assertFalse(HayTvPhoneRemote.isTransferOwnedBy("", "device-a"))
+        assertFalse(HayTvPhoneRemote.isTransferOwnedBy("", ""))
+        assertFalse(HayTvPhoneRemote.isTransferOwnedBy("device-a", ""))
+    }
 }

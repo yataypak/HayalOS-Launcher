@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,9 +78,9 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     var practice by rememberSaveable{mutableStateOf(true)}
     var active by rememberSaveable{mutableStateOf(false)}
     var result by rememberSaveable{mutableStateOf(false)}
-    var sessionIds by rememberSaveable{mutableStateOf(arrayListOf<String>())}
-    var answerList by rememberSaveable{mutableStateOf(arrayListOf<Int>())}
-    var flags by rememberSaveable{mutableStateOf(arrayListOf<Int>())}
+    var sessionIds by rememberSaveable(stateSaver = listSaver(save = { it }, restore = { it.toList() })) { mutableStateOf<List<String>>(emptyList()) }
+    var answerList by rememberSaveable(stateSaver = listSaver(save = { it }, restore = { it.toList() })) { mutableStateOf<List<Int>>(emptyList()) }
+    var flags by rememberSaveable(stateSaver = listSaver(save = { it }, restore = { it.toList() })) { mutableStateOf<List<Int>>(emptyList()) }
     var index by rememberSaveable{mutableIntStateOf(0)}
     var deadline by rememberSaveable{mutableLongStateOf(0)}
     var now by remember{mutableLongStateOf(android.os.SystemClock.elapsedRealtime())}
@@ -96,7 +97,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
     val questions=remember(bank,sessionIds,sessionComplete){if(sessionComplete)sessionIds.map{byId.getValue(it)}else emptyList()}
     LaunchedEffect(bankLoaded,active,sessionComplete) {
         if(bankLoaded&&active&&!sessionComplete){
-            active=false;result=false;confirm=false;sessionIds=arrayListOf();answerList=arrayListOf();flags=arrayListOf();index=0
+            active=false;result=false;confirm=false;sessionIds=emptyList();answerList=emptyList();flags=emptyList();index=0
             error="Soru bankası değiştiği için önceki oturum güvenle geri yüklenemedi. Yeni bir sınav başlatın; eski sonuçlarınız korundu."
         }
     }
@@ -111,10 +112,10 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         if(group=="Ehliyet"&&!practice){val score=correct*100/questions.size;val line=java.text.DateFormat.getDateTimeInstance().format(java.util.Date())+" • "+(if(questions.map{it.exam}.distinct().size>1)"Karma ehliyet denemesi" else questions.first().exam)+" • "+score+"/100 • "+correct+" doğru, "+wrongCount+" yanlış, "+(questions.size-correct-wrongCount)+" boş • "+(if(score>=70)"Başarılı" else "Tekrar çalış");drivingResults=(listOf(line)+drivingResults.lines().filter{it.isNotBlank()}).take(10).joinToString("\n")}
         prefs.edit().putString("history",history).putString("driving_last10",drivingResults).putStringSet("wrong",wrong).apply();result=true;confirm=false
     }
-    fun start(list:List<HayExamQuestion>,minutes:Int,learn:Boolean){if(list.isEmpty())return;sessionIds=ArrayList(list.map{it.id});answerList=ArrayList(List(list.size){-1});flags=arrayListOf();index=0;practice=learn;now=android.os.SystemClock.elapsedRealtime();deadline=if(learn)0 else now+minutes*60000L;active=true;result=false}
+    fun start(list:List<HayExamQuestion>,minutes:Int,learn:Boolean){if(list.isEmpty())return;sessionIds=list.map{it.id};answerList=List(list.size){-1};flags=emptyList();index=0;practice=learn;now=android.os.SystemClock.elapsedRealtime();deadline=if(learn)0 else now+minutes*60000L;active=true;result=false}
     fun startDriving(){val quotas=linkedMapOf("İlk Yardım" to 12,"Trafik ve Çevre" to 23,"Araç Tekniği" to 9,"Trafik Adabı" to 6);val selected=quotas.flatMap{(section,count)->bank.filter{it.group=="Ehliyet"&&it.section==section}.shuffled().take(count)};if(selected.size!=50){error="50 soruluk sınav için soru bankası eksik.";return};group="Ehliyet";start(selected.shuffled(),45,false)}
     fun back(){when{confirm->confirm=false;active&&!result->confirm=true;active->{active=false;result=false};else->onBack()}}
-    fun choose(i:Int){if(result||q==null||i !in q.options.indices||index !in answerList.indices||(practice&&answerList[index]>=0))return;answerList=ArrayList(answerList).also{it[index]=i}}
+    fun choose(i:Int){if(result||q==null||i !in q.options.indices||index !in answerList.indices||(practice&&answerList[index]>=0))return;answerList=answerList.toMutableList().also{it[index]=i}}
     fun step(n:Int){if(questions.isNotEmpty())index=(index+n).coerceIn(0,questions.lastIndex)}
     var readingQuestion by remember{mutableStateOf(false)}
     val speech=remember{BookSpeech(ctx,""){_,_,done,msg->if(done||msg.isNotBlank()){readingQuestion=false;if(msg.isNotBlank())error=msg}}}
@@ -133,6 +134,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         when{
             choice!=null&&!result&&!confirm->{choose(choice);true}
             hayExamNext(heard)&&!result&&!confirm->{step(1);true}
+            hayExamPrev(heard)&&!result&&!confirm->{step(-1);true}
             else->false
         }
     }
@@ -210,10 +212,10 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                             val prefix=if(reveal&&i==q.correct)"✓ " else if(reveal&&i==selected&&i!=q.correct)"✗ " else ""
                             BookKey(prefix+('A'+i)+") "+opt,Icons.Rounded.CheckCircle,Modifier.fillMaxWidth().then(if(i==0)Modifier.focusRequester(first)else Modifier),i==selected||(reveal&&i==q.correct)){choose(i)}
                         }
-                        if(!result&&!practice&&selected>=0)BookKey("Cevabı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){answerList=ArrayList(answerList).also{it[index]=-1}}
+                        if(!result&&!practice&&selected>=0)BookKey("Cevabı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){answerList=answerList.toMutableList().also{it[index]=-1}}
                         if(result||(practice&&selected>=0)){Text(if(selected==q.correct)"Doğru cevap!" else "Doğru seçenek: "+('A'+q.correct),color=gold,fontSize=14.sp);Text(q.note.ifBlank{"Kaynak açıklama vermiyor."},color=ink,fontSize=13.sp)}
                         Text(q.source,color=muted,fontSize=10.sp)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){step(-1)};BookKey(if(index in flags)"İşaretli" else "İşaretle",Icons.Rounded.Bookmark,Modifier.weight(1f),index in flags){flags=ArrayList(if(index in flags)flags-index else flags+index)};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){step(1)}}
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){step(-1)};BookKey(if(index in flags)"İşaretli" else "İşaretle",Icons.Rounded.Bookmark,Modifier.weight(1f),index in flags){flags=if(index in flags)flags-index else flags+index};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){step(1)}}
                         if(result)BookKey("Sınav merkezine dön",Icons.Rounded.Home,Modifier.fillMaxWidth()){active=false;result=false}
                         else BookKey("Sınavı bitir",Icons.Rounded.Check,Modifier.fillMaxWidth()){confirm=true}
                     }

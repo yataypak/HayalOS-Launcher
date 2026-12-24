@@ -19,7 +19,7 @@ class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
     override fun forceStopPackage(packageName: String): Boolean {
         if (!safePackage(packageName)) return false
         val uid = Process.myUid()
-        if (uid != Process.ROOT_UID && uid != 2000) return false
+        if (uid != ROOT_UID && uid != 2000) return false
 
         val process = try {
             ProcessBuilder("/system/bin/am", "force-stop", packageName)
@@ -43,7 +43,7 @@ class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
         }
     }
 
-    private fun shellUid(): Boolean = Process.myUid() == Process.ROOT_UID || Process.myUid() == 2000
+    private fun shellUid(): Boolean = Process.myUid() == ROOT_UID || Process.myUid() == 2000
 
     private fun safePackage(pkg:String):Boolean = ShizukuCommandPolicy.acceptsPackageName(pkg) &&
         pkg !in setOf("com.hayalos.launcher","com.android.systemui","com.android.settings","moe.shizuku.privileged.api")
@@ -107,6 +107,7 @@ class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
     }
 
     private companion object {
+        const val ROOT_UID = 0
         const val DESTROY_TRANSACTION = 16777115
     }
 }

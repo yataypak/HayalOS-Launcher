@@ -207,6 +207,28 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
+    fun infoPanelPositionCyclesPersistsAndCanBeUndone() {
+        val ctx = InMemoryPrefsContext()
+        val undo = SettingsUndoStack(maxEntries = 10)
+        fun row() = HayalSettingsCatalog.hayPlayerRows(ctx) { label, revert -> undo.push(label, revert) }
+            .single { it.title == "Bilgi paneli konumu" }
+        val prefs = ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
+        assertEquals("Sol", row().value)
+        row().onClick()
+        assertEquals("Sağ", row().value)
+        assertEquals("right", prefs.getString("info_panel_position", null))
+        row().onClick()
+        assertEquals("Alt", row().value)
+        assertEquals("bottom", prefs.getString("info_panel_position", null))
+        row().onClick()
+        assertEquals("Sol", row().value)
+        assertEquals("left", prefs.getString("info_panel_position", null))
+        assertFalse(undo.popAndUndo().isNullOrBlank())
+        assertEquals("Alt", row().value)
+        assertEquals("bottom", prefs.getString("info_panel_position", null))
+    }
+
+    @Test
     fun cfgSettingsSmartScenesAndDefaultSceneResetAllPersistProperly() {
         val prefs = InMemorySharedPreferences()
         val cfg = Cfg(prefs)
