@@ -449,4 +449,31 @@ class SetupTrailerSettingsHelpersTest {
         assertFalse(HayTvDriveRecording.shouldClearResumableSession(429))
         assertFalse(HayTvDriveRecording.shouldClearResumableSession(503))
     }
+
+    @Test
+    fun trailerFiltersRejectUncertainEmbedPermissionsShortSubstringsAndNonTrailers() {
+        val dmJson = """
+            {
+              "list": [
+                {"id":"x8noflag","title":"Up Official Trailer","duration":120,"verified":true},
+                {"id":"x8nullfl","title":"Up Official Trailer","duration":120,"verified":true,"allow_embed":null},
+                {"id":"x8super1","title":"Super Movie Official Trailer","duration":120,"verified":true,"allow_embed":true},
+                {"id":"x8ep1234","title":"Up Full Episode Trailer","duration":120,"verified":true,"allow_embed":true},
+                {"id":"x8intvw1","title":"Up Director Interview Trailer","duration":120,"verified":true,"allow_embed":true},
+                {"id":"x8upgood","title":"Up Resmi Türkçe Fragman","duration":135,"verified":true,"allow_embed":true}
+              ]
+            }
+        """.trimIndent()
+        val dmParsed = HayalTrailerRepository.parseDailymotionCandidates(dmJson, "Up", "tr")
+        assertEquals(listOf("x8upgood"), dmParsed.map { it.videoId })
+
+        val ytHtml = """
+            {"videoId":"ytWrongSub1","title":{"runs":[{"text":"Setup Guide Official Trailer"}]}}
+            {"videoId":"ytInterview","title":{"runs":[{"text":"Her Interview Teaser"}]}}
+            {"videoId":"ytHeroWrong","title":{"runs":[{"text":"Super Hero Official Trailer"}]}}
+            {"videoId":"ytGoodHer11","title":{"runs":[{"text":"Her Official Trailer"}]}}
+        """.trimIndent()
+        val ytHer = HayalTrailerRepository.parseCandidates(ytHtml, "Her", "en")
+        assertEquals(listOf("ytGoodHer11"), ytHer.map { it.videoId })
+    }
 }

@@ -143,6 +143,6 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 Her kapatılan iş için `PROJECT_STATUS.md` içine yalnızca kısa kanıt kaydı ekle: değişiklik, commit SHA, Actions run sonucu, APK/ZIP ve gerçek cihaz testi. Tamamlanan madde bu açık işler listesinden kaldırılır.
 
-- [ ] İsteğe bağlı imzalı ses tanıma, çeviri, OCR, PDF (`HayalOS-PDF.apk`) ve QuickJS (`HayalOS-QuickJS.apk`) paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/PDFBox/QuickJS yerel kütüphanelerinin kalmadığını cihazda ölç.
+- [ ] İsteğe bağlı imzalı ses tanıma, çeviri, OCR ve PDF (`HayalOS-PDF.apk`) paketlerinin gerçek cihazda kurulum, iptal, kaldırma, yeniden kurulum ve ana APK güncellemesiyle uyumluluğunu doğrula; temel APK'da Vosk/PDFBox/QuickJS yerel kütüphanelerinin kalmadığını cihazda ölç.
 
 - [ ] Birleştirilmiş ABI/isteğe bağlı motorlar, JP2 JPEG2000 R8 bağımlılığı ve açık depo anahtarsız güncelleme akışını CI + fiziksel cihazlarda doğrula; eski depo ve imza sistemini geri getirme.

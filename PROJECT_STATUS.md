@@ -162,19 +162,21 @@ https://hayalos.tech · info@hayalos.tech
   - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → başarılı (`ALL_SCRIPTS_OK`).
 - **Emülatör / cihaz `BLOCKED`**: Bu ortamda emülatör, ADB cihazı, `.git`/GitHub erişimi, Playwright, Google Drive OAuth, Cloudflare canlı dağıtım yetkisi ve yayıncı izin belgeleri bulunmadığı için `verify_release_runtime.py` ve gerçek cihaz kontrolleri yerel olarak çalıştırılamadı.
 
-### `postMessage` güvenlik sertleştirmesi, CI ve kalan işler denetimi • 24 Aralık 2026
-- **Güvenlik ve regresyon sertleştirmesi (`VERIFIED` yerel)**:
-  - `SilentMediaPreview.kt`: `DM_POLL_SCRIPT` içindeki `window.addEventListener('message', ...)` dinleyicisine katı `e.origin` (`https://*.dailymotion.com` veya `window.location.origin`) ve `e.source` (`null | window | window.parent`) doğrulaması eklendi; `DailymotionEmbedSurface` giden `postMessage(...)` çağrılarındaki `'*'` hedef joker değeri güvenilir Dailymotion origin çözümleyen `dmTargetExpr()` ile değiştirildi.
+### `postMessage` güvenlik sertleştirmesi, fragman doğrulama ve kalan işler denetimi • 24 Aralık 2026
+- **Güvenlik, fragman izin filtresi ve belge temizliği (`VERIFIED` yerel)**:
+  - `SilentMediaPreview.kt`: `DM_POLL_SCRIPT` içindeki `window.addEventListener('message', ...)` dinleyicisine katı `e.origin` (`https://*.dailymotion.com` veya `window.location.origin`) ve `e.source` (`null | window | window.parent`) doğrulaması eklendi; `DailymotionEmbedSurface` giden `postMessage(...)` çağrılarındaki `'*'` hedef joker değeri `dmTargetExpr()` ile değiştirildi. Ayrıca `parseDailymotionCandidates` içinde belirsiz/eksik `allow_embed` kayıtlarının (`?: true`) kabul edilmesi engellenerek açık `allow_embed == true` şartı getirildi; `REJECT_PATTERNS` (`full episode`, `clip`, `scene`, `interview`, `behind the scenes` vb.) genişletildi ve 4 karakter ve altı başlık kelimelerinde (`matchesTrailerTitleWords`) tam sözcük eşleşmesi zorunlu kılındı.
   - `haycast-pwa/sw.js`, `app/src/main/assets/haycast/sw.js` ve `cloudflare/haycast-relay/src/index.ts` (`UI_SW`): `message` olay dinleyicisine `event.origin !== self.location.origin` reddi eklendi ve `v72` birebir eşitliği korundu.
-  - `scripts/check_launcher_regressions.py`: `test_postmessage_origin_and_source_validation` koruması eklendi.
-- **GitHub API salt-okunur denetim bulguları (`2026-12-24T04:34Z`)**:
-  - `ddcac1df47` için `APK #162` (`51509538873`) `pending` ve `Android tests #157` (`51509538965`) `in_progress` durumunda bekliyor; henüz tamamlanmış log/hata sonucu üretmedi.
+  - `.github/workflows/android.yml` (433. satır bileşen yayın notu) ve `docs/ROADMAP_MASTER.md` içindeki eski `QuickJS` / `HayalOS-QuickJS.apk` metinleri temizlendi.
+  - `scripts/check_launcher_regressions.py` (`test_postmessage_origin_and_source_validation`) ve `SetupTrailerSettingsHelpersTest.kt` (`trailerFiltersRejectUncertainEmbedPermissionsShortSubstringsAndNonTrailers`) eklendi.
+  - `app/src/main/assets/haybook/ehliyet.json` (100/100 soru, 0 bozuk kayıt), `catalog.json` (852), `editions.json` (62), `starter_plan.json` (62), `turkish_children.json` (40) ve `turkiye.json` (144 TV, 690 radyo, 3 kaynak) yerel JSON şema doğrulamasından geçirildi.
+- **GitHub API salt-okunur denetim bulguları (`2026-12-24T04:49Z`)**:
+  - `86f27dd` için `HayCast PWA Download #11` (`51511996933`) `success` ile tamamlandı; `Android Tests #158` (`51511997121`) `in_progress` ve `HayalOS #163` (`51511997018`) `pending` durumunda bekliyor. Önceki `HayalOS #158` (`830c420`) APK derlemesini geçip `Android 13 Release APK Çalışma Zamanı Testi` adımında durmuştu.
   - Eski 4 dal (`ci/signed-runtime-check`, `docs/screenshots-update`, `fix/epg-recording-selection`, `fix/remove-retired-feed`) karşılaştırıldı: gerekli kod ve regresyon korumaları (`test_retired_feed_is_absent_from_distribution`, EPG/ses odağı/fragman düzeltmeleri) ana dalda mevcut; tarihi ekran görselleri ve eski tanı iş akışları kasıtlı olarak korunmadı.
 - **Son doğrulanan komutlar (`VERIFIED`)**:
-  - `python3 scripts/check_launcher_regressions.py` → **43/43** geçti (`0.194s`).
+  - `python3 scripts/check_launcher_regressions.py` → **43/43** geçti (`0.185s`).
   - `python3 scripts/check_haycast_remote.py` → 63 kontrol, `v72` PWA/asset/relay eşitliği ve V8/gamepad geçti.
-  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → **5/5** geçti (`0.040s`).
-  - `node --test scripts/test_haycast_relay.mjs` → **1/1** geçti (`250.3ms`).
+  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → **5/5** geçti (`0.033s`).
+  - `node --test scripts/test_haycast_relay.mjs` → **1/1** geçti (`249.4ms`).
   - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → başarılı.
-  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → `BUILD SUCCESSFUL in 16s` (**102/102** JVM testi, `17 XML`, `failures=0 errors=0 skipped=0`).
-- **Harici ortam / donanım nedeniyle `BLOCKED` kalanlar**: Android emülatör/ADB çalışma zamanı (`APK #162`/`Android tests #157` tamamlanması ve Dailymotion/YouTube gerçek video oynatma ilerlemesi), referans görsellerle canlı ekran piksel karşılaştırması ve yeni ekran görüntüleri, fiziksel Mi Box/TV/telefon çoklu ekran ve USB/disk doluluğu testleri, yayıncı hak belgeleri, Google Drive gerçek OAuth akışı, Cloudflare canlı `wrangler deploy`, HayBook canlı ağ ses/kitap indirme doğrulaması ve `.git`/kimlik bilgisi gerektiren GitHub push/release/dal temizliği.
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → `BUILD SUCCESSFUL in 15s` (**103/103** JVM testi, `17 XML`, `failures=0 errors=0 skipped=0`).
+- **Harici ortam / donanım nedeniyle `BLOCKED` kalanlar**: Android 13 emülatör/ADB çalışma zamanı (`Android Tests #158`/`HayalOS #163` sonucu ve Dailymotion/YouTube gerçek video oynatma ilerlemesi), referans görsellerle canlı ekran piksel karşılaştırması ve yeni ekran görüntüleri, fiziksel Mi Box/TV/telefon çoklu ekran ve USB/disk doluluğu testleri, yayıncı hak belgeleri, Google Drive gerçek OAuth akışı, Cloudflare canlı `wrangler deploy`, HayBook canlı ağ ses/kitap indirme doğrulaması ve `.git`/kimlik bilgisi gerektiren GitHub push/release/dal temizliği.

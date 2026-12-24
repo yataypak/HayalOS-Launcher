@@ -31,8 +31,25 @@ internal object HayalTrailerRepository {
     private val REJECT_PATTERNS = listOf(
         "reaction", "review", "recap", "parody", "fan made", "fan-made", "fanmade",
         "concept", "explained", "ending", "inceleme", "ozet", "teori", "tepki",
-        "breakdown", "soundtrack", "ost", "full movie", "tam film", "tek parca"
+        "breakdown", "soundtrack", "ost", "full movie", "tam film", "tek parca",
+        "full episode", "tam bolum", "clip", "scene", "sahne", "interview",
+        "roportaj", "behind the scenes", "kamera arkasi", "making of",
+        "gameplay", "unboxing", "karaoke"
     ).map { Regex("\\b${Regex.escape(it)}\\b") }
+
+    internal fun matchesTrailerTitleWords(
+        normVideoTitle: String,
+        titleWords: List<String>,
+        minMatches: Int
+    ): Boolean {
+        if (titleWords.isEmpty() || minMatches <= 0) return true
+        val videoTokens = normVideoTitle.split(' ').filter { it.isNotEmpty() }.toSet()
+        val matched = titleWords.count { word ->
+            if (word.length <= 4) word in videoTokens
+            else word in videoTokens || Regex("\\b${Regex.escape(word)}").containsMatchIn(normVideoTitle)
+        }
+        return matched >= minMatches
+    }
 
     private fun isTurkishTitle(rawTitle: String, normTitle: String): Boolean {
         val lower = rawTitle.lowercase(Locale.forLanguageTag("tr-TR"))
@@ -46,10 +63,7 @@ internal object HayalTrailerRepository {
     }
 
     internal fun parseCandidates(html: String, title: String, preferredLang: String): List<TrailerCandidate> {
-        val normTitle = HayalMediaDetailMetadata.normalized(title)
-        val stopWords = setOf("the", "and", "for", "with", "from", "that", "this", "bir", "ile", "icin", "gibi", "daha", "cok", "ama", "der", "das", "die", "les", "des", "los", "las", "del", "una", "uno")
-        val rawWords = normTitle.split(' ').filter { it.length >= 2 }
-        val titleWords = rawWords.filterNot { it in stopWords }.ifEmpty { rawWords }
+        val titleWords = parseTitleWords(title)
         val minMatches = if (titleWords.size >= 3) 2 else titleWords.size.coerceAtMost(1)
         val idPattern = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"")
         val titlePattern = Regex("\"title\"\\s*:\\s*\\{\\s*\"runs\"\\s*:\\s*\\[\\s*\\{\\s*\"text\"\\s*:\\s*\"([^\"]{2,160})\"")
@@ -79,7 +93,7 @@ internal object HayalTrailerRepository {
                 normVideoTitle.contains("tanitim")
             if (!looksTrailer) continue
             if (REJECT_PATTERNS.any { it.containsMatchIn(normVideoTitle) }) continue
-            if (titleWords.isNotEmpty() && titleWords.count { normVideoTitle.contains(it) } < minMatches) continue
+            if (!matchesTrailerTitleWords(normVideoTitle, titleWords, minMatches)) continue
             val isTurkish = isTurkishTitle(rawVideoTitle, normVideoTitle)
             val isOfficial = normVideoTitle.contains("resmi") || normVideoTitle.contains("official")
             val isTeaser = (normVideoTitle.contains("teaser") || normVideoTitle.contains("tanitim")) &&
@@ -292,7 +306,8 @@ internal object HayalTrailerRepository {
             val seen = mutableSetOf<String>()
             for (i in 0 until minOf(list.size(), 15)) {
                 val obj = list[i]?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
-                val allowEmbed = obj.get("allow_embed")?.takeIf { !it.isJsonNull }?.asBoolean ?: true
+                // Strictly require explicit allow_embed == true; uncertain/missing embed permission is rejected.
+                val allowEmbed = obj.get("allow_embed")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asBoolean == true
                 if (!allowEmbed) continue
                 val duration = obj.get("duration")?.takeIf { !it.isJsonNull }?.asInt ?: 0
                 if (duration > 0 && duration !in 20..420) continue
@@ -308,7 +323,7 @@ internal object HayalTrailerRepository {
                     normVideoTitle.contains("tanitim")
                 if (!looksTrailer) continue
                 if (REJECT_PATTERNS.any { it.containsMatchIn(normVideoTitle) }) continue
-                if (titleWords.isNotEmpty() && titleWords.count { normVideoTitle.contains(it) } < minMatches) continue
+                if (!matchesTrailerTitleWords(normVideoTitle, titleWords, minMatches)) continue
                 val isTurkish = isTurkishTitle(rawVideoTitle, normVideoTitle)
                 val verified = obj.get("verified")?.takeIf { !it.isJsonNull }?.asBoolean ?: false
                 val isOfficial = verified ||
