@@ -5,6 +5,7 @@ self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(new URL(path,self.registration.scope),{cache:"reload"})))));
 });
 self.addEventListener("message", event => {
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event.data?.type === "HAYCAST_SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("activate", event => {

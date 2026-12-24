@@ -459,6 +459,10 @@ private const val DM_POLL_SCRIPT = DM_FIND_VIDEO_JS + """
     st=window.__hayalDmState={ready:false,playing:false,paused:false,ended:false,error:false,time:-1,buffering:false};
     window.addEventListener('message',function(e){
       try{
+        var orig=String(e.origin||'').toLowerCase();
+        var trustedOrigin=!!orig&&(orig===String(window.location.origin||'').toLowerCase()||/^https:\/\/([a-z0-9-]+\.)?dailymotion\.com$/.test(orig));
+        var trustedSource=!e.source||e.source===window||e.source===window.parent;
+        if(!trustedOrigin||!trustedSource)return;
         var d=e.data;
         if(typeof d==='string'){
           if(d.charAt(0)==='{')d=JSON.parse(d);
@@ -547,35 +551,37 @@ internal fun DailymotionEmbedSurface(
             wv.post { if (!releasedState.value) runCatching { wv.evaluateJavascript(js, null) } }
         }
         object : EmbeddedTrailerHandle {
+            private fun dmTargetExpr() =
+                "(window.location.origin&&window.location.origin!=='null'&&/^https:\\/\\/([a-z0-9-]+\\.)?dailymotion\\.com$/i.test(window.location.origin)?window.location.origin:'https://www.dailymotion.com')"
             override fun play() = exec(
                 DM_FIND_VIDEO_JS +
-                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.play();}catch(_){}try{window.postMessage(JSON.stringify({command:'play'}),'*');}catch(_){}})();"
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.play();}catch(_){}try{window.postMessage(JSON.stringify({command:'play'}),${dmTargetExpr()});}catch(_){}})();"
             )
             override fun pause() = exec(
                 DM_FIND_VIDEO_JS +
-                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.pause();}catch(_){}try{window.postMessage(JSON.stringify({command:'pause'}),'*');}catch(_){}})();"
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.pause();}catch(_){}try{window.postMessage(JSON.stringify({command:'pause'}),${dmTargetExpr()});}catch(_){}})();"
             )
             override fun seekTo(seconds: Float) {
                 val safeSec = seconds.coerceAtLeast(0f)
                 exec(
                     DM_FIND_VIDEO_JS +
-                        "(function(){var s=$safeSec;var v=__hayalFindVideo(document);if(v)try{v.currentTime=s;}catch(_){}try{window.postMessage(JSON.stringify({command:'seek',parameters:[s]}),'*');}catch(_){}})();"
+                        "(function(){var s=$safeSec;var v=__hayalFindVideo(document);if(v)try{v.currentTime=s;}catch(_){}try{window.postMessage(JSON.stringify({command:'seek',parameters:[s]}),${dmTargetExpr()});}catch(_){}})();"
                 )
             }
             override fun mute() = exec(
                 DM_FIND_VIDEO_JS +
-                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=true;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[true]}),'*');}catch(_){}})();"
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=true;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[true]}),${dmTargetExpr()});}catch(_){}})();"
             )
             override fun unMute() = exec(
                 DM_FIND_VIDEO_JS +
-                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=false;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[false]}),'*');}catch(_){}})();"
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=false;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[false]}),${dmTargetExpr()});}catch(_){}})();"
             )
             override fun setVolume(percent: Int) {
                 val vol = (percent.coerceIn(0, 100) / 100f)
                 val isMuted = percent <= 0
                 exec(
                     DM_FIND_VIDEO_JS +
-                        "(function(){var vol=$vol;var v=__hayalFindVideo(document);if(v)try{v.volume=vol;v.muted=$isMuted;}catch(_){}try{window.postMessage(JSON.stringify({command:'volume',parameters:[vol]}),'*');}catch(_){}})();"
+                        "(function(){var vol=$vol;var v=__hayalFindVideo(document);if(v)try{v.volume=vol;v.muted=$isMuted;}catch(_){}try{window.postMessage(JSON.stringify({command:'volume',parameters:[vol]}),${dmTargetExpr()});}catch(_){}})();"
                 )
             }
         }

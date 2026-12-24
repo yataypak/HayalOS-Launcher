@@ -734,5 +734,22 @@ class LauncherRegressionGuards(unittest.TestCase):
         )
         self.assertEqual(ui.locate(series_tree, ui.detail_headers("series", "DİZİ")), (135, 30))
 
+    def test_postmessage_origin_and_source_validation(self):
+        preview = source("SilentMediaPreview.kt")
+        self.assertIn("trustedOrigin=!!orig&&(orig===String(window.location.origin||'').toLowerCase()||/^https:\\/\\/([a-z0-9-]+\\.)?dailymotion\\.com$/.test(orig))", preview)
+        self.assertIn("var trustedSource=!e.source||e.source===window||e.source===window.parent;", preview)
+        self.assertIn("if(!trustedOrigin||!trustedSource)return;", preview)
+        self.assertIn("private fun dmTargetExpr()", preview)
+        dm_lines = [line for line in preview.splitlines() if "postMessage(" in line]
+        self.assertGreaterEqual(len(dm_lines), 6)
+        for line in dm_lines:
+            self.assertIn(",${dmTargetExpr()})", line)
+        self.assertNotRegex(preview, r"postMessage\([^\n]+,\s*['\"]\*['\"]\)")
+
+        repo = Path(__file__).resolve().parents[1]
+        for sw_path in (repo / "haycast-pwa/sw.js", repo / "app/src/main/assets/haycast/sw.js"):
+            sw = sw_path.read_text(encoding="utf-8")
+            self.assertIn("if (event.origin && event.origin !== self.location.origin) return;", sw)
+
 if __name__ == "__main__":
     unittest.main()
