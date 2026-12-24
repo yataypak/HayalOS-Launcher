@@ -616,7 +616,8 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
         homeSelected -> SystemAccessState.GRANTED
         else -> SystemAccessState.DENIED
     }
-    val postNotifGranted = sdk < 33 || isRuntimePermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
+    val postNotifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        isRuntimePermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
     val appNotificationsEnabled = isNotificationsAllowed(context)
     val notificationState = SystemPermissionPolicy.resolveNotificationState(sdk, postNotifGranted, appNotificationsEnabled)
     val channelCount = if (sdk >= 26) runCatching {
@@ -655,8 +656,10 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
     val btState = SystemPermissionPolicy.resolveBluetoothState(
         supported = btSupported,
         sdkInt = sdk,
-        connectGranted = sdk < 31 || isRuntimePermissionGranted(context, Manifest.permission.BLUETOOTH_CONNECT),
-        advertiseGranted = sdk < 31 || isRuntimePermissionGranted(context, Manifest.permission.BLUETOOTH_ADVERTISE)
+        connectGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            isRuntimePermissionGranted(context, Manifest.permission.BLUETOOTH_CONNECT),
+        advertiseGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            isRuntimePermissionGranted(context, Manifest.permission.BLUETOOTH_ADVERTISE)
     )
     val micSupported = isMicrophoneSupported(context)
     val micState = SystemPermissionPolicy.resolveRuntimeState(
@@ -674,7 +677,8 @@ internal fun evaluateSystemPermissions(context: Context): SystemPermissionReport
 
     val files = mediaPermissions()
     val mediaGrantedCount = files.count { isRuntimePermissionGranted(context, it) }
-    val visualSelected = sdk >= 34 && isRuntimePermissionGranted(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    val visualSelected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        isRuntimePermissionGranted(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
     val mediaState = SystemPermissionPolicy.resolveMediaState(sdk, mediaGrantedCount, files.size, visualSelected)
 
     val exactAlarmState = SystemPermissionPolicy.resolveExactAlarmState(sdk, isExactAlarmAllowed(context))

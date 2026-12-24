@@ -96,9 +96,25 @@ def locate(root, labels, picker=False, *, package=PACKAGE, prefer_clickable=Fals
     return best
 
 
+def is_pixel_launcher_anr(root):
+    """Return Wait button coordinates only for Pixel Launcher's cold-boot ANR dialog."""
+    if root is None:
+        return None
+    texts = [
+        ((n.get("text") or "") + " " + (n.get("content-desc") or "")).casefold()
+        for n in root.iter("node")
+        if n.get("package") == "android"
+    ]
+    joined = " ".join(texts)
+    if "pixel launcher" not in joined or ("isn't responding" not in joined and "yanıt vermiyor" not in joined):
+        return None
+    return locate(root, ("Wait", "Bekle"), package="android", prefer_clickable=True)
+
+
 def wait(*labels, tap=False, picker=False, timeout=45, prefer_clickable=None):
     deadline = time.monotonic() + timeout
     use_clickable = tap if prefer_clickable is None else prefer_clickable
+    pixel_anr_dismissals = 0
     while time.monotonic() < deadline:
         root = tree()
         # Android 13 shows a one-time navigation tutorial above immersive apps.
@@ -108,6 +124,16 @@ def wait(*labels, tap=False, picker=False, timeout=45, prefer_clickable=None):
             if ok:
                 shell("input", "tap", *ok)
                 time.sleep(.6)
+                continue
+        # On headless swiftshader cold boot, Pixel Launcher can briefly trigger an ANR
+        # dialog above the app under test. Click Wait only for Pixel Launcher (never HayalOS).
+        if pixel_anr_dismissals < 3:
+            wait_btn = is_pixel_launcher_anr(root)
+            if wait_btn:
+                print("::warning::Dismissing cold-boot Pixel Launcher ANR dialog (Wait).", flush=True)
+                shell("input", "tap", *wait_btn)
+                pixel_anr_dismissals += 1
+                time.sleep(1.5)
                 continue
         point = locate(root, labels, picker, prefer_clickable=use_clickable)
         if point:

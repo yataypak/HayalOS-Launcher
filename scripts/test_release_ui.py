@@ -22,6 +22,24 @@ class ReleaseDumpTest(unittest.TestCase):
         self.assertTrue(scan_logcat("E AndroidRuntime: FATAL EXCEPTION: main"))
         self.assertTrue(scan_logcat("java.lang.VerifyError: Verifier rejected class test"))
 
+    def test_pixel_launcher_anr_only_matches_pixel_launcher(self):
+        from xml.etree import ElementTree as ET
+        pixel = ET.fromstring(
+            "<hierarchy>"
+            "<node package='android' enabled='true' text=\"Pixel Launcher isn't responding\" bounds='[0,0][100,40]'/>"
+            "<node package='android' enabled='true' clickable='true' text='Wait' bounds='[20,60][120,100]'/>"
+            "</hierarchy>"
+        )
+        hayal = ET.fromstring(
+            "<hierarchy>"
+            "<node package='android' enabled='true' text=\"HayalOS isn't responding\" bounds='[0,0][100,40]'/>"
+            "<node package='android' enabled='true' clickable='true' text='Wait' bounds='[20,60][120,100]'/>"
+            "</hierarchy>"
+        )
+        self.assertEqual((70, 80), release_ui.is_pixel_launcher_anr(pixel))
+        self.assertIsNone(release_ui.is_pixel_launcher_anr(hayal))
+        self.assertIsNone(release_ui.is_pixel_launcher_anr(None))
+
 
 class ReleaseSuiteSeparationTest(unittest.TestCase):
     def _run_suite(self, suite, verify_trailer_side_effect=None):
@@ -70,20 +88,28 @@ class ReleaseSuiteSeparationTest(unittest.TestCase):
                 patch.object(vrt.ui, "wait"),
             ):
                 rc = vrt.main(["--apk", str(apk), "--output-dir", str(out_dir), "--suite", suite])
-                return rc, gen_media.call_count, push_media.call_count, picker_mock.call_count, trailer_mock.call_count, out_dir
+                tested_sha = (out_dir / "tested.sha256").is_file()
+                failed_path = out_dir / "failed-stages.txt"
+                failed_text = failed_path.read_text(encoding="utf-8") if failed_path.is_file() else None
+                return rc, gen_media.call_count, push_media.call_count, picker_mock.call_count, trailer_mock.call_count, tested_sha, failed_text
 
     def test_core_suite_skips_trailers_and_writes_proof(self):
-        rc, gen_cnt, push_cnt, pick_cnt, tr_cnt, out_dir = self._run_suite("core")
+        rc, gen_cnt, push_cnt, pick_cnt, tr_cnt, tested_sha, _ = self._run_suite("core")
         self.assertEqual(rc, 0)
         self.assertEqual((gen_cnt, push_cnt, pick_cnt, tr_cnt), (1, 2, 2, 0))
-        self.assertTrue((out_dir / "tested.sha256").is_file())
+        self.assertTrue(tested_sha)
 
     def test_trailers_suite_fails_honestly_without_hiding_error(self):
-        rc, gen_cnt, push_cnt, pick_cnt, tr_cnt, out_dir = self._run_suite(
+        rc, gen_cnt, push_cnt, pick_cnt, tr_cnt, tested_sha, failed_text = self._run_suite(
             "trailers", verify_trailer_side_effect=RuntimeError("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER")
         )
         self.assertEqual(rc, 1)
         self.assertEqual((gen_cnt, push_cnt, pick_cnt, tr_cnt), (0, 0, 0, 2))
-        self.assertFalse((out_dir / "tested.sha256").exists())
-        self.assertIn("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER", (out_dir / "failed-stages.txt").read_text(encoding="utf-8"))
+        self.assertFalse(tested_sha)
+        self.assertIsNotNone(failed_text)
+        self.assertIn("VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER", failed_text)
+
+
+if __name__ == "__main__":
+    unittest.main()
 

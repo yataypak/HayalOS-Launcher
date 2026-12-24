@@ -101,16 +101,16 @@ internal object HayalDiagnostics {
             if (entries.isEmpty()) return@runCatching
             val history = entries.joinToString("\n\n") { entry ->
                 val reason = when (entry.reason) {
-                    1 -> "Uygulama kendi isteğiyle çıktı"
-                    2 -> "Sistem sinyaliyle sonlandırıldı"
-                    3 -> "Bellek yetersizliği"
-                    4 -> "Java/Kotlin çökmesi"
-                    5 -> "Yerel (native) çökme"
-                    6 -> "ANR / uygulama yanıt vermedi"
-                    7 -> "Başlatma hatası"
-                    8 -> "İzin değişikliği"
-                    9 -> "Aşırı kaynak kullanımı"
-                    10 -> "Kullanıcı isteği"
+                    android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "Uygulama kendi isteğiyle çıktı"
+                    android.app.ApplicationExitInfo.REASON_SIGNALED -> "Sistem sinyaliyle sonlandırıldı"
+                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Bellek yetersizliği"
+                    android.app.ApplicationExitInfo.REASON_CRASH -> "Java/Kotlin çökmesi"
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Yerel (native) çökme"
+                    android.app.ApplicationExitInfo.REASON_ANR -> "ANR / uygulama yanıt vermedi"
+                    android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Başlatma hatası"
+                    android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "İzin değişikliği"
+                    android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Aşırı kaynak kullanımı"
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "Kullanıcı isteği"
                     else -> "Diğer sistem çıkışı (kod: ${entry.reason})"
                 }
                 "Tarih: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(entry.timestamp))}\nTür: $reason\nSüreç: ${entry.processName}\nAçıklama: ${entry.description.orEmpty().take(500)}"

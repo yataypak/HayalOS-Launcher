@@ -114,7 +114,7 @@ object ClockAppearancePrefs {
         size.intValue = 1
         position.intValue = 1
         loaded = true
-        context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("hayalos_clock_appearance", Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
 

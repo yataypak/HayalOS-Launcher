@@ -174,7 +174,7 @@ object WeatherAppearancePrefs {
         color.intValue = 0
         intensity.intValue = 1
         loaded = true
-        context.getSharedPreferences("hayalos_weather_appearance", 0).edit().clear().commit()
+        context.getSharedPreferences("hayalos_weather_appearance", 0).edit().clear().apply()
     }
 }
 

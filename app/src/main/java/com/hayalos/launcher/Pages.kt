@@ -267,7 +267,7 @@ object SettingsPresentationPrefs {
     }
 
     fun reset(context: Context) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
 
@@ -563,7 +563,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var editTab by rememberSaveable { mutableStateOf("") }
     var groupDraft by rememberSaveable { mutableStateOf("") }
     var memberQuery by rememberSaveable { mutableStateOf("") }
-    var selectedMembers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var selectedMembers by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver(save = { it }, restore = { it.toList() })) { mutableStateOf<List<String>>(emptyList()) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val folders = (store.appFolderNames + store.appFolders.values).distinct().sorted()
     val groups = store.appGroups.values.distinct().sorted()
@@ -574,9 +574,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         groupDraft = choice.substringAfter(":", "")
         memberQuery = ""
         selectedMembers = when {
-            choice.startsWith("Grup:") -> ArrayList(store.appGroups.filterValues { it == groupDraft }.keys)
-            choice.startsWith("Klasör:") -> ArrayList(store.appFolders.filterValues { it == groupDraft }.keys)
-            else -> arrayListOf()
+            choice.startsWith("Grup:") -> store.appGroups.filterValues { it == groupDraft }.keys.toList()
+            choice.startsWith("Klasör:") -> store.appFolders.filterValues { it == groupDraft }.keys.toList()
+            else -> emptyList()
         }
         groupPicker = false
         groupEditor = true
@@ -912,7 +912,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     items(candidates, key = { it.pkg }) { app ->
                         val checked = app.pkg in selectedMembers
                         GlassButton((if (checked) "✓ " else "") + app.label, Icons.Rounded.Apps, Modifier.fillMaxWidth(), selected = checked) {
-                            selectedMembers = ArrayList(if (checked) selectedMembers - app.pkg else selectedMembers + app.pkg)
+                            selectedMembers = if (checked) selectedMembers - app.pkg else selectedMembers + app.pkg
                         }
                     }
                 }

@@ -57,7 +57,7 @@
   1. Release keystore ile imzalı ARM32 ve ARM64 APK üzerinde mevcut sürümden yerinde güncelleme yap.
   2. İsteğe bağlı `ocrcomponent`, `pdfcomponent`, `speechcomponent`, `translationcomponent` paketlerini kur, kaldır ve ana APK güncellemesi sonrası uyumluluğunu doğrula.
   3. Açılış süresi, boşta/oynatmada RAM, 2+ saat oynatma sonrası ısınma ve ağsız açılış davranışını ölç.
-  4. **Bilinen bağımlılık notu:** `speechcomponent` içindeki üçüncü taraf `vosk-android:0.3.47` (`libvosk.so`) ve `jna:5.13.0` (`libjnidispatch.so`) için Lint `Aligned16KB` uyarısı verdi; Android 15+ 16 KB sayfa boyutlu cihaz desteği için gelecekte uyumlu sürümlere yükseltme planlanmalıdır.
+  4. **16 KB hizalama durumu (`VERIFIED` derleme/Lint, cihaz `DEVICE_TEST_PENDING`):** `speechcomponent` içinde `vosk-android:0.3.75`, `jna:5.18.1`, `useLegacyPackaging = false` uygulandı ve çakışan `extractNativeLibs="true"` kaldırıldı; `:speechcomponent:lintDebug` çıktısında `Aligned16KB` uyarısı kalktı ve 64-bit `arm64-v8a`/`x86_64` `.so` kütüphaneleri `0x4000` (16 KB) hizalı üretildi. Fiziksel Android 15+ 16 KB sayfa boyutlu cihazda çalışma zamanı testi beklenmektedir.
 
 ## 8. Harici Erişim ve Yayın Öncesi İşler (`EXTERNAL_ACCESS_PENDING`)
 - **GitHub / CI:** `.git` geçmişi ve kimlik bilgisi bu ortamda bulunmadığından değişikliklerin dala işlenmesi, PR açılması, `HayalOS #165`/`#164`/`Android Tests #161` sonuçlarının kontrolü ve eski dalların değerlendirilmesi harici ortamda yapılmalıdır.

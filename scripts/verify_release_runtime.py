@@ -133,9 +133,18 @@ def wait_for_boot(timeout_sec: int = 180) -> None:
     while time.time() < deadline:
         proc = adb(["shell", "getprop", "sys.boot_completed"], check=False, timeout=15)
         if proc.returncode == 0 and proc.stdout.strip() == "1":
-            adb(["shell", "wm", "dismiss-keyguard"], check=False, timeout=15)
-            adb(["shell", "input", "keyevent", "KEYCODE_WAKEUP"], check=False, timeout=15)
-            return
+            anim = adb(["shell", "getprop", "init.svc.bootanim"], check=False, timeout=15)
+            pm_ready = adb(["shell", "pm", "path", "android"], check=False, timeout=15)
+            if anim.stdout.strip() in ("", "stopped") and pm_ready.returncode == 0 and "package:" in pm_ready.stdout:
+                adb(["shell", "wm", "dismiss-keyguard"], check=False, timeout=15)
+                adb(["shell", "input", "keyevent", "KEYCODE_WAKEUP"], check=False, timeout=15)
+                adb(["shell", "settings", "put", "global", "window_animation_scale", "0"], check=False, timeout=15)
+                adb(["shell", "settings", "put", "global", "transition_animation_scale", "0"], check=False, timeout=15)
+                adb(["shell", "settings", "put", "global", "animator_duration_scale", "0"], check=False, timeout=15)
+                # Give Pixel Launcher and system services a short settle window after first boot
+                # to reduce spurious emulator cold-boot ANR dialogs.
+                time.sleep(3)
+                return
         time.sleep(2)
     raise RuntimeError("Android 13 emulator did not report sys.boot_completed=1 in time.")
 

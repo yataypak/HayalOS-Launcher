@@ -217,3 +217,33 @@ https://hayalos.tech · info@hayalos.tech
   - **Lint (düzeltme öncesi temel koşu, 6 modül)**: `:app:lintDebug` (5 dk 6 sn, **0 hata**, 560 uyarı, 33 ipucu), `:updater`, `:ocrcomponent`, `:pdfcomponent`, `:speechcomponent`, `:translationcomponent` (**0 hata**). Not: `speechcomponent` içindeki üçüncü taraf `vosk-android:0.3.47` ve `jna:5.13.0` `.so` dosyalarında `Aligned16KB` uyarısı kayıtlıdır.
 - **Veri denetimi özeti**: 463 ayar katalog satırı (179 + 269 + 15); HayBook `catalog.json` 852 kayıt (55 yinelenen `(title, author)` Gutenberg baskı grubu var, yer imi güvenliği için kör silme yapılmadı), `editions.json` 62 eser, `turkish_children.json` 40 metin, `ehliyet.json` 100 soru; IPTV `turkiye.json` 144 TV / 690 radyo (**0 belgelenmiş yayın izni**).
 - **Fiziksel cihaz ve harici erişim planı**: [docs/FINAL_DEVICE_TESTS.md](docs/FINAL_DEVICE_TESTS.md) (`DEVICE_TEST_PENDING` / `EXTERNAL_ACCESS_PENDING`).
+
+### Kalan hatalar düzeltme turu (16 KB, Pixel Launcher ANR, Lint, HayBook tekilleştirme) • 24 Aralık 2026
+- **Pixel Launcher ANR koruması (Madde 1, `CODED` + Python testi geçti, canlı emülatör `DEVICE_TEST_PENDING`)**:
+  - `scripts/release_ui.py`: yalnızca `package="android"` ve `"pixel launcher"` / `"isn't responding"` (veya Türkçe karşılığı) eşleşen sistem ANR diyaloğunda en fazla 3 kez `"Wait"/"Bekle"` tıklayan `is_pixel_launcher_anr(root)` eklendi; HayalOS ANR ve izin pencerelerine dokunulmaz.
+  - `scripts/verify_release_runtime.py`: `wait_for_boot()` içine `init.svc.bootanim`, `pm path android`, animasyon ölçeklerini `0` yapma ve 3 sn yerleşme beklemesi eklendi.
+  - `.github/workflows/android.yml` ve `.github/workflows/android-tests.yml`: emülatör adımlarına `disable-animations: true` eklendi (`trailer-runtime-check.yml` korundu).
+  - `scripts/test_release_ui.py`: `TemporaryDirectory` kapandıktan sonra çıktı dosyalarını okuma hatası giderildi ve `if __name__ == "__main__": unittest.main()` eklendi (**5/5** geçti).
+- **Vosk ve JNA Android 15+ 16 KB hizalaması (Madde 2, `VERIFIED` ikili/Lint, cihaz `DEVICE_TEST_PENDING`)**:
+  - `speechcomponent/build.gradle.kts`: `vosk-android:0.3.47 → 0.3.75`, `jna:5.13.0 → 5.18.1`, `useLegacyPackaging = false`.
+  - `speechcomponent/src/main/AndroidManifest.xml`: çakışan `android:extractNativeLibs="true"` kaldırıldı.
+  - `:speechcomponent:lintDebug` çıktısında **`Aligned16KB` uyarısı tamamen kalktı** (kalan 4 uyarı: `OldTargetApi`, `GradleDependency`, `DataExtractionRules`, `MissingApplicationIcon`); 64-bit `arm64-v8a` ve `x86_64` `.so` kütüphaneleri sıkıştırılmamış ve `0x4000` (16 KB) hizalı derlendi.
+- **Gerçek `:app` Lint uyarı düzeltmeleri (Madde 3, `VERIFIED` derleme/test)**:
+  - `HayalDiagnostics.kt` (`SwitchIntDef` → `ApplicationExitInfo.REASON_*`), `SystemAccessHelper.kt` (`InlinedApi` → açık `Build.VERSION_CODES`), `ThemeElementAppearance.kt` (lambda `.offset { IntOffset(...) }`), `Pages.kt` (`selectedMembers` değişmez `listSaver` ve `SettingsUiPrefs.reset().apply()`), `TvHome.kt` (`WeatherAppearancePrefs.reset().apply()`), `StudioHome.kt` (`ClockAppearancePrefs.reset().apply()`). Atomik geri yükleme bütünlüğü için `Backup.kt` `.commit()` çağrıları kasıtlı olarak korundu.
+- **HayBook tekilleştirme (Madde 5, `VERIFIED` JSON/birim testi/derleme)**:
+  - `app/src/main/assets/haybook/catalog.json` içindeki **55 mükerrer `(title, author)` grubundan 122 yinelenen kayıt** hiçbir sabitlenen `editions.json`, `starter_plan.json`, heritage veya önerilen ID silinmeden temizlendi (**852 → 730**, kalan mükerrer grup: **0**).
+- **Denetim sonuçları (Madde 4, 6, 8, 9)**:
+  - Ayarlar: `HayalSettingsCatalog.kt` içindeki tüm 15 doğrudan tercih anahtarı ve 5 Prefs nesnesi aktif kullanımda.
+  - Google Drive OAuth: `HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID` `BuildConfig` üzerinden güvenli şekilde okunuyor; eksik olduğunda kullanıcıya açıklayıcı uyarı gösteriliyor (sabitlenmiş sır yok).
+  - IPTV/Radyo (`turkiye.json`): `144` TV / `690` radyo, **0 belgelenmiş yayın izni** (izin uydurulmadı).
+- **Doğrulanan komutlar (`VERIFIED`)**:
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :speechcomponent:lintDebug --console=plain` → `BUILD SUCCESSFUL in 1m 8s` (**107/107** JVM testi, `17 XML`, `fail=0 err=0 skip=0`).
+  - `compile_applet` → `Build succeeded - the applet is compiled`.
+  - `python3 scripts/check_launcher_regressions.py` → **43/43** geçti (`0.238s`).
+  - `python3 scripts/check_haycast_remote.py` → **63** kontrol, `v72` eşitliği geçti.
+  - `python3 scripts/test_audit_ready_catalog.py` → **5/5** geçti (`0.041s`).
+  - `python3 scripts/test_release_ui.py -v` → **5/5** geçti (`0.013s`).
+  - `node --test scripts/test_haycast_relay.mjs` → **1/1** geçti (`248.5ms`).
+  - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → geçti.
+- **Harici erişim / fiziksel cihaz bekleyen maddeler (`EXTERNAL_ACCESS_PENDING` / `DEVICE_TEST_PENDING`)**: Canlı Android 13 emülatör koşusu ve güncel ekran görüntüleri (Madde 1/11), resmi MEB sınav medyası (Madde 7), belgelenmiş TV/radyo yayın hakları (Madde 8), canlı Cloudflare `wrangler deploy` (Madde 10), `.git`/GitHub erişimiyle 4 eski dal denetimi ve imzalı release APK yayını (Madde 12/13).
+
