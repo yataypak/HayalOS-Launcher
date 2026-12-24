@@ -14,7 +14,7 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Güncel özellikler
 
-[Kalan işler](docs/KALAN_ISLER.md) · [Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
+[Kalan işler](docs/KALAN_ISLER.md) · [Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları (v71 çekimleri)](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
@@ -121,10 +121,10 @@ Geniş ekranlarda kategori menüsünü, dikey telefonda kategori sayfasını kul
 
 ## Bilinen sorunlar ve yol haritası
 
-- İmzalı Android 13 testinde film ve dizi fragmanları için YouTube 101/150 engeli görüldü. Gerçek oynatma doğrulanmadan kararlı yayın yapılmaz.
+- Android 13 temel çalışma zamanı ve aynı commit'in Android testleri yayın için zorunludur. Bağımsız fragman testinin sonuçları ayrıca raporlanır.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72 kaynak kodundadır; canlı dağıtım doğrulanmadı.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare Workers üzerinde canlıya alındı. [Röle sağlık adresi](https://haycast-relay.hayalos-relay.workers.dev/health); gerçek TV/telefon bağlantı testi bekliyor.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve çeviri bileşenleri uygun sürüm ve mimari gerektirir.
 
 [Yol haritası](docs/ROADMAP_MASTER.md) · [Görev kaydı](docs/MASTER_GELISTIRME_TAKIBI.md) · [Proje durumu](PROJECT_STATUS.md) · [Sürüm notları](docs/promotion/RELEASE_NOTES.md)
