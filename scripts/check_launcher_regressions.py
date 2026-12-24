@@ -9,6 +9,23 @@ def source(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 class LauncherRegressionGuards(unittest.TestCase):
+    def test_haybook_offline_story_licenses(self):
+        import json
+        catalog = ROOT.parents[3] / "assets/haybook/turkish_children.json"
+        stories = json.loads(catalog.read_text(encoding="utf-8"))
+        self.assertEqual(len(stories), len({story["id"] for story in stories}))
+        self.assertGreaterEqual(sum(bool(story.get("text")) for story in stories), 29)
+        for story in stories:
+            self.assertTrue(story.get("author"), story["id"])
+            self.assertIn(story.get("license"), ("CC-BY", "CC-BY-NC"), story["id"])
+            if story.get("text"):
+                self.assertEqual(story["license"], "CC-BY", story["id"])
+                self.assertIn("Kaynak ve künye:", story["text"])
+                self.assertIn(story["url"], story["text"])
+                self.assertIn("Translation:", story["text"])
+            else:
+                self.assertEqual(story["license"], "CC-BY-NC", story["id"])
+
     def test_retired_feed_is_absent_from_distribution(self):
         repo = Path(__file__).resolve().parents[1]
         markers = ("haylife", "hayuniverse", "hayfeed", "hay_feed", "hay-feed", "hayalos_reader", "feedreader", "feedscreen")
