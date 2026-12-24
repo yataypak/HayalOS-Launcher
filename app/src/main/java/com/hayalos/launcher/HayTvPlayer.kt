@@ -1712,7 +1712,11 @@ private fun HayTvPlayerSession.PlayerContent(
         val previousControls = controlsVisible
         controlsVisible = false
         val entered = runCatching {
-            activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) == true
+            val pipBuilder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                pipBuilder.setAutoEnterEnabled(false).setSeamlessResizeEnabled(true)
+            }
+            activity?.enterPictureInPictureMode(pipBuilder.build()) == true
         }.getOrDefault(false)
         if (!entered) {
             controlsVisible = previousControls

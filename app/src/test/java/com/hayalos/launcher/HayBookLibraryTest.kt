@@ -20,4 +20,16 @@ class HayBookLibraryTest {
     assertTrue(hayExamNext("Sonraki soru"))
     assertFalse(hayExamNext("Önceki soru"))
  }
+ @Test fun findInstalledMatchPreservesAlternateGutenbergEditions() {
+    val canonical = HayBookCatalog(1342, "Pride and Prejudice", "Jane Austen", language = "en")
+    val exact = HayBookRecord("uuid-exact", "Pride and Prejudice (İngilizce)", "Jane Austen", "txt", "a.txt", origin = "Gutenberg #1342 • en")
+    val legacy = HayBookRecord("uuid-legacy", "Pride and Prejudice", "Jane Austen", "txt", "b.txt", origin = "Gutenberg #1342")
+    val altDup = HayBookRecord("uuid-old-dup", "Pride and Prejudice (İngilizce)", "Jane Austen", "txt", "c.txt", origin = "Gutenberg #42671 • en")
+    val otherLang = HayBookRecord("uuid-fr", "Pride and Prejudice (fr)", "Jane Austen", "txt", "d.txt", origin = "Gutenberg #42671 • fr")
+    val personal = HayBookRecord("uuid-local", "Pride and Prejudice", "Jane Austen", "epub", "e.epub", origin = "Yerel dosya")
+    assertEquals("uuid-exact", HayBookLibrary.findInstalledMatch(listOf(altDup, legacy, exact), canonical)?.id)
+    assertEquals("uuid-legacy", HayBookLibrary.findInstalledMatch(listOf(altDup, legacy), canonical)?.id)
+    assertEquals("uuid-old-dup", HayBookLibrary.findInstalledMatch(listOf(otherLang, personal, altDup), canonical)?.id)
+    assertNull(HayBookLibrary.findInstalledMatch(listOf(otherLang, personal), canonical))
+ }
 }

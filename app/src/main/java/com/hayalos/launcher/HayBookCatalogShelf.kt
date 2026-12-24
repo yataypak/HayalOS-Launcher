@@ -59,7 +59,7 @@ import kotlinx.coroutines.*
     if(status.isNotBlank())Text(status,color=muted,fontSize=11.sp)
     shown.chunked(if(wide)3 else 4).forEach{row->Column(Modifier.fillMaxWidth().background(Color(0xFF3B2517),RoundedCornerShape(5.dp))){
         Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{item->
-            val installed=books.any{it.origin==HayBookLibrary.catalogOrigin(item)||(item.wikiPage.isBlank()&&it.origin=="Gutenberg #"+item.id)}
+            val installed=HayBookLibrary.findInstalledMatch(books,item)!=null
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
             FocusBox(Modifier.fillMaxWidth().height(if(wide)136.dp else 150.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick={onDownload(item)}){focused->
                 Column(Modifier.fillMaxSize().border(if(focused)2.dp else 1.dp,gold,RoundedCornerShape(4.dp)).padding(3.dp)){

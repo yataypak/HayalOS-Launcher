@@ -247,3 +247,18 @@ https://hayalos.tech · info@hayalos.tech
   - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → geçti.
 - **Harici erişim / fiziksel cihaz bekleyen maddeler (`EXTERNAL_ACCESS_PENDING` / `DEVICE_TEST_PENDING`)**: Canlı Android 13 emülatör koşusu ve güncel ekran görüntüleri (Madde 1/11), resmi MEB sınav medyası (Madde 7), belgelenmiş TV/radyo yayın hakları (Madde 8), canlı Cloudflare `wrangler deploy` (Madde 10), `.git`/GitHub erişimiyle 4 eski dal denetimi ve imzalı release APK yayını (Madde 12/13).
 
+### Ek uyumluluk, Lint ve HayBook kayıt eşleştirme turu • 24 Aralık 2026
+- **HayBook yinelenen baskı eşleştirme güvenliği (`VERIFIED` birim/derleme)**: Favori, yer imi, not ve okuma geçmişi `UUID` (`record.id`) ile tutulduğundan `catalog.json` tekilleştirmesi mevcut kullanıcı verisini silmez. `.git` ve eski 852 satırlı dosya bu ortamda olmadığından sabit ID→ID tablosu uydurulmadı; bunun yerine `HayBookLibrary.findInstalledMatch` eklendi ve `HayBookCatalogShelf` ile bağlandı. Artık aynı dilde normalize `(başlık, yazar)` eşleşen önceden indirilmiş alternatif Gutenberg baskısı yeniden indirilmek yerine doğrudan açılır (`findInstalledMatchPreservesAlternateGutenbergEditions` testi eklendi).
+- **Kalan gerçek Lint uyarıları (`:app`, fragman dışı, `VERIFIED` derleme/test)**:
+  - `DataExtractionRules`: `app/src/main/res/xml/backup_rules.xml` eklendi ve `AndroidManifest.xml` içine `android:fullBackupContent="@xml/backup_rules"` bağlandı (API 26–30 uyumu).
+  - `UnusedAttribute`: `android:canTakeScreenshot="true"` `app/src/main/res/xml-v30/remote_accessibility.xml` dosyasına taşındı ve temel `res/xml/remote_accessibility.xml` dosyasından çıkarıldı.
+  - `PictureInPictureIssue`: `HayTvPlayer.enterMiniPlayer()` içinde API 31+ `setAutoEnterEnabled(false)` ve `setSeamlessResizeEnabled(true)` ayarlandı.
+  - Kasıtlı korunanlar: `Iptv.kt:4052` (fragman sistemi kapsam dışı), `Backup.kt` atomik `.commit()` çağrıları ve saf JVM test edilebilirliği için `UsableSpace` kontrolleri.
+- **Doğrulanan katalog/yapılandırma özetleri**: `turkiye.json` **0** mükerrer URL/isim ve **0** belgelenmiş yayın izni (144 TV / 4 HTTP, 690 radyo / 136 HTTP); `turkish_children.json` 40/40 geçerli URL (5 çevrimdışı tam metin, 35 çevrimiçi); `ehliyet.json` 100/100 geçerli soru (**0** görsel/video); `HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID` Gradle/CI/BuildConfig bağlantıları eksiksiz.
+- **Doğrulanan komutlar (`VERIFIED`)**:
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → `BUILD SUCCESSFUL in 42s` (**108/108** JVM testi, `17 XML`, `fail=0 err=0 skip=0`).
+  - `compile_applet` → `Build succeeded - the applet is compiled`.
+  - `check_launcher_regressions.py` (**43/43**), `check_haycast_remote.py` (**63** kontrol, v72), `test_audit_ready_catalog.py` (**5/5**), `test_release_ui.py` (**5/5**), `node --test scripts/test_haycast_relay.mjs` (**1/1**), `test-release-notes.sh`, `py_compile scripts/*.py` → geçti.
+- **Harici yetki / cihaz bekleyenler (`EXTERNAL_ACCESS_PENDING` / `DEVICE_TEST_PENDING`)**: `#167`/`#163` GitHub Actions ve imzalı APK yayını, `.git` üzerinden 4 eski dal karşılaştırma/temizliği, canlı Cloudflare `wrangler deploy`, gerçek `HAYALOS_GOOGLE_DRIVE_OAUTH_CLIENT_ID` istemci kimliği, belgelenmiş TV/radyo yayın hakları, izinli/resmî ehliyet görsel-videoları, 35 çevrimiçi çocuk öyküsü için telif/çevrimdışı derleme ve gerçek ekran görüntüleri / tanıtım güncellemesi.
+
+

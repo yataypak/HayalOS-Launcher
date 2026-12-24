@@ -295,7 +295,25 @@ internal object HayBookLibrary{
         return downloadWiki(c,HayBookCatalog(-200-title.hashCode().ushr(1),title,"Ömer Seyfettin","Türkçe hikâye","tr",0,title))
     }
     fun catalogOrigin(b:HayBookCatalog)=if(b.wikiPage.isNotBlank())"Vikikaynak • "+b.wikiPage else "Gutenberg #"+b.id+" • "+b.language
-    fun installed(c:Context,b:HayBookCatalog):HayBookRecord?=books(c).firstOrNull{it.origin==catalogOrigin(b)||(b.wikiPage.isBlank()&&it.origin=="Gutenberg #"+b.id)}
+    private fun normalizedBookKey(v:String):String =
+        normalizeHayVoice(v.replace(Regex("\\s*\\((Türkçe|İngilizce|[a-z]{2,3})\\)\\s*$",RegexOption.IGNORE_CASE),""))
+    internal fun findInstalledMatch(records:List<HayBookRecord>,b:HayBookCatalog):HayBookRecord? {
+        val exact=catalogOrigin(b)
+        records.firstOrNull{it.origin==exact}?.let{return it}
+        if(b.wikiPage.isNotBlank())return null
+        val legacy="Gutenberg #"+b.id
+        records.firstOrNull{it.origin==legacy}?.let{return it}
+        val targetTitle=normalizedBookKey(b.title)
+        val targetAuthor=normalizedBookKey(b.author)
+        if(targetTitle.isBlank()||targetAuthor.isBlank())return null
+        return records.firstOrNull{rec->
+            if(!rec.origin.startsWith("Gutenberg #"))return@firstOrNull false
+            val recLang=rec.origin.substringAfter(" • ","").trim().lowercase()
+            if(recLang.isNotEmpty()&&b.language.isNotBlank()&&recLang!=b.language.lowercase())return@firstOrNull false
+            normalizedBookKey(rec.title)==targetTitle&&normalizedBookKey(rec.author)==targetAuthor
+        }
+    }
+    fun installed(c:Context,b:HayBookCatalog):HayBookRecord?=findInstalledMatch(books(c),b)
     fun coverUrl(b:HayBookCatalog):String?=if(b.wikiPage.isNotBlank())null else "https://www.gutenberg.org/cache/epub/"+b.id+"/pg"+b.id+".cover.medium.jpg"
     private fun openBookConnection(address:String):HttpURLConnection{
         var url=URL(address)
