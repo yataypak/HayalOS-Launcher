@@ -19,9 +19,11 @@ Kaynak denetimleri için `python3 scripts/check_launcher_regressions.py` ve `pyt
 
 - [x] HayPlayer (sekme 21) Ayarlar Merkezi üst grubu, canlı stil eşitlemesi, `HayPlayerStylePicker.kt` önizleme kartları ve Türkçe aksan katlamalı arama düzeltildi.
 - [x] Fragman oEmbed `<iframe` JSON doğrulaması, 24 saat TTL/120 kayıtlık engelli önbelleği, `.ifEmpty { ranked }` ve hero yeniden deneme düzeltmeleri tamamlandı.
-- [x] `Nuvio JS` ve `QuickJS` (yalnızca Nuvio için kullanıldığı doğrulandığından) uygulama, manifest, Gradle, PWA, Cloudflare Relay, CI iş akışları ve testlerden kaldırıldı; `quickjscomponent/` ve `IQuickJs.aidl` silindi.
-- [x] Yerel test ve derleme: `check_launcher_regressions.py` (42/42), `check_haycast_remote.py` (63 kontrol), `./gradlew :app:testDebugUnitTest --console=plain` (99/99 geçti), `compile_applet` başarılı.
-- [ ] **BLOCKED (harici ortam/kimlik bilgisi gerekli)**: GitHub dal/PR denetimi ve temizliği, Android 13 emülatör çalışma zamanı ve gerçek ekran görüntüleri, fiziksel TV/Mi Box/Fire TV/telefon testleri, Google Drive OAuth, Cloudflare canlı PWA dağıtımı, doğrulanmış yayıncı izin belgeleri.
+- [x] `Nuvio JS` ve `QuickJS` uygulama, manifest, Gradle, `Pages.kt`, `README.md`, `docs/promotion/*`, `docs/ROADMAP_MASTER.md`, PWA, Cloudflare Relay, CI ve testlerden temizlendi (`09.0455` iptal); `quickjscomponent/` ve `IQuickJs.aidl` silindi, `NuvioQuickJsAndPdfUnitTest.kt` → `PdfComponentAndCastUnitTest.kt` olarak yeniden adlandırıldı, `public/assets/aistudio/Paste_December_24__2026_-_1_33AM_665e7fa7` silindi.
+- [x] PWA ve Cloudflare relay önbellek sürümü `v71 → v72` olarak eşitlendi (`check_haycast_remote.py` ve `node --test scripts/test_haycast_relay.mjs` geçti).
+- [x] `YouTubeStreamSurface.onRelease` içine iç içe `WebView` sessize alma/durdurma/`about:blank` temizliği eklendi (emülatörde `BLOCKED`).
+- [x] Yerel test ve derleme: `check_launcher_regressions.py` (42/42), `check_haycast_remote.py` (63 kontrol), `test_audit_ready_catalog.py`, `test_release_ui.py` (5/5), `node --test scripts/test_haycast_relay.mjs` (1/1), `./gradlew :app:testDebugUnitTest --console=plain` (99/99 geçti), `compile_applet` başarılı.
+- [ ] **BLOCKED (harici ortam/kimlik bilgisi gerekli)**: GitHub Actions `#157`/`#152`, 4 eski dalın Git denetimi/temizliği, Android 13 emülatör çalışma zamanı ve gerçek ekran görüntüleri, fiziksel TV/Mi Box/Fire TV/telefon testleri, Google Drive OAuth, Cloudflare canlı `wrangler deploy`, doğrulanmış yayıncı izin belgeleri ve imzalı release APK yayını.
 
 ## İzleme
 
@@ -435,7 +437,7 @@ Kaynak yönetimi
 - [ ] 09.0452 Dosya.
 - [ ] 09.0453 Yetkili Xtream kaynakları.
 - [ ] 09.0454 GitHub/GitLab katalogları.
-- [ ] 09.0455 QuickJS ve Nuvio entegrasyonlarının doğrulanması.
+- [x] ~~09.0455 QuickJS ve Nuvio entegrasyonlarının doğrulanması.~~ (İPTAL — Nuvio JS ve QuickJS motorları kalıcı olarak kaldırıldı.)
 - [ ] 09.0456 İmzalı katalog doğrulaması.
 - [ ] 09.0458 Kullanıcı kaynak eklemek istediğinde şık ve anlaşılır telif, lisans ve kullanım bilgilendirme penceresi göster.
 - [ ] 09.0460 İzinsiz ücretli yayınlar, korsan kaynaklar ve DRM aşma yöntemleri hazır kataloğa eklenmeyecek.

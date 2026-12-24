@@ -51,7 +51,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 - [ ] Poster/afiş eşleştirmelerinin gerçek içerikle doğruluğunu kontrol et; yanlış başlık/poster eşleşmelerini ve boş görselleri azalt.
 - [ ] 15 poster/banner rotasyonunun sıralı çalışmasını ve 2–3 dakikalık geçiş davranışını doğrula.
-- [ ] Netflix, Prime Video, YouTube, Disney+, Exxen, Stremio, Nuvio, TVMate ve diğer desteklenen uygulamalardan alınan içeriklerin gerçek kaynak/erişim durumunu denetle; desteklenmeyen uygulama için sahte içerik gösterme.
+- [ ] Netflix, Prime Video, YouTube, Disney+, Exxen, Stremio, TVMate ve diğer desteklenen uygulamalardan alınan içeriklerin gerçek kaynak/erişim durumunu denetle; desteklenmeyen uygulama için sahte içerik gösterme.
 - [ ] Film, dizi ve kanal raflarının veri kaynaklarının birbirine karışmadığını doğrula.
 - [ ] Dock ve kısayollarda TV kumandası odak sırası, odak kaybı ve yatay/dikey ekran taşmalarını düzelt.
 - [ ] Ana ekranı TV, TV Box, tablet ve telefon boyutlarında görsel olarak test et; yalnızca gerçek sorunları düzelt.
@@ -94,7 +94,7 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 - [ ] Android dosya seçicisi ve desteklenen USB sağlayıcıları; video/sesin HayPlayer'a aktarımı, belge açma, izin reddi ve dosya kaldırılması senaryoları.
 - [ ] Kumanda, bağlantı, ekran paylaşımı ve aktarımın fiziksel cihaz testleri; onaylı İmparator tasarımının uygulanması.
-- [ ] v71 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
+- [ ] v72 HayCast PWA kurulum istemi ve çevrimdışı önbellek davranışının gerçek HTTPS telefon/tarayıcı üzerinde doğrulanması.
 - [ ] HayStore ve yerleşik Oyun Merkezi artık kapsam dışı; yeni geliştirme yapılmaz.
 
 ## 6. Ayarlar — eksik/çalışmayan kontroller
@@ -131,8 +131,8 @@ HayFeed, HayLife ve HayUniverse kaldırıldı. Eski ayarları geri getirirken bu
 
 ## Öncelik
 
-1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v71 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
-2. HayPlayer: oynatma, EPG, Nuvio QuickJS eklenti IPC akışı, kumanda/dokunmatik ve gerçek kaynak testleri.
+1. HayBook ve HayCast: güncel merkezlerin cihaz ve kumanda doğrulaması (v72 PWA canlı Cloudflare `wrangler deploy` ve Google Cast gerçek alıcı testi dahil).
+2. HayPlayer: oynatma, EPG, kumanda/dokunmatik ve gerçek kaynak testleri (Nuvio JS ve QuickJS kalıcı olarak kaldırıldı).
 3. HayCast: yerel medya ve dosya erişimi.
 4. Ana ekran: poster ve uygulama kataloglarının doğruluğu, dock/odak regresyonu.
 5. Ayarlar: eksik ve çalışmayan kontroller.

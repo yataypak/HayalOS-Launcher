@@ -98,7 +98,7 @@
 - [ ] Üst menü saat/tarih ve ikon düzenini onaylı tasarıma göre doğrula.
 - [ ] 15 banner/poster öğesinin sıralı ve 2–3 dakikalık geçişle döndüğünü doğrula.
 - [ ] Poster başlığı ile görselin gerçek içerikle eşleşmesini kontrol et.
-- [ ] Netflix, Prime Video, YouTube, Disney+, Exxen, Stremio, Nuvio, TVMate ve desteklenen diğer uygulamalardan yalnızca gerçekten alınabilen içerikleri göster.
+- [ ] Netflix, Prime Video, YouTube, Disney+, Exxen, Stremio, TVMate ve desteklenen diğer uygulamalardan yalnızca gerçekten alınabilen içerikleri göster.
 - [ ] Desteklenmeyen uygulamalar için sahte içerik üretme/gösterme.
 - [ ] Kanallar, Filmler ve Diziler raflarının veri kaynaklarının karışmadığını doğrula.
 - [ ] Favori TV ve Favori Radyo ayrımını koru.

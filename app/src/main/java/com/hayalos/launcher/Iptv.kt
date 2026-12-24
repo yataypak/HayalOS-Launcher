@@ -4158,7 +4158,22 @@ internal fun YouTubeStreamSurface(
             onRelease = { view ->
                 if (!released) {
                     released = true
+                    runCatching { player?.mute() }
                     runCatching { player?.pause() }
+                    fun stopNestedWebViews(group: android.view.View) {
+                        if (group is android.webkit.WebView) {
+                            runCatching {
+                                group.stopLoading()
+                                group.onPause()
+                                group.loadUrl("about:blank")
+                            }
+                        } else if (group is android.view.ViewGroup) {
+                            for (i in 0 until group.childCount) {
+                                stopNestedWebViews(group.getChildAt(i))
+                            }
+                        }
+                    }
+                    stopNestedWebViews(view)
                     lifecycleOwner.lifecycle.removeObserver(view)
                     view.release()
                 }

@@ -93,3 +93,16 @@ https://hayalos.tech · info@hayalos.tech
 - **Google Drive OAuth ve canlı yedek/kayıt testi**: Gerçek OAuth istemcisi ve Google hesabı yok.
 - **Cloudflare canlı PWA dağıtımı**: Canlı dağıtım yetkisi/kimlik bilgisi yok.
 - **Yayıncı izin belgeleri (Issue #9)**: Doğrulanmış yayın hakları belgeleri bu ortamda mevcut değil; yeni yayın eklenmedi.
+
+### Nihai onarım ve temizlik geçişi • 24 Aralık 2026
+- **Prompt ve kalıntı temizliği (`VERIFIED`)**: `public/assets/aistudio/Paste_December_24__2026_-_1_33AM_665e7fa7` silindi. `NuvioQuickJsAndPdfUnitTest.kt` dosyası PDF, Cast ve QuickJS-yokluk regresyon testleri korunarak `PdfComponentAndCastUnitTest.kt` olarak yeniden adlandırıldı. `Pages.kt` (Modül Merkezi ve Hakkımızda), `app/build.gradle.kts`, `README.md`, `docs/promotion/*`, `docs/ROADMAP_MASTER.md`, `docs/HAYALOS_TAMAMLAMA_KONTROL_LISTESI.md` ve `docs/MASTER_TASK_CHECKLIST.md` içindeki eski Nuvio/QuickJS metinleri temizlendi (`09.0455` iptal edildi). `THIRD_PARTY_NOTICES.md` içinde yasal atıf geçmişi korunarak modüllerin aktif dağıtımdan kaldırıldığı belirtildi. `HayalComponents.kt` (`runCatching { HayalComponent.valueOf(...) }`) eski tercih/intent değerleriyle çökmeden güvenli şekilde reddeder.
+- **PWA ve Cloudflare Relay `v71 → v72` (`VERIFIED` yerel)**: `haycast-pwa/sw.js`, `haycast-pwa/index.html`, `app/src/main/assets/haycast/sw.js`, `app/src/main/assets/haycast/index.html` ve `cloudflare/haycast-relay/src/index.ts` (`UI_HTML`, `UI_SW`, `UI_MANIFEST`, `UI_ICON`) birebir eşitlenerek `v72` sürümüne yükseltildi; eski `haycast-shell:*` önbellekleri temizlenir. Tarihsel `pwa-v70`/`pwa-v71` ekran galerisi bağlantıları dürüstçe korundu.
+- **Fragman WebView yaşam döngüsü (`CODED`, emülatörde `BLOCKED`)**: `Iptv.kt` içindeki `YouTubeStreamSurface.onRelease` bloğu `view.release()` öncesinde sesi kesip (`mute`, `pause`), iç içe `WebView` bileşenlerini özyinelemeli olarak durdurur (`stopLoading`, `onPause`, `loadUrl("about:blank")`); Android 8/9 ve Mi Box üzerinde kapanış sonrası arka plan sesi riskini azaltır.
+- **Yerel test ve derleme kanıtları (`VERIFIED`)**:
+  - `python3 scripts/check_launcher_regressions.py` → 42/42 geçti (`OK`).
+  - `python3 scripts/check_haycast_remote.py` → 63 kontrol, `v72` PWA/asset/relay eşitliği ve V8/gamepad geçti.
+  - `python3 scripts/test_audit_ready_catalog.py` ve `python3 scripts/test_release_ui.py` → 5/5 geçti (`OK`).
+  - `node --test scripts/test_haycast_relay.mjs` → 1/1 geçti (`scopes, ticket and two-way signaling passed`).
+  - `./gradlew :app:testDebugUnitTest --console=plain` → 99/99 JVM testi geçti (`BUILD SUCCESSFUL in 38s`).
+- **Hâlâ harici ortam nedeniyle `BLOCKED` olan maddeler**: GitHub Actions `#157`/`#152` canlı kayıt erişimi, 4 eski dalın Git karşılaştırması/birleştirilmesi (`.git` yok), Android 13 emülatör/gerçek fragman oynatma ve ekran görüntüleri (`#28`), fiziksel Mi Box/Mi Stick/Google TV/Fire TV/telefon/tablet testleri, Google Drive OAuth, Cloudflare canlı `wrangler deploy`, yayıncı izin belgeleri ve imzalı release APK yayını.
+
