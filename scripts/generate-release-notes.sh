@@ -100,10 +100,13 @@ git log --reverse --no-merges --format='%H%x09%s' "${range[@]}" -- | while IFS=$
         *"HayalDiagnostics.kt"*) CATEGORY="Eklenenler"; DESCRIPTION="Tanılama: Uygulama çökme kayıtları ve Android süreç çıkış bilgileri geliştirildi." ;;
         *"TvHome.kt"*|*"Widgets.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Ana ekran: Afişler, raflar, üst menü, durum bileşenleri veya dock görünümünde arayüz düzenlemesi yapıldı." ;;
         *"Themes.kt"*|*"NewThemes.kt"*) CATEGORY="Eklenenler"; DESCRIPTION="Temalar: Tema kataloğu ve tema görsel ayarları güncellendi." ;;
-        *"Iptv.kt"*|*"LiveTv"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Canlı TV: IPTV arayüzü veya oynatma akışında düzenleme yapıldı." ;;
-        *"HayStore.kt"*|*"TvStoreCatalog.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="HayStore: Mağaza kataloğu, gezinme veya uygulama sunumu güncellendi." ;;
-        *"Games.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Oyunlar: Oyun kataloğu ve oyun alanının işleyişi güncellendi." ;;
-        *"android.yml"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Derleme ve yayın süreci: APK derleme, imza doğrulama veya yayın adımları güncellendi." ;;
+        *"HayBook"*|*"HayalBook"*) CATEGORY="İyileştirmeler"; DESCRIPTION="HayBook: Dijital kütüphane, okuyucu, seslendirme veya ehliyet sınavı akışında düzenleme yapıldı." ;;
+        *"HayCast"*|*"PhoneEditCenter.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="HayCast: Telefon kumandası, canlı yayın veya dosya aktarımı güncellendi." ;;
+        *"HayTvPlayer.kt"*|*"Iptv.kt"*|*"LiveTv"*) CATEGORY="İyileştirmeler"; DESCRIPTION="HayPlayer: Canlı TV, radyo, EPG veya medya oynatma akışında düzenleme yapıldı." ;;
+        *"HayTvDriveRecording.kt"*|*"HayTvScheduledRecording.kt"*|*"HayTvLocalTimeshift.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Kayıt ve Bulut: Zamanlanmış kayıt veya Google Drive aktarım altyapısı güncellendi." ;;
+        *"HayalSettings"*|*"Pages.kt"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Ayarlar Merkezi: Özelleştirme seçenekleri veya sistem görünümü güncellendi." ;;
+        *"HayalSetup"*|*"HayalComponents"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Kurulum ve Bileşenler: İlk kurulum sihirbazı veya isteğe bağlı modül yönetimi güncellendi." ;;
+        *"android.yml"*|*"trailer-runtime-check.yml"*) CATEGORY="İyileştirmeler"; DESCRIPTION="Derleme ve yayın süreci: APK derleme, imza doğrulama veya yayın adımları güncellendi." ;;
         *) DESCRIPTION="" ;;
       esac ;;
   esac

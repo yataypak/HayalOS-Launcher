@@ -29,3 +29,10 @@ grep -q '^Sürüm: v5' "$notes"
 if bash "$script" v6 missing-target "$notes" 2>/dev/null; then exit 1; fi
 grep -Fq 'https://hayalos.tech' "$notes"
 grep -Fq 'info@hayalos.tech' "$notes"
+mkdir -p app/src/main/java/com/hayalos/launcher
+: > app/src/main/java/com/hayalos/launcher/HayBookPage.kt
+git add app/src/main/java/com/hayalos/launcher/HayBookPage.kt
+git commit -qm 'chore: refresh library reader'
+bash "$script" v7 HEAD "$notes" HEAD~1
+grep -Fq 'HayBook:' "$notes"
+

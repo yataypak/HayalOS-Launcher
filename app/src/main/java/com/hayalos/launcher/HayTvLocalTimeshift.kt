@@ -195,7 +195,7 @@ internal class HayTvLocalTimeshift(
     }
 
     suspend fun record(onReady: suspend (String) -> Unit) = withContext(Dispatchers.IO) {
-        require(folder.mkdirs()) { "Yerel Timeshift klasörü oluşturulamadı." }
+        HayTvRecordings.prepareRecordingFolder(folder, "Yerel Timeshift klasörü oluşturulamadı.")
         try {
             val media = mediaPlaylist()
             var ready = false
@@ -249,10 +249,14 @@ internal object HayTvRecordings {
         val parsed=URL(url)
         if(parsed.protocol!="https")null else parsed.path.substringAfterLast('.',"").lowercase(Locale.ROOT).takeIf{it in setOf("mp4","mkv","mov","webm")}
     }.getOrNull()
+    fun prepareRecordingFolder(folder: File, errorMessage: String = "Kayıt klasörü oluşturulamadı.") {
+        if (folder.exists() && !File(folder, "title.txt").isFile) folder.deleteRecursively()
+        require(folder.isDirectory || folder.mkdirs()) { errorMessage }
+    }
     suspend fun saveDirect(context:Context,url:String,source:IptvSource?,title:String,meta:HayRecordingMeta,control:HayTvRecordingControl,recordingId:String="haytv-dvr-"+java.util.UUID.randomUUID())=withContext(Dispatchers.IO){
         val ext=directExtension(url)?:error("Doğrudan HTTPS video dosyası gerekli.")
         val folder=HayTvRecordingStorage.folder(context,recordingId,title,meta)
-        require(folder.mkdirs())
+        prepareRecordingFolder(folder)
         val target=File(folder,"video."+ext)
         val connection=URL(url).openConnection() as HttpURLConnection
         var completed=false

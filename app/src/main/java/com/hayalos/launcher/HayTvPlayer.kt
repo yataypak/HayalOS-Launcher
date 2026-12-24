@@ -1978,7 +1978,8 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             explicitStreamMime != null -> explicitStreamMime
             packaged && hayIsRadioEntry(item) -> null
-            lowerStream.substringAfterLast('.', "").isBlank() &&
+            runCatching { java.net.URI(lowerStream).path.orEmpty().substringAfterLast('/') }.getOrDefault("")
+                .substringAfterLast('.', "").isBlank() &&
                 (stream.startsWith("http://", true) || stream.startsWith("https://", true)) ->
                 withContext(Dispatchers.IO) { detectIptvStreamMimeType(stream, source) }
             else -> null
@@ -3012,6 +3013,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 else -> "TV"
             }
             val compactControls = maxWidth < 760.dp
+            val narrowCompactControls = maxWidth < 430.dp
             val keyHeight = if (wide) 40.dp else if (maxWidth < 380.dp) 28.dp else 32.dp
             val infoCardHeight = (if (wide) 39.dp else 40.dp) * infoPanelScale
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
@@ -3306,7 +3308,12 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                     }
                     if (compactControls) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { browseKey(); transport(); toolsKey() }
+                        if (narrowCompactControls) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { browseKey(); toolsKey() }
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { transport() }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { browseKey(); transport(); toolsKey() }
+                        }
                         sound(Modifier.fillMaxWidth())
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         browseKey(); Box(Modifier.width(1.dp).height(keyHeight).background(Color(0xFF415365))); transport()
@@ -5695,15 +5702,38 @@ internal fun HayTvMultiViewDialog(
                                         Text("${(slotVolumes[slotIndex] * 100).toInt()}%", color = Color.White,
                                             fontSize = 9.sp, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
                                     }
+                                    val multiViewHttpFactory = remember(context) {
+                                        DefaultHttpDataSource.Factory()
+                                            .setUserAgent("HayalOS/4.4.0 (Android TV)")
+                                            .setAllowCrossProtocolRedirects(true)
+                                            .setConnectTimeoutMs(8_000)
+                                            .setReadTimeoutMs(10_000)
+                                    }
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
                                         entry?.takeIf { it.streamUrl.isNotBlank() }?.let { safeEntry ->
                                             runCatching {
-                                                ExoPlayer.Builder(context).build().apply {
-                                                    volume = 0f // Wait for audio focus before the first decoded sample.
-                                                    setMediaItem(MediaItem.fromUri(safeEntry.streamUrl))
-                                                    playWhenReady = appInForeground
-                                                    prepare()
-                                                }
+                                                val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                                                    .setBufferDurationsMs(3_000, 12_000, 600, 1_500)
+                                                    .setPrioritizeTimeOverSizeThresholds(true)
+                                                    .setBackBuffer(2_000, false)
+                                                    .build()
+                                                ExoPlayer.Builder(context)
+                                                    .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+                                                    .setLoadControl(loadControl)
+                                                    .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, multiViewHttpFactory)))
+                                                    .setAudioAttributes(
+                                                        androidx.media3.common.AudioAttributes.Builder()
+                                                            .setUsage(C.USAGE_MEDIA)
+                                                            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                                                            .build(),
+                                                        false
+                                                    )
+                                                    .build().apply {
+                                                        volume = 0f // Wait for audio focus before the first decoded sample.
+                                                        setMediaItem(MediaItem.fromUri(safeEntry.streamUrl))
+                                                        playWhenReady = appInForeground
+                                                        prepare()
+                                                    }
                                             }.getOrNull()
                                         }
                                     }

@@ -476,4 +476,36 @@ class SetupTrailerSettingsHelpersTest {
         val ytHer = HayalTrailerRepository.parseCandidates(ytHtml, "Her", "en")
         assertEquals(listOf("ytGoodHer11"), ytHer.map { it.videoId })
     }
+
+    @Test
+    fun staleRecordingFolderRecoveryAndDriveAuthRefreshWorkSafely() {
+        val tempRoot = java.nio.file.Files.createTempDirectory("haytv-rec-test").toFile()
+        try {
+            val staleFolder = java.io.File(tempRoot, "haytv-dvr-plan-1")
+            staleFolder.mkdirs()
+            java.io.File(staleFolder, "seg0.ts").writeText("partial")
+            HayTvRecordings.prepareRecordingFolder(staleFolder)
+            assertTrue(staleFolder.isDirectory)
+            assertFalse(java.io.File(staleFolder, "seg0.ts").exists())
+
+            val completedFolder = java.io.File(tempRoot, "haytv-dvr-plan-2")
+            completedFolder.mkdirs()
+            java.io.File(completedFolder, "title.txt").writeText("Haberler")
+            java.io.File(completedFolder, "index.m3u8").writeText("#EXTM3U")
+            HayTvRecordings.prepareRecordingFolder(completedFolder)
+            assertTrue(java.io.File(completedFolder, "index.m3u8").isFile)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+
+        assertTrue(HayTvDriveRecording.shouldRefreshAuth(401, hasRefresher = true, alreadyRetried = false))
+        assertFalse(HayTvDriveRecording.shouldRefreshAuth(401, hasRefresher = true, alreadyRetried = true))
+        assertFalse(HayTvDriveRecording.shouldRefreshAuth(401, hasRefresher = false, alreadyRetried = false))
+        assertFalse(HayTvDriveRecording.shouldRefreshAuth(503, hasRefresher = true, alreadyRetried = false))
+
+        assertTrue(HayalUpdateManager.compareVersions("4.4.0-ci.22", "4.4.0-ci.21") > 0)
+        assertTrue(HayalUpdateManager.compareVersions("4.4.0-ci.21", "4.4.0-ci.21") <= 0)
+        assertTrue(HayalUpdateManager.compareVersions("4.4.0-ci.21", "4.4.0") > 0)
+        assertTrue(HayalUpdateManager.compareVersions("4.4.1", "4.4.0-ci.21") > 0)
+    }
 }

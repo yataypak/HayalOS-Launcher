@@ -336,7 +336,7 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           emulator-boot-timeout: 600
-          script: python3 scripts/verify_release_runtime.py --apk "release-apks/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" --output-dir "$RUNNER_TEMP/release-runtime" --mapping release-mapping/mapping.txt
+          script: python3 scripts/verify_release_runtime.py --suite core --apk "release-apks/HayalOS-4.4.0-ci.${GITHUB_RUN_NUMBER}.apk" --output-dir "$RUNNER_TEMP/release-runtime" --mapping release-mapping/mapping.txt
 
       - name: Test edilen APK özetini doğrula
         id: proof

@@ -1012,7 +1012,7 @@ class HayalUpdateInstallReceiver : BroadcastReceiver() {
                 HayalUpdateManager.notifyProgress(context, "HayalOS kuruluma hazır", "Güncelleme Merkezi'ni açıp Android kurulum onayını tamamla.", 100, false)
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                prefs.edit().remove("install_confirmation_intent").remove("install_session_id").apply()
+                prefs.edit().remove("install_confirmation_intent").remove("install_session_id").remove("pending_apk_path").remove("pending_install_tag").apply()
                 save(prefs, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
                 HayalUpdateManager.recordInstallOutcome(context, "completed", "HayalOS güncellemesi başarıyla kuruldu.")
                 HayalUpdateManager.notifyProgress(context, "HayalOS güncellendi", "Kurulum başarıyla tamamlandı.", 100, false)

@@ -1,0 +1,120 @@
+name: HayalOS Trailer Runtime Check
+
+on:
+  workflow_run:
+    workflows: ["HayalOS"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "İsteğe bağlı HayalOS derleme run kimliği"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  source:
+    name: İmzalı APK kaynağını hazırla
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      number: ${{ steps.resolve.outputs.number }}
+      available: ${{ steps.resolve.outputs.available }}
+    steps:
+      - name: İmzalı Release APK yapıtını bul
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RUN_ID: ${{ github.event.inputs.run_id }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          target_id="${INPUT_RUN_ID:-$EVENT_RUN_ID}"
+          if [ -z "$target_id" ]; then
+            target_id=$(gh api "$api/workflows/android.yml/runs?branch=main&per_page=10" --jq '.workflow_runs[] | select(.status == "completed") | .id' | head -n1 || true)
+          fi
+          if [ -z "$target_id" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          run_json=$(gh api "$api/runs/$target_id")
+          run_number=$(jq -r '.run_number' <<< "$run_json")
+          has_apk=$(gh api "$api/runs/$target_id/artifacts" --jq "[.artifacts[] | select(.name == \"HayalOS-signed-release-APK-$run_number\")] | length")
+          if [ "$has_apk" -gt 0 ]; then
+            echo "run_id=$target_id" >> "$GITHUB_OUTPUT"
+            echo "number=$run_number" >> "$GITHUB_OUTPUT"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  trailer-runtime-test:
+    name: Android 13 Fragman Doğrulaması (Bağımsız)
+    needs: source
+    if: ${{ needs.source.outputs.available == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-signed-release-APK-${{ needs.source.outputs.number }}
+          path: release-apks
+          run-id: ${{ needs.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HayalOS-r8-mapping-${{ needs.source.outputs.number }}
+          path: release-mapping
+          run-id: ${{ needs.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Free disk space for Android 13 emulator
+        run: |
+          df -h "$HOME"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$HOME"
+          available_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
+          if [ "$available_kb" -lt 10485760 ]; then
+            echo '::error::Android 13 emulator requires at least 10 GiB free before installing the system image.'
+            exit 1
+          fi
+
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+
+      - name: Verify embedded film & series trailer playback honestly (non-release-blocking)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          emulator-boot-timeout: 600
+          script: python3 scripts/verify_release_runtime.py --suite trailers --apk "release-apks/HayalOS-4.4.0-ci.${{ needs.source.outputs.number }}.apk" --output-dir "$RUNNER_TEMP/trailer-runtime" --mapping release-mapping/mapping.txt
+
+      - name: Upload trailer runtime diagnostics and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-trailer-runtime-report-${{ needs.source.outputs.number }}
+          path: ${{ runner.temp }}/trailer-runtime/
+          if-no-files-found: warn
+          retention-days: 30

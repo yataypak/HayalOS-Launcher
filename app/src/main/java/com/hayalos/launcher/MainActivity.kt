@@ -1203,7 +1203,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                                 lastMenuTapAt = 0L
                             } else {
                                 page = "home"
-                                lastMenuTapAt = now
+                                lastMenuTapAt = 0L
                             }
                         }
                         // MENU ana ekranda uygulama çekmecesini, çift basışta çalışan uygulamaları açar.

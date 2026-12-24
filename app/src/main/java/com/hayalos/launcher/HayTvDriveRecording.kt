@@ -122,6 +122,9 @@ internal object HayTvDriveRecording {
     internal fun shouldClearResumableSession(httpCode: Int): Boolean =
         httpCode in 200..299 || httpCode == 404 || httpCode == 410
 
+    internal fun shouldRefreshAuth(code: Int, hasRefresher: Boolean, alreadyRetried: Boolean): Boolean =
+        code == 401 && hasRefresher && !alreadyRetried
+
     private const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
 
     private fun sessionKey(parent: String, fileName: String, total: Long, md5: String): String =
@@ -154,12 +157,15 @@ internal object HayTvDriveRecording {
         access: String,
         parent: String,
         file: File,
+        refreshAccess: (() -> String)? = null,
         onProgress: (Long) -> Unit
     ) {
+        var currentAccess = access
+        var retriedAuth = false
         val md5 = digest(file)
         val total = file.length()
         val sKey = sessionKey(parent, file.name, total, md5)
-        if (alreadyUploaded(access, parent, file, md5)) {
+        if (alreadyUploaded(currentAccess, parent, file, md5)) {
             clearSession(ctx, sKey)
             onProgress(total)
             return
@@ -180,7 +186,7 @@ internal object HayTvDriveRecording {
         } else {
             val metadata = JSONObject().put("name", file.name).put("parents", org.json.JSONArray().put(parent))
             val created = client.newCall(
-                request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum", access)
+                request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum", currentAccess)
                     .header("X-Upload-Content-Type", mime)
                     .header("X-Upload-Content-Length", total.toString())
                     .post(metadata.toString().toRequestBody(jsonType)).build()
@@ -202,13 +208,13 @@ internal object HayTvDriveRecording {
                 coroutineContext.ensureActive()
                 if (failures >= 5) throw IOException("Drive aktarımı kesildi; yeniden denenecek.")
                 val progress = try {
-                    if (probe) putChunk(url, access, ByteArray(0), mime, "bytes */$total")
+                    if (probe) putChunk(url, currentAccess, ByteArray(0), mime, "bytes */$total")
                     else {
                         val count = minOf(4L * 1024 * 1024, total - offset).toInt()
                         val bytes = ByteArray(count)
                         input.seek(offset)
                         input.readFully(bytes)
-                        putChunk(url, access, bytes, mime, if (total == 0L) null else "bytes $offset-${offset + count - 1}/$total")
+                        putChunk(url, currentAccess, bytes, mime, if (total == 0L) null else "bytes $offset-${offset + count - 1}/$total")
                     }
                 } catch (error: IOException) {
                     failures++
@@ -224,6 +230,7 @@ internal object HayTvDriveRecording {
                         return
                     }
                     progress.code == 308 -> {
+                        retriedAuth = false
                         val next = acceptedOffset(progress, total)
                         require(next >= offset) { "Drive aktarım konumu geri gitti." }
                         if (next > offset) failures = 0 else if (!probe) failures++
@@ -232,7 +239,15 @@ internal object HayTvDriveRecording {
                         probe = offset == total
                         if (probe) { failures++; delay(1000L) }
                     }
-                    progress.code == 401 -> throw IOException("Google Drive oturumu yenilenmeli; yeniden denenecek.")
+                    progress.code == 401 -> {
+                        if (shouldRefreshAuth(progress.code, refreshAccess != null, retriedAuth)) {
+                            currentAccess = refreshAccess!!.invoke()
+                            retriedAuth = true
+                            probe = true
+                            continue
+                        }
+                        throw IOException("Google Drive oturumu yenilenmeli; yeniden denenecek.")
+                    }
                     retryableHttp(progress.code) -> {
                         failures++
                         probe = true
@@ -263,7 +278,7 @@ internal object HayTvDriveRecording {
         files.forEachIndexed{index,file->
             coroutineContext.ensureActive()
             access=token(ctx,account)
-            upload(ctx,access,dest,file){accepted->
+            upload(ctx,access,dest,file,refreshAccess = { token(ctx, account) }){accepted->
                 // Server-confirmed offsets, not bytes merely written to the socket.
                 // 100% is reserved for the worker's verified completion message.
                 val percent=(((completedBytes+accepted).toDouble()/totalBytes)*100).toInt().coerceIn(0,99)

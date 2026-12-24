@@ -169,7 +169,34 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         } finally { checking = false }
     }
 
+    var canInstallPackages by remember {
+        mutableStateOf(
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                context.packageManager.canRequestPackageInstalls()
+        )
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                canInstallPackages = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                    context.packageManager.canRequestPackageInstalls()
+                installState = prefs.getString("install_state", "").orEmpty()
+                installMessage = prefs.getString("install_message", "").orEmpty()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
+        val pendingTag = prefs.getString("pending_install_tag", null)
+        if (!pendingTag.isNullOrBlank() &&
+            HayalUpdateManager.compareVersions(pendingTag, BuildConfig.VERSION_NAME) <= 0
+        ) {
+            prefs.edit().remove("pending_apk_path").remove("pending_install_tag")
+                .remove("install_confirmation_intent").remove("install_session_id").apply()
+        }
         while (true) {
             installState = prefs.getString("install_state", "").orEmpty()
             installMessage = prefs.getString("install_message", "").orEmpty()
@@ -208,11 +235,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     } else "Henüz kontrol edilmedi"
     val pendingApkReady = release != null && prefs.getString("pending_install_tag", null) == release.tag &&
         prefs.getString("pending_apk_path", null)?.let { java.io.File(it).isFile } == true
-    val pendingInstall = installState == "awaiting_confirmation" && pendingApkReady
+    val pendingInstall = (installState == "awaiting_confirmation" || (installState == "permission_required" && canInstallPackages)) && pendingApkReady
+    val needsInstallPermission = installState == "permission_required" && !canInstallPackages
     val updateActionLabel = when {
         installing -> "İndiriliyor"
         installState == "paused" -> "Devam et"
-        installState == "permission_required" -> "İzin ver"
+        needsInstallPermission -> "İzin ver"
         pendingInstall -> "Kurulum ekranı"
         else -> "Güncelle"
     }
@@ -316,7 +344,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                     title = updateActionLabel,
                     subtitle = when {
                         installing -> "$installProgress%"
-                        installState == "permission_required" -> "APK yükleme izni"
+                        needsInstallPermission -> "APK yükleme izni"
                         pendingInstall -> "Android kurulum"
                         installState == "paused" -> "Kaldığı yerden"
                         else -> "Kur ve aç"
@@ -381,11 +409,12 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 Text(detail, color = hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             if (externalMessage.isNotBlank()) Text(externalMessage, color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (installState in setOf("failed", "paused", "awaiting_confirmation", "confirmation_blocked", "completed") && installMessage.isNotBlank()) {
+            if (installState in setOf("failed", "paused", "awaiting_confirmation", "confirmation_blocked", "permission_required", "confirmation_missing", "completed") && installMessage.isNotBlank()) {
+                val warnIcon = installState in setOf("failed", "confirmation_blocked", "confirmation_missing", "permission_required")
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(if (installState == "failed") Icons.Rounded.Warning else Icons.Rounded.CheckCircle, null,
-                        tint = if (installState == "failed") Color(0xFFFF8D8D) else hues.a, modifier = Modifier.size(14.dp))
-                    Text(installMessage, color = if (installState == "failed") Color(0xFFFFA0A0) else Color(0xFFB5C9D9), fontSize = 8.sp)
+                    Icon(if (warnIcon) Icons.Rounded.Warning else Icons.Rounded.CheckCircle, null,
+                        tint = if (installState == "failed" || installState == "confirmation_missing") Color(0xFFFF8D8D) else if (warnIcon) Color(0xFFFFC875) else hues.a, modifier = Modifier.size(14.dp))
+                    Text(installMessage, color = if (installState == "failed" || installState == "confirmation_missing") Color(0xFFFFA0A0) else Color(0xFFB5C9D9), fontSize = 8.sp)
                 }
             }
         }

@@ -352,12 +352,18 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
         raise
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify HayalOS signed Release APK on Android 13 emulator.")
     parser.add_argument("--apk", required=True, help="Path to the signed Release APK to install and test.")
     parser.add_argument("--output-dir", required=True, help="Directory for logcat, screenshots, and summary.")
     parser.add_argument("--mapping", default="", help="Optional path to R8 mapping.txt for error deobfuscation hints.")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--suite",
+        choices=("all", "core", "trailers"),
+        default="all",
+        help="Verification scope: 'core' (Home/HayPlayer/HayCast), 'trailers' (film/series embedded playback), or 'all'.",
+    )
+    args = parser.parse_args(argv)
 
     apk_path = Path(args.apk)
     if not apk_path.is_file() or apk_path.stat().st_size == 0:
@@ -371,7 +377,7 @@ def main() -> int:
         raise RuntimeError("Eksik R8 mapping.txt")
     logcat_path = output_dir / "release-runtime-logcat.txt"
 
-    print(f"Starting Android 13 runtime verification for {apk_path.name}...", flush=True)
+    print(f"Starting Android 13 runtime verification ({args.suite}) for {apk_path.name}...", flush=True)
     wait_for_boot()
     api_level = adb(["shell", "getprop", "ro.build.version.sdk"]).stdout.strip()
     abi = adb(["shell", "getprop", "ro.product.cpu.abi"]).stdout.strip()
@@ -385,12 +391,16 @@ def main() -> int:
     failure_message = ""
     stage_failures: list[str] = []
     steps_passed: list[str] = []
+    run_core = args.suite in ("all", "core")
+    run_trailers = args.suite in ("all", "trailers")
 
     with tempfile.TemporaryDirectory(prefix="hayalos_media_") as tmp:
-        assets = generate_test_media(Path(tmp))
-        if "video" not in assets:
-            print("::error::MP4 video test asset could not be generated (ffmpeg required).", flush=True)
-            return 1
+        assets: dict[str, Path] = {}
+        if run_core:
+            assets = generate_test_media(Path(tmp))
+            if "video" not in assets:
+                print("::error::MP4 video test asset could not be generated (ffmpeg required).", flush=True)
+                return 1
 
         try:
             adb(["install", str(apk_path)], timeout=180)
@@ -398,49 +408,55 @@ def main() -> int:
             ui.launch()
             ui.setup(lambda name, note: save_screenshot(output_dir, name))
             save_screenshot(output_dir, "home")
-            ui.wait("HayPlayer", tap=True)
-            ui.wait("HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat")
-            assert_process_alive("HayPlayer")
-            save_screenshot(output_dir, "hayplayer")
-            steps_passed.append("HayPlayer via main menu")
-            # Index both files before opening DocumentsUI: its Recent provider may cache
-            # the first listing. A missing file is still a test failure, never a skip.
-            indexed = set()
-            for kind in ("video", "audio"):
-                try:
-                    file = assets[kind]
-                    push_and_index_media(file, f"/sdcard/Download/{file.name}",
-                                         f"content://media/external/{kind}/media")
-                    indexed.add(kind)
-                except Exception as exc:
-                    stage_failures.append(f"HayCast {kind} indeks: {exc}")
-                    print(f"[failed] {stage_failures[-1]}", flush=True)
-            # Run all independent stages even if one fails. Any failure still blocks publication.
-            for kind in ("video", "audio"):
-                if kind not in indexed:
-                    continue
-                try:
-                    file = assets[kind]
-                    verify_picker(kind, file, output_dir)
-                    steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
-                except Exception as exc:
-                    stage_failures.append(f"HayCast {kind}: {exc}")
-                    print(f"[failed] {stage_failures[-1]}", flush=True)
+            steps_passed.append("Home + Setup")
+
+            if run_core:
+                ui.wait("HayPlayer", tap=True)
+                ui.wait("HAYTV KAYNAK MERKEZİ", "Kaynaklar", "Oynat / duraklat")
+                assert_process_alive("HayPlayer")
+                save_screenshot(output_dir, "hayplayer")
+                steps_passed.append("HayPlayer via main menu")
+                # Index both files before opening DocumentsUI: its Recent provider may cache
+                # the first listing. A missing file is still a test failure, never a skip.
+                indexed = set()
+                for kind in ("video", "audio"):
                     try:
-                        save_screenshot(output_dir, f"failure-{kind}")
-                    except Exception as capture_error:
-                        print(capture_error, flush=True)
-            for kind, title in (("movie", "FİLM"), ("series", "DİZİ")):
-                try:
-                    verify_trailer(kind, title, output_dir)
-                    steps_passed.append(f"HayPlayer {kind} trailer + playback")
-                except Exception as exc:
-                    stage_failures.append(f"{title} fragman: {exc}")
-                    print(f"[failed] {stage_failures[-1]}", flush=True)
+                        file = assets[kind]
+                        push_and_index_media(file, f"/sdcard/Download/{file.name}",
+                                             f"content://media/external/{kind}/media")
+                        indexed.add(kind)
+                    except Exception as exc:
+                        stage_failures.append(f"HayCast {kind} indeks: {exc}")
+                        print(f"[failed] {stage_failures[-1]}", flush=True)
+                # Run all independent stages even if one fails. Any failure still blocks publication.
+                for kind in ("video", "audio"):
+                    if kind not in indexed:
+                        continue
                     try:
-                        save_screenshot(output_dir, f"failure-{kind}")
-                    except Exception as capture_error:
-                        print(capture_error, flush=True)
+                        file = assets[kind]
+                        verify_picker(kind, file, output_dir)
+                        steps_passed.append(f"HayCast DocumentsUI {kind} + playback")
+                    except Exception as exc:
+                        stage_failures.append(f"HayCast {kind}: {exc}")
+                        print(f"[failed] {stage_failures[-1]}", flush=True)
+                        try:
+                            save_screenshot(output_dir, f"failure-{kind}")
+                        except Exception as capture_error:
+                            print(capture_error, flush=True)
+
+            if run_trailers:
+                for kind, title in (("movie", "FİLM"), ("series", "DİZİ")):
+                    try:
+                        verify_trailer(kind, title, output_dir)
+                        steps_passed.append(f"HayPlayer {kind} trailer + playback")
+                    except Exception as exc:
+                        stage_failures.append(f"{title} fragman: {exc}")
+                        print(f"[failed] {stage_failures[-1]}", flush=True)
+                        try:
+                            save_screenshot(output_dir, f"failure-{kind}")
+                        except Exception as capture_error:
+                            print(capture_error, flush=True)
+
             if stage_failures:
                 raise RuntimeError("; ".join(stage_failures))
         except Exception as exc:  # noqa: BLE001
@@ -475,7 +491,7 @@ def main() -> int:
         return 1
 
     summary = (
-        f"Android API {api_level} ({abi}) runtime verification PASSED for {apk_path.name}. "
+        f"Android API {api_level} ({abi}) runtime verification ({args.suite}) PASSED for {apk_path.name}. "
         f"Verified steps: {', '.join(steps_passed)}. "
         "Zero VerifyError / register mismatch / FATAL EXCEPTION entries found in logcat."
     )
