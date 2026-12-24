@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -90,7 +89,7 @@ internal fun HayalMediaDetailDialog(
     var trailerEverStarted by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerEnded by remember(activeMedia.id, trailerId) { mutableStateOf(false) }
     var trailerMuted by remember(activeMedia.id) { mutableStateOf(false) }
-    var trailerPlayer by remember(activeMedia.id) { mutableStateOf<YouTubePlayer?>(null) }
+    var trailerPlayer by remember(activeMedia.id) { mutableStateOf<EmbeddedTrailerHandle?>(null) }
     var activeTrailerSurface by remember(activeMedia.id) { mutableStateOf<Any?>(null) }
 
     var translatedSynopsis by remember(activeMedia.id) { mutableStateOf("") }
@@ -816,7 +815,7 @@ internal fun HayalMediaDetailDialog(
             ) {
                 if (trailerPlaying && trailerError.isBlank() && validId) {
                     key(trailerId, fullscreen, trailerRetryNonce) {
-                        var surfacePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
+                        var surfacePlayer by remember { mutableStateOf<EmbeddedTrailerHandle?>(null) }
                         val surfaceToken = remember { Any() }
                         DisposableEffect(surfaceToken) {
                             activeTrailerSurface = surfaceToken
@@ -828,7 +827,19 @@ internal fun HayalMediaDetailDialog(
                             DailymotionEmbedSurface(
                                 videoId = trailerId,
                                 muted = trailerMuted,
+                                autoPlay = initialPlay,
+                                startSecond = initialSecond,
+                                embeddedTrailer = true,
                                 modifier = Modifier.fillMaxSize(),
+                                onPlayerReady = { handle ->
+                                    if (activeTrailerSurface !== surfaceToken) return@DailymotionEmbedSurface
+                                    surfacePlayer = handle
+                                    trailerPlayer = handle
+                                    if (trailerMuted) handle.mute() else handle.unMute()
+                                    if (initialPlay && (!trailerPlaying || trailerUserPaused || trailerEnded || !requestTrailerFocus())) {
+                                        handle.pause()
+                                    }
+                                },
                                 onReady = {
                                     if (activeTrailerSurface === surfaceToken) {
                                         trailerReady = true
@@ -843,11 +854,59 @@ internal fun HayalMediaDetailDialog(
                                         trailerError = ""
                                     }
                                 },
+                                onPlayingChanged = { playing ->
+                                    if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
+                                        if (playing && (trailerUserPaused || trailerEnded || !trailerPlaying)) {
+                                            trailerRunning = false
+                                            runCatching { surfacePlayer?.pause() }
+                                        } else if (playing && !trailerMuted &&
+                                            HayalAudioFocusCoordinator.currentOwner() != HayalAudioFocusCoordinator.Owner.PREVIEW &&
+                                            !requestTrailerFocus()
+                                        ) {
+                                            trailerUserPaused = true
+                                            trailerRunning = false
+                                            runCatching { surfacePlayer?.pause() }
+                                        } else {
+                                            trailerRunning = playing
+                                            if (playing) {
+                                                trailerEverStarted = true
+                                                trailerUserPaused = false
+                                                trailerEnded = false
+                                                trailerLoading = false
+                                                trailerError = ""
+                                            }
+                                        }
+                                    }
+                                },
+                                onLoadingChanged = { loading ->
+                                    if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
+                                        trailerLoading = loading
+                                    }
+                                },
+                                onEnded = {
+                                    if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
+                                        trailerRunning = false
+                                        trailerLoading = false
+                                        trailerEnded = true
+                                        trailerUserPaused = false
+                                        releaseTrailerFocus()
+                                    }
+                                },
+                                onPlayerReleased = {
+                                    if (surfacePlayer != null && trailerPlayer == surfacePlayer) {
+                                        trailerPlayer = null
+                                        trailerReady = false
+                                        trailerRunning = false
+                                    }
+                                    surfacePlayer = null
+                                },
                                 onError = { err ->
                                     if (activeTrailerSurface === surfaceToken) handleTrailerError(err)
                                 },
                                 onCurrentSecond = { sec ->
-                                    if (activeTrailerSurface === surfaceToken) trailerSecond = sec
+                                    if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
+                                        trailerSecond = sec
+                                    }
                                 }
                             )
                         } else YouTubeStreamSurface(
@@ -855,10 +914,11 @@ internal fun HayalMediaDetailDialog(
                             autoPlay = initialPlay,
                             onPlayerReady = ready@{
                                 if (activeTrailerSurface !== surfaceToken) return@ready
-                                surfacePlayer = it
+                                val handle = it.asTrailerHandle()
+                                surfacePlayer = handle
                                 trailerReady = true
-                                trailerPlayer = it
-                                if (trailerMuted) it.mute() else it.unMute()
+                                trailerPlayer = handle
+                                if (trailerMuted) handle.mute() else handle.unMute()
 
                             },
                             beforeAutoPlay = { active ->
@@ -869,7 +929,7 @@ internal fun HayalMediaDetailDialog(
                             onPlayerError = { if (activeTrailerSurface === surfaceToken) handleTrailerError(it) },
                             onTap = {},
                             onPlayingChanged = { playing ->
-                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
                                     if(playing && (trailerUserPaused || trailerEnded || !trailerPlaying)) {
                                         trailerRunning=false
                                         runCatching{surfacePlayer?.pause()}
@@ -893,7 +953,7 @@ internal fun HayalMediaDetailDialog(
                                 }
                             },
                             onCurrentSecond = {
-                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
                                     trailerSecond = it
                                 }
                             },
@@ -901,12 +961,12 @@ internal fun HayalMediaDetailDialog(
                             startSecond=initialSecond,
                             onFullscreenRequest = { trailerFullscreen = !fullscreen },
                             onLoadingChanged = {
-                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer === surfacePlayer)) {
+                                if (activeTrailerSurface === surfaceToken && (trailerPlayer == null || trailerPlayer == surfacePlayer)) {
                                     trailerLoading = it
                                 }
                             },
                             onPlayerReleased = {
-                                if (surfacePlayer != null && trailerPlayer === surfacePlayer) {
+                                if (surfacePlayer != null && trailerPlayer == surfacePlayer) {
                                     trailerPlayer = null
                                     trailerReady = false
                                     trailerRunning = false

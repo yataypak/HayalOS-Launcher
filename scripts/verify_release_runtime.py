@@ -308,7 +308,7 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
             while time.monotonic() < deadline:
                 log = events()
                 samples = {}
-                for second, video_id in re.findall(r"playing second=(\d+) videoId=([A-Za-z0-9_-]{11})", log):
+                for second, video_id in re.findall(r"playing second=(\d+) videoId=([A-Za-z0-9_-]{5,16})", log):
                     samples.setdefault(video_id, set()).add(int(second))
                 if any(len(times) >= 3 and max(times) - min(times) >= 2 for times in samples.values()):
                     progressed = True
@@ -316,11 +316,11 @@ def verify_trailer(kind: str, title: str, output_dir: Path) -> None:
                 time.sleep(1)
             if progressed:
                 break
-            errors = re.findall(r"YouTube error=(\S+) videoId=([A-Za-z0-9_-]{11})", log)
+            errors = re.findall(r"(?:YouTube|Dailymotion) error=(\S+) videoId=([A-Za-z0-9_-]{5,16})", log)
             summary = ", ".join(f"{video_id}: {code}" for code, video_id in dict.fromkeys(errors))
             if samples or {code for code, _ in errors} != {"VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER"}:
-                raise RuntimeError(f"{title} fragmanında YouTube oynatma konumu ilerlemedi" + (f" ({summary})" if summary else ""))
-            ui.wait("YouTube'da aç", timeout=8)
+                raise RuntimeError(f"{title} fragmanında oynatma konumu ilerlemedi" + (f" ({summary})" if summary else ""))
+            ui.wait("YouTube'da aç", "Dailymotion'da aç", timeout=8)
             save_screenshot(output_dir, f"blocked-{kind}-{index}")
             print(f"{title} • yayıncı gömülü oynatmayı engelledi (101/150), başlık {index+1}", flush=True)
         else:

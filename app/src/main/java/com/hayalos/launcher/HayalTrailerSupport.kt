@@ -14,6 +14,15 @@ internal data class TrailerCandidate(
     val thumbnailUrl: String = ""
 )
 
+internal interface EmbeddedTrailerHandle {
+    fun play()
+    fun pause()
+    fun seekTo(seconds: Float)
+    fun mute()
+    fun unMute()
+    fun setVolume(percent: Int)
+}
+
 internal object HayalTrailerSupport {
     const val DEFAULT_TIMEOUT_MS = 12_000L
     const val PROVIDER_YOUTUBE = "youtube"
@@ -42,9 +51,18 @@ internal object HayalTrailerSupport {
         }.getOrNull()
     }
 
-    fun dailymotionEmbedUrl(videoId: String): String? =
+    fun cleanAnyCandidateId(raw: String): String? = cleanVideoId(raw) ?: cleanDailymotionId(raw)
+
+    fun dailymotionEmbedUrl(
+        videoId: String,
+        startSecond: Float = 0f,
+        muted: Boolean = false,
+        autoPlay: Boolean = true
+    ): String? =
         cleanDailymotionId(videoId)?.let {
-            "https://www.dailymotion.com/embed/video/$it?autoplay=1&mute=0&ui-logo=0&queue-enable=false"
+            val safeStart = startSecond.toInt().coerceAtLeast(0)
+            val startParam = if (safeStart > 0) "&start=$safeStart" else ""
+            "https://www.dailymotion.com/embed/video/$it?api=postMessage&autoplay=${if (autoPlay) 1 else 0}&mute=${if (muted) 1 else 0}$startParam&ui-logo=0&queue-enable=false"
         }
 
     fun dailymotionWatchUrl(videoId: String): String? =
@@ -135,8 +153,8 @@ internal object HayalTrailerSupport {
         triedIds: Set<String>,
         candidates: List<TrailerCandidate>
     ): TrailerCandidate? {
-        val cleanCurrent = cleanVideoId(currentId) ?: cleanDailymotionId(currentId).orEmpty()
-        val normalizedTried = triedIds.mapNotNull { cleanVideoId(it) ?: cleanDailymotionId(it) }.toSet()
+        val cleanCurrent = cleanAnyCandidateId(currentId).orEmpty()
+        val normalizedTried = triedIds.mapNotNull { cleanAnyCandidateId(it) }.toSet()
         val blocked = normalizedTried + setOfNotNull(cleanCurrent.takeIf { it.isNotBlank() })
         return rankCandidates(candidates).firstOrNull { it.videoId !in blocked }
     }
@@ -210,9 +228,9 @@ internal object HayalTrailerSupport {
 
     fun filterBlockedIds(candidates: List<TrailerCandidate>, blockedIds: Set<String>): List<TrailerCandidate> {
         if (blockedIds.isEmpty()) return candidates
-        val normalizedBlocked = blockedIds.mapNotNull { cleanVideoId(it) }.toSet()
+        val normalizedBlocked = blockedIds.mapNotNull { cleanAnyCandidateId(it) }.toSet()
         return candidates.filter { candidate ->
-            val clean = cleanVideoId(candidate.videoId)
+            val clean = cleanAnyCandidateId(candidate.videoId)
             clean != null && clean !in normalizedBlocked
         }
     }

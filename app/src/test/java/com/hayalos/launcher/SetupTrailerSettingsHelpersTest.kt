@@ -408,12 +408,28 @@ class SetupTrailerSettingsHelpersTest {
         assertTrue(HayalTrailerSupport.isValidCandidate(dm))
         assertEquals("Dailymotion'da aç", HayalTrailerSupport.openLabelFor(dm))
         assertEquals("https://www.dailymotion.com/video/x8dmtr1", HayalTrailerSupport.watchUrlFor(dm))
+        assertEquals(
+            "https://www.dailymotion.com/embed/video/x8dmtr1?api=postMessage&autoplay=0&mute=1&start=15&ui-logo=0&queue-enable=false",
+            HayalTrailerSupport.dailymotionEmbedUrl("x8dmtr1", startSecond = 15f, muted = true, autoPlay = false)
+        )
 
         val yt = TrailerCandidate("ytVid123456", language = "en", title = "Dune Trailer", official = false, source = "YouTube")
         val ranked = HayalTrailerSupport.rankCandidates(listOf(dm, yt))
         assertEquals(listOf("ytVid123456", "x8dmtr1"), ranked.map { it.videoId })
         assertEquals("YouTube'da aç", HayalTrailerSupport.openLabelFor(yt))
         assertEquals(dm.videoId, HayalTrailerSupport.nextFallbackCandidate(yt.videoId, setOf(yt.videoId), ranked)?.videoId)
+
+        assertEquals("x8dmtr1", HayalTrailerSupport.cleanAnyCandidateId("https://dai.ly/X8DMTR1"))
+        assertEquals("ytVid123456", HayalTrailerSupport.cleanAnyCandidateId("https://youtu.be/ytVid123456"))
+        assertEquals(listOf("x8dmtr1"), HayalTrailerSupport.filterBlockedIds(ranked, setOf("ytVid123456")).map { it.videoId })
+        assertEquals(emptyList<String>(), HayalTrailerSupport.filterBlockedIds(ranked, setOf("ytVid123456", "x8dmtr1")).map { it.videoId })
+
+        val now = 1_700_000_000_000L
+        val dmPruned = HayalTrailerRepository.pruneBlockedEntries(
+            mapOf("x8dmtr1" to now - 500L, "ytVid123456" to now - 1000L, "bad" to now - 100L),
+            nowMs = now
+        )
+        assertEquals(setOf("x8dmtr1", "ytVid123456"), dmPruned.keys)
     }
 
     @Test

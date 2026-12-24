@@ -133,7 +133,7 @@ internal object HayalTrailerRepository {
         ttlMs: Long = BLOCKED_TTL_MS,
         maxEntries: Int = MAX_BLOCKED_ENTRIES
     ): Map<String, Long> = entries
-        .filter { (id, savedAt) -> HayalTrailerSupport.isValidVideoId(id) && nowMs - savedAt in 0..ttlMs }
+        .filter { (id, savedAt) -> HayalTrailerSupport.cleanAnyCandidateId(id) != null && nowMs - savedAt in 0..ttlMs }
         .entries
         .sortedByDescending { it.value }
         .take(maxEntries)
@@ -157,7 +157,7 @@ internal object HayalTrailerRepository {
         readBlockedMap(context, nowMs).keys
 
     fun recordBlockedVideoId(context: Context, videoId: String, nowMs: Long = System.currentTimeMillis()) {
-        val clean = HayalTrailerSupport.cleanVideoId(videoId) ?: return
+        val clean = HayalTrailerSupport.cleanAnyCandidateId(videoId) ?: return
         runCatching {
             val updated = pruneBlockedEntries(readBlockedMap(context, nowMs) + (clean to nowMs), nowMs)
             val encoded = updated.entries.joinToString("\n") { "${it.key}|${it.value}" }
@@ -421,42 +421,296 @@ internal object HayalTrailerRepository {
         findTrailerCandidates(context, title, kind).firstOrNull()?.videoId
 }
 
+private class YouTubeTrailerHandle(private val player: YouTubePlayer) : EmbeddedTrailerHandle {
+    override fun play() = player.play()
+    override fun pause() = player.pause()
+    override fun seekTo(seconds: Float) = player.seekTo(seconds)
+    override fun mute() = player.mute()
+    override fun unMute() = player.unMute()
+    override fun setVolume(percent: Int) = player.setVolume(percent)
+    override fun equals(other: Any?): Boolean = other is YouTubeTrailerHandle && other.player === player
+    override fun hashCode(): Int = System.identityHashCode(player)
+}
+
+internal fun YouTubePlayer.asTrailerHandle(): EmbeddedTrailerHandle = YouTubeTrailerHandle(this)
+
+private const val DM_FIND_VIDEO_JS = """
+function __hayalFindVideo(root){
+  try{
+    if(!root)return null;
+    var v=root.querySelector?root.querySelector('video'):null;
+    if(v)return v;
+    var all=root.querySelectorAll?root.querySelectorAll('*'):[];
+    for(var i=0;i<Math.min(all.length,80);i++){
+      if(all[i].shadowRoot){
+        var sv=__hayalFindVideo(all[i].shadowRoot);
+        if(sv)return sv;
+      }
+    }
+  }catch(_){}
+  return null;
+}
+"""
+
+private const val DM_POLL_SCRIPT = DM_FIND_VIDEO_JS + """
+(function(){
+  var st=window.__hayalDmState;
+  if(!st){
+    st=window.__hayalDmState={ready:false,playing:false,paused:false,ended:false,error:false,time:-1,buffering:false};
+    window.addEventListener('message',function(e){
+      try{
+        var d=e.data;
+        if(typeof d==='string'){
+          if(d.charAt(0)==='{')d=JSON.parse(d);
+          else{var p=new URLSearchParams(d);var o={};p.forEach(function(v,k){o[k]=v;});d=o;}
+        }
+        if(!d||typeof d!=='object')return;
+        var ev=String(d.event||d.type||'').toLowerCase();
+        if(ev==='apiready'||ev==='playback_ready'||ev==='videochange')st.ready=true;
+        if(ev==='playing'||ev==='play'||ev==='start'){st.ready=true;st.playing=true;st.paused=false;st.ended=false;st.buffering=false;}
+        if(ev==='pause'){st.playing=false;st.paused=true;}
+        if(ev==='waiting'||ev==='buffering'){st.buffering=true;}
+        if(ev==='end'||ev==='ended'||ev==='video_end'){st.playing=false;st.ended=true;st.buffering=false;}
+        if(ev==='error'){st.error=true;st.playing=false;st.buffering=false;}
+        var t=parseFloat(d.time!==undefined?d.time:d.currentTime);
+        if(!isNaN(t)&&isFinite(t))st.time=t;
+      }catch(_){}
+    });
+  }
+  var v=__hayalFindVideo(document);
+  var time=st.time,playing=st.playing,ended=st.ended,buffering=st.buffering,hasError=st.error,ready=st.ready;
+  if(v){
+    if(v.readyState>=1)ready=true;
+    if(!isNaN(v.currentTime)&&isFinite(v.currentTime))time=v.currentTime;
+    ended=!!v.ended;
+    hasError=hasError||!!v.error;
+    playing=!v.paused&&!v.ended&&v.readyState>=2;
+    buffering=!v.paused&&!v.ended&&v.readyState<3;
+  }
+  return JSON.stringify({ready:!!ready,playing:!!playing,ended:!!ended,buffering:!!buffering,hasError:!!hasError,time:(typeof time==='number'&&isFinite(time))?time:-1});
+})();
+"""
+
 /** Sandboxed WebView surface for official Dailymotion embed URLs (strict host allowlist, no local file access). */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun DailymotionEmbedSurface(
     videoId: String,
     muted: Boolean,
+    autoPlay: Boolean = true,
+    startSecond: Float = 0f,
+    embeddedTrailer: Boolean = false,
     modifier: Modifier = Modifier,
+    onPlayerReady: (EmbeddedTrailerHandle) -> Unit = {},
     onReady: () -> Unit = {},
     onPlaying: () -> Unit = {},
+    onPlayingChanged: (Boolean) -> Unit = {},
+    onLoadingChanged: (Boolean) -> Unit = {},
+    onEnded: () -> Unit = {},
     onError: (String) -> Unit = {},
-    onCurrentSecond: (Float) -> Unit = {}
+    onCurrentSecond: (Float) -> Unit = {},
+    onPlayerReleased: () -> Unit = {}
 ) {
     val cleanId = remember(videoId) { HayalTrailerSupport.cleanDailymotionId(videoId) }
-    val embedUrl = remember(cleanId, muted) {
-        cleanId?.let { "https://www.dailymotion.com/embed/video/$it?autoplay=1&mute=${if (muted) 1 else 0}&ui-logo=0&queue-enable=false" }
+    val embedUrl = remember(cleanId, startSecond, autoPlay) {
+        cleanId?.let {
+            HayalTrailerSupport.dailymotionEmbedUrl(
+                videoId = it,
+                startSecond = startSecond,
+                muted = muted,
+                autoPlay = autoPlay
+            )
+        }
     }
-    if (embedUrl == null) {
+    if (embedUrl == null || cleanId == null) {
         LaunchedEffect(videoId) { onError("INVALID_VIDEO_ID") }
         return
     }
+    val onPlayerReadyState = androidx.compose.runtime.rememberUpdatedState(onPlayerReady)
+    val onReadyState = androidx.compose.runtime.rememberUpdatedState(onReady)
+    val onPlayingState = androidx.compose.runtime.rememberUpdatedState(onPlaying)
+    val onPlayingChangedState = androidx.compose.runtime.rememberUpdatedState(onPlayingChanged)
+    val onLoadingChangedState = androidx.compose.runtime.rememberUpdatedState(onLoadingChanged)
+    val onEndedState = androidx.compose.runtime.rememberUpdatedState(onEnded)
+    val onErrorState = androidx.compose.runtime.rememberUpdatedState(onError)
+    val onCurrentSecondState = androidx.compose.runtime.rememberUpdatedState(onCurrentSecond)
+    val onPlayerReleasedState = androidx.compose.runtime.rememberUpdatedState(onPlayerReleased)
+
     val webViewRef = remember(cleanId) { mutableStateOf<android.webkit.WebView?>(null) }
     val pageLoaded = remember(cleanId) { mutableStateOf(false) }
     val pageFailed = remember(cleanId) { mutableStateOf(false) }
-    LaunchedEffect(cleanId, pageLoaded.value, pageFailed.value) {
-        if (!pageLoaded.value || pageFailed.value) return@LaunchedEffect
-        var sec = 0f
-        while (!pageFailed.value) {
-            kotlinx.coroutines.delay(1000L)
-            sec += 1f
-            onCurrentSecond(sec)
+    val releasedState = remember(cleanId) { mutableStateOf(false) }
+    val handle = remember(cleanId) {
+        fun exec(js: String) {
+            val wv = webViewRef.value ?: return
+            if (releasedState.value) return
+            wv.post { if (!releasedState.value) runCatching { wv.evaluateJavascript(js, null) } }
+        }
+        object : EmbeddedTrailerHandle {
+            override fun play() = exec(
+                DM_FIND_VIDEO_JS +
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.play();}catch(_){}try{window.postMessage(JSON.stringify({command:'play'}),'*');}catch(_){}})();"
+            )
+            override fun pause() = exec(
+                DM_FIND_VIDEO_JS +
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.pause();}catch(_){}try{window.postMessage(JSON.stringify({command:'pause'}),'*');}catch(_){}})();"
+            )
+            override fun seekTo(seconds: Float) {
+                val safeSec = seconds.coerceAtLeast(0f)
+                exec(
+                    DM_FIND_VIDEO_JS +
+                        "(function(){var s=$safeSec;var v=__hayalFindVideo(document);if(v)try{v.currentTime=s;}catch(_){}try{window.postMessage(JSON.stringify({command:'seek',parameters:[s]}),'*');}catch(_){}})();"
+                )
+            }
+            override fun mute() = exec(
+                DM_FIND_VIDEO_JS +
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=true;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[true]}),'*');}catch(_){}})();"
+            )
+            override fun unMute() = exec(
+                DM_FIND_VIDEO_JS +
+                    "(function(){var v=__hayalFindVideo(document);if(v)try{v.muted=false;}catch(_){}try{window.postMessage(JSON.stringify({command:'muted',parameters:[false]}),'*');}catch(_){}})();"
+            )
+            override fun setVolume(percent: Int) {
+                val vol = (percent.coerceIn(0, 100) / 100f)
+                val isMuted = percent <= 0
+                exec(
+                    DM_FIND_VIDEO_JS +
+                        "(function(){var vol=$vol;var v=__hayalFindVideo(document);if(v)try{v.volume=vol;v.muted=$isMuted;}catch(_){}try{window.postMessage(JSON.stringify({command:'volume',parameters:[vol]}),'*');}catch(_){}})();"
+                )
+            }
         }
     }
+
+    LaunchedEffect(muted, pageLoaded.value) {
+        if (pageLoaded.value && !pageFailed.value && !releasedState.value) {
+            if (muted) handle.mute() else handle.unMute()
+        }
+    }
+
+    LaunchedEffect(cleanId, pageLoaded.value, pageFailed.value) {
+        if (!pageLoaded.value || pageFailed.value) return@LaunchedEffect
+        var reportedReady = false
+        var wasPlaying = false
+        var wasBuffering = false
+        var reportedEnded = false
+        var appliedInitialSeek = startSecond < 1f
+        var lastSampleSec = -1
+        var lastLoggedSec = -1
+        var lastReportedTime = -1f
+        while (!pageFailed.value && !releasedState.value) {
+            val wv = webViewRef.value
+            val rawJson = if (wv != null && !releasedState.value) {
+                kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
+                    wv.post {
+                        if (releasedState.value) {
+                            if (cont.isActive) cont.resumeWith(Result.success(null))
+                            return@post
+                        }
+                        runCatching {
+                            wv.evaluateJavascript(DM_POLL_SCRIPT) { res ->
+                                if (cont.isActive) cont.resumeWith(Result.success(res))
+                            }
+                        }.onFailure {
+                            if (cont.isActive) cont.resumeWith(Result.success(null))
+                        }
+                    }
+                }
+            } else null
+
+            val parsed = rawJson?.let { raw ->
+                runCatching {
+                    val elem = com.google.gson.JsonParser.parseString(raw)
+                    val inner = if (elem.isJsonPrimitive && elem.asJsonPrimitive.isString) elem.asString else raw
+                    com.google.gson.JsonParser.parseString(inner).asJsonObject
+                }.getOrNull()
+            }
+
+            if (parsed != null && !releasedState.value) {
+                val hasError = parsed.get("hasError")?.asBoolean == true
+                if (hasError) {
+                    pageFailed.value = true
+                    if (embeddedTrailer) android.util.Log.i("HayTrailer", "Dailymotion error=HTML_5_PLAYER videoId=$cleanId")
+                    onLoadingChangedState.value(false)
+                    onPlayingChangedState.value(false)
+                    onErrorState.value("HTML_5_PLAYER")
+                    break
+                }
+                val isReady = parsed.get("ready")?.asBoolean == true
+                val isPlaying = parsed.get("playing")?.asBoolean == true
+                val isEnded = parsed.get("ended")?.asBoolean == true
+                val isBuffering = parsed.get("buffering")?.asBoolean == true
+                val time = parsed.get("time")?.asFloat ?: -1f
+
+                if (!reportedReady && (isReady || isPlaying)) {
+                    reportedReady = true
+                    onPlayerReadyState.value(handle)
+                    onReadyState.value()
+                    if (muted) handle.mute() else handle.unMute()
+                    if (!autoPlay) handle.pause()
+                    if (!appliedInitialSeek && startSecond >= 1f) {
+                        appliedInitialSeek = true
+                        if (time < startSecond - 1f) handle.seekTo(startSecond)
+                    }
+                }
+
+                if (isBuffering != wasBuffering) {
+                    wasBuffering = isBuffering
+                    onLoadingChangedState.value(isBuffering)
+                }
+
+                if (isEnded && !reportedEnded) {
+                    reportedEnded = true
+                    wasPlaying = false
+                    onLoadingChangedState.value(false)
+                    onPlayingChangedState.value(false)
+                    onEndedState.value()
+                } else if (!isEnded && isPlaying != wasPlaying) {
+                    wasPlaying = isPlaying
+                    reportedEnded = false
+                    if (embeddedTrailer) {
+                        android.util.Log.i("HayTrailer", if (isPlaying) "state=PLAYING" else "state=PAUSED")
+                    }
+                    if (isPlaying) {
+                        onLoadingChangedState.value(false)
+                        onPlayingState.value()
+                    }
+                    onPlayingChangedState.value(isPlaying)
+                }
+
+                if (time >= 0f && time.isFinite() && (isPlaying || kotlin.math.abs(time - lastReportedTime) >= 0.2f)) {
+                    lastReportedTime = time
+                    onCurrentSecondState.value(time)
+                    val sec = time.toInt()
+                    if (embeddedTrailer && isPlaying && sec != lastSampleSec) {
+                        if (lastSampleSec >= 0) {
+                            val delta = sec - lastSampleSec
+                            when {
+                                delta >= 6 -> android.util.Log.i("HayTrailer", "position change=forward")
+                                delta <= -6 || (delta <= -2 && sec <= 1) ->
+                                    android.util.Log.i("HayTrailer", "position change=rewind")
+                            }
+                        }
+                        lastSampleSec = sec
+                        if (sec > 0 && (sec in 1..15 || sec % 5 == 0) && sec != lastLoggedSec) {
+                            lastLoggedSec = sec
+                            android.util.Log.i("HayTrailer", "playing second=$sec videoId=$cleanId")
+                        }
+                    }
+                }
+            }
+            kotlinx.coroutines.delay(450L)
+        }
+    }
+
     DisposableEffect(cleanId) {
         onDispose {
+            releasedState.value = true
             runCatching {
                 webViewRef.value?.let { wv ->
+                    wv.evaluateJavascript(
+                        DM_FIND_VIDEO_JS + "(function(){var v=__hayalFindVideo(document);if(v){v.muted=true;v.pause();}})();",
+                        null
+                    )
                     wv.onPause()
                     wv.stopLoading()
                     wv.loadUrl("about:blank")
@@ -464,6 +718,8 @@ internal fun DailymotionEmbedSurface(
                 }
             }
             webViewRef.value = null
+            if (embeddedTrailer) android.util.Log.i("HayTrailer", "released")
+            onPlayerReleasedState.value()
         }
     }
     AndroidView(
@@ -489,10 +745,9 @@ internal fun DailymotionEmbedSurface(
                     }
 
                     override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                        if (!pageFailed.value && url != null && url != "about:blank") {
+                        if (!pageFailed.value && !releasedState.value && url != null && url != "about:blank") {
                             pageLoaded.value = true
-                            onReady()
-                            onPlaying()
+                            onPlayerReadyState.value(handle)
                         }
                     }
 
@@ -503,7 +758,8 @@ internal fun DailymotionEmbedSurface(
                     ) {
                         if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
                             pageFailed.value = true
-                            onError("VIDEO_NOT_FOUND")
+                            if (embeddedTrailer) android.util.Log.i("HayTrailer", "Dailymotion error=VIDEO_NOT_FOUND videoId=$cleanId")
+                            onErrorState.value("VIDEO_NOT_FOUND")
                         }
                     }
 
@@ -514,7 +770,8 @@ internal fun DailymotionEmbedSurface(
                     ) {
                         if (request?.isForMainFrame == true) {
                             pageFailed.value = true
-                            onError("HTML_5_PLAYER")
+                            if (embeddedTrailer) android.util.Log.i("HayTrailer", "Dailymotion error=HTML_5_PLAYER videoId=$cleanId")
+                            onErrorState.value("HTML_5_PLAYER")
                         }
                     }
                 }

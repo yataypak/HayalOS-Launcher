@@ -147,3 +147,18 @@ https://hayalos.tech · info@hayalos.tech
   - `./gradlew :app:testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 13s` (**102/102** JVM testi geçti: `total=102 fail=0 err=0 skip=0`).
 - **Bu ortamda hâlâ `BLOCKED` kalan maddeler (harici erişim/donanım gerekli)**: GitHub push/PR ve 4 eski dal karşılaştırması (madde 19, `.git` ve kimlik bilgisi yok), canlı fragman oynatma ilerlemesi / emülatör testleri (madde 1, 2, 20), fiziksel çoklu ekran / Mi Box / telefon-TV / Güncelleme Merkezi APK kurulum testleri (madde 3, 13, 17, 18), referans görsellerle canlı ekran piksel karşılaştırması (madde 4–7), belgelenmiş yayın haklı TV/radyo kaynakları (madde 9), gerçek Google Drive OAuth hesabı (madde 12), Cloudflare canlı HTTPS `wrangler deploy` (madde 14), 62 eserlik canlı indirme ve TTS/ses cihaz testi (madde 15), canlı tanıtım/yayın/temizlik (madde 21–23).
 
+### Fragman ortak kontrol ve gerçek ilerleme tamamlama • 24 Aralık 2026
+- **P0-1 Dailymotion oynatma kontrolü ve çalışma zamanı doğrulama uyumu (`VERIFIED` yerel, emülatör `BLOCKED`)**:
+  - `HayalTrailerSupport.kt`: Ortak `EmbeddedTrailerHandle` arayüzü (`play`, `pause`, `seekTo`, `mute`, `unMute`, `setVolume`) ve hem YouTube hem Dailymotion kimliklerini destekleyen `cleanAnyCandidateId` eklendi (`filterBlockedIds` ve `nextFallbackCandidate` artık Dailymotion engelli kimliklerini de süzer); `dailymotionEmbedUrl` `api=postMessage`, `start`, `mute` ve `autoplay` parametrelerini destekler.
+  - `SilentMediaPreview.kt`: `pruneBlockedEntries` ve `recordBlockedVideoId` Dailymotion ID’lerini kalıcı olarak saklar; `YouTubePlayer.asTrailerHandle()` adaptörü eklendi; `DailymotionEmbedSurface` içindeki yapay sayaç tamamen kaldırılarak gerçek HTML5 `<video>` / Dailymotion `postMessage` konum-durum izlemesi (`state=PLAYING`/`PAUSED`, `position change=forward`/`rewind`, `playing second=...`, `Dailymotion error=...`, `released`) ve tam oynatma/duraklatma/sarma/sessiz/ses seviyesi komutları bağlandı.
+  - `HayalMediaDetailDialog.kt`: `trailerPlayer` ve `surfacePlayer` ortak `EmbeddedTrailerHandle` üzerinden yönetilerek oynat, duraklat, ±10 sn sar, sessiz, ses odağı zayıflatma/bırakma, tam ekran konum aktarımı ve çıkışta durdurma YouTube ve Dailymotion arasında eşitlendi.
+  - `scripts/verify_release_runtime.py`: `verify_trailer` düzenli ifadeleri hem 11 karakterli YouTube hem 6–13 karakterli Dailymotion video kimliklerini, `"YouTube'da aç"` ve `"Dailymotion'da aç"` etiketlerini kabul edecek şekilde güncellendi.
+- **Son doğrulanan komutlar (`VERIFIED`)**:
+  - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` → `BUILD SUCCESSFUL` (**102/102** JVM testi geçti: `17 XML`, `failures=0 errors=0 skipped=0`; Debug APK ve AndroidTest APK derlendi).
+  - `python3 scripts/check_launcher_regressions.py` → 42/42 geçti (`0.208s`).
+  - `python3 scripts/check_haycast_remote.py` → 63 kontrol, `v72` PWA/asset/relay eşitliği ve V8/gamepad geçti.
+  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → 5/5 geçti (`0.038s`).
+  - `node --test scripts/test_haycast_relay.mjs` → 1/1 geçti (`300.6ms`).
+  - `bash scripts/test-release-notes.sh && python3 -m py_compile scripts/*.py` → başarılı (`ALL_SCRIPTS_OK`).
+- **Emülatör / cihaz `BLOCKED`**: Bu ortamda emülatör, ADB cihazı, `.git`/GitHub erişimi, Playwright, Google Drive OAuth, Cloudflare canlı dağıtım yetkisi ve yayıncı izin belgeleri bulunmadığı için `verify_release_runtime.py` ve gerçek cihaz kontrolleri yerel olarak çalıştırılamadı.
+
