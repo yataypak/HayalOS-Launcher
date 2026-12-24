@@ -340,5 +340,41 @@ class SetupTrailerSettingsHelpersTest {
         assertTrue(HayalPosterRepository.titleMatchScore("matrix", "thematrix") >= 80)
         assertTrue(HayalPosterRepository.titleMatchScore("breakingbad", "breakingbadtr") >= 80)
     }
-}
 
+    @Test
+    fun resolveMultiViewSlotsPreservesActiveSlotsAcrossRefreshes() {
+        val available = listOf("s|1", "s|2", "s|3", "s|4", "s|5")
+        val initial = resolveMultiViewSlots(
+            currentSlots = emptyList(),
+            availableOrderedKeys = available,
+            savedKeys = listOf("s|4", "s|2"),
+            initialKey = "s|3",
+            alreadyRestored = false,
+            initialKeyChanged = false
+        )
+        assertEquals(listOf("s|3", "s|4", "s|2", "s|1"), initial)
+
+        // Routine list refresh (e.g. EPG/logo update) must keep user's chosen layout and intentional empty slot
+        val userLayout = listOf("s|2", "", "s|5", "s|1")
+        val afterRefresh = resolveMultiViewSlots(
+            currentSlots = userLayout,
+            availableOrderedKeys = available,
+            savedKeys = listOf("s|4", "s|2"),
+            initialKey = "s|3",
+            alreadyRestored = true,
+            initialKeyChanged = false
+        )
+        assertEquals(userLayout, afterRefresh)
+
+        // Removed channel is cleared without disturbing other active slots
+        val afterRemoval = resolveMultiViewSlots(
+            currentSlots = userLayout,
+            availableOrderedKeys = listOf("s|1", "s|2", "s|3"),
+            savedKeys = emptyList(),
+            initialKey = "s|3",
+            alreadyRestored = true,
+            initialKeyChanged = false
+        )
+        assertEquals(listOf("s|2", "", "", "s|1"), afterRemoval)
+    }
+}

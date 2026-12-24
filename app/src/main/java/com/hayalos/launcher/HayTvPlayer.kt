@@ -541,7 +541,9 @@ private fun HayTvPlayerSession.PlayerAudioLifecycle(player: ExoPlayer) {
         onDispose {
             playerLifecycleOwner.lifecycle.removeObserver(observer)
             HayalAudioFocusCoordinator.release(HayalAudioFocusCoordinator.Owner.PLAYER)
-            runCatching { player.playWhenReady = false; player.pause() }
+            runCatching { youtubePlayer?.mute(); youtubePlayer?.pause() }
+            youtubeIsPlaying = false
+            runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
             runCatching {
                 playerActivity?.window?.let { window ->
                     val attributes = window.attributes
@@ -1664,6 +1666,8 @@ private fun HayTvPlayerSession.PlayerContent(
 
     fun exitPlayerPlayback() {
         pauseActivePlayer()
+        runCatching { youtubePlayer?.mute(); youtubePlayer?.pause() }
+        youtubeIsPlaying = false
         runCatching { player.playWhenReady = false; player.pause(); player.stop(); player.clearMediaItems() }
         onBack()
     }
@@ -4519,9 +4523,9 @@ private fun HayTvPlayerSession.PlayerContent(
             )
         }
         if (multiViewDialog) HayTvMultiViewDialog(
-            entries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() },
-            favoriteEntries = allEntries.filter { it.kind == "live" && it.streamUrl.isNotBlank() && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
-            initialEntry = currentChannel?.takeIf { it.kind == "live" },
+            entries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() },
+            favoriteEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+            initialEntry = currentChannel?.takeIf { it.kind == "live" && !hayIsRadioEntry(it) },
             sourceNames = sources.associate { it.id to it.name },
             onClose = {
                 multiViewDialog = false
@@ -5297,6 +5301,45 @@ private fun timeLabel(milliseconds: Long): String {
     return String.format(Locale.getDefault(), "%02d:%02d", total / 60L, total % 60L)
 }
  
+internal fun resolveMultiViewSlots(
+    currentSlots: List<String>,
+    availableOrderedKeys: List<String>,
+    savedKeys: List<String>,
+    initialKey: String?,
+    alreadyRestored: Boolean,
+    initialKeyChanged: Boolean,
+    maxSlots: Int = 4
+): List<String> {
+    val availableSet = availableOrderedKeys.toSet()
+    val validInitial = initialKey?.takeIf { it.isNotBlank() && it in availableSet }
+    val resolved = if (!alreadyRestored) {
+        (listOfNotNull(validInitial) +
+            savedKeys.filter { it.isNotBlank() && it in availableSet } +
+            availableOrderedKeys.filter { it.isNotBlank() })
+            .distinct()
+            .take(maxSlots)
+            .toMutableList()
+    } else {
+        val seen = mutableSetOf<String>()
+        val kept = MutableList(maxSlots) { index ->
+            val existing = currentSlots.getOrNull(index).orEmpty()
+            if (existing.isNotBlank() && existing in availableSet && seen.add(existing)) existing else ""
+        }
+        if (initialKeyChanged && validInitial != null) {
+            val existingIndex = kept.indexOf(validInitial)
+            if (existingIndex > 0) {
+                kept[existingIndex] = kept[0]
+                kept[0] = validInitial
+            } else if (existingIndex == -1) {
+                kept[0] = validInitial
+            }
+        }
+        kept
+    }
+    while (resolved.size < maxSlots) resolved.add("")
+    return resolved.take(maxSlots)
+}
+
 @Composable
 internal fun HayTvMultiViewDialog(
     entries: List<IptvEntry>,
@@ -5349,15 +5392,25 @@ internal fun HayTvMultiViewDialog(
             multiPrefs.getInt("slot_resize_$index", 0).coerceIn(0, 2)
         }).toTypedArray())
     }
+    var lastInitialKey by remember { mutableStateOf<String?>(null) }
     fun entryKey(entry: IptvEntry): String = "${entry.sourceId}|${entry.id}"
     LaunchedEffect(entries, initialEntry?.sourceId, initialEntry?.id) {
-        selectedIds.clear()
-        val availableKeys = entries.map(::entryKey).toSet()
-        val savedKeys = multiPrefs.getString("slot_channels", "").orEmpty()
-            .split("\n").filter { it.isNotBlank() && it in availableKeys }
-        val ordered = (listOfNotNull(initialEntry?.let(::entryKey)) + savedKeys + entries.map(::entryKey)).distinct()
-        selectedIds.addAll(ordered.take(4))
-        while (selectedIds.size < 4) selectedIds.add("")
+        val availableKeys = entries.map(::entryKey)
+        val initialKey = initialEntry?.let(::entryKey)
+        val savedKeys = multiPrefs.getString("slot_channels", "").orEmpty().split("\n")
+        val updated = resolveMultiViewSlots(
+            currentSlots = selectedIds.toList(),
+            availableOrderedKeys = availableKeys,
+            savedKeys = savedKeys,
+            initialKey = initialKey,
+            alreadyRestored = channelsRestored,
+            initialKeyChanged = channelsRestored && initialKey != lastInitialKey
+        )
+        if (selectedIds.size != updated.size || selectedIds.toList() != updated) {
+            selectedIds.clear()
+            selectedIds.addAll(updated)
+        }
+        lastInitialKey = initialKey
         channelsRestored = true
     }
     LaunchedEffect(selectedIds.toList(), channelsRestored) {
@@ -5548,8 +5601,7 @@ internal fun HayTvMultiViewDialog(
                                                 stalledSamples = 0
                                                 lastPositionMs = -1L
                                                 slotRefreshGenerations[slotIndex]++
-                                            },
-                                            modifier = Modifier.size(30.dp)
+                                            }
                                         ) {
                                             Icon(Icons.Rounded.Refresh, "Bu pencerenin yayınını yenile", tint = HayPurpleBright, modifier = Modifier.size(17.dp))
                                         }
@@ -5558,8 +5610,7 @@ internal fun HayTvMultiViewDialog(
                                                 focusedSlot = slotIndex
                                                 mutedSlots[slotIndex] = !mutedSlots[slotIndex]
                                                 slotFocusRequesters[slotIndex].requestFocus()
-                                            },
-                                            modifier = Modifier.size(30.dp)
+                                            }
                                         ) {
                                             Icon(
                                                 if (mutedSlots[slotIndex]) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
@@ -5639,13 +5690,22 @@ internal fun HayTvMultiViewDialog(
                                             fontSize = 9.sp, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
                                     }
                                     val streamPlayer = remember(entry?.sourceId, entry?.id, entry?.streamUrl, slotIndex, refreshGeneration, slotRefreshGenerations[slotIndex]) {
-                                        entry?.let {
-                                            ExoPlayer.Builder(context).build().apply {
-                                                volume = 0f // Wait for audio focus before the first decoded sample.
-                                                setMediaItem(MediaItem.fromUri(it.streamUrl))
-                                                playWhenReady = appInForeground
-                                                prepare()
-                                            }
+                                        entry?.takeIf { it.streamUrl.isNotBlank() }?.let { safeEntry ->
+                                            runCatching {
+                                                ExoPlayer.Builder(context).build().apply {
+                                                    volume = 0f // Wait for audio focus before the first decoded sample.
+                                                    setMediaItem(MediaItem.fromUri(safeEntry.streamUrl))
+                                                    playWhenReady = appInForeground
+                                                    prepare()
+                                                }
+                                            }.getOrNull()
+                                        }
+                                    }
+                                    LaunchedEffect(entry?.sourceId, entry?.id, entry?.streamUrl, streamPlayer) {
+                                        if (entry != null && streamPlayer == null) {
+                                            tileError = true
+                                            tileBuffering = false
+                                            tileErrorMessage = "Bu pencere için oynatıcı başlatılamadı."
                                         }
                                     }
                                     LaunchedEffect(streamPlayer, focusedSlot, slotIndex, mutedSlots[slotIndex], slotVolumes[slotIndex], allMuted, appInForeground) {
@@ -5677,9 +5737,15 @@ internal fun HayTvMultiViewDialog(
                                                 tileBuffering = true
                                                 lastPositionMs = -1L
                                                 stalledSamples = 0
-                                                streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
-                                                streamPlayer.playWhenReady = true
-                                                streamPlayer.prepare()
+                                                runCatching {
+                                                    streamPlayer.setMediaItem(MediaItem.fromUri(retryUrl))
+                                                    streamPlayer.playWhenReady = true
+                                                    streamPlayer.prepare()
+                                                }.onFailure {
+                                                    tileError = true
+                                                    tileBuffering = false
+                                                    tileErrorMessage = "Yayın adresi açılamadı."
+                                                }
                                             }
                                         }
                                     }
@@ -5747,7 +5813,8 @@ internal fun HayTvMultiViewDialog(
                                         streamPlayer?.addListener(listener)
                                         onDispose {
                                             streamPlayer?.removeListener(listener)
-                                            streamPlayer?.release()
+                                            runCatching { streamPlayer?.stop(); streamPlayer?.clearMediaItems() }
+                                            runCatching { streamPlayer?.release() }
                                         }
                                     }
                                     Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp))

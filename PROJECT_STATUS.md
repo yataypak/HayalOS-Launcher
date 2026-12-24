@@ -106,3 +106,19 @@ https://hayalos.tech · info@hayalos.tech
   - `./gradlew :app:testDebugUnitTest --console=plain` → 99/99 JVM testi geçti (`BUILD SUCCESSFUL in 38s`).
 - **Hâlâ harici ortam nedeniyle `BLOCKED` olan maddeler**: GitHub Actions `#157`/`#152` canlı kayıt erişimi, 4 eski dalın Git karşılaştırması/birleştirilmesi (`.git` yok), Android 13 emülatör/gerçek fragman oynatma ve ekran görüntüleri (`#28`), fiziksel Mi Box/Mi Stick/Google TV/Fire TV/telefon/tablet testleri, Google Drive OAuth, Cloudflare canlı `wrangler deploy`, yayıncı izin belgeleri ve imzalı release APK yayını.
 
+### HayPlayer ve çoklu ekran son denetimi • 24 Aralık 2026
+- **Tamamlanan hata düzeltmeleri (`VERIFIED` yerel)**:
+  - `HayTvPlayer.kt` (`PlayerLifecycle.onDispose` ve `exitPlayerPlayback`): çıkış/kapatma sırasında `youtubePlayer` sessize alınıp duraklatılır (`mute`/`pause`, `youtubeIsPlaying = false`) ve `ExoPlayer` durdurulup medya kuyruğu temizlenir (`stop`/`clearMediaItems`).
+  - `HayTvPlayer.kt` (`HayTvMultiViewDialog` çağrısı): `entries`, `favoriteEntries` ve `initialEntry` filtrelerine `!hayIsRadioEntry(it)` eklenerek radyo kanallarının TV çoklu ekranına karışması engellendi.
+  - `HayTvPlayer.kt` (`resolveMultiViewSlots` yardımcısı ve `HayTvMultiViewDialog`): EPG/logo gibi liste yenilemelerinde aktif çoklu ekran yuvaları ve bilinçli boş yuvalar korunur, yalnızca kaldırılan kanallar temizlenir.
+  - `HayTvPlayer.kt` (`HayTvMultiViewDialog` `ExoPlayer` ve erişilebilirlik): boş URL kontrolü ve `runCatching` ile güvenli oynatıcı oluşturma/yeniden deneme, hata durumunda temiz mesaj, `onDispose` sırasında `stop`/`clearMediaItems`/`release` ve yenile/ses ikon düğmelerinde `size(30.dp)` kaldırılarak `48.dp` dokunma alanı sağlandı.
+  - Denetimde `recordListFocus` odak geri dönüşünün (`3803. satır`), `HayBookPage.kt` / `HayalSetup.kt` `BackHandler` bağlantılarının ve `HayBook*` / `HayalSetup*` / `haycast-pwa/` / `cloudflare/` içinde kaldırılmış modül kalıntısı olmadığının (`0` eşleşme) zaten temiz olduğu doğrulandı.
+- **Yeni birim testi**: `SetupTrailerSettingsHelpersTest.kt` içine `resolveMultiViewSlotsPreservesActiveSlotsAcrossRefreshes` eklendi.
+- **Son doğrulanan komutlar (`VERIFIED`)**:
+  - `python3 scripts/check_launcher_regressions.py` → 42/42 geçti (`0.266s`).
+  - `python3 scripts/check_haycast_remote.py` → 63 statik kontrol, `v72` PWA/asset/relay eşitliği ve V8/gamepad geçti.
+  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → 5/5 geçti (`0.116s`).
+  - `node --test scripts/test_haycast_relay.mjs` → 1/1 geçti (`311.6ms`).
+  - `compile_applet` → `Build succeeded - the applet is compiled`.
+  - `./gradlew :app:testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 21s` (**100/100** JVM testi geçti: `total=100 fail=0 err=0 skip=0`).
+- **`BLOCKED` kalan harici maddeler**: GitHub Actions `#157`/`#152` ve eski dal denetimleri (`.git`/kimlik bilgisi yok), Android 13 emülatör/gerçek fragman oynatma ve ekran görüntüleri (`#28`), fiziksel Mi Box/Mi Stick/Google TV/Fire TV/telefon/tablet testleri, Google Drive OAuth, Cloudflare canlı `wrangler deploy`, yayıncı izin belgeleri ve imzalı release APK yayını.
