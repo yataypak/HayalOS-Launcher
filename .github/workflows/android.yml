@@ -18,6 +18,7 @@ on:
       - "gradle.properties"
       - "gradlew"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-tests.yml"
   pull_request:
     branches: [ "main" ]
     paths:
@@ -35,6 +36,7 @@ on:
       - "gradle.properties"
       - "gradlew"
       - ".github/workflows/android.yml"
+      - ".github/workflows/android-tests.yml"
   workflow_dispatch:
     inputs:
       publish:
@@ -164,7 +166,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hayalos-components"
           cp ocrcomponent/build/outputs/apk/release/ocrcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk"
           cp translationcomponent/build/outputs/apk/release/translationcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk"
-          cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk"
+          cp speechcomponent/build/outputs/apk/release/speechcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima-v2.apk"
           cp pdfcomponent/build/outputs/apk/release/pdfcomponent-release.apk "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           for APK in "$RUNNER_TEMP/hayalos-components/"*.apk; do
@@ -174,7 +176,7 @@ jobs:
           done
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-OCR.apk" | grep -F "package: name='com.hayalos.launcher.component.ocr'"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ceviri.apk" | grep -F "package: name='com.hayalos.launcher.component.translation'"
-          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'"
+          "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-Ses-Tanima-v2.apk" | grep -F "package: name='com.hayalos.launcher.component.speech'" | grep -F "versionCode='2'"
           "$BUILD_TOOLS/aapt" dump badging "$RUNNER_TEMP/hayalos-components/HayalOS-PDF.apk" | grep -F "package: name='com.hayalos.launcher.component.pdf'"
           du -h "$RUNNER_TEMP/hayalos-components/"*.apk
 

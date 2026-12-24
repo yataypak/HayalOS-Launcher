@@ -3,8 +3,40 @@ name: HayalOS Android Tests
 on:
   push:
     branches: [ "main" ]
+    paths:
+      - "app/**"
+      - "updater/**"
+      - "component-api/**"
+      - "translationcomponent/**"
+      - "ocrcomponent/**"
+      - "speechcomponent/**"
+      - "pdfcomponent/**"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/android-tests.yml"
   pull_request:
     branches: [ "main" ]
+    paths:
+      - "app/**"
+      - "updater/**"
+      - "component-api/**"
+      - "translationcomponent/**"
+      - "ocrcomponent/**"
+      - "speechcomponent/**"
+      - "pdfcomponent/**"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/android-tests.yml"
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * *'

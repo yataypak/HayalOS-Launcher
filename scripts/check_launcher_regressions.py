@@ -26,6 +26,29 @@ class LauncherRegressionGuards(unittest.TestCase):
             else:
                 self.assertEqual(story["license"], "CC-BY-NC", story["id"])
 
+    def test_speech_component_versioned_release_asset(self):
+        repo = Path(__file__).resolve().parents[1]
+        gradle = (repo / "speechcomponent/build.gradle.kts").read_text(encoding="utf-8")
+        release = (repo / ".github/workflows/android.yml").read_text(encoding="utf-8")
+        components = source("HayalComponents.kt")
+        self.assertIn("versionCode = 2", gradle)
+        self.assertIn("HayalOS-Ses-Tanima-v2.apk", components)
+        self.assertIn("if (this == PDF || this == SPEECH) 2L else 1L", components)
+        self.assertIn("HayalOS-Ses-Tanima-v2.apk", release)
+        self.assertIn("versionCode='2'", release)
+
+    def test_release_and_android_tests_trigger_on_same_source_paths(self):
+        repo = Path(__file__).resolve().parents[1]
+        release = (repo / ".github/workflows/android.yml").read_text(encoding="utf-8")
+        tests = (repo / ".github/workflows/android-tests.yml").read_text(encoding="utf-8")
+        def push_paths(workflow):
+            block = workflow.split("  push:\n", 1)[1].split("  pull_request:", 1)[0]
+            return {line.strip() for line in block.splitlines() if line.strip().startswith("- ")}
+        self.assertTrue(push_paths(release))
+        self.assertEqual(push_paths(release), push_paths(tests))
+        self.assertIn('- ".github/workflows/android-tests.yml"', push_paths(tests))
+        self.assertNotIn('- "docs/**"', push_paths(tests))
+
     def test_retired_feed_is_absent_from_distribution(self):
         repo = Path(__file__).resolve().parents[1]
         markers = ("haylife", "hayuniverse", "hayfeed", "hay_feed", "hay-feed", "hayalos_reader", "feedreader", "feedscreen")
