@@ -656,79 +656,118 @@ object ShelfTitleAppearancePrefs {
     private const val FILE = "hayalos_shelf_title_appearance"
     private val cache = mutableStateMapOf<String, ShelfTitleAppearance>()
     private val loaded = mutableSetOf<String>()
+    // Settings Center uses plural section IDs; the existing home renderer
+    // uses movie/live. Keep the original renderer keys and migrate missing
+    // fields without overwriting any previously configured renderer value.
+    private fun canonicalKey(key: String): String = when (key) {
+        "movies" -> "movie"
+        "channels" -> "live"
+        else -> key
+    }
+
+    private fun migrateAlias(p: android.content.SharedPreferences, key: String) {
+        val alias = when (key) {
+            "movie" -> "movies"
+            "live" -> "channels"
+            else -> return
+        }
+        val prefix = alias + "_"
+        val editor = p.edit()
+        var changed = false
+        p.all.forEach { (name, value) ->
+            if (name.startsWith(prefix)) {
+                val target = key + "_" + name.removePrefix(prefix)
+                if (!p.contains(target)) {
+                    when (value) {
+                        is Boolean -> editor.putBoolean(target, value)
+                        is Int -> editor.putInt(target, value)
+                        is String -> editor.putString(target, value)
+                        else -> return@forEach
+                    }
+                    changed = true
+                }
+            }
+        }
+        if (changed) editor.apply()
+    }
+
     fun get(context: Context, key: String): ShelfTitleAppearance {
-        if (loaded.add(key)) {
+        val storageKey = canonicalKey(key)
+        if (loaded.add(storageKey)) {
             val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            cache[key] = ShelfTitleAppearance(
-                p.getBoolean("${key}_background", true),
-                p.getBoolean("${key}_outline", true),
-                p.getBoolean("${key}_iconBackground", false),
-                p.getInt("${key}_radius", 2).coerceIn(0, 4),
-                p.getInt("${key}_opacity", 2).coerceIn(0, 4),
-                p.getInt("${key}_accent", -1).coerceIn(-1, 9),
-                p.getInt("${key}_railWidth", 2).coerceIn(0, 4),
-                p.getInt("${key}_cardWidth", 2).coerceIn(0, 4),
-                p.getInt("${key}_cardHeight", 2).coerceIn(0, 4),
-                p.getInt("${key}_categoryHeight", 2).coerceIn(0, 4),
-                p.getInt("${key}_titleSize", 2).coerceIn(0, 4),
-                p.getInt("${key}_iconSize", 2).coerceIn(0, 4),
-                p.getInt("${key}_categoryTextSize", 2).coerceIn(0, 4),
-                p.getInt("${key}_titleTextColor", 9).coerceIn(0, 9),
-                p.getInt("${key}_categoryColor", -1).coerceIn(-1, 9),
-                p.getInt("${key}_titleIcon", -1).coerceIn(-1, 7),
-                p.getBoolean("${key}_showCategoryDots", false),
-                p.getInt("${key}_iconColor", 9).coerceIn(0, 9),
-                p.getBoolean("${key}_categoryBackground", true),
-                p.getBoolean("${key}_categoryOutline", true),
-                p.getInt("${key}_categoryRadius", 0).coerceIn(0, 4),
-                p.getInt("${key}_cardRadius", 2).coerceIn(0, 4),
-                p.getBoolean("${key}_cardOverlay", true),
-                p.getBoolean("${key}_cardOutline", true),
-                p.getInt("${key}_cardTextSize", 2).coerceIn(0, 4),
-                p.getInt("${key}_cardGap", 1).coerceIn(0, 4),
-                p.getString("${key}_titleOverride", "") ?: "",
-                p.getInt("${key}_cardColor", -1).coerceIn(-1, 9),
-                p.getInt("${key}_cardTextColor", 9).coerceIn(0, 9),
-                p.getInt("${key}_categoryTextColor", 9).coerceIn(0, 9),
-                p.getInt("${key}_fontFamily", 0).coerceIn(0, 4)
+            migrateAlias(p, storageKey)
+            cache[storageKey] = ShelfTitleAppearance(
+                p.getBoolean("${storageKey}_background", true),
+                p.getBoolean("${storageKey}_outline", true),
+                p.getBoolean("${storageKey}_iconBackground", false),
+                p.getInt("${storageKey}_radius", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_opacity", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_accent", -1).coerceIn(-1, 9),
+                p.getInt("${storageKey}_railWidth", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_cardWidth", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_cardHeight", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_categoryHeight", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_titleSize", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_iconSize", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_categoryTextSize", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_titleTextColor", 9).coerceIn(0, 9),
+                p.getInt("${storageKey}_categoryColor", -1).coerceIn(-1, 9),
+                p.getInt("${storageKey}_titleIcon", -1).coerceIn(-1, 7),
+                p.getBoolean("${storageKey}_showCategoryDots", false),
+                p.getInt("${storageKey}_iconColor", 9).coerceIn(0, 9),
+                p.getBoolean("${storageKey}_categoryBackground", true),
+                p.getBoolean("${storageKey}_categoryOutline", true),
+                p.getInt("${storageKey}_categoryRadius", 0).coerceIn(0, 4),
+                p.getInt("${storageKey}_cardRadius", 2).coerceIn(0, 4),
+                p.getBoolean("${storageKey}_cardOverlay", true),
+                p.getBoolean("${storageKey}_cardOutline", true),
+                p.getInt("${storageKey}_cardTextSize", 2).coerceIn(0, 4),
+                p.getInt("${storageKey}_cardGap", 1).coerceIn(0, 4),
+                p.getString("${storageKey}_titleOverride", "") ?: "",
+                p.getInt("${storageKey}_cardColor", -1).coerceIn(-1, 9),
+                p.getInt("${storageKey}_cardTextColor", 9).coerceIn(0, 9),
+                p.getInt("${storageKey}_categoryTextColor", 9).coerceIn(0, 9),
+                p.getInt("${storageKey}_fontFamily", 0).coerceIn(0, 4)
             )
         }
-        return cache[key] ?: ShelfTitleAppearance()
+        return cache[storageKey] ?: ShelfTitleAppearance()
     }
     fun set(context: Context, key: String, a: ShelfTitleAppearance) {
-        cache[key] = a
+        val storageKey = canonicalKey(key)
+        loaded.add(storageKey)
+        cache[storageKey] = a
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean("${key}_background", a.background)
-            .putBoolean("${key}_outline", a.outline)
-            .putBoolean("${key}_iconBackground", a.iconBackground)
-            .putInt("${key}_radius", a.radius)
-            .putInt("${key}_opacity", a.opacity)
-            .putInt("${key}_accent", a.accent)
-            .putInt("${key}_railWidth", a.railWidth)
-            .putInt("${key}_cardWidth", a.cardWidth)
-            .putInt("${key}_cardHeight", a.cardHeight)
-            .putInt("${key}_categoryHeight", a.categoryHeight)
-            .putInt("${key}_titleSize", a.titleSize)
-            .putInt("${key}_iconSize", a.iconSize)
-            .putInt("${key}_categoryTextSize", a.categoryTextSize)
-            .putInt("${key}_titleTextColor", a.titleTextColor)
-            .putInt("${key}_categoryColor", a.categoryColor)
-            .putInt("${key}_titleIcon", a.titleIcon)
-            .putBoolean("${key}_showCategoryDots", a.showCategoryDots)
-            .putInt("${key}_iconColor", a.iconColor)
-            .putBoolean("${key}_categoryBackground", a.categoryBackground)
-            .putBoolean("${key}_categoryOutline", a.categoryOutline)
-            .putInt("${key}_categoryRadius", a.categoryRadius)
-            .putInt("${key}_cardRadius", a.cardRadius)
-            .putBoolean("${key}_cardOverlay", a.cardOverlay)
-            .putBoolean("${key}_cardOutline", a.cardOutline)
-            .putInt("${key}_cardTextSize", a.cardTextSize)
-            .putInt("${key}_cardGap", a.cardGap)
-            .putString("${key}_titleOverride", a.titleOverride)
-            .putInt("${key}_cardColor", a.cardColor)
-            .putInt("${key}_cardTextColor", a.cardTextColor)
-            .putInt("${key}_categoryTextColor", a.categoryTextColor)
-            .putInt("${key}_fontFamily", a.fontFamily).apply()
+            .putBoolean("${storageKey}_background", a.background)
+            .putBoolean("${storageKey}_outline", a.outline)
+            .putBoolean("${storageKey}_iconBackground", a.iconBackground)
+            .putInt("${storageKey}_radius", a.radius)
+            .putInt("${storageKey}_opacity", a.opacity)
+            .putInt("${storageKey}_accent", a.accent)
+            .putInt("${storageKey}_railWidth", a.railWidth)
+            .putInt("${storageKey}_cardWidth", a.cardWidth)
+            .putInt("${storageKey}_cardHeight", a.cardHeight)
+            .putInt("${storageKey}_categoryHeight", a.categoryHeight)
+            .putInt("${storageKey}_titleSize", a.titleSize)
+            .putInt("${storageKey}_iconSize", a.iconSize)
+            .putInt("${storageKey}_categoryTextSize", a.categoryTextSize)
+            .putInt("${storageKey}_titleTextColor", a.titleTextColor)
+            .putInt("${storageKey}_categoryColor", a.categoryColor)
+            .putInt("${storageKey}_titleIcon", a.titleIcon)
+            .putBoolean("${storageKey}_showCategoryDots", a.showCategoryDots)
+            .putInt("${storageKey}_iconColor", a.iconColor)
+            .putBoolean("${storageKey}_categoryBackground", a.categoryBackground)
+            .putBoolean("${storageKey}_categoryOutline", a.categoryOutline)
+            .putInt("${storageKey}_categoryRadius", a.categoryRadius)
+            .putInt("${storageKey}_cardRadius", a.cardRadius)
+            .putBoolean("${storageKey}_cardOverlay", a.cardOverlay)
+            .putBoolean("${storageKey}_cardOutline", a.cardOutline)
+            .putInt("${storageKey}_cardTextSize", a.cardTextSize)
+            .putInt("${storageKey}_cardGap", a.cardGap)
+            .putString("${storageKey}_titleOverride", a.titleOverride)
+            .putInt("${storageKey}_cardColor", a.cardColor)
+            .putInt("${storageKey}_cardTextColor", a.cardTextColor)
+            .putInt("${storageKey}_categoryTextColor", a.categoryTextColor)
+            .putInt("${storageKey}_fontFamily", a.fontFamily).apply()
     }
     fun reset(context: Context, key: String) {
         set(context, key, ShelfTitleAppearance())
@@ -768,8 +807,31 @@ fun ShelfTitleAppearanceDialog(
             val shelfPreviewRadius = listOf(0, 4, 7, 12, 18)[a.cardRadius.coerceIn(0, 4)]
             val categoryPreviewRadius = listOf(0, 4, 8, 12, 18)[a.categoryRadius.coerceIn(0, 4)]
             Row(Modifier.fillMaxWidth().height(62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(categoryPreviewRadius.dp)).background(swatches[(a.categoryColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .8f)), contentAlignment = Alignment.Center) { Text("KATEGORİ", color = Color.White, fontSize = 9.sp) }
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(shelfPreviewRadius.dp)).background(swatches[(a.cardColor.coerceAtLeast(0)).coerceIn(0, swatches.lastIndex)].copy(alpha = .65f)), contentAlignment = Alignment.Center) { Text("İÇERİK KARTI", color = Color.White, fontSize = 9.sp) }
+                val categoryShape = RoundedCornerShape(categoryPreviewRadius.dp)
+                val cardShape = RoundedCornerShape(shelfPreviewRadius.dp)
+                val categoryTint = if (a.categoryColor >= 0) swatches[a.categoryColor] else Color(0xFF75D8FF)
+                val cardTint = if (a.cardColor >= 0) swatches[a.cardColor] else Color(0xFF75D8FF)
+                val previewFont = listOf(FontFamily.Default, FontFamily.SansSerif, FontFamily.Serif, FontFamily.Monospace, FontFamily.Cursive)[a.fontFamily]
+                val previewSizes = listOf(7, 8, 9, 10, 11)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(categoryShape)
+                        .background(if (a.categoryBackground) categoryTint.copy(alpha = .22f) else Color.Transparent)
+                        .then(if (a.categoryOutline) Modifier.border(1.dp, categoryTint, categoryShape) else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (a.showCategoryDots) Box(Modifier.size(6.dp).background(categoryTint, CircleShape))
+                        Text("KATEGORİ", color = swatches[a.categoryTextColor], fontFamily = previewFont, fontSize = previewSizes[a.categoryTextSize].sp)
+                    }
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(cardShape)
+                        .background(cardTint.copy(alpha = if (a.cardOverlay) .20f else .48f))
+                        .then(if (a.cardOutline) Modifier.border(1.dp, cardTint, cardShape) else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("İÇERİK KARTI", color = swatches[a.cardTextColor], fontFamily = previewFont, fontSize = previewSizes[a.cardTextSize].sp)
+                }
             }
             listOf("Hazır tasarım","Başlık ve zemin","Boyut ve yazı","Köşeler ve kartlar","Renkler ve ikon").withIndex().toList().chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(i,name)->FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(7.dp),selected=shelfGroup==i,onClick={shelfGroup=i}){Text(name,color=Color.White,fontSize=10.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}
             if(shelfGroup==0){

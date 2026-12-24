@@ -327,6 +327,36 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
+    fun shelfCatalogAliasesShareRendererPrefsAndPreserveExistingValues() {
+        val ctx = InMemoryPrefsContext()
+        val prefs = ctx.getSharedPreferences("hayalos_shelf_title_appearance", Context.MODE_PRIVATE)
+        ShelfTitleAppearancePrefs.clearCache()
+        try {
+            prefs.edit()
+                .putInt("movies_cardWidth", 4)
+                .putInt("movies_titleTextColor", 2)
+                .putInt("movie_titleTextColor", 6)
+                .putBoolean("channels_categoryOutline", false)
+                .apply()
+            assertEquals(4, ShelfTitleAppearancePrefs.get(ctx, "movie").cardWidth)
+            assertEquals(6, ShelfTitleAppearancePrefs.get(ctx, "movies").titleTextColor)
+            assertFalse(ShelfTitleAppearancePrefs.get(ctx, "live").categoryOutline)
+            val film = ShelfTitleAppearancePrefs.get(ctx, "movies")
+            ShelfTitleAppearancePrefs.set(ctx, "movies", film.copy(cardWidth = 1))
+            assertEquals(1, ShelfTitleAppearancePrefs.get(ctx, "movie").cardWidth)
+            val tv = ShelfTitleAppearancePrefs.get(ctx, "live")
+            ShelfTitleAppearancePrefs.set(ctx, "live", tv.copy(categoryOutline = true))
+            assertTrue(ShelfTitleAppearancePrefs.get(ctx, "channels").categoryOutline)
+            ShelfTitleAppearancePrefs.clearCache()
+            assertEquals(1, ShelfTitleAppearancePrefs.get(ctx, "movies").cardWidth)
+            assertTrue(ShelfTitleAppearancePrefs.get(ctx, "channels").categoryOutline)
+            assertEquals(4, prefs.getInt("movies_cardWidth", -1))
+        } finally {
+            ShelfTitleAppearancePrefs.clearCache()
+        }
+    }
+
+    @Test
     fun topIconStyleAndShapeAndShelfCategoryOutlineWork() {
         val ctx = InMemoryPrefsContext()
         TopIconAppearancePrefs.clearCache()
