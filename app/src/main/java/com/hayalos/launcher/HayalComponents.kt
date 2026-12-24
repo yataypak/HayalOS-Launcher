@@ -46,12 +46,59 @@ internal object HayalComponents {
             context.packageManager.checkSignatures(context.packageName, component.pkg) == PackageManager.SIGNATURE_MATCH
     }.getOrDefault(false)
 
+    internal fun buildNativeLibrarySearchPath(
+        sourceDir: String,
+        splitSourceDirs: Array<String>?,
+        nativeLibraryDir: String?,
+        supportedAbis: Array<String>,
+        is64Bit: Boolean
+    ): String {
+        val paths = linkedSetOf<String>()
+        if (!nativeLibraryDir.isNullOrBlank()) {
+            paths += nativeLibraryDir
+        }
+        val apks = buildList {
+            if (sourceDir.isNotBlank()) add(sourceDir)
+            splitSourceDirs?.filter { it.isNotBlank() }?.let(::addAll)
+        }
+        val allowedAbis = supportedAbis.filter { abi ->
+            abi.contains("64") == is64Bit
+        }.ifEmpty { supportedAbis.toList() }
+        for (apk in apks) {
+            val file = File(apk)
+            if (!file.isFile) continue
+            val apkAbis = runCatching {
+                java.util.zip.ZipFile(file).use { zip ->
+                    zip.entries().asSequence()
+                        .map { it.name }
+                        .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                        .map { it.removePrefix("lib/").substringBefore('/') }
+                        .toSet()
+                }
+            }.getOrDefault(emptySet())
+            for (abi in allowedAbis) {
+                if (abi in apkAbis) {
+                    paths += "$apk!/lib/$abi"
+                }
+            }
+        }
+        return paths.joinToString(File.pathSeparator)
+    }
+
     @Synchronized private fun load(context: Context, component: HayalComponent): Any {
         check(isInstalled(context, component)) { "${component.title} bileşeni kurulu değil veya imzası uyumsuz." }
         val info = context.packageManager.getApplicationInfo(component.pkg, 0)
-        val key = "${component.pkg}:${info.sourceDir}"
+        val splitKey = info.splitSourceDirs?.joinToString(",").orEmpty()
+        val key = "${component.pkg}:${info.sourceDir}:$splitKey"
         val loader = loaders.getOrPut(key) {
-            DexClassLoader(info.sourceDir, context.codeCacheDir.absolutePath, info.nativeLibraryDir, context.classLoader)
+            val librarySearchPath = buildNativeLibrarySearchPath(
+                sourceDir = info.sourceDir,
+                splitSourceDirs = info.splitSourceDirs,
+                nativeLibraryDir = info.nativeLibraryDir,
+                supportedAbis = Build.SUPPORTED_ABIS,
+                is64Bit = android.os.Process.is64Bit()
+            )
+            DexClassLoader(info.sourceDir, context.codeCacheDir.absolutePath, librarySearchPath, context.classLoader)
         }
         return Class.forName(component.entry, true, loader).getDeclaredConstructor().newInstance()
     }
