@@ -116,7 +116,9 @@ internal object HayalUpdaterEngine {
                     HayalUpdateManager.recordHistory(context, release, "completed", "APK doğrulandı ve dosya olarak kaydedildi.", 100)
                     "APK doğrulandı ve kaydedildi."
                 } catch (error: Exception) {
-                    outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    if (ownsMediaStoreRow) {
+                        outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    }
                     meter.phase("Başarısız")
                     throw error
                 }
@@ -164,7 +166,7 @@ internal object HayalUpdaterEngine {
             return message
         }
         if (!apk.isFile) {
-            prefs.edit().remove("pending_apk_path").putString("install_state", "failed")
+            prefs.edit().remove("pending_apk_path").remove("pending_install_tag").putString("install_state", "failed")
                 .putString("install_message", "İndirilen APK dosyası bulunamadı. Güncellemeyi yeniden indir.").apply()
             return "İndirilen APK dosyası bulunamadı. Güncellemeyi yeniden indir."
         }
@@ -196,7 +198,7 @@ internal object HayalUpdaterEngine {
             }
         } catch (error: Exception) {
             val message = "Kurulum öncesi APK doğrulaması başarısız: ${error.message ?: error.javaClass.simpleName}"
-            prefs.edit().remove("pending_apk_path").putString("install_state", "failed")
+            prefs.edit().remove("pending_apk_path").remove("pending_install_tag").putString("install_state", "failed")
                 .putString("install_message", message).apply()
             message
         }

@@ -42,7 +42,7 @@ Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kal
 
 [Tema galerisi](assets/themes/README.md)
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli arşiv, ana daldaki PWA ile aynı kaynak)
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v72`, canlı dağıtım ve yeni ekran görüntüleri bekliyor)
 
 [Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
 

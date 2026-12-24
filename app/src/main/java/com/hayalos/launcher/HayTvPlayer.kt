@@ -732,6 +732,8 @@ private fun HayTvPlayerSession.PlayerContent(
         DefaultHttpDataSource.Factory()
             .setUserAgent("HayalOS/4.4.0 (Android TV)")
             .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(8_000)
+            .setReadTimeoutMs(10_000)
     }
     val player = remember(context) {
         val buffer = when (initialBufferProfile) {
@@ -739,12 +741,16 @@ private fun HayTvPlayerSession.PlayerContent(
             "stable" -> intArrayOf(30_000, 90_000, 2_500, 5_000)
             else -> intArrayOf(15_000, 50_000, 650, 1_800)
         }
+        val backBufferMs = if (initialBufferProfile == "fast") 5_000 else 12_000
         ExoPlayer.Builder(context)
             .setBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
                 .setInitialBitrateEstimate(7_000_000L).build())
             .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true))
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3]).build())
+                .setBufferDurationsMs(buffer[0], buffer[1], buffer[2], buffer[3])
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .setBackBuffer(backBufferMs, true)
+                .build())
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, httpDataSourceFactory)))
             // Audio focus is owned by HayalAudioFocusCoordinator in PlayerAudioLifecycle;
             // letting ExoPlayer also request AUDIOFOCUS_GAIN causes self-inflicted AUDIOFOCUS_LOSS.
@@ -3774,7 +3780,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 else->{start=now;end=start+recordDuration*60000L}
             }
             val actualStart=start?.coerceAtLeast(now)
-            if(actualStart==null||end==null||start==null||start<now-60000L||end-actualStart !in 60000L..7200000L){recordPlanError="Geçerli bir başlangıç ve bitiş seç. Kayıt süresi 1–120 dakika olmalı."}
+            if(actualStart==null||end==null||start<now-60000L||end-actualStart !in 60000L..7200000L){recordPlanError="Geçerli bir başlangıç ve bitiş seç. Kayıt süresi 1–120 dakika olmalı."}
             else if(!scheduleRights){recordPlanError="Kayıt hakkını onaylamalısın."}
             else if(!canRecord||entryPlaybackKey in lockedChannelKeys||!mayPlaySelectedEntry){recordPlanError="Bu yayın kayıt için uygun değil."}
             else if(driveSelectionBusy){recordPlanError="Google hesap yetkilendirmesinin tamamlanmasını bekle."}

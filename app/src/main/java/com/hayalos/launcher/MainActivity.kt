@@ -302,6 +302,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         // HayCast sunucusu ekran/ayar sayfasından ayrılırken kapanmamalı.
         // Bağlantı yalnızca HayCast merkezindeki "Bağlantıyı Kapat" veya QR yenileme ile sonlandırılır.
+        remotePadHandler.removeCallbacksAndMessages(null)
+        remotePadAxes.fill(0f)
         super.onDestroy()
     }
 
@@ -316,7 +318,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) { focusedActivity=java.lang.ref.WeakReference(this); applyLauncherFullscreen() }
-        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear();backKeysDown.clear() }
+        else { if(focusedActivity?.get()===this)focusedActivity=null;handledMenuKeys.clear();backKeysDown.clear();remotePadHandler.removeCallbacks(releaseLeftPad);remotePadHandler.removeCallbacks(releaseRightPad);remotePadAxes.fill(0f) }
     }
 
     override fun onResume() {

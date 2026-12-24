@@ -28,6 +28,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -564,19 +566,32 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                         "content" to ("İçerik seçimi" to allowContent),
                         "media" to ("Dosya ve medya aktarımı" to allowMedia)
                     ).forEach { (scope, entry) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        val onToggle: (Boolean) -> Unit = { checked ->
+                            when (scope) {
+                                "remote" -> allowRemote = checked
+                                "screen" -> allowScreen = checked
+                                "apps" -> allowApps = checked
+                                "player" -> allowPlayer = checked
+                                "content" -> allowContent = checked
+                                "media" -> allowMedia = checked
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = entry.second,
+                                    role = Role.Checkbox,
+                                    onValueChange = onToggle
+                                )
+                                .padding(horizontal = 4.dp)
+                        ) {
                             Checkbox(
                                 checked = entry.second,
-                                onCheckedChange = { checked ->
-                                    when (scope) {
-                                        "remote" -> allowRemote = checked
-                                        "screen" -> allowScreen = checked
-                                        "apps" -> allowApps = checked
-                                        "player" -> allowPlayer = checked
-                                        "content" -> allowContent = checked
-                                        "media" -> allowMedia = checked
-                                    }
-                                }
+                                onCheckedChange = null
                             )
                             Text(entry.first, fontSize = 12.sp)
                         }
@@ -638,29 +653,30 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text("$deviceName cihazı bağlanmak istiyor. Yalnızca gerekli izinleri aç.", fontSize = 13.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowRemote, onCheckedChange = { allowRemote = it })
-                        Text("Temel kumanda ve metin girişi", fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowScreen, onCheckedChange = { allowScreen = it })
-                        Text("TV ekran görüntüsünü paylaşma", fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowApps, onCheckedChange = { allowApps = it })
-                        Text("Uygulamalar ve son uygulamalar", fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowPlayer, onCheckedChange = { allowPlayer = it })
-                        Text("Player kontrolleri ve durum bilgisi", fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowContent, onCheckedChange = { allowContent = it })
-                        Text("TV içerik listesini görme ve seçme", fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Checkbox(checked = allowMedia, onCheckedChange = { allowMedia = it })
-                        Text("Telefon bağlantısı ve dosya aktarımı", fontSize = 12.sp)
+                    listOf(
+                        Triple("Temel kumanda ve metin girişi", allowRemote) { v: Boolean -> allowRemote = v },
+                        Triple("TV ekran görüntüsünü paylaşma", allowScreen) { v: Boolean -> allowScreen = v },
+                        Triple("Uygulamalar ve son uygulamalar", allowApps) { v: Boolean -> allowApps = v },
+                        Triple("Player kontrolleri ve durum bilgisi", allowPlayer) { v: Boolean -> allowPlayer = v },
+                        Triple("TV içerik listesini görme ve seçme", allowContent) { v: Boolean -> allowContent = v },
+                        Triple("Telefon bağlantısı ve dosya aktarımı", allowMedia) { v: Boolean -> allowMedia = v }
+                    ).forEach { (label, checked, onToggle) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = checked,
+                                    role = Role.Checkbox,
+                                    onValueChange = onToggle
+                                )
+                                .padding(horizontal = 4.dp)
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Text(label, fontSize = 12.sp)
+                        }
                     }
                 }
             },
@@ -722,7 +738,7 @@ private fun HayCastConnectionHero(theme: AppTheme, localReady: Boolean, relayRea
                 Text(if(localReady) "Bağlantıya hazır" else "Cihazını bağla",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
                 Text("Ekran yansıtma • medya paylaşımı • PWA kumanda",color=homeMuted(theme),fontSize=11.sp)
                 Text("Yerel ağ: "+if(localReady)"Hazır" else "Kapalı",color=if(localReady)Color(0xFF7BCFA9) else homeMuted(theme),fontSize=12.sp)
-                Text("HTTPS: "+if(relayReady)"Bağlı" else "Kapalı",color=homeMuted(theme),fontSize=12.sp)
+                Text("HTTPS: "+if(relayReady)"Bağlı" else "Kapalı",color=if(relayReady)Color(0xFF7BCFA9) else homeMuted(theme),fontSize=12.sp)
                 Text("$deviceCount eşleştirilmiş cihaz",color=homeMuted(theme),fontSize=11.sp)
             }
         }
