@@ -377,4 +377,60 @@ class SetupTrailerSettingsHelpersTest {
         )
         assertEquals(listOf("s|2", "", "", "s|1"), afterRemoval)
     }
+
+    @Test
+    fun dailymotionFallbackValidationParsingAndRankingWorkSafely() {
+        assertEquals("x8abc12", HayalTrailerSupport.cleanDailymotionId("X8ABC12"))
+        assertEquals("x8abc12", HayalTrailerSupport.cleanDailymotionId("https://www.dailymotion.com/video/x8abc12"))
+        assertEquals("x8abc12", HayalTrailerSupport.cleanDailymotionId("https://www.dailymotion.com/embed/video/x8abc12"))
+        assertEquals("x8abc12", HayalTrailerSupport.cleanDailymotionId("https://dai.ly/x8abc12"))
+        assertNull(HayalTrailerSupport.cleanDailymotionId("https://evil.example/video/x8abc12"))
+        assertNull(HayalTrailerSupport.cleanDailymotionId("not-an-id"))
+
+        val sampleDmJson = """
+            {
+              "list": [
+                {"id":"x8dmtr1","title":"Dune Çöl Gezegeni Resmi Türkçe Fragman","duration":145,"verified":true,"allow_embed":true,"thumbnail_url":"https://s1.dmcdn.net/v/1.jpg"},
+                {"id":"x8noemb","title":"Dune Çöl Gezegeni Official Trailer","duration":140,"verified":true,"allow_embed":false,"thumbnail_url":"https://s1.dmcdn.net/v/2.jpg"},
+                {"id":"x8fanmd","title":"Dune Çöl Gezegeni Fan Made Trailer","duration":120,"verified":false,"allow_embed":true},
+                {"id":"x8other","title":"Totally Different Movie Official Trailer","duration":120,"verified":true,"allow_embed":true},
+                {"id":"x8short","title":"Dune Çöl Gezegeni Fragman","duration":5,"verified":false,"allow_embed":true}
+              ]
+            }
+        """.trimIndent()
+        val parsed = HayalTrailerRepository.parseDailymotionCandidates(sampleDmJson, "Dune Çöl Gezegeni", "tr")
+        assertEquals(1, parsed.size)
+        val dm = parsed.first()
+        assertEquals("x8dmtr1", dm.videoId)
+        assertEquals("tr", dm.language)
+        assertEquals(HayalTrailerSupport.PROVIDER_DAILYMOTION, dm.provider)
+        assertTrue(dm.official)
+        assertTrue(HayalTrailerSupport.isValidCandidate(dm))
+        assertEquals("Dailymotion'da aç", HayalTrailerSupport.openLabelFor(dm))
+        assertEquals("https://www.dailymotion.com/video/x8dmtr1", HayalTrailerSupport.watchUrlFor(dm))
+
+        val yt = TrailerCandidate("ytVid123456", language = "en", title = "Dune Trailer", official = false, source = "YouTube")
+        val ranked = HayalTrailerSupport.rankCandidates(listOf(dm, yt))
+        assertEquals(listOf("ytVid123456", "x8dmtr1"), ranked.map { it.videoId })
+        assertEquals("YouTube'da aç", HayalTrailerSupport.openLabelFor(yt))
+        assertEquals(dm.videoId, HayalTrailerSupport.nextFallbackCandidate(yt.videoId, setOf(yt.videoId), ranked)?.videoId)
+    }
+
+    @Test
+    fun driveResumableSessionValidationWorksSafely() {
+        assertTrue(HayTvDriveRecording.isValidResumableUrl("https://www.googleapis.com/upload/drive/v3/files?upload_id=abc"))
+        assertTrue(HayTvDriveRecording.isValidResumableUrl("https://upload.googleapis.com/upload/drive/v3/files?upload_id=xyz"))
+        assertFalse(HayTvDriveRecording.isValidResumableUrl("http://www.googleapis.com/upload/drive/v3/files?upload_id=abc"))
+        assertFalse(HayTvDriveRecording.isValidResumableUrl("https://evil.example/upload/drive/v3/files"))
+        assertFalse(HayTvDriveRecording.isValidResumableUrl("https://user:pass@www.googleapis.com/upload/drive/v3/files"))
+
+        assertTrue(HayTvDriveRecording.shouldClearResumableSession(200))
+        assertTrue(HayTvDriveRecording.shouldClearResumableSession(201))
+        assertTrue(HayTvDriveRecording.shouldClearResumableSession(404))
+        assertTrue(HayTvDriveRecording.shouldClearResumableSession(410))
+        assertFalse(HayTvDriveRecording.shouldClearResumableSession(308))
+        assertFalse(HayTvDriveRecording.shouldClearResumableSession(401))
+        assertFalse(HayTvDriveRecording.shouldClearResumableSession(429))
+        assertFalse(HayTvDriveRecording.shouldClearResumableSession(503))
+    }
 }

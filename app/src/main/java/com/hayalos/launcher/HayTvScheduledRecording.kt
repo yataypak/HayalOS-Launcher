@@ -141,7 +141,15 @@ class HayTvScheduledRecordingWorker(ctx:Context,params:WorkerParameters):Corouti
                 HayTvScheduledRecording.update(ctx,plan,"Kayıt tamamlandı; hedefe aktarılıyor.")
                 try{HayTvRecordingStorage.copyToTree(ctx,target,recordId)}
                 catch(cancel:CancellationException){throw cancel}
-                catch(_:Exception){message="Hedefe aktarım başarısız; yerel kayıt korundu.";return@withContext Result.failure()}
+                catch(_:Exception){
+                    if(target.startsWith(HayTvDriveRecording.PREFIX)){
+                        val account=target.removePrefix(HayTvDriveRecording.PREFIX)
+                        runCatching{HayTvDriveRecording.enqueue(ctx,account,recordId)}
+                        message="Kayıt tamamlandı; Drive aktarımı yeniden denenecek."
+                        return@withContext Result.success()
+                    }
+                    message="Hedefe aktarım başarısız; yerel kayıt korundu.";return@withContext Result.failure()
+                }
             }
             message="Kayıt tamamlandı • "+(inputData.getString("targetLabel")?:"Cihaz")
             Result.success()

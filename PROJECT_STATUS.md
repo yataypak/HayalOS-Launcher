@@ -122,3 +122,26 @@ https://hayalos.tech · info@hayalos.tech
   - `compile_applet` → `Build succeeded - the applet is compiled`.
   - `./gradlew :app:testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 21s` (**100/100** JVM testi geçti: `total=100 fail=0 err=0 skip=0`).
 - **`BLOCKED` kalan harici maddeler**: GitHub Actions `#157`/`#152` ve eski dal denetimleri (`.git`/kimlik bilgisi yok), Android 13 emülatör/gerçek fragman oynatma ve ekran görüntüleri (`#28`), fiziksel Mi Box/Mi Stick/Google TV/Fire TV/telefon/tablet testleri, Google Drive OAuth, Cloudflare canlı `wrangler deploy`, yayıncı izin belgeleri ve imzalı release APK yayını.
+
+### Kalan görevler yerel uygulama turu • 24 Aralık 2026
+- **P0-1 Alternatif gömülü fragman sağlayıcısı (`VERIFIED` yerel birim testleri, emülatör `BLOCKED`)**:
+  - `HayalTrailerSupport.kt`: `TrailerCandidate` geriye uyumlu olarak `provider`, `embedUrl`, `thumbnailUrl` alanlarıyla genişletildi; `cleanDailymotionId`, `dailymotionEmbedUrl`, `dailymotionWatchUrl`, `isValidCandidate`, `watchUrlFor`, `openLabelFor` ve YouTube öncelikli / `provider:videoId` tekilleştirmeli `rankCandidates` eklendi.
+  - `SilentMediaPreview.kt`: YouTube oEmbed / 101-150 engeli durumunda yasal ve API anahtarsız **Dailymotion** genel API araması (`findDailymotionCandidates`), Gson tabanlı `parseDailymotionCandidates` (`allow_embed`, süre, başlık ve `REJECT_PATTERNS` filtresi) ve sıkı HTTPS alan adı izin listeli `DailymotionEmbedSurface` (`onPageFinished` sonrası gerçek yükleme sinyali; sahte süre ilerlemesi yok; `onDispose` temizliği) eklendi.
+  - `HayalMediaDetailDialog.kt`: Tüm YouTube adayları başarısız olduğunda otomatik tek seferlik Dailymotion yedeği arayıp geçiş yapar; sağlayıcıya göre `"YouTube'da aç"` / `"Dailymotion'da aç"` ve `" • DM"` etiketi gösterir.
+- **P1-8 Film/dizi detay penceresi oran, odak ve kurtarma düzeltmeleri (`VERIFIED` yerel)**:
+  - `HayalMediaDetailDialog.kt`: Film/dizi posterlerinde `ContentScale.Fit` → `ContentScale.Crop` (2:3 çerçevede siyah kenar boşlukları giderildi); açılış TV odağı Favori kalp ikonu (`headerFocus`) yerine birincil **Oynat / Devam et** düğmesine (`mainFocus`) alındı; geniş ve dar `"Fragman"` düğmeleri tutarlı ses odağı ve durum sıfırlama için `toggleTrailerPlayback()` akışına bağlandı.
+  - `HayalMediaDetailSubDialogs.kt`: Tam ekran fragman diyaloğunda `101/150` gibi satır içi tekrar denenemeyen hatalarda gizlenen `"Başka fragman ara"` kurtarma düğmesi görünür hale getirildi ve sağlayıcıya uygun dış açılış etiketi bağlandı.
+- **P2-12 ve P2-11 Google Drive kesintiden devam + zamanlanmış kayıt aktarım kurtarma (`VERIFIED` yerel)**:
+  - `HayTvDriveRecording.kt`: Resumable oturum `Location` adresi 24 saat TTL ile `haytv_drive_uploads` altında saklanır (`isValidResumableUrl`, `readSavedSession`, `saveSession`, `clearSession`); kesinti/yeniden başlatmada `bytes */total` ile kaldığı bayttan devam eder; `200..299`/`404`/`410` durumlarında oturumu temizler; `401` hatasını net yenileme mesajıyla yeniden denenebilir `IOException` olarak bildirir.
+  - `HayTvScheduledRecording.kt`: Yerel kayıt başarıyla bittikten sonra `drive:` hedefi geçici ağ hatasıyla başarısız olursa kaydı kaybetmek yerine `HayTvDriveRecording.enqueue(...)` ile otomatik arka plan yeniden deneme kuyruğuna alır.
+- **Artık prompt dosyası temizliği (`VERIFIED`)**: `public/assets/aistudio/Paste_December_21__2026_-_2_39AM_a6cff177` silindi.
+- **Yeni birim ve regresyon testleri (`VERIFIED`)**: `SetupTrailerSettingsHelpersTest.kt` içine `dailymotionFallbackValidationParsingAndRankingWorkSafely` ve `driveResumableSessionValidationWorksSafely` eklendi; `scripts/check_launcher_regressions.py` içindeki ilgili 2 sabit metin kontrolü güncellenip güçlendirildi.
+- **Son doğrulanan komutlar (`VERIFIED`)**:
+  - `python3 scripts/check_launcher_regressions.py` → 42/42 geçti (`0.225s`).
+  - `python3 scripts/check_haycast_remote.py` → 63 kontrol, `v72` PWA/asset/relay eşitliği geçti.
+  - `python3 scripts/test_audit_ready_catalog.py && python3 scripts/test_release_ui.py` → 5/5 geçti (`0.065s`).
+  - `node --test scripts/test_haycast_relay.mjs` → 1/1 geçti (`308.7ms`).
+  - `compile_applet` → `Build succeeded - the applet is compiled`.
+  - `./gradlew :app:testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 13s` (**102/102** JVM testi geçti: `total=102 fail=0 err=0 skip=0`).
+- **Bu ortamda hâlâ `BLOCKED` kalan maddeler (harici erişim/donanım gerekli)**: GitHub push/PR ve 4 eski dal karşılaştırması (madde 19, `.git` ve kimlik bilgisi yok), canlı fragman oynatma ilerlemesi / emülatör testleri (madde 1, 2, 20), fiziksel çoklu ekran / Mi Box / telefon-TV / Güncelleme Merkezi APK kurulum testleri (madde 3, 13, 17, 18), referans görsellerle canlı ekran piksel karşılaştırması (madde 4–7), belgelenmiş yayın haklı TV/radyo kaynakları (madde 9), gerçek Google Drive OAuth hesabı (madde 12), Cloudflare canlı HTTPS `wrangler deploy` (madde 14), 62 eserlik canlı indirme ve TTS/ses cihaz testi (madde 15), canlı tanıtım/yayın/temizlik (madde 21–23).
+

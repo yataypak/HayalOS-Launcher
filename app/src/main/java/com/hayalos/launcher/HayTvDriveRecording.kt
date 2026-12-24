@@ -113,50 +113,136 @@ internal object HayTvDriveRecording {
             "Drive dosya bütünlüğü doğrulanamadı."
         }
     }
-    private suspend fun upload(access:String,parent:String,file:File,onProgress:(Long)->Unit){
-        val md5=digest(file)
-        if(alreadyUploaded(access,parent,file,md5)){onProgress(file.length());return}
-        val mime=when(file.extension){"m3u8"->"application/vnd.apple.mpegurl";"ts"->"video/mp2t";"mp4"->"video/mp4";"mkv"->"video/x-matroska";"mov"->"video/quicktime";"webm"->"video/webm";"json"->"application/json";else->"text/plain"}
-        val metadata=JSONObject().put("name",file.name).put("parents",org.json.JSONArray().put(parent))
-        val total=file.length()
-        val location=client.newCall(request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum",access)
-            .header("X-Upload-Content-Type",mime).header("X-Upload-Content-Length",total.toString())
-            .post(metadata.toString().toRequestBody(jsonType)).build()).execute().use{response->
-                if(retryableHttp(response.code))throw IOException("Drive geçici olarak erişilemiyor.")
-                check(response.isSuccessful){"Drive aktarımı başlatılamadı ("+response.code+")."}
-                response.header("Location")?:error("Drive aktarım adresi yok.")
+    internal fun isValidResumableUrl(rawUrl: String): Boolean = runCatching {
+        val url = rawUrl.toHttpUrl()
+        url.isHttps && url.host in setOf("www.googleapis.com", "upload.googleapis.com") &&
+            url.username.isEmpty() && url.password.isEmpty()
+    }.getOrDefault(false)
+
+    internal fun shouldClearResumableSession(httpCode: Int): Boolean =
+        httpCode in 200..299 || httpCode == 404 || httpCode == 410
+
+    private const val SESSION_TTL_MS = 24L * 60L * 60L * 1000L
+
+    private fun sessionKey(parent: String, fileName: String, total: Long, md5: String): String =
+        "session_${(parent + "|" + fileName + "|" + total + "|" + md5).hashCode().toUInt().toString(16)}"
+
+    private fun readSavedSession(ctx: Context?, key: String, nowMs: Long = System.currentTimeMillis()): String? {
+        ctx ?: return null
+        return runCatching {
+            val raw = prefs(ctx).getString(key, null) ?: return null
+            val parts = raw.split('|', limit = 2)
+            val savedAt = parts.getOrNull(0)?.toLongOrNull() ?: return null
+            val url = parts.getOrNull(1).orEmpty()
+            if (nowMs - savedAt in 0..SESSION_TTL_MS && isValidResumableUrl(url)) url else null
+        }.getOrNull()
+    }
+
+    private fun saveSession(ctx: Context?, key: String, url: String, nowMs: Long = System.currentTimeMillis()) {
+        ctx ?: return
+        if (!isValidResumableUrl(url)) return
+        prefs(ctx).edit().putString(key, "$nowMs|$url").apply()
+    }
+
+    private fun clearSession(ctx: Context?, key: String) {
+        ctx ?: return
+        prefs(ctx).edit().remove(key).apply()
+    }
+
+    private suspend fun upload(
+        ctx: Context?,
+        access: String,
+        parent: String,
+        file: File,
+        onProgress: (Long) -> Unit
+    ) {
+        val md5 = digest(file)
+        val total = file.length()
+        val sKey = sessionKey(parent, file.name, total, md5)
+        if (alreadyUploaded(access, parent, file, md5)) {
+            clearSession(ctx, sKey)
+            onProgress(total)
+            return
+        }
+        val mime = when (file.extension) {
+            "m3u8" -> "application/vnd.apple.mpegurl"
+            "ts" -> "video/mp2t"
+            "mp4" -> "video/mp4"
+            "mkv" -> "video/x-matroska"
+            "mov" -> "video/quicktime"
+            "webm" -> "video/webm"
+            "json" -> "application/json"
+            else -> "text/plain"
+        }
+        val savedLocation = readSavedSession(ctx, sKey)
+        val location = if (savedLocation != null) {
+            savedLocation
+        } else {
+            val metadata = JSONObject().put("name", file.name).put("parents", org.json.JSONArray().put(parent))
+            val created = client.newCall(
+                request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum", access)
+                    .header("X-Upload-Content-Type", mime)
+                    .header("X-Upload-Content-Length", total.toString())
+                    .post(metadata.toString().toRequestBody(jsonType)).build()
+            ).execute().use { response ->
+                if (retryableHttp(response.code)) throw IOException("Drive geçici olarak erişilemiyor.")
+                check(response.isSuccessful) { "Drive aktarımı başlatılamadı (" + response.code + ")." }
+                response.header("Location") ?: error("Drive aktarım adresi yok.")
             }
-        val url=location.toHttpUrl()
-        require(url.isHttps&&url.host in setOf("www.googleapis.com","upload.googleapis.com")&&url.username.isEmpty()&&url.password.isEmpty()){"Geçersiz Drive aktarım adresi."}
-        var offset=0L
-        var failures=0
-        var probe=false
-        RandomAccessFile(file,"r").use{input->
-            while(true){
+            require(isValidResumableUrl(created)) { "Geçersiz Drive aktarım adresi." }
+            saveSession(ctx, sKey, created)
+            created
+        }
+        val url = location.toHttpUrl()
+        var offset = 0L
+        var failures = 0
+        var probe = savedLocation != null
+        RandomAccessFile(file, "r").use { input ->
+            while (true) {
                 coroutineContext.ensureActive()
-                if(failures>=5)throw IOException("Drive aktarımı kesildi; yeniden denenecek.")
-                val progress=try{
-                    if(probe)putChunk(url,access,ByteArray(0),mime,"bytes */"+total)
-                    else{
-                        val count=minOf(4L*1024*1024,total-offset).toInt()
-                        val bytes=ByteArray(count);input.seek(offset);input.readFully(bytes)
-                        putChunk(url,access,bytes,mime,if(total==0L)null else "bytes "+offset+"-"+(offset+count-1)+"/"+total)
+                if (failures >= 5) throw IOException("Drive aktarımı kesildi; yeniden denenecek.")
+                val progress = try {
+                    if (probe) putChunk(url, access, ByteArray(0), mime, "bytes */$total")
+                    else {
+                        val count = minOf(4L * 1024 * 1024, total - offset).toInt()
+                        val bytes = ByteArray(count)
+                        input.seek(offset)
+                        input.readFully(bytes)
+                        putChunk(url, access, bytes, mime, if (total == 0L) null else "bytes $offset-${offset + count - 1}/$total")
                     }
-                }catch(error:IOException){
-                    failures++;probe=true;delay((1000L shl failures.coerceAtMost(4)));continue
+                } catch (error: IOException) {
+                    failures++
+                    probe = true
+                    delay(1000L shl failures.coerceAtMost(4))
+                    continue
                 }
-                when{
-                    progress.code in 200..299->{verifyComplete(progress,total,md5);onProgress(total);return}
-                    progress.code==308->{
-                        val next=acceptedOffset(progress,total)
-                        require(next>=offset){"Drive aktarım konumu geri gitti."}
-                        if(next>offset)failures=0 else if(!probe)failures++
-                        offset=next;onProgress(offset);probe=offset==total
-                        if(probe){failures++;delay(1000L)}
+                when {
+                    progress.code in 200..299 -> {
+                        clearSession(ctx, sKey)
+                        verifyComplete(progress, total, md5)
+                        onProgress(total)
+                        return
                     }
-                    retryableHttp(progress.code)->{failures++;probe=true;delay(1000L shl failures.coerceAtMost(4))}
-                    progress.code==404||progress.code==410->throw IOException("Drive aktarım oturumu sona erdi.")
-                    else->error("Drive aktarımı tamamlanamadı ("+progress.code+").")
+                    progress.code == 308 -> {
+                        val next = acceptedOffset(progress, total)
+                        require(next >= offset) { "Drive aktarım konumu geri gitti." }
+                        if (next > offset) failures = 0 else if (!probe) failures++
+                        offset = next
+                        onProgress(offset)
+                        probe = offset == total
+                        if (probe) { failures++; delay(1000L) }
+                    }
+                    progress.code == 401 -> throw IOException("Google Drive oturumu yenilenmeli; yeniden denenecek.")
+                    retryableHttp(progress.code) -> {
+                        failures++
+                        probe = true
+                        delay(1000L shl failures.coerceAtMost(4))
+                    }
+                    shouldClearResumableSession(progress.code) -> {
+                        clearSession(ctx, sKey)
+                        throw IOException("Drive aktarım oturumu sona erdi.")
+                    }
+                    else -> error("Drive aktarımı tamamlanamadı (${progress.code}).")
                 }
             }
         }
@@ -177,7 +263,7 @@ internal object HayTvDriveRecording {
         files.forEachIndexed{index,file->
             coroutineContext.ensureActive()
             access=token(ctx,account)
-            upload(access,dest,file){accepted->
+            upload(ctx,access,dest,file){accepted->
                 // Server-confirmed offsets, not bytes merely written to the socket.
                 // 100% is reserved for the worker's verified completion message.
                 val percent=(((completedBytes+accepted).toDouble()/totalBytes)*100).toInt().coerceIn(0,99)

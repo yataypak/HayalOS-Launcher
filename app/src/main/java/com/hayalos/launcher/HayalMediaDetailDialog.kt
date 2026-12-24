@@ -264,6 +264,32 @@ internal fun HayalMediaDetailDialog(
         }
     }
 
+    var dmFallbackAttempted by remember(activeMedia.id) { mutableStateOf(false) }
+    LaunchedEffect(activeMedia.id, trailerError, trailerPlaying, trailerUserPaused, trailerEnded, dmFallbackAttempted) {
+        if (!live && !dmFallbackAttempted && trailerPlaying && !trailerUserPaused && !trailerEnded &&
+            trailerError.isNotBlank() && HayalTrailerSupport.shouldTryNextCandidate(trailerError) &&
+            HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates) == null
+        ) {
+            dmFallbackAttempted = true
+            val dmCandidates = withContext(Dispatchers.IO) {
+                runCatching {
+                    HayalTrailerRepository.findDailymotionCandidates(
+                        ctx,
+                        metadata?.turkishTitle.orEmpty().ifBlank { activeMedia.title },
+                        activeMedia.kind,
+                        metadata?.year.orEmpty().ifBlank { activeMedia.releaseYear }
+                    )
+                }.getOrDefault(emptyList())
+            }
+            if (dmCandidates.isNotEmpty()) {
+                mergeTrailerCandidates(dmCandidates)
+                HayalTrailerSupport.nextFallbackCandidate(trailerId, failedTrailerIds, trailerCandidates)?.let {
+                    selectTrailerCandidate(it, autoStart = true)
+                }
+            }
+        }
+    }
+
     fun toggleFavorite() {
         favorite = !favorite
         if (live) IptvVault.toggleFavorite(ctx, activeMedia.sourceItemId.ifBlank { activeMedia.id }, activeMedia.sourceId)
@@ -322,6 +348,19 @@ internal fun HayalMediaDetailDialog(
                 if (latest.isNotBlank()) {
                     mergeTrailerCandidates(listOf(TrailerCandidate(latest, "", "Fragman", false, "YouTube")))
                 }
+            }
+            if (trailerId.isBlank() || trailerCandidates.none { it.videoId !in failedTrailerIds }) {
+                val dmCandidates = withContext(Dispatchers.IO) {
+                    runCatching {
+                        HayalTrailerRepository.findDailymotionCandidates(
+                            ctx,
+                            meta?.turkishTitle.orEmpty().ifBlank { activeMedia.title },
+                            activeMedia.kind,
+                            meta?.year.orEmpty().ifBlank { activeMedia.releaseYear }
+                        )
+                    }.getOrDefault(emptyList())
+                }
+                if (dmCandidates.isNotEmpty()) mergeTrailerCandidates(dmCandidates)
             }
         }
     }
@@ -490,7 +529,9 @@ internal fun HayalMediaDetailDialog(
 
     LaunchedEffect(activeMedia.id) {
         withFrameNanos {}
-        runCatching { headerFocus.requestFocus() }
+        if (!mainFocus.safeRequest()) {
+            runCatching { headerFocus.requestFocus() }
+        }
     }
 
     val keys = listOf(channel?.epgId.orEmpty(), channel?.id.orEmpty(), chosen.sourceItemId, chosen.title)
@@ -645,7 +686,10 @@ internal fun HayalMediaDetailDialog(
     var trailerRecoveryCount by remember(activeMedia.id,trailerId,trailerRetryNonce,trailerFullscreen){mutableIntStateOf(0)}
     LaunchedEffect(trailerPlaying, trailerId, trailerRetryNonce, trailerFullscreen, trailerUserPaused, trailerEnded) {
         if (!trailerPlaying || trailerId.isBlank() || trailerError.isNotBlank() || trailerUserPaused || trailerEnded) return@LaunchedEffect
-        if (!HayalTrailerSupport.isValidVideoId(trailerId)) {
+        val activeCandidate = trailerCandidates.firstOrNull { it.videoId == trailerId }
+        val validCurrent = if (activeCandidate != null) HayalTrailerSupport.isValidCandidate(activeCandidate)
+        else HayalTrailerSupport.isValidVideoId(trailerId)
+        if (!validCurrent) {
             handleTrailerError("INVALID_VIDEO_ID")
             return@LaunchedEffect
         }
@@ -717,7 +761,14 @@ internal fun HayalMediaDetailDialog(
     fun trailerSurface(modifier: Modifier, fullscreen: Boolean) {
         val initialSecond = remember(trailerId, fullscreen, trailerRetryNonce) { trailerSecond }
         val initialPlay = remember(trailerId, fullscreen, trailerRetryNonce) { !trailerUserPaused && !trailerEnded }
-        val validId = remember(trailerId) { HayalTrailerSupport.isValidVideoId(trailerId) }
+        val activeCandidate = remember(trailerId, trailerCandidates) {
+            trailerCandidates.firstOrNull { it.videoId == trailerId }
+        }
+        val isDailymotion = activeCandidate?.provider.equals(HayalTrailerSupport.PROVIDER_DAILYMOTION, ignoreCase = true)
+        val validId = remember(trailerId, activeCandidate) {
+            if (activeCandidate != null) HayalTrailerSupport.isValidCandidate(activeCandidate)
+            else HayalTrailerSupport.isValidVideoId(trailerId)
+        }
         FocusBox(
             modifier = modifier,
             shape = RoundedCornerShape(14.dp),
@@ -773,7 +824,33 @@ internal fun HayalMediaDetailDialog(
                                 if (activeTrailerSurface === surfaceToken) activeTrailerSurface = null
                             }
                         }
-                        YouTubeStreamSurface(
+                        if (isDailymotion) {
+                            DailymotionEmbedSurface(
+                                videoId = trailerId,
+                                muted = trailerMuted,
+                                modifier = Modifier.fillMaxSize(),
+                                onReady = {
+                                    if (activeTrailerSurface === surfaceToken) {
+                                        trailerReady = true
+                                        trailerLoading = false
+                                    }
+                                },
+                                onPlaying = {
+                                    if (activeTrailerSurface === surfaceToken) {
+                                        trailerRunning = true
+                                        trailerEverStarted = true
+                                        trailerLoading = false
+                                        trailerError = ""
+                                    }
+                                },
+                                onError = { err ->
+                                    if (activeTrailerSurface === surfaceToken) handleTrailerError(err)
+                                },
+                                onCurrentSecond = { sec ->
+                                    if (activeTrailerSurface === surfaceToken) trailerSecond = sec
+                                }
+                            )
+                        } else YouTubeStreamSurface(
                             videoId = trailerId,
                             autoPlay = initialPlay,
                             onPlayerReady = ready@{
@@ -884,12 +961,16 @@ internal fun HayalMediaDetailDialog(
                         }
                     }
                 } else {
-                    AsyncImage(
-                        "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg",
-                        "Fragman",
-                        Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                    val previewThumb = activeCandidate?.thumbnailUrl?.takeIf { it.isNotBlank() }
+                        ?: if (isDailymotion) "" else "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg"
+                    if (previewThumb.isNotBlank()) {
+                        AsyncImage(
+                            previewThumb,
+                            "Fragman",
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
@@ -927,7 +1008,7 @@ internal fun HayalMediaDetailDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         BackHandler(enabled = trailerFullscreen || mediaStack.size > 1) { dismissOrPop() }
-        HayalDialogFocusGuard(dialogId = detailSectionId, firstFocusRequester = headerFocus)
+        HayalDialogFocusGuard(dialogId = detailSectionId, firstFocusRequester = mainFocus)
         CompositionLocalProvider(LocalFocusSection provides detailSectionId) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -1208,7 +1289,7 @@ internal fun HayalMediaDetailDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (poster.isNotBlank()) {
-                                        AsyncImage(poster, title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                        AsyncImage(poster, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     } else {
                                         Icon(if (isSeries) Icons.Rounded.Tv else Icons.Rounded.Movie, null, tint = accent, modifier = Modifier.size(38.dp))
                                     }
@@ -1349,11 +1430,8 @@ internal fun HayalMediaDetailDialog(
                                                     contentId = trailerId
                                                 ) {
                                                     if (trailerPlaying) stopTrailer()
-                                                    else if (trailerError.isNotBlank()) {
-                                                        retryTrailer()
-                                                        trailerFocus.safeRequest()
-                                                    } else {
-                                                        trailerPlaying = true
+                                                    else {
+                                                        toggleTrailerPlayback()
                                                         trailerFocus.safeRequest()
                                                     }
                                                 }
@@ -1410,11 +1488,8 @@ internal fun HayalMediaDetailDialog(
                                                 contentId = trailerId
                                             ) {
                                                 if (trailerPlaying) stopTrailer()
-                                                else if (trailerError.isNotBlank()) {
-                                                    retryTrailer()
-                                                    trailerFocus.safeRequest()
-                                                } else {
-                                                    trailerPlaying = true
+                                                else {
+                                                    toggleTrailerPlayback()
                                                     trailerFocus.safeRequest()
                                                 }
                                             }
@@ -1448,13 +1523,14 @@ internal fun HayalMediaDetailDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         DetailSection("Fragman", HayalTrailerSupport.languageDisplayTurkish(trailerLanguage), Modifier.weight(1f).padding(end = 8.dp))
+                                        val currentCandidate = trailerCandidates.firstOrNull { it.videoId == trailerId }
                                         DetailButton(
-                                            "YouTube'da aç",
+                                            HayalTrailerSupport.openLabelFor(currentCandidate),
                                             Icons.Rounded.OpenInNew,
-                                            Modifier.widthIn(min = 138.dp),
+                                            Modifier.widthIn(min = 148.dp),
                                             focusKey = "detail_trailer_open_yt",
                                             contentId = trailerId
-                                        ) { HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl) }
+                                        ) { HayalTrailerSupport.watchUrlFor(currentCandidate)?.let(::openUrl) }
                                     }
 
                                     if (trailerCandidates.size > 1) {
@@ -1465,7 +1541,8 @@ internal fun HayalMediaDetailDialog(
                                             trailerCandidates.forEachIndexed { idx, candidate ->
                                                 val active = candidate.videoId == trailerId
                                                 val langText = HayalTrailerSupport.languageDisplayTurkish(candidate.language)
-                                                val badge = if (candidate.official) "$langText • Resmi" else langText
+                                                val providerSuffix = if (candidate.provider.equals(HayalTrailerSupport.PROVIDER_DAILYMOTION, true)) " • DM" else ""
+                                                val badge = (if (candidate.official) "$langText • Resmi" else langText) + providerSuffix
                                                 DetailButton(
                                                     label = badge + if (candidate.isTeaser) " (Tanıtım)" else "",
                                                     icon = if (active) Icons.Rounded.CheckCircle else Icons.Rounded.SmartDisplay,
@@ -1909,7 +1986,7 @@ internal fun HayalMediaDetailDialog(
             onTogglePlay = { toggleTrailerPlayback() },
             onSeekBy = { seekTrailerBy(it) },
             onToggleMute = { toggleTrailerMute() },
-            onOpenYouTube = { HayalTrailerSupport.watchUrl(trailerId)?.let(::openUrl) },
+            onOpenYouTube = { HayalTrailerSupport.watchUrlFor(trailerCandidates.firstOrNull { it.videoId == trailerId })?.let(::openUrl) },
             onExitFullscreen = { trailerFullscreen = false },
             surface = { mod, fs -> trailerSurface(mod, fs) }
         )

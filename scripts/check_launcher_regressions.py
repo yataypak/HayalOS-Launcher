@@ -373,7 +373,11 @@ class LauncherRegressionGuards(unittest.TestCase):
         for marker in ("matchDetails", "refreshCatalogsIfStale", "turkishSynopsis", "probeTracks", "YouTubeStreamSurface", "playYouTube", "trailerLanguage"):
             self.assertIn(marker, detail)
         self.assertIn('YouTubeStreamSurface', detail)
-        self.assertIn("YouTube'da aç", detail)
+        self.assertIn("DailymotionEmbedSurface", detail)
+        self.assertIn("HayalTrailerSupport.openLabelFor", detail)
+        support = source("HayalTrailerSupport.kt")
+        self.assertIn("YouTube'da aç", support)
+        self.assertIn("Dailymotion'da aç", support)
         self.assertIn('kind=? AND source_id<>?', index)
         self.assertIn("query.wikidata.org", metadata)
         self.assertIn("tr.wikipedia.org", metadata)
@@ -594,8 +598,13 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("Başka fragman ara", detail)
         self.assertIn("if (!discoveryLoading) discoveryRevision++", detail)
         drive = source("HayTvDriveRecording.kt")
-        self.assertIn("offset=next;onProgress(offset)", drive)
-        self.assertIn("verifyComplete(progress,total,md5);onProgress(total)", drive)
+        self.assertIn("offset = next", drive)
+        self.assertIn("onProgress(offset)", drive)
+        self.assertIn("verifyComplete(progress, total, md5)", drive)
+        self.assertIn("onProgress(total)", drive)
+        self.assertIn("readSavedSession(ctx, sKey)", drive)
+        self.assertIn("saveSession(ctx, sKey, created)", drive)
+        self.assertIn("clearSession(ctx, sKey)", drive)
         self.assertIn(".coerceIn(0,99)", drive)
 
     def test_professional_theme_and_single_player_rail(self):

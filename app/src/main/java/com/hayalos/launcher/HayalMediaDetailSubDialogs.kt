@@ -139,19 +139,19 @@ internal fun DetailFullscreenTrailerDialog(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )
-                    if (trailerError.isNotBlank() && HayalTrailerSupport.canRetryInline(trailerError)) {
+                    if (trailerError.isNotBlank()) {
                         DetailButton(
-                            "Tekrar dene",
+                            if (HayalTrailerSupport.canRetryInline(trailerError)) "Tekrar dene" else "Başka fragman ara",
                             Icons.Rounded.Refresh,
-                            modifier = Modifier.widthIn(min = 128.dp),
+                            modifier = Modifier.widthIn(min = 148.dp),
                             focusKey = "full_trailer_retry",
                             contentId = trailerId
                         ) { onRetry() }
                     }
                     DetailButton(
-                        "YouTube'da aç",
+                        HayalTrailerSupport.openLabelFor(candidates.firstOrNull { it.videoId == trailerId }),
                         Icons.Rounded.OpenInNew,
-                        modifier = Modifier.widthIn(min = 136.dp),
+                        modifier = Modifier.widthIn(min = 148.dp),
                         focusKey = "full_trailer_open_yt",
                         contentId = trailerId
                     ) { onOpenYouTube() }

@@ -8,13 +8,52 @@ internal data class TrailerCandidate(
     val title: String = "",
     val official: Boolean = false,
     val source: String = "",
-    val isTeaser: Boolean = false
+    val isTeaser: Boolean = false,
+    val provider: String = "youtube",
+    val embedUrl: String = "",
+    val thumbnailUrl: String = ""
 )
 
 internal object HayalTrailerSupport {
     const val DEFAULT_TIMEOUT_MS = 12_000L
+    const val PROVIDER_YOUTUBE = "youtube"
+    const val PROVIDER_DAILYMOTION = "dailymotion"
     private val STRICT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    private val STRICT_DAILYMOTION_ID = Regex("^x[a-z0-9]{5,12}$", RegexOption.IGNORE_CASE)
     fun isValidVideoId(id: String): Boolean = STRICT_VIDEO_ID.matches(id.trim())
+
+    fun cleanDailymotionId(raw: String): String? {
+        val trimmed = raw.trim()
+        if (STRICT_DAILYMOTION_ID.matches(trimmed)) return trimmed.lowercase(Locale.ROOT)
+        return runCatching {
+            val uri = java.net.URI(if (trimmed.contains("://")) trimmed else "https://$trimmed")
+            if (uri.scheme.lowercase(Locale.ROOT) !in setOf("https", "http") || uri.userInfo != null) return@runCatching null
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching null
+            val parts = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+            val candidate = when {
+                host == "dai.ly" -> parts.firstOrNull()
+                (host == "dailymotion.com" || host.endsWith(".dailymotion.com")) &&
+                    parts.firstOrNull() == "video" -> parts.getOrNull(1)
+                (host == "dailymotion.com" || host.endsWith(".dailymotion.com")) &&
+                    parts.size >= 3 && parts[0] == "embed" && parts[1] == "video" -> parts[2]
+                else -> null
+            }
+            candidate?.takeIf { STRICT_DAILYMOTION_ID.matches(it) }?.lowercase(Locale.ROOT)
+        }.getOrNull()
+    }
+
+    fun dailymotionEmbedUrl(videoId: String): String? =
+        cleanDailymotionId(videoId)?.let {
+            "https://www.dailymotion.com/embed/video/$it?autoplay=1&mute=0&ui-logo=0&queue-enable=false"
+        }
+
+    fun dailymotionWatchUrl(videoId: String): String? =
+        cleanDailymotionId(videoId)?.let { "https://www.dailymotion.com/video/$it" }
+
+    fun isValidCandidate(candidate: TrailerCandidate): Boolean = when (candidate.provider.lowercase(Locale.ROOT)) {
+        PROVIDER_DAILYMOTION -> cleanDailymotionId(candidate.videoId) != null
+        else -> isValidVideoId(candidate.videoId)
+    }
 
     fun cleanVideoId(raw: String): String? {
         val trimmed = raw.trim()
@@ -41,6 +80,18 @@ internal object HayalTrailerSupport {
     fun watchUrl(videoId: String): String? =
         cleanVideoId(videoId)?.let { "https://www.youtube.com/watch?v=$it" }
 
+    fun watchUrlFor(candidate: TrailerCandidate?): String? {
+        if (candidate == null) return null
+        return when (candidate.provider.lowercase(Locale.ROOT)) {
+            PROVIDER_DAILYMOTION -> dailymotionWatchUrl(candidate.videoId)
+            else -> watchUrl(candidate.videoId)
+        }
+    }
+
+    fun openLabelFor(candidate: TrailerCandidate?): String =
+        if (candidate?.provider.equals(PROVIDER_DAILYMOTION, ignoreCase = true)) "Dailymotion'da aç"
+        else "YouTube'da aç"
+
     fun referrerOrigin(packageName: String): String {
         val clean = packageName.trim()
             .removePrefix("https://")
@@ -53,25 +104,40 @@ internal object HayalTrailerSupport {
     fun rankCandidates(candidates: List<TrailerCandidate>): List<TrailerCandidate> =
         candidates
             .mapNotNull { candidate ->
-                val clean = cleanVideoId(candidate.videoId) ?: return@mapNotNull null
-                candidate.copy(videoId = clean)
+                val normalizedProvider = candidate.provider.lowercase(Locale.ROOT).ifBlank { PROVIDER_YOUTUBE }
+                when (normalizedProvider) {
+                    PROVIDER_DAILYMOTION -> {
+                        val clean = cleanDailymotionId(candidate.videoId) ?: return@mapNotNull null
+                        candidate.copy(
+                            videoId = clean,
+                            provider = PROVIDER_DAILYMOTION,
+                            embedUrl = dailymotionEmbedUrl(clean).orEmpty()
+                        )
+                    }
+                    else -> {
+                        val clean = cleanVideoId(candidate.videoId) ?: return@mapNotNull null
+                        candidate.copy(videoId = clean, provider = PROVIDER_YOUTUBE)
+                    }
+                }
             }
             .sortedWith(
-                compareByDescending<TrailerCandidate> { it.official }
+                compareByDescending<TrailerCandidate> { it.provider == PROVIDER_YOUTUBE }
+                    .thenByDescending { it.official }
                     .thenByDescending { it.source.equals("YouTube API", ignoreCase = true) }
                     .thenByDescending { it.language.startsWith("tr", ignoreCase = true) }
                     .thenByDescending { !it.isTeaser }
                     .thenByDescending { it.language.startsWith("en", ignoreCase = true) }
                     .thenByDescending { it.source.equals("TMDB", ignoreCase = true) }
-            ).distinctBy { it.videoId }
+            ).distinctBy { "${it.provider}:${it.videoId}" }
 
     fun nextFallbackCandidate(
         currentId: String,
         triedIds: Set<String>,
         candidates: List<TrailerCandidate>
     ): TrailerCandidate? {
-        val cleanCurrent = cleanVideoId(currentId).orEmpty()
-        val blocked = triedIds + setOfNotNull(cleanCurrent.takeIf { it.isNotBlank() })
+        val cleanCurrent = cleanVideoId(currentId) ?: cleanDailymotionId(currentId).orEmpty()
+        val normalizedTried = triedIds.mapNotNull { cleanVideoId(it) ?: cleanDailymotionId(it) }.toSet()
+        val blocked = normalizedTried + setOfNotNull(cleanCurrent.takeIf { it.isNotBlank() })
         return rankCandidates(candidates).firstOrNull { it.videoId !in blocked }
     }
 
