@@ -32,4 +32,19 @@ class HayBookLibraryTest {
     assertEquals("uuid-old-dup", HayBookLibrary.findInstalledMatch(listOf(otherLang, personal, altDup), canonical)?.id)
     assertNull(HayBookLibrary.findInstalledMatch(listOf(otherLang, personal), canonical))
  }
+    @Test
+    fun builtInVisualQuestionsHaveUniqueIdsAndRecognizedScenes() {
+        val questions = hayExamVisualQuestions()
+        org.junit.Assert.assertEquals(10, questions.size)
+        org.junit.Assert.assertEquals(questions.size, questions.map { it.id }.toSet().size)
+        org.junit.Assert.assertEquals(hayExamStaticScenes + hayExamAnimatedScenes, questions.map { it.scene }.toSet())
+        questions.forEach {
+            org.junit.Assert.assertTrue(it.correct in it.options.indices)
+            org.junit.Assert.assertEquals(it.scene, hayExamMediaScene(it.scene))
+            org.junit.Assert.assertTrue(it.source.contains("özgün"))
+        }
+        org.junit.Assert.assertEquals("", hayExamMediaScene("unknown"))
+        org.junit.Assert.assertEquals("yield", hayExamMediaScene(" yield "))
+    }
+
 }

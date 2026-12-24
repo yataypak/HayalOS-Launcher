@@ -118,7 +118,7 @@ internal fun drivingDocuments(source:DrivingSource):List<DrivingSource>{
                     BookKey(test.title,Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){open(test.url)}
                     BookKey(officialKeys[i].title,Icons.Rounded.PictureAsPdf,Modifier.fillMaxWidth()){onPdf(officialKeys[i])}
                 }
-                BookKey("MEB güncel deneme duyurusu",Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){open("https://odsgm.meb.gov.tr/www/motorlu-tasit-surucu-kursiyerleri-icin-e-sinav-denemesi-yayimlandi/icerik/760")}
+                BookKey("MEB güncel deneme duyurusu",Icons.Rounded.OpenInNew,Modifier.fillMaxWidth()){open("https://odsgm.meb.gov.tr/www/motorlu-tasit-surucu-kursiyerlerine-yonelik-hazirlanan-e-sinav-ornek-sorulari-ve-deneme-uygulamasi-erisime-acildi/icerik/1547")}
             }
             4->{
                 val videos=listOf(DrivingSource("MEB • B sınıfı direksiyon uygulaması","https://ookgm.meb.gov.tr/video/k_B_sinifi_yeni.mp4","Eğitim videosu"),DrivingSource("MEB • Motosiklet uygulaması","https://ookgm.meb.gov.tr/video/motor_b.mp4","Eğitim videosu"),DrivingSource("MEB • Römorklu araç uygulaması","https://ookgm.meb.gov.tr/video/R%C3%B6morklu_Araclar_Sinav_Yapimi_rev2_b.mp4","Eğitim videosu"))

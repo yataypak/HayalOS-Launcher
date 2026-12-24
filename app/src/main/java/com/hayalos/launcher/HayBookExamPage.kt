@@ -37,7 +37,7 @@ internal object HayExamBank {
     fun parse(raw:String):List<HayExamQuestion>{
         val a=JSONArray(raw);require(a.length() in 1..5000){"1–5000 soru gerekli."}
         return (0 until a.length()).map{i->val j=a.getJSONObject(i);val opts=j.getJSONArray("options");val list=(0 until opts.length()).map{opts.getString(it).take(1500)};val answer=j.getInt("correct");val stem=j.getString("stem").take(4000);require(list.size in 2..6&&answer in list.indices&&stem.isNotBlank()&&list.all{it.isNotBlank()}&&list.distinct().size==list.size){"Geçersiz soru: "+(i+1)}
-            HayExamQuestion(j.optString("id","q-"+i),j.optString("group","İçe aktarılan"),j.optString("exam","Özel test"),j.optString("section","Genel"),stem,list,answer,j.optString("note").take(3000),j.optString("source","Kullanıcının dosyası"),hayExamMediaUrl(j.optString("imageUrl")),hayExamMediaUrl(j.optString("videoUrl")),j.optString("scene").take(40))
+            HayExamQuestion(j.optString("id","q-"+i),j.optString("group","İçe aktarılan"),j.optString("exam","Özel test"),j.optString("section","Genel"),stem,list,answer,j.optString("note").take(3000),j.optString("source","Kullanıcının dosyası"),hayExamMediaUrl(j.optString("imageUrl")),hayExamMediaUrl(j.optString("videoUrl")),hayExamMediaScene(j.optString("scene")) )
         }.distinctBy{it.id}
     }
     fun math():List<HayExamQuestion> = (1..240).map{i->

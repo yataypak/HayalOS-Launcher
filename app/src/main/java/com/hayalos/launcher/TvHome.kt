@@ -4341,7 +4341,11 @@ private fun HayalTopNavItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val iconKey = "nav_" + label.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
+    val iconKey = when (label.lowercase(Locale.ROOT)) {
+        "ara" -> HayalSettingsCatalog.appearanceKeyForTopIcon("search")
+        "hayapps", "uygulamalar" -> HayalSettingsCatalog.appearanceKeyForTopIcon("apps")
+        else -> "nav_" + label.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")
+    }
     val brandIcon = when (label) {
         "HayPlayer" -> R.drawable.ic_hayplayer
         "HayBook" -> R.drawable.ic_haybook
