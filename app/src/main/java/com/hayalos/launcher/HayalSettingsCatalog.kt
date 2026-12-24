@@ -157,7 +157,7 @@ internal object HayalSettingsCatalog {
         return out
     }
 
-    /** Tab 20: Ana ekran bölümleri, boyutları, raf sırası ve kart görünümü (269 gerçek ayar). */
+    /** Tab 20: Ana ekran bölümleri, boyutları, raf sırası ve kart görünümü (225 gerçek ayar). */
     fun shelvesAndCardRows(
         ctx: Context,
         themeId: String,
@@ -201,8 +201,8 @@ internal object HayalSettingsCatalog {
             }
         }
 
-        // Per-shelf visual customization (8 × 30 = 240)
-        shelfLabels.forEach { (key, label) ->
+        // Six media shelves use ShelfTitleAppearancePrefs. Continue and widget layouts have their own consumers.
+        shelfLabels.filterNot { it.first in setOf("continue", "widgets") }.forEach { (key, label) ->
             val a = ShelfTitleAppearancePrefs.get(ctx, key)
             fun updateShelf(prop: String, next: ShelfTitleAppearance) {
                 onMutate("$label: $prop") { ShelfTitleAppearancePrefs.set(ctx, key, a) }
@@ -239,6 +239,34 @@ internal object HayalSettingsCatalog {
             out += IndexedSettingRow(tabId, tabLabel, "$label • Kart zemin rengi", "$label içerik kartı vurgu tonu", shelfColorLabel(a.cardColor)) { updateShelf("Kart zemin rengi", a.copy(cardColor = if (a.cardColor >= 9) -1 else a.cardColor + 1)) }
             out += IndexedSettingRow(tabId, tabLabel, "$label • Kart yazı rengi", "$label içerik kartı başlık rengi", shelfColorLabel(a.cardTextColor)) { updateShelf("Kart yazı rengi", a.copy(cardTextColor = (a.cardTextColor + 1) % 10)) }
         }
+        // Continue shelf is rendered from ContinueShelfPrefs, not ShelfTitleAppearancePrefs.
+        ContinueShelfPrefs.load(ctx)
+        fun continueRow(key: String, label: String, value: Int, labels: List<String>, min: Int = 0) {
+            val index = (value - min).coerceIn(labels.indices)
+            out += IndexedSettingRow(tabId, tabLabel, "İzlemeye Devam Et • $label",
+                "İzlemeye devam et rafının $label ayarını değiştirir", labels[index]) {
+                onMutate("İzlemeye Devam Et: $label") { ContinueShelfPrefs.set(ctx, key, value) }
+                ContinueShelfPrefs.set(ctx, key, min + (index + 1) % labels.size)
+            }
+        }
+        val insets = listOf("0 dp", "2 dp", "4 dp", "6 dp", "9 dp")
+        val corners = listOf("Kare", "4 dp", "8 dp", "12 dp", "18 dp", "26 dp")
+        continueRow("count", "Kart sayısı", ContinueShelfPrefs.count.intValue, (1..10).map { it.toString() }, 1)
+        continueRow("gap", "Kart boşluğu", ContinueShelfPrefs.gap.intValue, listOf("2 dp", "4 dp", "7 dp", "10 dp", "14 dp"))
+        continueRow("radius", "Kart köşesi", ContinueShelfPrefs.radius.intValue, corners)
+        continueRow("widthInset", "Kart yatay iç payı", ContinueShelfPrefs.widthInset.intValue, insets)
+        continueRow("heightInset", "Kart dikey iç payı", ContinueShelfPrefs.heightInset.intValue, insets)
+        continueRow("border", "Kart çerçeve kalınlığı", ContinueShelfPrefs.border.intValue, (0..3).map { "$it dp" })
+        continueRow("textScale", "Kart yazı boyutu", ContinueShelfPrefs.textScale.intValue, scaleNames)
+        continueRow("headingBackground", "Başlık zemini", ContinueShelfPrefs.headingBackground.intValue, listOf("Tema", "Gece mavi", "Lacivert", "Mor", "Turkuaz", "Bronz", "Bordo", "Siyah"))
+        continueRow("headingTextColor", "Başlık yazı rengi", ContinueShelfPrefs.headingTextColor.intValue, listOf("Tema rengi", "Beyaz", "Altın", "Buz mavi", "Yeşil", "Mercan", "Koyu", "Siyah"))
+        continueRow("headingSize", "Başlık yazı boyutu", ContinueShelfPrefs.headingSize.intValue, listOf("7 sp", "8 sp", "9 sp", "10 sp", "12 sp"))
+        continueRow("headingWidth", "Başlık genişliği", ContinueShelfPrefs.headingWidth.intValue, listOf("108 dp", "138 dp", "168 dp", "198 dp"))
+        continueRow("headingHeight", "Başlık yüksekliği", ContinueShelfPrefs.headingHeight.intValue, listOf("22 dp", "26 dp", "30 dp", "34 dp"))
+        continueRow("headingRadius", "Başlık köşesi", ContinueShelfPrefs.headingRadius.intValue, corners)
+        continueRow("headingX", "Başlık yatay konumu", ContinueShelfPrefs.headingX.intValue, listOf("0 dp", "6 dp", "12 dp", "18 dp"))
+        continueRow("headingY", "Başlık dikey konumu", ContinueShelfPrefs.headingY.intValue, listOf("0 dp", "2 dp", "4 dp", "6 dp"))
+        continueRow("headingWeight", "Başlık yazı kalınlığı", ContinueShelfPrefs.headingWeight.intValue, listOf("Normal", "Kalın", "Çok kalın"))
         return out
     }
 

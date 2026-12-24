@@ -111,7 +111,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
         TopMenuFramePrefs.reset(context)
         FocusAppearanceState.reset(context)
         dockPrefs.edit().clear().apply()
-        HayalSettingsCatalog.shelfLabels.forEach { (k, _) -> ShelfTitleAppearancePrefs.reset(context, k) }
+        HayalSettingsCatalog.shelfLabels.filterNot { it.first in setOf("continue", "widgets") }.forEach { (k, _) -> ShelfTitleAppearancePrefs.reset(context, k) }
+        ContinueShelfPrefs.reset(context)
         HayalSettingsCatalog.topIconLabels.forEach { (k, _) -> TopIconAppearancePrefs.reset(context, HayalSettingsCatalog.appearanceKeyForTopIcon(k)) }
         listOf("nav_a_klar", "wifi", "sound", "notifications").forEach { TopIconAppearancePrefs.reset(context, it) }
         c.setBool("wContinue", c.wContinue, true)

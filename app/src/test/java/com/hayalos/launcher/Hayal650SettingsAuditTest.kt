@@ -161,8 +161,9 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
-    fun all463CatalogRowsMutatePersistAndUndoCleanly() {
+    fun all419CatalogRowsMutatePersistAndUndoCleanly() {
         val ctx = InMemoryPrefsContext()
+        ContinueShelfPrefs.clearCache()
 
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
@@ -173,7 +174,7 @@ class Hayal650SettingsAuditTest {
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
             loader = { _, onMutate -> HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight", onMutate) },
-            expectedCount = 269,
+            expectedCount = 225,
             expectedTabId = HayalSettingsCatalog.TAB_SHELVES_CARDS
         )
         verifyCatalogRowsMutatePersistAndUndo(
@@ -319,11 +320,39 @@ class Hayal650SettingsAuditTest {
         val allCatalogRows = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> } +
             HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> } +
             HayalSettingsCatalog.hayPlayerRows(ctx) { _, _ -> }
-        assertEquals(463, allCatalogRows.size)
+        assertEquals(419, allCatalogRows.size)
         val subtitleHits = SettingsCenterStore.filterRows(allCatalogRows, "altyazi", SettingsViewMode.ADVANCED)
         assertTrue(subtitleHits.any { it.tabId == HayalSettingsCatalog.TAB_PLAYER_MEDIA })
         val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)
         assertTrue(shelfHits.size >= 30)
+    }
+
+    @Test
+    fun continueShelfCatalogUsesTheActualRendererStore() {
+        val ctx = InMemoryPrefsContext()
+        ContinueShelfPrefs.clearCache()
+        val prefs = ctx.getSharedPreferences("hayalos_continue_shelf", Context.MODE_PRIVATE)
+        prefs.edit().putInt("count", 8).apply()
+        var undo: (() -> Unit)? = null
+        fun rows() = HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, action -> undo = action }
+        try {
+            assertEquals(16, rows().count { it.title.startsWith("İzlemeye Devam Et • ") })
+            assertFalse(rows().any { it.title.startsWith("Widget Rafı • ") })
+            val row = rows().single { it.title == "İzlemeye Devam Et • Kart sayısı" }
+            assertEquals("8", row.value)
+            row.onClick()
+            assertEquals(9, ContinueShelfPrefs.count.intValue)
+            assertEquals(9, prefs.getInt("count", 0))
+            undo?.invoke()
+            assertEquals(8, prefs.getInt("count", 0))
+            ContinueShelfPrefs.clearCache()
+            assertEquals("8", rows().single { it.title == row.title }.value)
+            ContinueShelfPrefs.reset(ctx)
+            assertEquals(4, prefs.getInt("count", 0))
+            assertEquals(4, ContinueShelfPrefs.count.intValue)
+        } finally {
+            ContinueShelfPrefs.clearCache()
+        }
     }
 
     @Test

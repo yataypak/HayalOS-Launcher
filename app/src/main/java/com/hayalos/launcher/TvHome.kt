@@ -2551,7 +2551,7 @@ internal data class MosaicMediaEntry(
     val cast: String = ""
 )
 
-private object ContinueShelfPrefs {
+internal object ContinueShelfPrefs {
     private var loaded = false
     val count = mutableIntStateOf(4)
     val gap = mutableIntStateOf(1)
@@ -2623,6 +2623,18 @@ private object ContinueShelfPrefs {
         }
         context.getSharedPreferences("hayalos_continue_shelf", 0).edit().putInt(key, bounded).apply()
     }
+    fun reset(context: android.content.Context) {
+        load(context)
+        mapOf("count" to 4, "gap" to 1, "radius" to 2, "widthInset" to 1,
+            "heightInset" to 1, "border" to 1, "textScale" to 2,
+            "headingBackground" to 0, "headingTextColor" to 0, "headingSize" to 3,
+            "headingWidth" to 2, "headingHeight" to 0, "headingRadius" to 2,
+            "headingX" to 1, "headingY" to 0, "headingWeight" to 1
+        ).forEach { (key, value) -> set(context, key, value) }
+    }
+
+    internal fun clearCache() { loaded = false }
+
 }
 
 @Composable
@@ -2637,7 +2649,8 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
     val textSizes = listOf("Küçük", "Biraz küçük", "Normal", "Büyük", "Çok büyük")
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         HayalDialogFocusGuard("continue_shelf_appearance_dialog")
-        Column(Modifier.fillMaxWidth(.92f).widthIn(max = 560.dp)
+        Column(Modifier.fillMaxWidth(.92f).widthIn(max = 560.dp).heightIn(max = 680.dp)
+            .verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(18.dp)).background(Color(0xF0141D2C))
             .border(1.dp, accent.copy(alpha = .65f), RoundedCornerShape(18.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {

@@ -18,7 +18,7 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-| 23 tema | 6 kumanda görünümü | 3 Player görünümü | 463 ayar katalog satırı |
+| 23 tema | 6 kumanda görünümü | 3 Player görünümü | 419 ayar katalog satırı |
 | --- | --- | --- | --- |
 | Aurora Glass, Obsidian Cinema, Solar Luxe | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass / Canlı Merkez | Denetim kapsamı |
 
@@ -40,7 +40,7 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 ### Ayarlar ve kumanda
 
-463 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
 
 ### Modüler altyapı
 
