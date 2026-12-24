@@ -61,6 +61,6 @@
 
 ## 8. Harici Erişim ve Yayın Öncesi İşler (`EXTERNAL_ACCESS_PENDING`)
 - **GitHub / CI:** `.git` geçmişi ve kimlik bilgisi bu ortamda bulunmadığından değişikliklerin dala işlenmesi, PR açılması, `HayalOS #165`/`#164`/`Android Tests #161` sonuçlarının kontrolü ve eski dalların değerlendirilmesi harici ortamda yapılmalıdır.
-- **Cloudflare Relay:** `cloudflare/haycast-relay/` altından kimlik doğrulaması yapılmış hesapta `npx wrangler deploy` çalıştırılmalı ve isteğe bağlı TURN sırları (`HAYCAST_TURN_URL`, `HAYCAST_TURN_SECRET`) tanımlanmalıdır.
+- **Cloudflare Relay:** v72, 24.12.2026 tarihinde deployment `8b65c0b2-182e-4190-ba50-c0ea78e700e1` ile %100 canlıya alındı. Bağımsız HTTP sağlık ve iki cihaz uçtan uca doğrulaması bekliyor. TURN isteğe bağlıdır ve ayrı sunucu/kimlik bilgisi gerektirir.
 - **Yayıncı Yayın Hakları (`docs/ready_broadcast_rights.json`):** 144 TV / 690 radyo kataloğunda **0 belgelenmiş yayın izni** bulunmaktadır; izin belgesi olmayan hiçbir kayıt lisanslı diye işaretlenmemelidir.
 - **Gerçek Ekran Görüntüleri:** Güncel TV/telefon ekran görüntüleri (`docs/promotion/` ve kılavuzlar için) kişisel veri ve eşleştirme kodu olmadan fiziksel cihaz veya emülatörden alınmalıdır.
