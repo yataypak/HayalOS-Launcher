@@ -982,7 +982,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
-            val target = when (p) { "store" -> "apps"; "games" -> "haycast"; else -> p }
+            val destination = LauncherHomePolicy.destination(p)
+            val target = destination.page
             if (!HayalSections.pageEnabled(ctx, target)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
             else {
             if (target == "perf") perfReturnPage = page
@@ -993,6 +994,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 setupReturnPage = page
                 pageStateHolder.removeState("setup")
             }
+            destination.appsTab?.let { appsTab = it }
             page = target
             }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
