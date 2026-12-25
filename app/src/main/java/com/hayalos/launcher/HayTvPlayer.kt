@@ -2489,6 +2489,11 @@ private fun HayTvPlayerSession.PlayerContent(
                 delay(1000L)
                 continue
             }
+            if (hayIsImageStream(context, visiblePlaybackUrl)) {
+                playbackStats = "Kaynak: Görsel\nVideo çözünürlüğü, codec ve tampon ölçümleri uygulanmaz."
+                delay(1000L)
+                continue
+            }
             if (youtubeVideoId != null) {
                 playbackStats = HayTvPlaybackPresentation.embeddedMetrics(
                     youtubeIsPlaying, youtubeCurrentSecond, youtubePlaybackError.isNotBlank()
@@ -4435,12 +4440,20 @@ private fun HayTvPlayerSession.PlayerContent(
             confirmButton = { HayTvTextButton(onClick = { recentEntryKeys = emptyList(); HayTvWatchHistory.clear(context); prefs.edit().remove("recent_entries_ordered").apply() }) { Text("Geçmişi temizle") } },
             dismissButton = { HayTvTextButton(onClick = { historyDialog = false }) { Text("Kapat") } }
         )
-        if (pinSetupDialog) HayTvAlertDialog(
-            onDismissRequest = { pinSetupDialog = false; pendingLockedEntry = null },
+        if (pinSetupDialog) {
+            var currentPinInput by remember { mutableStateOf("") }
+            val changeExistingPin = hasParentalPinConfigured()
+            HayTvAlertDialog(
+            onDismissRequest = { pinSetupDialog = false; pendingLockedEntry = null; pinInput = "" },
             containerColor = HayPanel,
-            title = { Text("Ebeveyn PIN'i oluştur", color = Color.White) },
+            title = { Text(if (changeExistingPin) "Ebeveyn PIN'ini değiştir" else "Ebeveyn PIN'i oluştur", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Kilitli kanallar için 4-8 haneli PIN belirle.", color = HayTextMuted)
+                if (changeExistingPin) HayalGatedTextField(
+                    value = currentPinInput, onValueChange = { currentPinInput = it.filter(Char::isDigit).take(8) },
+                    label = { Text("Mevcut PIN") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
                 HayalGatedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(8) }, modifier = Modifier, label = { Text("Yeni PIN") }, singleLine = true,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
@@ -4448,7 +4461,16 @@ private fun HayTvPlayerSession.PlayerContent(
             } },
             confirmButton = { HayTvTextButton(onClick = {
                 if (pinInput.length in 4..8) {
+                    if (!HayTvPlaybackPresentation.pinChangeAllowed(hasParentalPinConfigured(), currentPinInput, ::verifyParentalPin)) {
+                        currentPinInput = ""
+                        pinError = "Mevcut PIN yanlış."
+                        return@HayTvTextButton
+                    }
                     IptvPreferences.setParentalPin(context, pinInput)
+                    if (changeExistingPin) {
+                        unlockedPlaybackKey = ""
+                        authorizedUnlockKey = ""
+                    }
                     prefs.edit().remove("parental_pin").apply()
                     pinSetupDialog = false
                     pinInput = ""
@@ -4459,10 +4481,11 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 } else pinError = "PIN 4-8 haneli olmalı."
             }) { Text("Kaydet") } },
-            dismissButton = { HayTvTextButton(onClick = { pinSetupDialog = false; pendingLockedEntry = null }) { Text("Vazgeç") } }
-        )
+            dismissButton = { HayTvTextButton(onClick = { pinSetupDialog = false; pendingLockedEntry = null; pinInput = "" }) { Text("Vazgeç") } }
+            )
+        }
         if (pinDialog) HayTvAlertDialog(
-            onDismissRequest = { pinDialog = false; pendingLockedEntry = null },
+            onDismissRequest = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = ""; pinInput = "" },
             containerColor = HayPanel,
             title = { Text("Ebeveyn kilidi", color = Color.White) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -4488,7 +4511,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     pinInput = ""
                 } else pinError = "PIN yanlış."
             }) { Text("Aç") } },
-            dismissButton = { HayTvTextButton(onClick = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = "" }) { Text("Vazgeç") } }
+            dismissButton = { HayTvTextButton(onClick = { pinDialog = false; pendingLockedEntry = null; pendingUnlockKey = ""; pinInput = "" }) { Text("Vazgeç") } }
         )
         if (trackDialogType != C.TRACK_TYPE_UNKNOWN) HayTvAlertDialog(
             onDismissRequest = { trackDialogType = C.TRACK_TYPE_UNKNOWN },
