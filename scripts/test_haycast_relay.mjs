@@ -12,7 +12,7 @@ const grant=scopes=>db.set('phone:'+hash,{scopes, expires:Date.now()+60000});
 const request=(path, method)=>room.fetch(new Request('https://example.org'+path+'?token='+token,{method}));
 for(const [path,method,scope] of [
   ['/capture/start','POST','screen'],['/capture/stop','POST','screen'],
-  ['/capture/status','GET','screen'],['/transfer/delete','POST','media'],
+  ['/capture/status','GET','screen'],['/transfer/delete','POST','media'],['/transfer/read','GET','media'],['/transfer/status','GET','media'],
   ['/tap','POST','remote'],['/swipe','POST','remote']
 ]){
   grant([]);
@@ -87,12 +87,14 @@ await lifecycle('install');
 stores.set('haycast-shell:'+scope+':v72',new Map());
 stores.set('haycast-shell:'+scope+':v73',new Map());
 stores.set('haycast-shell:'+scope+':v74',new Map());
+stores.set('haycast-shell:'+scope+':v75',new Map());
 stores.set('unrelated-cache',new Map());
 await lifecycle('activate');
 assert.equal(stores.has('haycast-shell:'+scope+':v72'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v73'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v74'),false);
-assert.equal(stores.has('haycast-shell:'+scope+':v75'),true);
+assert.equal(stores.has('haycast-shell:'+scope+':v75'),false);
+assert.equal(stores.has('haycast-shell:'+scope+':v76'),true);
 assert.equal(stores.has('unrelated-cache'),true);
 function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
 assert.equal(runFetch('index.html?token=secret'),undefined);
@@ -140,3 +142,28 @@ assert.deepEqual(shell.children.map(node=>node.selector),defaultGroups);
 assert.equal(split.firstElementChild,numbers);
 assert.equal(shell.dataset.premiumLayout,undefined);
 console.log('HayCast all nine layout switches preserve the original DOM controls and restore the classic order.');
+
+// Execute the actual PWA download code with a mock TV; check bytes, progress,
+// cancellation and that a revoked scope cannot begin a request.
+const transferSource=pwaHtml.slice(pwaHtml.indexOf('let downloadAbort=null'),pwaHtml.indexOf('let mirrorTimer=null'));
+const transmitted=new Uint8Array(300000).map((_,i)=>i%251),writes=[],reports=[],progress={value:0};
+let calls=0,aborted=false,closed=false,fail=false;
+const transferContext=vm.createContext({
+ approved:true,grantedScopes:new Set(['media']),base:'https://example.org/v1/tv/',token:'mock',
+ window:{showSaveFilePicker:async()=>({createWritable:async()=>({write:async data=>writes.push(new Uint8Array(data)),close:async()=>{closed=true},abort:async()=>{aborted=true}})})},
+ $:id=>id==='fileProgress'?progress:null,status:message=>reports.push(message),AbortController,URL,Blob,Number,Uint8Array,
+ api:async path=>{calls++;const offset=Number(new URL(path,'https://example.org').searchParams.get('offset'));const bytes=transmitted.slice(offset,offset+256*1024);return {ok:true,arrayBuffer:async()=>fail?new ArrayBuffer(1):bytes.buffer}},
+ transferId:'',transferCancelRequested:false
+});
+vm.runInContext(transferSource,transferContext);
+await vm.runInContext("downloadTransfer({id:'file-a',name:'sample.pdf',bytes:300000})",transferContext);
+assert.equal(calls,2);assert.equal(progress.value,100);assert.equal(closed,true);
+assert.deepEqual(Buffer.concat(writes.map(x=>Buffer.from(x))),Buffer.from(transmitted));
+vm.runInContext("grantedScopes.clear()",transferContext);
+await vm.runInContext("downloadTransfer({id:'file-a',name:'sample.pdf',bytes:300000})",transferContext);
+assert.equal(calls,2);
+vm.runInContext("grantedScopes.add('media')",transferContext);
+fail=true;
+await vm.runInContext("downloadTransfer({id:'file-a',name:'sample.pdf',bytes:300000})",transferContext);
+assert.equal(aborted,true);assert.match(reports.at(-1),/Eksik/);
+console.log('HayCast PWA bounded file download bytes, progress, scope and failed-chunk abort passed.');

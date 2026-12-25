@@ -192,6 +192,9 @@
         <provider android:name=".HayalComponentFileProvider" android:authorities="${applicationId}.components" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/component_file_paths" />
         </provider>
+        <provider android:name=".HayCastTransferFileProvider" android:authorities="${applicationId}.haycastfiles" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/haycast_file_paths" />
+        </provider>
         <activity android:name=".TvInputActivity" android:exported="false" android:screenOrientation="landscape" />
 
         <receiver android:name=".PrayerAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
