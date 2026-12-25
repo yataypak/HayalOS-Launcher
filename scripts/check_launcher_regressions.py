@@ -466,7 +466,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("HayBookLibrary.ensureStarterStories(ctx)", reader)
         self.assertIn("ActivityResultContracts.OpenMultipleDocuments()", reader)
         self.assertIn("HayBookLibrary.importUrl(ctx", reader)
-        self.assertIn("TAM KİTABI İNDİR", catalog)
+        self.assertIn("İNDİRMEYİ DENE", catalog)
+        self.assertIn("Diğer kayıtlar indirme adayıdır", catalog)
         self.assertIn("HayBookDiscovery.wikiSearch", catalog)
         self.assertIn('service.api.translate(source, "tr", page)', translation)
         self.assertIn('service.api.prepare(code, "tr", true)', translation)
@@ -495,7 +496,10 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("referenceFirst", reader)
         self.assertIn("downloadSacred(false)", reader)
         self.assertIn("downloadSacred(true)", reader)
-        self.assertIn("Öneriler • favorilerin ayrı tutulur", reader)
+        self.assertIn("Sana Önerilenler", reader)
+        self.assertIn("val favBooks=fav.take(6)", reader)
+        self.assertIn("val hero=history.take(3)", reader)
+        self.assertIn("val popularBooks=popular.take(7)", reader)
 
     def test_haycast_discovery_does_not_bypass_pairing(self):
         discovery = source("HayCastDiscovery.kt")
