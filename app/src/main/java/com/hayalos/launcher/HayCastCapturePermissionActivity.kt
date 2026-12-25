@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import org.json.JSONObject
 
 /**
@@ -20,11 +21,12 @@ import org.json.JSONObject
  */
 internal class HayCastCapturePermissionActivity : ComponentActivity() {
     private val streamPhoneHash get() = intent.getStringExtra(EXTRA_STREAM_PHONE_HASH).orEmpty()
+    private val streamRequestId get() = intent.getStringExtra(EXTRA_STREAM_REQUEST_ID).orEmpty()
 
     private val captureConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val hash = streamPhoneHash
         val live = hash.isNotBlank()
-        val authorized = !live || (isPending(hash) && HayTvPhoneRemote.hasLiveScreenScope(hash))
+        val authorized = !live || (isPending(hash, streamRequestId) && HayTvPhoneRemote.hasLiveScreenScope(hash))
         if (result.resultCode == Activity.RESULT_OK && result.data != null && authorized &&
             !HayCastWebRtcCaptureService.isStreaming(this) && !HayCastCaptureService.isRecording(this)) {
             runCatching {
@@ -45,7 +47,7 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
             if (live && authorized) signal(hash, "permission_denied")
             Toast.makeText(this, if (!authorized) "Ekran aktarım isteği sona erdi. Yeniden başlatın." else "Ekran yakalama başlatılmadı.", Toast.LENGTH_SHORT).show()
         }
-        if (live) releasePending(hash)
+        if (live) releasePending(hash, streamRequestId)
         finish()
     }
 
@@ -53,10 +55,10 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val hash = streamPhoneHash
         val live = hash.isNotBlank()
-        if ((live && (!hash.matches(Regex("[a-f0-9]{64}")) || !isPending(hash) || !HayTvPhoneRemote.hasLiveScreenScope(hash))) ||
+        if ((live && (!hash.matches(Regex("[a-f0-9]{64}")) || !isPending(hash, streamRequestId) || !HayTvPhoneRemote.hasLiveScreenScope(hash))) ||
             HayCastCaptureService.isRecording(this) || HayCastWebRtcCaptureService.isStreaming(this)) {
             if (live && HayTvPhoneRemote.hasLiveScreenScope(hash)) signal(hash, "stream_busy")
-            if (live) releasePending(hash)
+            if (live) releasePending(hash, streamRequestId)
             Toast.makeText(this, "Ekran yakalama isteği geçersiz veya başka bir aktarım etkin.", Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -74,15 +76,15 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
                 HayTvPhoneRemote.relaySignals.collect { event ->
                     if (event.optString("phoneHash") == hash && event.optString("kind") == "ice" &&
                         event.optJSONObject("signal")?.optString("type") == "viewer_disconnected") {
-                        releasePending(hash); finish()
+                        releasePending(hash, streamRequestId); finish()
                     }
                 }
             }
             lifecycleScope.launch {
                 while (!isFinishing) {
                     delay(1000)
-                    if (!isPending(hash) || !HayTvPhoneRemote.hasLiveScreenScope(hash)) {
-                        releasePending(hash); finish(); break
+                    if (!isPending(hash, streamRequestId) || !HayTvPhoneRemote.hasLiveScreenScope(hash)) {
+                        releasePending(hash, streamRequestId); finish(); break
                     }
                 }
             }
@@ -93,33 +95,40 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
             captureConsent.launch(manager.createScreenCaptureIntent())
         }.onFailure {
             if (live && HayTvPhoneRemote.hasLiveScreenScope(hash)) signal(hash, "permission_prompt_unavailable")
-            if (live) releasePending(hash)
+            if (live) releasePending(hash, streamRequestId)
             finish()
         }
     }
 
     override fun onDestroy() {
-        if (isFinishing && streamPhoneHash.isNotBlank()) releasePending(streamPhoneHash)
+        if (isFinishing && streamPhoneHash.isNotBlank()) releasePending(streamPhoneHash, streamRequestId)
         super.onDestroy()
     }
 
     companion object {
         private const val EXTRA_STREAM_PHONE_HASH = "haycast_stream_phone_hash"
+        private const val EXTRA_STREAM_REQUEST_ID = "haycast_stream_request_id"
         private var pendingPhone = ""
+        private var pendingRequest = ""
         private var pendingAt = 0L
 
-        @Synchronized private fun isPending(hash: String): Boolean =
-            pendingPhone == hash && HayCastScreenPolicy.consentPending(pendingAt, SystemClock.elapsedRealtime())
+        @Synchronized private fun isPending(hash: String, request: String): Boolean =
+            request.isNotBlank() && pendingPhone == hash && pendingRequest == request &&
+                HayCastScreenPolicy.consentPending(pendingAt, SystemClock.elapsedRealtime())
 
-        @Synchronized private fun reservePending(hash: String): Boolean {
-            if (pendingPhone.isNotBlank() && HayCastScreenPolicy.consentPending(pendingAt, SystemClock.elapsedRealtime())) return false
+        @Synchronized private fun reservePending(hash: String): String? {
+            if (pendingPhone.isNotBlank() && HayCastScreenPolicy.consentPending(pendingAt, SystemClock.elapsedRealtime())) return null
             pendingPhone = hash
+            pendingRequest = java.util.UUID.randomUUID().toString()
             pendingAt = SystemClock.elapsedRealtime()
-            return true
+            return pendingRequest
         }
 
-        @Synchronized private fun releasePending(hash: String) {
-            if (pendingPhone == hash) { pendingPhone = ""; pendingAt = 0L }
+        @Synchronized private fun samePendingPhone(hash: String): Boolean =
+            pendingPhone == hash && HayCastScreenPolicy.consentPending(pendingAt, SystemClock.elapsedRealtime())
+
+        @Synchronized private fun releasePending(hash: String, request: String) {
+            if (pendingPhone == hash && pendingRequest == request) { pendingPhone = ""; pendingRequest = ""; pendingAt = 0L }
         }
 
         private fun signal(hash: String, type: String) =
@@ -130,15 +139,16 @@ internal class HayCastCapturePermissionActivity : ComponentActivity() {
             if (HayCastWebRtcCaptureService.isStreaming(context) || HayCastCaptureService.isRecording(context)) {
                 signal(phoneHash, "stream_busy"); return
             }
-            if (!reservePending(phoneHash)) {
-                if (!isPending(phoneHash)) signal(phoneHash, "stream_busy")
+            val request = reservePending(phoneHash)
+            if (request == null) {
+                if (!samePendingPhone(phoneHash)) signal(phoneHash, "stream_busy")
                 return
             }
             val intent = Intent(context, HayCastCapturePermissionActivity::class.java)
-                .putExtra(EXTRA_STREAM_PHONE_HASH, phoneHash)
+                .putExtra(EXTRA_STREAM_PHONE_HASH, phoneHash).putExtra(EXTRA_STREAM_REQUEST_ID, request)
             if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try { context.startActivity(intent) }
-            catch (error: Exception) { releasePending(phoneHash); throw error }
+            catch (error: Exception) { releasePending(phoneHash, request); throw error }
         }
     }
 }
