@@ -290,8 +290,9 @@ internal object HayalUpdateManager {
             require(code == HttpURLConnection.HTTP_OK) {
                 "Güncelleme kataloğu alınamadı (HTTP $code)."
             }
-            val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            require(raw.length in 2..MAX_CATALOG_BYTES) { "Güncelleme kataloğu boş veya beklenenden büyük." }
+            val raw = BoundedNetworkRead.body(connection, MAX_CATALOG_BYTES,
+                "Güncelleme kataloğu boş veya beklenenden büyük.").toString(Charsets.UTF_8)
+            require(raw.length >= 2) { "Güncelleme kataloğu boş veya beklenenden büyük." }
             return org.json.JSONObject(raw)
         } finally {
             connection.disconnect()
