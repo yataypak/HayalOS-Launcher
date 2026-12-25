@@ -39,3 +39,61 @@ for (const [from,kind] of [[phone,'offer'],[tv,'answer'],[tv,'offer'],[phone,'an
   assert.equal(messages[0].kind,kind);
 }
 console.log('HayCast relay scopes, ticket and two-way signaling passed.');
+
+// Self-disconnect is durable even with the TV offline; it cannot revoke a different device.
+const otherToken='b'.repeat(64),otherHash=await room.hash(otherToken);
+db.set('phone:'+otherHash,{scopes:['remote'],expires:Date.now()+60000});
+grant(['screen']);
+messages.length=0;
+let phoneClosed=false;
+phone.close=()=>{phoneClosed=true};
+let revokeResult=await request('/disconnect','POST');
+assert.equal(revokeResult.status,200);
+assert.equal((await revokeResult.json()).revoked,true);
+assert.equal(db.get('phone:'+hash).revoked,true);
+assert.equal(phoneClosed,true);
+assert.deepEqual(messages,[{type:'device_revoked',deviceId:hash}]);
+assert.equal(db.get('phone:'+otherHash).revoked,undefined);
+assert.equal((await request('/disconnect','POST')).status,403);
+room.state.getWebSockets=()=>[];
+grant(['remote']);
+assert.equal((await request('/disconnect','POST')).status,200);
+assert.equal(db.get('phone:'+hash).revoked,true);
+
+// Simulate the service worker CacheStorage/fetch boundary without a browser.
+// Only the known shell may be stored; authentication query strings and API responses never are.
+const vm=await import('node:vm');
+const swSource=readFileSync(new URL('../haycast-pwa/sw.js',import.meta.url),'utf8');
+const scope='https://example.org/haycast/', handlers={}, stores=new Map();
+let networkOnline=true;
+const normalizeKey=request=>typeof request==='string'?request:request.url||request.href;
+const caches={
+ async open(key){
+  if(!stores.has(key))stores.set(key,new Map());
+  const store=stores.get(key);
+  return {
+   async addAll(reqs){for(const req of reqs)store.set(normalizeKey(req),new Response('shell '+normalizeKey(req)));},
+   async put(key,response){store.set(normalizeKey(key),response);},
+   async match(key){return store.get(normalizeKey(key));},
+  };
+ },
+ async keys(){return [...stores.keys()];},
+ async delete(key){return stores.delete(key);}
+};
+const workerSelf={registration:{scope},location:{origin:new URL(scope).origin},clients:{claim:async()=>{}},skipWaiting:async()=>true,addEventListener(name,fn){handlers[name]=fn}};
+vm.runInNewContext(swSource,{self:workerSelf,caches,Request,Response,URL,fetch:async request=>{if(!networkOnline)throw Error('offline');return new Response('network '+request.url);}});
+async function lifecycle(name){let task;handlers[name]({waitUntil(value){task=value;}});await task;}
+await lifecycle('install');
+stores.set('haycast-shell:'+scope+':v72',new Map());
+stores.set('unrelated-cache',new Map());
+await lifecycle('activate');
+assert.equal(stores.has('haycast-shell:'+scope+':v72'),false);
+assert.equal(stores.has('unrelated-cache'),true);
+function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
+assert.equal(runFetch('index.html?token=secret'),undefined);
+assert.equal(runFetch('../status?token=secret'),undefined);
+assert.equal(runFetch('../command',{method:'POST'}),undefined);
+networkOnline=false;
+assert.match(await(await runFetch('index.html',{mode:'navigate'})).text(),/^shell/);
+assert.match(await(await runFetch('icon.svg')).text(),/^shell/);
+console.log('HayCast self-disconnect isolation and service worker offline/update/cache checks passed.');

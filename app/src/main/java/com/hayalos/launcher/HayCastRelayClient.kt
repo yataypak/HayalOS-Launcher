@@ -144,10 +144,10 @@ internal object HayCastRelayClient {
         runCatching { postJson("/pair/reject", JSONObject().put("requestId", requestId)) }
     }
 
-    fun revokeDevice(tokenHash: String) {
-        if (!tokenHash.matches(Regex("[a-f0-9]{64}"))) return
-        runCatching { postJson("/phone/revoke", JSONObject().put("tokenHash", tokenHash)) }
-    }
+    fun revokeDevice(tokenHash: String): Boolean = runCatching {
+        require(tokenHash.matches(Regex("[a-f0-9]{64}")))
+        postJson("/phone/revoke", JSONObject().put("tokenHash", tokenHash)).optBoolean("ok")
+    }.getOrDefault(false)
 
     fun updateDeviceScopes(tokenHash: String, scopes: Set<String>): Boolean = runCatching {
         if (!tokenHash.matches(Regex("[a-f0-9]{64}")) || scopes.isEmpty()) throw IOException("Cihaz veya izin bilgisi geçersiz.")
@@ -172,7 +172,7 @@ internal object HayCastRelayClient {
         }
     }.getOrElse { JSONArray() }
 
-    fun listDevices(): JSONArray = runCatching {
+    fun listDevices(): JSONArray? = runCatching {
         val client = http ?: throw IOException("Cloudflare istemcisi hazır değil.")
         val request = Request.Builder()
             .url("$WORKER_ORIGIN/v1/$deviceId/devices")
@@ -181,9 +181,9 @@ internal object HayCastRelayClient {
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Eşleştirilmiş cihaz listesi alınamadı: HTTP " + response.code)
-            JSONObject(response.body?.string().orEmpty()).optJSONArray("devices") ?: JSONArray()
+            JSONObject(response.body?.string().orEmpty()).getJSONArray("devices")
         }
-    }.getOrElse { JSONArray() }
+    }.getOrNull()
 
     fun sendRpcResponse(payload: JSONObject): Boolean = socket?.send(payload.toString()) == true
 
@@ -210,6 +210,7 @@ internal object HayCastRelayClient {
                     pairRequestHandler?.invoke(requestId, message.optString("deviceName", "Telefon / tablet"))
                 }
             }
+            "device_revoked" -> HayTvPhoneRemote.removeRevokedRelayDevice(message.optString("deviceId"))
             "webrtc_signal" -> HayTvPhoneRemote.publishRelaySignal(message)
             "rpc" -> {
                 val id = message.optString("id")

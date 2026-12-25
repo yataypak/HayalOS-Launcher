@@ -1,5 +1,5 @@
 const PREFIX = "haycast-shell:" + self.registration.scope + ":";
-const CACHE = PREFIX + "v72";
+const CACHE = PREFIX + "v73";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(new URL(path,self.registration.scope),{cache:"reload"})))));
@@ -21,8 +21,8 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request).catch(()=>caches.open(CACHE).then(cache=>cache.match(new URL("./index.html",scope)))));
     return;
   }
-  if(["index.html","manifest.webmanifest","icon.svg"].includes(path)){
-    event.respondWith(caches.open(CACHE).then(cache=>fetch(request).then(response=>{if(response.ok)cache.put(request,response.clone());return response}).catch(()=>cache.match(request))));
+  if(["index.html","manifest.webmanifest","icon.svg"].includes(path) && !url.search){
+    event.respondWith(caches.open(CACHE).then(cache=>fetch(request).then(async response=>{if(response.ok)await cache.put(request,response.clone());return response}).catch(()=>cache.match(request))));
   }
   // Authenticated API calls and media always use the network.
 });
