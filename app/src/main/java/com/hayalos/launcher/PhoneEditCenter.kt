@@ -70,6 +70,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import androidx.compose.material3.OutlinedTextField
+import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import java.io.File
 
 @Composable
 internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Unit = {}) {
@@ -279,7 +285,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                             relayUrl = ""
                             relayRunning = false
                             relayStatus = HayCastRelayClient.status()
-                            HayTvPhoneRemote.configureTransferStore(context.cacheDir)
+                            HayTvPhoneRemote.configureTransferStore(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir)
                             HayTvPhoneRemote.start(context).first
                         }.onSuccess {
                             connectionUrl = it
@@ -562,6 +568,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
             Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
+        HayCastTransferPanel(context, pairedDevices)
         Spacer(Modifier.height(4.dp))
     }
 
@@ -765,3 +772,150 @@ private fun HayCastConnectionHero(theme: AppTheme, localReady: Boolean, relayRea
         }
     }
 }
+
+@Composable
+private fun HayCastTransferPanel(context: Context, devices: List<HayCastPairedDevice>) {
+    val theme = LocalTheme.current
+    val scope = rememberCoroutineScope()
+    val eligible = devices.filter { "media" in it.scopes }
+    var selected by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("TV’den telefona dosya veya bağlantı gönder.") }
+    var link by remember { mutableStateOf("") }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var files by remember { mutableStateOf(HayTvPhoneRemote.transferFiles()) }
+    var openFile by remember { mutableStateOf<File?>(null) }
+    var deleteFile by remember { mutableStateOf<File?>(null) }
+    val target = eligible.firstOrNull { it.id == selected }
+    LaunchedEffect(eligible) { if (target == null) selected = eligible.firstOrNull()?.id.orEmpty() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            files = withContext(Dispatchers.IO) { HayTvPhoneRemote.transferFiles() }
+            delay(1500)
+        }
+    }
+    val sharePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && selected.isNotBlank() && job?.isActive != true) {
+            val deviceId = selected
+            job = scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        val resolver = context.contentResolver
+                        val (name, size) = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                            require(cursor.moveToFirst() && !cursor.isNull(1)) { "Dosya boyutu belirlenemedi." }
+                            cursor.getString(0) to cursor.getLong(1)
+                        } ?: error("Dosya bilgisi okunamadı.")
+                        val mime = resolver.getType(uri) ?: "application/octet-stream"
+                        val ioContext = coroutineContext
+                        resolver.openInputStream(uri)?.use { input ->
+                            HayTvPhoneRemote.shareFileWithPhone(deviceId, name, mime, size, input) { sent, total ->
+                                ioContext.ensureActive()
+                                message = "$name • ${sent * 100 / total}%"
+                            }
+                        } ?: error("Dosya açılamadı.")
+                    }
+                    message = "${result.name.substringAfter('-')} seçili telefona hazır."
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    message = "Aktarım iptal edildi."
+                    throw error
+                } catch (error: Exception) { message = error.message ?: "Dosya aktarılamadı." }
+                finally { job = null }
+            }
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("HAYCAST • DOSYA VE İÇERİK PAYLAŞIMI", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Sadece seçili cihaz • Her dosya en fazla 512 MB. Film, müzik, resim, belge ve APK dosyaları özel alanda tutulur. Tanımadığınız dosyaları açmayın.", color = homeMuted(theme), fontSize = 12.sp)
+        if (eligible.isEmpty()) Text("Önce telefona Medya aktarımı izni verin.", color = homeMuted(theme), fontSize = 12.sp)
+        eligible.forEach { device ->
+            OutlinedButton(enabled = job?.isActive != true, onClick = { selected = device.id }) {
+                Text((if (selected == device.id) "✓ " else "") + device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ")
+            }
+        }
+        OutlinedButton(enabled = target != null && job?.isActive != true, onClick = { sharePicker.launch(arrayOf("video/*", "audio/*", "image/*", "application/pdf", "text/*", "application/vnd.android.package-archive", "application/msword", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/octet-stream")) }) {
+            Text("TV’den dosya seç ve paylaş")
+        }
+        if (job?.isActive == true) OutlinedButton(onClick = { job?.cancel() }) { Text("Aktarımı iptal et") }
+        OutlinedTextField(value = link, onValueChange = { if (it.length <= 2048) link = it }, label = { Text("HTTP(S) bağlantısı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(enabled = target != null && link.isNotBlank() && job?.isActive != true, onClick = {
+            val deviceId = selected; val raw = link
+            job = scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { HayTvPhoneRemote.shareLinkWithPhone(deviceId, raw) }
+                    message = "Bağlantı seçili telefona hazır."; link = ""
+                } catch (error: Exception) { message = error.message ?: "Bağlantı gönderilemedi." }
+                finally { job = null }
+            }
+        }) { Text("Bağlantıyı paylaş") }
+        Text(message, color = homeInk(theme), fontSize = 12.sp)
+        Text("TV AKTARIM DEPOSU", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (files.isEmpty()) Text("Aktarım deposu boş.", color = homeMuted(theme), fontSize = 12.sp)
+        files.forEach { file ->
+            Column(Modifier.fillMaxWidth().border(1.dp, hayalOutline(theme), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                Text(file.name.substringAfter('-') + " • " + (file.length() / 1024) + " KB", color = homeInk(theme), fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { openFile = file }) { Text(if (file.extension.equals("apk", true)) "APK’yı incele / kur" else "Aç") }
+                    TextButton(onClick = { deleteFile = file }) { Text("Sil") }
+                    TextButton(enabled = target != null && job?.isActive != true, onClick = {
+                        val deviceId = selected
+                        job = scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val ioContext = coroutineContext
+                                    val mime = if (file.extension.equals("url", true)) "text/plain" else android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+                                    file.inputStream().use { input ->
+                                        HayTvPhoneRemote.shareFileWithPhone(deviceId, file.name.substringAfter('-'), mime, file.length(), input) { sent, total ->
+                                            ioContext.ensureActive()
+                                            message = "Paylaşılıyor • ${sent * 100 / total}%"
+                                        }
+                                    }
+                                }
+                                message = "Dosya seçili telefona hazır."
+                            } catch (error: kotlinx.coroutines.CancellationException) { message = "Aktarım iptal edildi."; throw error }
+                            catch (error: Exception) { message = error.message ?: "Paylaşım başarısız." }
+                            finally { job = null }
+                        }
+                    }) { Text("Telefona paylaş") }
+                }
+            }
+        }
+    }
+    openFile?.let { file ->
+        val apk = file.extension.equals("apk", true)
+        AlertDialog(onDismissRequest = { openFile = null }, title = { Text(if (apk) "APK güvenlik onayı" else "Dosya açılsın mı?") },
+            text = { Text(if (apk) "Yalnızca kaynağına güvendiğiniz APK’yı açın. Android izin ve Package Installer onayı gerektirir; otomatik kurulum yapılmaz." else file.name.substringAfter('-')) },
+            confirmButton = { TextButton(onClick = {
+                openFile = null
+                runCatching {
+                    if (apk && Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + context.packageName)))
+                        message = "İzin verildikten sonra APK’yı tekrar seçin."
+                    } else if (file.extension.equals("url", true)) {
+                        require(file.length() in 1..2048)
+                        val url = java.net.URI(file.readText().trim())
+                        require(url.scheme in listOf("http", "https") && url.host != null && url.userInfo == null)
+                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.toASCIIString())))
+                    } else {
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".haycastfiles", file)
+                        val mime = if (apk) "application/vnd.android.package-archive" else android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }
+                }.onFailure { message = it.message ?: "Dosya açılamadı." }
+            }) { Text("Onayla") } },
+            dismissButton = { TextButton(onClick = { openFile = null }) { Text("Vazgeç") } })
+    }
+    deleteFile?.let { file ->
+        AlertDialog(onDismissRequest = { deleteFile = null }, title = { Text("Dosya silinsin mi?") },
+            text = { Text(file.name.substringAfter('-')) }, confirmButton = { TextButton(onClick = {
+                deleteFile = null
+                scope.launch {
+                    withContext(Dispatchers.IO) { HayTvPhoneRemote.deleteReceivedMediaFile(file.name) }
+                    files = HayTvPhoneRemote.transferFiles()
+                }
+            }) { Text("Sil") } }, dismissButton = { TextButton(onClick = { deleteFile = null }) { Text("Vazgeç") } })
+    }
+}
+
+class HayCastTransferFileProvider : FileProvider()
