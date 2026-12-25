@@ -72,7 +72,44 @@ internal fun isHayalSetupComplete(prefs: android.content.SharedPreferences): Boo
     prefs.getBoolean("permission_setup_completed", false) &&
         prefs.getInt("setup_completed_version", 0) >= 3
 
-private val SetupGold = Color(0xFFE7C58E)
+private data class SetupPalette(
+    val background: Color, val surface: Color, val raised: Color, val ink: Color,
+    val muted: Color, val accent: Color, val accentInk: Color, val success: Color
+)
+private val DefaultSetupPalette = SetupPalette(
+    Color(0xFF0C1521), Color(0xFF152538), Color(0xFF31465C), Color(0xFFF3F7FC),
+    Color(0xFFC5D4E3), Color(0xFFE7C58E), Color(0xFF18150F), Color(0xFF9FD9AC)
+)
+private fun setupPalette(theme: AppTheme): SetupPalette = when (theme.id) {
+    "skin-mosaic-pro" -> SetupPalette(Color(0xFF071C19), Color(0xFF102D27), Color(0xFF1C4138), Color(0xFFF1F8F5), Color(0xFFBED8CF), Color(0xFF82D9B6), Color(0xFF0B251D), Color(0xFFA5E8B8))
+    "skin-ivory-lounge" -> SetupPalette(Color(0xFFF5EDE3), Color(0xFFFFFBF5), Color(0xFFEDE1D5), Color(0xFF33241E), Color(0xFF68564E), Color(0xFF87394E), Color.White, Color(0xFF206840))
+    "skin-nova-command" -> DefaultSetupPalette
+    else -> DefaultSetupPalette.copy(accent = androidx.compose.ui.graphics.lerp(theme.hues.a, Color.White, .55f))
+}
+private val LocalSetupPalette = staticCompositionLocalOf { DefaultSetupPalette }
+private val SetupGold: Color
+    @Composable get() = LocalSetupPalette.current.accent
+
+@Composable
+private fun SetupStepRail(current: Int, reviewed: Int, modifier: Modifier = Modifier) {
+    val palette = LocalSetupPalette.current
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        setupChapters.forEachIndexed { index, item ->
+            val active = index == current
+            val complete = index < reviewed
+            val fill = if (active) palette.accent else palette.raised
+            val ink = if (active) palette.accentInk else if (complete) palette.success else palette.muted
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(fill)
+                .border(1.dp, if (active || complete) ink.copy(alpha = .55f) else palette.muted.copy(alpha = .18f), RoundedCornerShape(9.dp))
+                .padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(if (complete && !active) Icons.Rounded.CheckCircle else item.icon,
+                    contentDescription = item.label + if (active) " • Şu an" else if (complete) " • Gözden geçirildi" else " • Bekliyor",
+                    tint = ink, modifier = Modifier.size(18.dp))
+                Text("${index + 1}", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
 private data class SetupChapter(
     val label: String,
     val title: String,
@@ -85,7 +122,7 @@ private val setupChapters = listOf(
     SetupChapter("Cihaz tanıma", "Donanım ve sistem profili", "Ekran boyutu, bellek, işlemci mimarisi ve boş depolama alanı otomatik algılanır.", Icons.Rounded.Memory, HayalMascotMood.HARDWARE),
     SetupChapter("Tema seçimi", "Görünümünüzü belirleyin", "Tema ile renkler, kartlar ve desteklenen ekranların yerleşimi değişir; içerikleriniz korunur.", Icons.Rounded.Palette, HayalMascotMood.THEME),
     SetupChapter("Kontrol", "Kumanda ve giriş yöntemi", "TV kumandası, dokunmatik ekran, fare veya gamepad ile en rahat kullanım düzenini seçin.", Icons.Rounded.SettingsRemote, HayalMascotMood.REMOTE),
-    SetupChapter("Gerekli izinler", "Özelliklerinizi hazırlayın", "Her kartta iznin amacı, mevcut durumu ve Android'de nasıl açılacağı açıklanır. Yalnızca kullanacağınız işlevler için izin verin.", Icons.Rounded.Security, HayalMascotMood.SHIELD),
+    SetupChapter("İsteğe bağlı izinler", "Özelliklerinizi hazırlayın", "Her kartta iznin amacı, mevcut durumu ve Android'de nasıl açılacağı açıklanır. Yalnızca kullanacağınız işlevler için izin verin.", Icons.Rounded.Security, HayalMascotMood.SHIELD),
     SetupChapter("Bildirim izni", "Gelişmelerden haberdar olun", "HayalOS bildirimleri ve diğer uygulamaların bildirim erişimi birbirinden ayrı izinlerdir.", Icons.Rounded.Notifications, HayalMascotMood.NOTIFY),
     SetupChapter("Bileşen seçimi", "Modüler bileşenler", "Temel APK küçük tutulur. Ses tanıma ve PDF hazırdır; çeviri ve OCR bileşenlerini ihtiyacınız varsa seçin.", Icons.Rounded.Extension, HayalMascotMood.MODULES),
     SetupChapter("İndirme", "Bileşen kurulum merkezi", "Seçilen imzalı bileşenler sırayla indirilir, SHA-256 ve imza doğrulamasından geçip Android onayına gönderilir.", Icons.Rounded.CloudDownload, HayalMascotMood.DOWNLOAD),
@@ -248,13 +285,15 @@ private fun SetupHero(
     accent: Color,
     downloadProgress: Float,
     modifier: Modifier,
-    compact: Boolean
+    compact: Boolean,
+    reduceMotion: Boolean
 ) {
+    val palette = LocalSetupPalette.current
     val shape = RoundedCornerShape(22.dp)
     Box(
         modifier.clip(shape)
-            .background(Brush.radialGradient(listOf(Color(0xFF31465C), Color(0xFF152538), Color(0xFF0C1521))))
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB4C4D5), SetupGold, Color(0xFF52647A))), shape),
+            .background(Brush.radialGradient(listOf(palette.raised, palette.surface, palette.background)))
+            .border(1.dp, Brush.linearGradient(listOf(palette.muted, palette.accent, palette.raised)), shape),
         contentAlignment = Alignment.Center
     ) {
         if (compact) {
@@ -268,13 +307,14 @@ private fun SetupHero(
                         mood = chapter.mood,
                         accent = accent,
                         secondary = SetupGold,
-                        downloadProgress = downloadProgress
+                        downloadProgress = downloadProgress,
+                        reduceMotion = reduceMotion
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("ADIM ${step + 1} / ${setupChapters.size}", color = SetupGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    Text(chapter.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(chapter.description, color = Color(0xFFC5D4E3), fontSize = 10.sp, maxLines = 2)
+                    Text(chapter.label, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(chapter.description, color = palette.muted, fontSize = 11.sp, maxLines = 3)
                 }
             }
         } else {
@@ -288,15 +328,16 @@ private fun SetupHero(
                         mood = chapter.mood,
                         accent = accent,
                         secondary = SetupGold,
-                        downloadProgress = downloadProgress
+                        downloadProgress = downloadProgress,
+                        reduceMotion = reduceMotion
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HayalBrandMark(Modifier.size(28.dp))
                     Text("ADIM ${step + 1} / ${setupChapters.size}", color = SetupGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 }
-                Text(chapter.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(chapter.description, color = Color(0xFFC5D4E3), fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
+                Text(chapter.label, color = palette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(chapter.description, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -304,22 +345,24 @@ private fun SetupHero(
 
 @Composable
 private fun SetupSection(title: String, subtitle: String) {
+    val palette = LocalSetupPalette.current
     Column(Modifier.fillMaxWidth().padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, color = SetupGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(subtitle, color = Color(0xFFC1D1E2), fontSize = 11.sp, lineHeight = 16.sp)
+        Text(subtitle, color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
 @Composable
 private fun SetupAction(text: String, icon: ImageVector, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalSetupPalette.current
     val shape = RoundedCornerShape(12.dp)
     FocusBox(modifier.heightIn(min = 44.dp), shape, onClick = onClick) { focused ->
         Row(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(
-            if (primary) listOf(Color(0xFFFFE5AC), SetupGold, Color(0xFFB78642))
-            else listOf(Color(0xFF35475A), Color(0xFF14202D))))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else SetupGold.copy(.55f), shape).padding(horizontal = 11.dp, vertical = 9.dp),
+            if (primary) listOf(palette.accent, palette.accent)
+            else listOf(palette.raised, palette.surface)))
+            .border(if (focused) 3.dp else 1.dp, if (focused) palette.ink else palette.accent.copy(.55f), shape).padding(horizontal = 11.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-            val ink = if (primary) Color(0xFF18150F) else Color.White
+            val ink = if (primary) palette.accentInk else palette.ink
             Icon(icon, null, tint = if (primary) ink else SetupGold, modifier = Modifier.size(19.dp))
             Text(text, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
@@ -342,29 +385,30 @@ private fun SetupStatus(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val granted = status in listOf("Açık", SystemAccessState.GRANTED.label, "Etkin", "HayalOS seçili")
+    val palette = LocalSetupPalette.current
+    val granted = SetupFlowProgress.isReady(status, SystemAccessState.GRANTED.label)
     var deferred by rememberSaveable(title, status) { mutableStateOf(false) }
-    val statusColor = if (granted) Color(0xFF9FD9AC) else SetupGold
-    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(Color(0xE6293B4E), Color(0xEB152334))))
+    val statusColor = if (granted) palette.success else palette.accent
+    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(palette.raised, palette.surface)))
         .border(1.dp, statusColor.copy(alpha = .35f), shape).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(statusColor.copy(alpha = .11f)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = statusColor, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(feature, color = Color(0xFFB5C7D8), fontSize = 11.sp)
-                Text(status + " • " + if (required) "Zorunlu" else "İsteğe bağlı", color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(title, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(feature, color = palette.muted, fontSize = 11.sp)
+                Text((if (deferred && !granted) "Ertelendi • " else "") + status + " • " + if (required) "Zorunlu" else "İsteğe bağlı", color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Text(description, color = Color(0xFFE2EAF3), fontSize = 12.sp, lineHeight = 18.sp)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .18f)).padding(9.dp),
+        Text(description, color = palette.ink, fontSize = 12.sp, lineHeight = 18.sp)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(palette.background.copy(alpha = .46f)).padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Gizlilik ve güvenlik", color = SetupGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(privacy, color = Color(0xFFCAD7E5), fontSize = 11.sp, lineHeight = 16.sp)
-            Text("Nasıl açılır? $directions", color = Color(0xFFD7E2EE), fontSize = 11.sp, lineHeight = 16.sp)
+            Text(privacy, color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Nasıl açılır? $directions", color = palette.ink, fontSize = 11.sp, lineHeight = 16.sp)
         }
-        if (deferred && !granted) Text("Daha sonra Ayarlar’dan yönetebilirsiniz.", color = Color(0xFFC1D1E2), fontSize = 11.sp)
+        if (deferred && !granted) Text("Daha sonra Ayarlar’dan yönetebilirsiniz.", color = palette.muted, fontSize = 11.sp)
         // Full-width primary action and a separate secondary row prevent narrow-screen clipping.
         SetupAction(action, icon, Modifier.fillMaxWidth(), primary = !granted, onClick = onClick)
         if (onOpenSettings != null || (onLater != null && !granted)) {
@@ -383,6 +427,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val completedInitially = remember { isHayalSetupComplete(prefs) }
     val lastStep = setupChapters.lastIndex
     var step by rememberSaveable { mutableIntStateOf(if (completedInitially) 0 else prefs.getInt("setup_step_v4", 0).coerceIn(0, lastStep)) }
+    var reviewed by rememberSaveable { mutableIntStateOf(if (completedInitially) 0 else prefs.getInt("setup_reviewed_v4", step).coerceIn(0, setupChapters.size)) }
     var skipDialog by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var practice by rememberSaveable { mutableIntStateOf(-1) }
@@ -394,7 +439,9 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     val freeStorage = remember(refresh) { HayalComponentCatalog.freeStorageBytes(ctx.cacheDir) }
     val am = remember(ctx) { ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
     val lowRam = remember(am) { am?.isLowRamDevice == true }
-    val reduceMotion = remember(ctx, lowRam) { lowRam || shouldReduceSetupMotion(ctx) }
+    val systemReducedMotion = remember(ctx, lowRam, refresh) { lowRam || shouldReduceSetupMotion(ctx) }
+    var setupAnimationEnabled by rememberSaveable { mutableStateOf(true) }
+    val reduceMotion = !setupAnimationEnabled || !ui.cfg.anim.value || ui.cfg.lite.value || systemReducedMotion
     val ramClassMb = remember(am) { am?.memoryClass ?: 0 }
     var control by rememberSaveable { mutableStateOf(if (tv || fire) "Kumanda" else "Dokunmatik") }
     var selectedComponents by remember { mutableStateOf(HayalComponentCatalog.loadSelection(ctx)) }
@@ -421,27 +468,21 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
         }
     }
     var showRestrictedHelp by remember { mutableStateOf(false) }
-    var returningFromNotificationSettings by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 refresh++
-                if (returningFromNotificationSettings) {
-                    returningFromNotificationSettings = false
-                    if (Build.VERSION.SDK_INT >= 33 && !notificationListenerGranted(ctx)) {
-                        showRestrictedHelp = true
-                    }
-                }
             }
         }
         owner.lifecycle.addObserver(observer); onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(step) { if (!completedInitially) prefs.edit().putInt("setup_step_v4",step).apply() }
+    LaunchedEffect(step, reviewed) { if (!completedInitially) prefs.edit().putInt("setup_step_v4",step).putInt("setup_reviewed_v4",reviewed).apply() }
     fun finishSetup() {
+        queueJob?.cancel()
         prefs.edit().putBoolean("permission_setup_completed",true).putBoolean("permission_center_seen",true)
             .putInt("setup_completed_version",HAYAL_SETUP_VERSION).putString("setup_device",device).putString("setup_control",control)
-            .remove("setup_step_v2").remove("setup_step_v3").remove("setup_step_v4").apply()
+            .remove("setup_step_v2").remove("setup_step_v3").remove("setup_step_v4").remove("setup_reviewed_v4").apply()
         onFinish()
     }
     val single = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
@@ -464,8 +505,9 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
     BackHandler { if(step>0) step-- else if(completedInitially) onExit() else skipDialog=true }
     val report = remember(refresh) { evaluateSystemPermissions(ctx) }
     val theme = LocalTheme.current
-    CompositionLocalProvider(LocalFocusSection provides "hayal_setup_step_$step") {
-    BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(theme))) {
+    val palette = setupPalette(theme)
+    CompositionLocalProvider(LocalFocusSection provides "hayal_setup_step_$step", LocalSetupPalette provides palette) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.background, palette.surface)))) {
         val wide = maxWidth >= 680.dp
         val short = maxHeight < 400.dp
         Column(Modifier.fillMaxSize().padding(horizontal = if(wide) 18.dp else 10.dp, vertical = if(short) 6.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -473,23 +515,25 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                 HayalBrandMark(Modifier.size(34.dp))
                 Column(Modifier.weight(1f)) {
                     Text("HAYALOS  /  KURULUM",color=SetupGold,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
-                    Text(device+" • Android "+Build.VERSION.RELEASE,color=homeMuted(theme),fontSize=10.sp,maxLines=1)
+                    Text(device+" • Android "+Build.VERSION.RELEASE,color=palette.muted,fontSize=11.sp,maxLines=1)
                 }
                 SetupAction("Daha sonra",Icons.Rounded.Close,Modifier.width(112.dp)){if(completedInitially)onExit() else skipDialog=true}
             }
-            val targetRatio = ((step + 1).toFloat() / setupChapters.size.toFloat()).coerceIn(0.1f, 1f)
+            val progressPercent = SetupFlowProgress.percent(reviewed, setupChapters.size)
+            val targetRatio = progressPercent / 100f
             val progressRatio by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = targetRatio,
                 animationSpec = tween(durationMillis = if (reduceMotion) 0 else 280),
                 label = "setup_progress"
             )
-            val progressPercent = (targetRatio * 100f).toInt()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Color(0xFF243548))) {
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(palette.raised)) {
                     Box(Modifier.fillMaxWidth(progressRatio).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(theme.hues.a, SetupGold))))
                 }
-                Text("%$progressPercent • ${step + 1}/${setupChapters.size} • ${setupChapters[step].label}", color = SetupGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("Gözden geçirilen: $reviewed/${setupChapters.size} • %$progressPercent", color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
+            if (wide && !short) SetupStepRail(step, reviewed)
+            else Text("ADIM ${step + 1} / ${setupChapters.size} • ${setupChapters[step].label}", color = palette.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             AnimatedContent(targetState=step,modifier=Modifier.weight(1f).fillMaxWidth(),transitionSpec={
                 if (reduceMotion) {
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
@@ -501,20 +545,27 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
             },label="premium-setup"){ active ->
                 val chapter=setupChapters[active]
                 val content: @Composable ()->Unit = {
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xE6263646),Color(0xE60D1722))))
-                        .border(1.dp,Color(0xFF64788D),RoundedCornerShape(16.dp)).verticalScroll(rememberHayalScrollState("hayal_setup_step_$active")).padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                        Text(chapter.title,color=Color.White,fontSize=if(wide)24.sp else 20.sp,fontWeight=FontWeight.Bold)
-                        Text(chapter.description,color=Color(0xFFD2DEEA),fontSize=12.sp,lineHeight=18.sp)
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(palette.surface,palette.background)))
+                        .border(1.dp,palette.muted.copy(alpha = .35f),RoundedCornerShape(16.dp)).verticalScroll(rememberHayalScrollState("hayal_setup_step_$active")).padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                        Text(chapter.title,color = palette.ink,fontSize=if(wide)24.sp else 20.sp,fontWeight=FontWeight.Bold)
+                        Text(chapter.description,color = palette.muted,fontSize=12.sp,lineHeight=18.sp)
                         when(active){
                             0 -> {
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(.06f)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.raised).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HayalBrandMark(Modifier.size(48.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("HayalOS Launcher ${BuildConfig.VERSION_NAME}", color = SetupGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("İmzalı ek bileşenler isteğe bağlıdır.\nhayalos.tech  •  info@hayalos.tech", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                        Text("İmzalı ek bileşenler isteğe bağlıdır.\nhayalos.tech  •  info@hayalos.tech", color = palette.muted, fontSize = 11.sp)
                                     }
                                 }
-                                Text("• Tüm izinler isteğe bağlıdır ve dilediğiniz an Ayarlar'dan değiştirilebilir.\n• Kurulum sırasında kaldığınız yerden güvenle devam edebilirsiniz.\n• Düşük bellekli cihazlarda hafif animasyon modu otomatik devreye girer.", color = Color(0xFFBFD0E0), fontSize = 11.sp, lineHeight = 18.sp)
+                                Text("• Tüm izinler isteğe bağlıdır ve dilediğiniz an Ayarlar'dan değiştirilebilir.\n• Kurulum sırasında kaldığınız yerden güvenle devam edebilirsiniz.\n• Düşük bellekli cihazlarda hafif animasyon modu otomatik devreye girer.", color = palette.muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                SetupSection("Kurulum rotası", "Cihaz profili, seçtiğiniz tema, kumanda denemesi, izinler ve isteğe bağlı ek bileşenler.")
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    SetupAction("Sihirbaz animasyonu ${if (setupAnimationEnabled) "açık" else "kapalı"}", Icons.Rounded.Settings, Modifier.weight(1f)) {
+                                        setupAnimationEnabled = !setupAnimationEnabled
+                                    }
+                                    Text(if (reduceMotion) "Hafif / hareketsiz görünüm" else "Animasyonlu görünüm", color = palette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                }
                             }
                             1 -> {
                                 listOf(
@@ -526,8 +577,8 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     "Bellek profili" to (if (lowRam) "Düşük RAM ($ramClassMb MB sınıfı) • Hafif mod önerilir" else "Standart ($ramClassMb MB sınıfı)"),
                                     "İsteğe bağlı HayBook baskısı" to "$hayBookCount indirilebilir kitap"
                                 ).forEach { (k, v) ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.06f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                        Text(k, color = Color(0xFFBFD0E0), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.raised).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                        Text(k, color = palette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                         Text(v, color = SetupGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
@@ -535,23 +586,30 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                             2 -> {
                                 Text("Tema seçimi",color=SetupGold,fontWeight=FontWeight.Bold)
                                 SetupThemePicker(ui)
-                                Text("Seçili tema: ${Themes.getOrNull(ui.cfg.theme.intValue)?.title.orEmpty()}", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                Text("Seçili tema: ${Themes.getOrNull(ui.cfg.theme.intValue)?.title.orEmpty()}", color = palette.muted, fontSize = 11.sp)
                             }
                             3 -> {
                                 Text("Kontrol yöntemi",color=SetupGold,fontWeight=FontWeight.Bold)
                                 listOf("Kumanda","Dokunmatik","Gamepad","Fare").forEach { label ->
                                     SetupAction((if(control==label)"✓ " else "")+label,Icons.Rounded.SettingsRemote,Modifier.fillMaxWidth(), primary = control == label){control=label}
                                 }
-                                Text("Hızlı test: aşağıdaki seçeneklerden birine OK veya dokunarak yanıtı kontrol edin.", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                Text("Hızlı test: aşağıdaki seçeneklerden birine OK veya dokunarak yanıtı kontrol edin.", color = palette.muted, fontSize = 11.sp)
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                                     listOf("TV","Film","Dizi").forEachIndexed { i,label ->
                                         SetupAction((if(practice==i)"✓ " else "")+label,Icons.Rounded.PlayArrow,Modifier.weight(1f)){practice=i}
                                     }
                                 }
-                                if(practice>=0)Text("Seçim başarılı ($control).",color=Color(0xFF9FD9AC),fontSize=12.sp)
+                                if(practice>=0)Text("Seçim başarılı ($control).",color = palette.success,fontSize=12.sp)
                             }
                             4 -> {
                                 val deferredLater: () -> Unit = { Toast.makeText(ctx, "İzin ertelendi. Ayarlar > İzinler ve Sistem Erişimleri bölümünden istediğiniz zaman açabilirsiniz.", Toast.LENGTH_SHORT).show() }
+                                val accessChecks = listOf(report.mediaState, report.locationState, report.micState,
+                                    report.remoteAccessibilityState, report.shizukuState, report.installState, report.batteryState) +
+                                    if (Build.VERSION.SDK_INT >= 31) listOf(report.bluetoothState, report.exactAlarmState) else emptyList()
+                                val activeAccess = accessChecks.count { it == SystemAccessState.GRANTED }
+                                Text("Etkin erişim: $activeAccess / ${accessChecks.size} kontrol • İzinler isteğe bağlıdır.",
+                                    color = palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                SetupAction("İzin durumlarını yenile", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { refresh++ }
                                 SetupSection("Kişisel içerik ve konum", "Yalnızca kullanmak istediğiniz özelliklere erişim verin.")
                                 SetupStatus("Fotoğraf, video ve ses","Kendi dosyalarını açmak için. Android 14+ seçili görsellerle sınırlı (kısmi) erişime izin verebilir.",stateText(report.mediaState),"İzin ver veya yalnızca istediğiniz dosyaları seçin. Reddedildiyse uygulama ayarlarından değiştirin.",Icons.Rounded.FolderOpen,"Medya izni", feature = "HayPlayer / HayBook / Galeri", privacy = "Dosyalar cihazdan izinsiz yüklenmez; SAF dosya seçiciyle tekil seçim de yapılabilir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){if(report.mediaGrantedCount>0)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(mediaPermissions())}
                                 SetupStatus("Konum","Hava durumu ve namaz vakitleri için şehir seçimi. Arka plan konumu istenmez.",stateText(report.locationState),"Uygulamayı kullanırken izin ver veya şehri manuel seç.",Icons.Rounded.LocationOn,"Konum izni", feature = "Hava Durumu / Namaz Vakitleri", privacy = "Yalnızca ön plan konumu en yakın şehri bulmak için okunur; saklanmaz veya paylaşılmaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){if(report.locationState==SystemAccessState.GRANTED)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) else askMany(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))}
@@ -564,22 +622,23 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 if(Build.VERSION.SDK_INT>=31)SetupStatus("Kesin alarm","Namaz vakitleri ve zamanlı hatırlatmalar için. Kapalıysa kesin zaman garanti edilmez.",stateText(report.exactAlarmState),"Özel uygulama erişimi > Alarmlar ve hatırlatıcılar > HayalOS.",Icons.Rounded.Notifications,"Alarm erişimi", feature = "Namaz Vakitleri / Kayıt Planı", privacy = "Yalnızca kullanıcının ayarladığı vakit ve kayıt hatırlatmaları için kullanılır.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,true)}
                                 SetupStatus("APK yükleme","Güncellemeler ve imzalı bileşenler. Her APK ayrı kullanıcı onayı ister.",stateText(report.installState),"Bilinmeyen uygulamaları yükle > HayalOS > bu kaynaktan izin ver.",Icons.Rounded.Extension,"Yükleme izni", feature = "Güncelleme Merkezi", privacy = "Her paket için SHA-256 sertifika doğrulaması ve Android sistem yükleyici onayı gerekir.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,true)}
                                 SetupStatus("Pil ve arka plan","Bağlantı ve bildirim gecikmelerini azaltabilir. Zorunlu değil.",stateText(report.batteryState),"Pil optimizasyonu > HayalOS. Üreticiye göre menü değişebilir.",Icons.Rounded.Settings,"Pil ayarları", feature = "HayCast / Zamanlı Görevler", privacy = "Yalnızca pil tasarrufu kısıtlamasını gevşetir; veri erişimi sağlamaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }, onLater = deferredLater){setupSystem(ctx,Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
-                                Text("Ekran paylaşımı: ${report.mediaProjectionState.label}. Bulut Drive API: ${report.driveState.label}.",color=Color(0xFFD2DEEA),fontSize=11.sp)
+                                Text("Ekran paylaşımı: ${report.mediaProjectionState.label}. Bulut Drive API: ${report.driveState.label}.",color = palette.muted,fontSize=11.sp)
                                 SetupAction("Gelişmiş İzin ve Erişim Merkezi",Icons.Rounded.Security,Modifier.fillMaxWidth()){ui.go("permissions")}
                             }
                             5 -> {
                                 val deferredLater: () -> Unit = { Toast.makeText(ctx, "Bildirim izni ertelendi. Ayarlar > İzinler bölümünden sonra açabilirsiniz.", Toast.LENGTH_SHORT).show() }
+                                val activeNotifications = listOf(report.notificationState, report.listenerState).count { it == SystemAccessState.GRANTED }
+                                Text("Etkin bildirim erişimi: $activeNotifications / 2", color = palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                SetupAction("İzin durumlarını yenile", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { refresh++ }
                                 SetupStatus("HayalOS bildirimleri","Güncelleme, indirme, vakit ve bağlantı uyarıları.",stateText(report.notificationState),"Android 13+ izin penceresini onayla; eski sürümlerde uygulama bildirim ayarını aç.",Icons.Rounded.Notifications,"Bildirim izni", feature = "Güncelleme / İndirme / Ezan", privacy = "Yalnızca HayalOS'un kendi bildirimlerini gösterir; diğer uygulamaların içeriğini okumaz.", onOpenSettings = { if(runCatching {ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))}.isFailure)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true) }, onLater = deferredLater){
                                     if(Build.VERSION.SDK_INT>=33 && !report.postNotifGranted)ask(Manifest.permission.POST_NOTIFICATIONS)
                                     else if(runCatching {ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))}.isFailure)setupSystem(ctx,Settings.ACTION_APPLICATION_DETAILS_SETTINGS,true)
                                 }
                                 SetupStatus("Diğer uygulamaların bildirimleri","HayalOS bildirim merkezi için ayrı, hassas erişim; bildirim içeriklerini okuyabilir.",stateText(report.listenerState),"Ayarlar > Bildirim erişimi > HayalOS. Dışarıdan yüklenen APK'da kısıtlı ayar uyarısı varsa Uygulama Bilgileri > Kısıtlanmış ayarlara izin ver.",Icons.Rounded.Security,"Bildirim erişimi", feature = "Bildirim Merkezi / Medya", privacy = "Bildirimler cihazda tutulur; HayCast veya üçüncü taraf sunuculara izinsiz aktarılmaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }, onLater = deferredLater){
-                                    returningFromNotificationSettings = Build.VERSION.SDK_INT >= 33 && !notificationListenerGranted(ctx)
                                     setupSystem(ctx,Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                                 }
                                 if(Build.VERSION.SDK_INT>=33 && !notificationListenerGranted(ctx))SetupAction("Kısıtlı ayar yardımı",Icons.Rounded.Settings,Modifier.fillMaxWidth()){showRestrictedHelp=true}
-                                Text("Örnek bildirimler",color=SetupGold,fontWeight=FontWeight.Bold)
-                                Text("↻ Güncelleme hazır — yeni sürüm indirilebilir.\n✓ İndirme tamamlandı — dosya hazır.",color=Color.White,fontSize=12.sp,lineHeight=20.sp)
+                                Text("Bildirim izni yalnızca HayalOS uyarılarını etkinleştirir. Diğer uygulamaların bildirim erişimi ayrı yönetilir.", color = palette.muted, fontSize = 12.sp, lineHeight = 18.sp)
                             }
                             6 -> {
                                 val selectedTotalBytes = HayalComponentCatalog.totalRequiredBytes(selectedComponents, remoteComponents)
@@ -605,7 +664,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     }
                                 }
                                 if (selectedComponents.isNotEmpty() && selectedTotalBytes > 0L) {
-                                    Text("Seçili toplam: ${HayalComponentCatalog.formatBytesTr(selectedTotalBytes)} (önerilen boş alan: ${HayalComponentCatalog.formatBytesTr(requiredWithMargin)})", color = Color(0xFFD2DEEA), fontSize = 11.sp)
+                                    Text("Seçili toplam: ${HayalComponentCatalog.formatBytesTr(selectedTotalBytes)} (önerilen boş alan: ${HayalComponentCatalog.formatBytesTr(requiredWithMargin)})", color = palette.muted, fontSize = 11.sp)
                                 }
                                 HayalComponentCatalog.all().forEach { desc ->
                                     val installed = HayalComponents.isInstalled(ctx, desc.component)
@@ -635,9 +694,9 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(.06f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(palette.raised).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(Icons.Rounded.MenuBook, null, tint = SetupGold, modifier = Modifier.size(22.dp))
-                                    Text("HayBook içerik paketleri: $hayBookCount isteğe bağlı baskı uygulama içinde talep üzerine indirilir.", color = Color(0xFFD2DEEA), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    Text("HayBook içerik paketleri: $hayBookCount isteğe bağlı baskı uygulama içinde talep üzerine indirilir.", color = palette.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 }
                             }
                             7 -> {
@@ -645,18 +704,20 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 val pendingQueue = HayalComponentCatalog.filterPendingForQueue(selectedComponents.toList(), completedComponents + installedSet)
                                 val totalBytes = HayalComponentCatalog.totalRequiredBytes(selectedComponents, remoteComponents)
                                 if (selectedComponents.isEmpty()) {
-                                    Text("Hiç ek bileşen seçilmedi. HayalOS temel APK ile hemen açılabilir; bileşenleri istediğiniz zaman Ayarlar'dan indirebilirsiniz.", color = Color(0xFFD2DEEA), fontSize = 12.sp)
+                                    Text("Hiç ek bileşen seçilmedi. HayalOS temel APK ile hemen açılabilir; bileşenleri istediğiniz zaman Ayarlar'dan indirebilirsiniz.", color = palette.muted, fontSize = 12.sp)
                                 } else {
-                                    val doneCount = selectedComponents.count { it.name in completedComponents || HayalComponents.isInstalled(ctx, it) }
-                                    val overallRatio = (doneCount.toFloat() / selectedComponents.size.toFloat()).coerceIn(0f, 1f)
+                                    val names = selectedComponents.map { it.name }.toSet()
+                                    val downloadedCount = SetupFlowProgress.downloaded(names, completedComponents)
+                                    val installedCount = SetupFlowProgress.installed(names, installedSet)
+                                    val overallRatio = installedCount.toFloat() / selectedComponents.size.toFloat()
                                     Text(
-                                        "Boş depolama: ${HayalComponentCatalog.formatBytesTr(freeStorage)} • Toplam: ${if (totalBytes > 0L) HayalComponentCatalog.formatBytesTr(totalBytes) else "Çevrimiçi doğrulanacak"} • Tamamlanan: $doneCount / ${selectedComponents.size}",
+                                        "Boş depolama: ${HayalComponentCatalog.formatBytesTr(freeStorage)} • Toplam: ${if (totalBytes > 0L) HayalComponentCatalog.formatBytesTr(totalBytes) else "Çevrimiçi doğrulanacak"} • İndirilen: $downloadedCount / ${selectedComponents.size} • Kurulu: $installedCount / ${selectedComponents.size}",
                                         color = SetupGold, fontSize = 11.sp, fontWeight = FontWeight.Bold
                                     )
-                                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0xFF243548))) {
-                                        Box(Modifier.fillMaxWidth(overallRatio.coerceAtLeast(if (queueRunning) 0.05f else 0f)).fillMaxHeight().clip(CircleShape).background(SetupGold))
+                                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.raised)) {
+                                        Box(Modifier.fillMaxWidth(overallRatio).fillMaxHeight().clip(CircleShape).background(SetupGold))
                                     }
-                                    Text("APK yükleme izni: ${stateText(report.installState)}. İndirme ile kurulum ayrıdır: her APK için Android sistem yükleyicisi onayı gerekir. İzin verilmezse kurulumu bileşenler olmadan tamamlayabilirsiniz.", color = Color(0xFFD2DEEA), fontSize = 10.sp)
+                                    Text("APK yükleme izni: ${stateText(report.installState)}. İndirme ile kurulum ayrıdır: her APK için Android sistem yükleyicisi onayı gerekir. İzin verilmezse kurulumu bileşenler olmadan tamamlayabilirsiniz.", color = palette.muted, fontSize = 10.sp)
                                     if (!ctx.packageManager.canRequestPackageInstalls()) {
                                         SetupAction("APK yükleme izni ver", Icons.Rounded.Security, Modifier.fillMaxWidth()) {
                                             setupSystem(ctx, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true)
@@ -672,16 +733,16 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                             isActive -> "İndiriliyor… %${queueProgress?.percent ?: 0}"
                                             else -> "Bekliyor"
                                         }
-                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.07f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.raised).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(comp.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                Text(label, color = if (isInstalledNow) Color(0xFF9FD9AC) else SetupGold, fontSize = 10.sp)
+                                                Text(comp.title, color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text(label, color = if (isInstalledNow) palette.success else SetupGold, fontSize = 10.sp)
                                                 if (isActive) {
                                                     queueProgress?.let { p ->
-                                                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0xFF243548))) {
-                                                            Box(Modifier.fillMaxWidth((p.percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(theme.hues.a))
+                                                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(palette.raised)) {
+                                                            Box(Modifier.fillMaxWidth(SetupFlowProgress.downloadFraction(p.percent)).fillMaxHeight().clip(CircleShape).background(theme.hues.a))
                                                         }
-                                                        Text("${HayalComponentCatalog.formatBytesTr(p.bytesRead)} / ${HayalComponentCatalog.formatBytesTr(p.totalBytes)} • ${HayalComponentCatalog.formatSpeedTr(p.bytesPerSecond)} • Kalan: ${HayalComponentCatalog.formatBytesTr(p.remainingBytes)} • Süre: ${HayalComponentCatalog.formatEtaTr(p.etaSeconds)}", color = Color(0xFFC5D4E3), fontSize = 10.sp)
+                                                        Text("${HayalComponentCatalog.formatBytesTr(p.bytesRead)} / ${HayalComponentCatalog.formatBytesTr(p.totalBytes)} • ${HayalComponentCatalog.formatSpeedTr(p.bytesPerSecond)} • Kalan: ${HayalComponentCatalog.formatBytesTr(p.remainingBytes)} • Süre: ${HayalComponentCatalog.formatEtaTr(p.etaSeconds)}", color = palette.muted, fontSize = 10.sp)
                                                     }
                                                 }
                                             }
@@ -714,7 +775,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                                             HayalComponents.download(
                                                                 context = ctx,
                                                                 component = comp,
-                                                                onTelemetry = { queueProgress = it }
+                                                                onTelemetry = { telemetry -> wizardScope.launch { if (queueActiveComponent == comp && queueRunning) queueProgress = telemetry } }
                                                             ) { _, _ -> }
                                                             completedComponents = HayalComponentCatalog.completedSet(ctx)
                                                             refresh++
@@ -735,8 +796,8 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                 }
                             }
                             8 -> {
-                                SetupStatus("Varsayılan ana ekran","Home tuşunun HayalOS'u açması için Android ana ekran rolünü seç.",stateText(report.homeState),"1. Ana ekran ayarını aç. 2. HayalOS'u seç. 3. Varsa her zaman kullan seçeneğini onayla.",Icons.Rounded.Home,"Launcher yap", feature = "HayalOS Ana Ekran", privacy = "Yalnızca Home tuşunun HayalOS'u açmasını sağlar.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_HOME_SETTINGS) }, onLater = { step = lastStep }){requestHayalOsHomeRole(ctx)}
-                                if(fire)SetupStatus("Fire TV Home yönlendirmesi","Fire OS bazı sürümlerde varsayılan launcher değişimine izin vermez. Desteklenen cihazlarda isteğe bağlı erişilebilirlik hizmeti kullanılabilir.",stateText(report.fireTvAccessibilityState),"Erişilebilirlik > HayalOS Fire TV Ana Ekran Yönlendirme. Cihaz desteklemiyorsa HayalOS'u uygulamalar listesinden aç.",Icons.Rounded.SettingsRemote,"Fire TV erişimi", feature = "Fire TV Home Desteği", privacy = "Yalnızca Amazon launcher pencere olayını algılar; pencere içeriği okumaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS) }, onLater = { step = lastStep }){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                                SetupStatus("Varsayılan ana ekran","Home tuşunun HayalOS'u açması için Android ana ekran rolünü seç.",stateText(report.homeState),"1. Ana ekran ayarını aç. 2. HayalOS'u seç. 3. Varsa her zaman kullan seçeneğini onayla.",Icons.Rounded.Home,"Launcher yap", feature = "HayalOS Ana Ekran", privacy = "Yalnızca Home tuşunun HayalOS'u açmasını sağlar.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_HOME_SETTINGS) }, onLater = { Toast.makeText(ctx,"Ana ekran seçimi daha sonra değiştirilebilir.",Toast.LENGTH_SHORT).show() }){requestHayalOsHomeRole(ctx)}
+                                if(fire)SetupStatus("Fire TV Home yönlendirmesi","Fire OS bazı sürümlerde varsayılan launcher değişimine izin vermez. Desteklenen cihazlarda isteğe bağlı erişilebilirlik hizmeti kullanılabilir.",stateText(report.fireTvAccessibilityState),"Erişilebilirlik > HayalOS Fire TV Ana Ekran Yönlendirme. Cihaz desteklemiyorsa HayalOS'u uygulamalar listesinden aç.",Icons.Rounded.SettingsRemote,"Fire TV erişimi", feature = "Fire TV Home Desteği", privacy = "Yalnızca Amazon launcher pencere olayını algılar; pencere içeriği okumaz.", onOpenSettings = { setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS) }, onLater = { Toast.makeText(ctx,"Fire TV erişimi daha sonra değiştirilebilir.",Toast.LENGTH_SHORT).show() }){setupSystem(ctx,Settings.ACTION_ACCESSIBILITY_SETTINGS)}
                             }
                             else -> {
                                 listOf(
@@ -752,28 +813,29 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
                                     "Kumanda köprüsü" to stateText(report.remoteAccessibilityState),
                                     "Modüler bileşenler" to "${HayalComponent.optional.count { HayalComponents.isInstalled(ctx, it) }} / ${HayalComponent.optional.size} kurulu"
                                 ).forEach { (name,value) ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.06f)).padding(8.dp)){
-                                        Text(name,color=Color.White,fontSize=12.sp,modifier=Modifier.weight(1f));Text(value,color=SetupGold,fontSize=11.sp)
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.raised).padding(8.dp)){
+                                        Text(name,color = palette.ink,fontSize=12.sp,modifier=Modifier.weight(1f));Text(value,color=SetupGold,fontSize=11.sp)
                                     }
                                 }
                                 SetupAction("İzinleri gözden geçir",Icons.Rounded.Security,Modifier.fillMaxWidth()){step=4}
-                                Text("HayPlayer, HayBook, HayCast ve uygulamalar ana ekrandan açılır. Mevcut verileriniz korunur.",color=Color(0xFFD2DEEA),fontSize=12.sp)
+                                Text("HayPlayer, HayBook, HayCast ve uygulamalar ana ekrandan açılır. Mevcut verileriniz korunur.",color = palette.muted,fontSize=12.sp)
                             }
                         }
                     }
                 }
-                val mascotDlProgress = if (queueRunning) ((queueProgress?.percent ?: 0) / 100f) else 0f
+                val mascotDlProgress = if (queueRunning) SetupFlowProgress.downloadFraction(queueProgress?.percent) else 0f
                 if(wide)Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    SetupHero(chapter,active,theme.hues.a,mascotDlProgress,Modifier.weight(.78f).fillMaxHeight(),false)
+                    SetupHero(chapter,active,theme.hues.a,mascotDlProgress,Modifier.weight(.78f).fillMaxHeight(),false, reduceMotion = reduceMotion)
                     Box(Modifier.weight(1.42f).fillMaxHeight()){content()}
                 }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    if(!short)SetupHero(chapter,active,theme.hues.a,mascotDlProgress,Modifier.fillMaxWidth().height(98.dp),true)
+                    if(!short)SetupHero(chapter,active,theme.hues.a,mascotDlProgress,Modifier.fillMaxWidth().height(112.dp),true, reduceMotion = reduceMotion)
                     Box(Modifier.weight(1f).fillMaxWidth()){content()}
                 }
             }
+            if(queueRunning) Text("İndirme sürüyor. Kurulumdan çıkarsanız indirme duraklatılır.", color = palette.accent, fontSize = 11.sp)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 SetupAction("Geri",Icons.Rounded.ArrowBack,Modifier.weight(1f)){if(step>0)step-- else if(completedInitially)onExit() else skipDialog=true}
-                SetupAction(if(step==lastStep)"HayalOS'u aç" else if(step==0)"Başla" else "Devam et",if(step==lastStep)Icons.Rounded.CheckCircle else Icons.Rounded.ArrowForward,Modifier.weight(1.5f).focusRequester(nextFocus),primary=true){if(step<lastStep)step++ else finishSetup()}
+                SetupAction(if(step==lastStep)"HayalOS'u aç" else if(step==0)"Başla" else "Devam et",if(step==lastStep)Icons.Rounded.CheckCircle else Icons.Rounded.ArrowForward,Modifier.weight(1.5f).focusRequester(nextFocus),primary=true){reviewed = SetupFlowProgress.advance(reviewed, step, setupChapters.size); if(step<lastStep)step++ else finishSetup()}
             }
         }
     }
@@ -786,7 +848,7 @@ fun HayalSetupPage(ui: UiCtx, onFinish: () -> Unit, onExit: () -> Unit) {
         },
         text={
             CompositionLocalProvider(LocalFocusSection provides "hayal_setup_skip_dialog"){
-                Text("HayalOS şimdi açılır. İzinleri ve kurulum rehberini Ayarlar'dan yeniden açabilirsiniz.")
+                Text("HayalOS şimdi açılır. İzinleri ve kurulum rehberini Ayarlar'dan yeniden açabilirsiniz." + if (queueRunning) "\n\nDevam eden bileşen indirmesi duraklatılır." else "")
             }
         },
         confirmButton={TextButton(onClick={skipDialog=false;finishSetup()}){Text("HayalOS'u aç")}},
