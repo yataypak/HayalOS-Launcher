@@ -59,7 +59,14 @@ class HayalSettingsRepository(private val context: Context) {
     private val legacyOrientationKey = stringPreferencesKey("dock_orientation")
     private val perThemeKey = booleanPreferencesKey("theme_independent_layouts")
     fun dockOrientation(themeId: String): Flow<DockOrientation> = context.hayalDataStore.data.map {
-        runCatching { DockOrientation.valueOf(it[orientationKey(themeId)] ?: it[legacyOrientationKey] ?: "HORIZONTAL") }.getOrDefault(DockOrientation.HORIZONTAL)
+        runCatching {
+            val fallback = when (themeId) {
+                "skin-nova-command" -> "VERTICAL"
+                "skin-mosaic-pro", "skin-ivory-lounge" -> "HORIZONTAL"
+                else -> it[legacyOrientationKey] ?: "HORIZONTAL"
+            }
+            DockOrientation.valueOf(it[orientationKey(themeId)] ?: fallback)
+        }.getOrDefault(DockOrientation.HORIZONTAL)
     }
     val independentLayouts: Flow<Boolean> = context.hayalDataStore.data.map { it[perThemeKey] ?: true }
     suspend fun setDockOrientation(themeId: String, value: DockOrientation) {
@@ -77,6 +84,15 @@ class HayalSettingsRepository(private val context: Context) {
         context.hayalDataStore.edit { prefs ->
             putConfigValue(prefs, key, value)
             if (scopedKey != null) putConfigValue(prefs, scopedKey, value)
+        }
+    }
+
+    /** Save stable ID and downgrade-compatible ordinal in the same transaction. */
+    suspend fun setThemeSelection(id: String, legacyOrdinal: Int) {
+        context.hayalDataStore.edit { prefs ->
+            prefs[stringPreferencesKey(ThemeSelectionPolicy.KEY)] = id
+            prefs[intPreferencesKey("theme")] = legacyOrdinal
+            prefs[booleanPreferencesKey("signatureSkinCatalogV1")] = true
         }
     }
 
@@ -109,7 +125,7 @@ class HayalSettingsRepository(private val context: Context) {
             val existing = prefs.asMap().keys.filter { key ->
                 key.name in setOf(
                     "palette", "bg", "sort",
-                    "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme",
+                    "anim", "boot", "clock24", "showDate", "showStats", "favFirst", "theme", "signatureSkinCatalogV1",
                     "city", "glass", "focusGrow", "bigText", "note", "brand_name", "brand_mark",
                     "brand_tagline", "lite", "feedRefreshMinutes", "profile", "boot_sound",
                     "sound_profile", "dock_rows", "remote_profile", "child_allowed",
@@ -132,7 +148,7 @@ class HayalSettingsRepository(private val context: Context) {
             val remove = prefs.asMap().keys.filter { key ->
                 key.name in setOf(
                     "palette", "bg", "sort", "anim", "boot", "clock24", "showDate", "showStats",
-                    "favFirst", "theme", "city", "glass", "focusGrow", "bigText", "note",
+                    "favFirst", "theme", "signatureSkinCatalogV1", "city", "glass", "focusGrow", "bigText", "note",
                     "brand_name", "brand_mark", "brand_tagline", "lite", "feedRefreshMinutes",
                     "dock_orientation", "theme_independent_layouts"
                 ) || key.name.startsWith("module.") || key.name.startsWith("w") || key.name.startsWith("theme.") ||

@@ -18,7 +18,7 @@ class SettingsScreenAuditTest {
     // Independent of the badges rendered by SettingsPage. Never invoke destructive
     // actions, Android permission dialogs, account or backup flows in a row sweep.
     private val counts = mapOf(
-        1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 18, 6 to 13, 7 to 14, 8 to 10,
+        1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 24, 6 to 13, 7 to 14, 8 to 10,
         9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 25, 16 to 5, 18 to 2,
         19 to 179, 20 to 225, 21 to 15
     )
@@ -108,6 +108,31 @@ class SettingsScreenAuditTest {
         screen.runOnIdle { assertEquals(listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), actions) }
     }
 
+    @Test fun appearanceAreaScopeDoesNotActivateOrHideSettingsPermanently() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("settings_scope_audit", Context.MODE_PRIVATE)
+        val oldMode = SettingsCenterStore.viewMode(context)
+        val actions = mutableListOf<String>()
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+            {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
+        try {
+            SettingsCenterStore.setViewMode(context, SettingsViewMode.ADVANCED)
+            screen.setContent { SettingsPage(ui, emptyList()) {} }
+            screen.onNodeWithTag("settings-tabs").performScrollToIndex(2)
+            screen.onNodeWithTag("settings-category-19").performClick()
+            screen.onNodeWithTag("settings-area-scopes").performScrollToIndex(3)
+            screen.onNodeWithTag("settings-area-home").performClick()
+            screen.onNodeWithTag("settings-tab-19").performScrollToIndex(13)
+            screen.onNode(hasTestTag("settings-row-13") and hasAnyAncestor(hasTestTag("settings-tab-19"))).assertIsDisplayed()
+            screen.onNodeWithTag("settings-row-14").assertDoesNotExist()
+            screen.runOnIdle { assertTrue(actions.isEmpty()) }
+            screen.onNodeWithTag("settings-area-scopes").performScrollToIndex(0)
+            screen.onNodeWithTag("settings-area-all").performClick()
+            screen.onNodeWithTag("settings-tab-19").performScrollToIndex(178)
+            screen.onNodeWithTag("settings-row-178").assertIsDisplayed()
+        } finally { SettingsCenterStore.setViewMode(context, oldMode) }
+    }
+
     @Test fun focusEntersScrolledSettingsWithoutJumpingToStart() {
         val entry = androidx.compose.ui.focus.FocusRequester()
         val rows = List(100) { SRow("Ayar $it", "", "Açık") {} }
@@ -160,7 +185,7 @@ class SettingsScreenAuditTest {
                                     assertEquals(title, routes.getValue(routeKey), actions.last())
                                 }
                             }
-                            tab in 19..21 || (tab == 1 && row in listOf(1,2,5,6,7)) ->
+                            tab in 19..21 || (tab == 5 && row in 18..23) || (tab == 1 && row in listOf(1,2,5,6,7)) ->
                                 verifyChangeAndUndo(node, title)
                             tab == 1 && row == 4 -> {
                                 val label = "Ayar satırlarının altındaki açıklamaları gösterir veya gizler"

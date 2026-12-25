@@ -65,7 +65,7 @@ try:
             return page.locator(".remote-shell").evaluate("(e) => Array.from(e.children, n => n.id || n.className)")
         original_order = group_order()
         new_orders = []
-        for style in ("orbit", "mosaic", "frost"):
+        for style in ("orbit", "mosaic", "frost", "nova-command", "mosaic-pro", "ivory-lounge"):
             change_style(style)
             assert page.locator(".remote-shell").get_attribute("data-premium-layout") == style
             order = group_order()
@@ -73,9 +73,17 @@ try:
             new_orders.append(tuple(order))
             assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
             assert page.locator(".dpad [data-action=ok]").is_visible()
-            page.locator(".dpad [data-action=ok]").click()
+            before_commands = len(calls)
+            with page.expect_response(lambda response: "/command" in response.url and response.request.method == "POST") as command_response:
+                page.locator(".dpad [data-action=ok]").click()
+            assert command_response.value.ok
             page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Komut TV')")
-            for width, height in ((390, 844), (320, 640), (844, 390)):
+            assert any(path == "/command" and payload.get("action") == "ok" for path, payload in calls[before_commands:]), style
+            if style in ("nova-command", "mosaic-pro", "ivory-lounge"):
+                assert page.locator("#remoteThemeBrand").is_visible()
+                assert page.locator("#remoteThemeName").inner_text() == style.replace("-", " ").upper()
+                assert page.locator(".v8split").evaluate("(e) => e.firstElementChild.classList.contains('v8apps')") == (style == "mosaic-pro")
+            for width, height in ((390, 844), (320, 640), (844, 390), (1024, 768)):
                 page.set_viewport_size({"width": width, "height": height})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (style, width)
             page.set_viewport_size({"width":390,"height":844})
@@ -89,7 +97,20 @@ try:
             page.locator('#inputToggle').click()
             page.locator('[data-jump="v8main"]').click()
             page.evaluate("window.scrollTo(0,0)")
-        assert len(set(new_orders)) == 3
+        assert len(set(new_orders)) == 6
+        for style in ("flat", "glass", "3d"):
+            change_style(style)
+            assert group_order() == original_order
+            assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
+            before_commands = len(calls)
+            with page.expect_response(lambda response: "/command" in response.url and response.request.method == "POST") as command_response:
+                page.locator(".dpad [data-action=ok]").click()
+            assert command_response.value.ok
+            assert any(path == "/command" and payload.get("action") == "ok" for path, payload in calls[before_commands:]), style
+            for width, height in ((320, 640), (390, 844), (844, 390), (1024, 768)):
+                page.set_viewport_size({"width": width, "height": height})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (style, width)
+            page.set_viewport_size({"width": 390, "height": 844})
         change_style("3d")
         assert group_order() == original_order
         assert page.locator(".remote-shell").get_attribute("data-premium-layout") is None
@@ -226,9 +247,15 @@ try:
         page.locator("#close").click()
         page.locator("#endSession").click()
         assert "token=" not in page.url
-        assert page.locator("#endSession").is_hidden()
+        page.locator("#endSession").wait_for(state="hidden")
         assert page.evaluate("!document.querySelector('#deviceSwitch.online') && !Object.keys(localStorage).some(k => k.startsWith('haycast_token_') || k.startsWith('haycast_pair_client_'))")
         assert not errors, errors
+        for hint in ("nova-command", "mosaic-pro", "ivory-lounge"):
+            extra = browser.new_page(viewport={"width": 390, "height": 844}, service_workers="block")
+            extra.goto(url + "&style=" + hint)
+            extra.wait_for_function("(hint) => document.documentElement.dataset.keyStyle === hint", arg=hint)
+            assert "style=" not in extra.url and "token=" not in extra.url
+            extra.close()
         browser.close()
         print("HayCast Chromium UI, keyboard, shortcuts, gamepad and update screen passed.")
 finally:

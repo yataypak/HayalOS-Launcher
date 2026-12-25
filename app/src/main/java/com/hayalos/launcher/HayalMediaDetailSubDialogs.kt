@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -316,14 +317,21 @@ internal fun DetailEpisodesDialog(
     episodes: List<DetailEpisode>,
     selectedSeason: Int,
     onSelectSeason: (Int) -> Unit,
+    highlightedEpisode: Int = -1,
+    canOpenPlayer: Boolean = true,
     onPlayInPlayer: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val theme = LocalTheme.current
+    val season = MediaDetailPresentation.selectedSeason(episodes.map { it.season }.distinct(), selectedSeason)
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = theme.panelFill,
+        titleContentColor = homeInk(theme),
+        textContentColor = homeInk(theme),
         title = {
             HayalDialogFocusGuard("media_episodes_$mediaId")
-            Text("Sezon ve bölümler")
+            Text("Sezon ve bölümler", color = homeInk(theme), fontWeight = FontWeight.Bold)
         },
         text = {
             CompositionLocalProvider(LocalFocusSection provides "media_episodes_$mediaId") {
@@ -340,19 +348,25 @@ internal fun DetailEpisodesDialog(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            episodes.map { it.season }.distinct().forEach { n ->
+                            episodes.map { it.season }.distinct().sorted().forEach { n ->
                                 DetailButton(
                                     "Sezon $n",
                                     Icons.Rounded.List,
                                     Modifier.widthIn(min = 104.dp),
-                                    selected = selectedSeason == n,
+                                    selected = season == n,
                                     focusKey = "detail_season_$n",
                                     contentId = "$n"
                                 ) { onSelectSeason(n) }
                             }
                         }
-                        episodes.filter { it.season == selectedSeason }.forEach { e ->
+                        Text("Bölüm bilgileri katalogdan gelir. Oynatım, seçili gerçek kaynağın bölüm listesinde yapılır.", color = homeMuted(theme), fontSize = 12.sp)
+                        episodes.filter { it.season == season }.sortedBy { it.number }.forEach { e ->
+                            val highlighted = e.season == selectedSeason && e.number == highlightedEpisode
                             Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(theme.hues.a.copy(alpha = if (highlighted) 0.15f else 0.04f))
+                                    .border(if (highlighted) 2.dp else 1.dp, theme.hues.a.copy(alpha = if (highlighted) 0.8f else 0.12f), RoundedCornerShape(10.dp))
+                                    .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
@@ -364,10 +378,11 @@ internal fun DetailEpisodesDialog(
                                         contentScale = ContentScale.Crop
                                     )
                                 }
-                                Column {
-                                    Text("${e.number}. ${e.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Column(Modifier.weight(1f)) {
+                                    Text("${e.number}. ${e.title}", color = homeInk(theme), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    if (highlighted) Text("Seçili bölüm bilgisi", color = theme.hues.a, fontSize = 11.sp)
                                     if (e.description.isNotBlank()) {
-                                        Text(e.description, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                                        Text(e.description, color = homeMuted(theme), maxLines = if (highlighted) 6 else 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -377,10 +392,14 @@ internal fun DetailEpisodesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                onPlayInPlayer()
-            }) { Text("Oynatıcıda bölüm seç") }
+            if (canOpenPlayer) {
+                DetailButton("Oynatıcıda bölüm seç", Icons.Rounded.PlayArrow, focusKey = "detail_eps_player", primary = true) {
+                    onDismiss()
+                    onPlayInPlayer()
+                }
+            } else {
+                Text("Oynatılabilir kaynak bulunamadı.", color = homeMuted(theme), fontSize = 12.sp)
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
     )

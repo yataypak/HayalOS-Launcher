@@ -19,13 +19,13 @@ Tercih ve eşleştirme anahtarları cihazda tutulabilir. Ağ özellikleri seçil
 
 **Güncel ana dal:** PR #8 birleştirildi; yayımlanmış APK aynı sürümde olmayabilir.
 
-### 23 tema ve kişiselleştirme
+### 10 tema ve kişiselleştirme
 
-Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki 20 tema korunur. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+10 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro ve Ivory Lounge. Son üç tema ana ekran, HayPlayer, HayBook ve HayCast için farklı yerleşimler sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
-Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canlı Merkez geniş ekranlarda kanal şeridini altta, yayın akışını sağda gösterir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri ana dalndadır. Kaynak desteği gereklidir.
+Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir; üç yeni temada temaya özel otomatik yerleşim vardır. Canlı Merkez geniş ekranlarda kanal şeridini altta, yayın akışını sağda gösterir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri ana dalndadır. Kaynak desteği gereklidir.
 
 ### HayBook
 
@@ -33,13 +33,13 @@ Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canl
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v73 (kaynak)
+### HayCast ve PWA v74 (kaynak)
 
-QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
-419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kategoriler bileşene göre ayrılır; arama, kapsamlı uzun basma düzenleyicileri, geri alma, sıfırlama onayı, ayar kalıcılığı ve kumanda odak geçişleri desteklenir.
 
 ### Modüler altyapı
 
@@ -47,15 +47,15 @@ PDF, OCR, çeviri ve ses tanıma gibi ihtiyaç duyulan imzalı bileşenler ayrı
 
 Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son tasarımların birebir ekran görüntüleri değildir. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
 
-Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v73 gerçek cihaz bağlantı doğrulaması ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.
+Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v74 gerçek cihaz bağlantı doğrulaması ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.
 
 [Gerçek ekran görüntüleri](README_TR.md#yeni-tasarımlar-ve-gerçek-görüntüler) · [Premium PWA Chromium arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)
 
 
 ## Güncel ana dal
 
-23 tema, 6 PWA görünümü, 3 Player görünümü ve 419 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
+10 tema, 9 PWA görünümü, 3 ortak + 3 temaya özel Player görünümü ve 419 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
 
 Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v73`, canlı dağıtım yapıldı; yeni ekran görüntüleri bekliyor)
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v74`, canlı dağıtım bekliyor; yeni ekran görüntüleri bekliyor)

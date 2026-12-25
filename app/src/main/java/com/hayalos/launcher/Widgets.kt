@@ -1215,7 +1215,7 @@ private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
 }
 
 @Composable
-fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false) {
+fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false, colorfulTiles: Boolean = false) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
@@ -1303,6 +1303,11 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
             ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
+        // Mosaic Pro varies tile accents across the theme's own palette without
+        // overriding explicit user tile colors or application icons.
+        val defaultTilePalette = homeDockPalette(t)
+        fun accentFor(index: Int): Color? = dockTileColor ?: if (colorfulTiles && defaultTilePalette.isNotEmpty())
+            defaultTilePalette[index % defaultTilePalette.size] else null
         val iconBudget = ((maxHeight - (dockRows-1).coerceAtLeast(0).dp) / dockRows.coerceAtLeast(1) - if(showLabels) 30.dp else 8.dp).coerceAtLeast(18.dp)
         val dockIconSize=(size*iconScale).coerceIn(20.dp,52.dp).coerceAtMost(iconBudget)
         val tilesPerRow = if (dockRows == 1) uniqueDockItems.size else
@@ -1326,7 +1331,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                         DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
                     } else {
                         LazyRow(state = dockListState, modifier = Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                            itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
+                            itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = accentFor(index), dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
                         }
                         if (showAllButton) {
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
@@ -1348,7 +1353,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(rowItems, key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { ui.sheet(app) })
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = accentFor(rowIndex * perRow + index), dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton), onLongClick = { ui.sheet(app) })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
@@ -1365,7 +1370,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
 
 /** Dikey dock (Midnight Ocean). */
 @Composable
-fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, wideTileWidth: Dp? = null) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val g = LocalGlass.current
@@ -1385,7 +1390,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
     val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
-    val showLabels = dockPrefs.getBoolean("showLabels", false)
+    val showLabels = dockPrefs.getBoolean("showLabels", wideTileWidth != null)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val customBorderIndex = dockPrefs.getInt("customBorderColor", -1)
@@ -1419,7 +1424,10 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             .padding(vertical = railPadding.dp, horizontal = (railPadding / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        if (showBrandMark) HLogo(34.dp)
+        if (showBrandMark) {
+            if (wideTileWidth != null) Text("Uygulamalarım", color = homeInk(t), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            else HLogo(34.dp)
+        }
         if (dockItems.isEmpty()) {
             FocusBox(Modifier.size(42.dp), CircleShape, onLongClick = { showDockAppearance = true }, onClick = { ui.goApps("Tümü") }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1428,7 +1436,7 @@ fun DockRail(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp) {
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(itemGap), horizontalAlignment = Alignment.CenterHorizontally) {
-                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, onLongClick = { ui.sheet(app) }) }
+                items(dockItems.distinctBy { it.pkg }, key = { it.pkg }) { app -> AppTile(app, ui, (size * iconScale).coerceIn(30.dp, 92.dp), label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = dockTileColor, dockTileWidth = wideTileWidth, onLongClick = { ui.sheet(app) }) }
             }
         }
         if (showAllButton) FocusBox(Modifier.size(40.dp), CircleShape,

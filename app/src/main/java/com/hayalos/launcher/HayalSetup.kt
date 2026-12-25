@@ -83,7 +83,7 @@ private data class SetupChapter(
 private val setupChapters = listOf(
     SetupChapter("Hoş geldiniz", "HayalOS'a hoş geldiniz", "Birkaç adımda cihazınızı hazırlayın. Tema, kumanda ve modüler bileşenler tamamen sizin kontrolünüzde.", Icons.Rounded.Home, HayalMascotMood.GREET),
     SetupChapter("Cihaz tanıma", "Donanım ve sistem profili", "Ekran boyutu, bellek, işlemci mimarisi ve boş depolama alanı otomatik algılanır.", Icons.Rounded.Memory, HayalMascotMood.HARDWARE),
-    SetupChapter("Tema seçimi", "Görünümünüzü belirleyin", "Ana yerleşim korunur; renk paleti ve arka plan sahnesi anında değişir.", Icons.Rounded.Palette, HayalMascotMood.THEME),
+    SetupChapter("Tema seçimi", "Görünümünüzü belirleyin", "Tema ile renkler, kartlar ve desteklenen ekranların yerleşimi değişir; içerikleriniz korunur.", Icons.Rounded.Palette, HayalMascotMood.THEME),
     SetupChapter("Kontrol", "Kumanda ve giriş yöntemi", "TV kumandası, dokunmatik ekran, fare veya gamepad ile en rahat kullanım düzenini seçin.", Icons.Rounded.SettingsRemote, HayalMascotMood.REMOTE),
     SetupChapter("Gerekli izinler", "Özelliklerinizi hazırlayın", "Her kartta iznin amacı, mevcut durumu ve Android'de nasıl açılacağı açıklanır. Yalnızca kullanacağınız işlevler için izin verin.", Icons.Rounded.Security, HayalMascotMood.SHIELD),
     SetupChapter("Bildirim izni", "Gelişmelerden haberdar olun", "HayalOS bildirimleri ve diğer uygulamaların bildirim erişimi birbirinden ayrı izinlerdir.", Icons.Rounded.Notifications, HayalMascotMood.NOTIFY),
@@ -114,6 +114,46 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
             fun tile(x: Float, y: Float, width: Float, height: Float, color: Color) {
                 drawRoundRect(color, Offset(x*w,y*h), androidx.compose.ui.geometry.Size(width*w,height*h),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(h*.018f))
+            }
+            // Draw a schematic of each approved screen structure, not a static screenshot.
+            when (theme.id) {
+                "skin-nova-command" -> {
+                    tile(.02f,.04f,.13f,.92f,homePanel(theme))
+                    repeat(8) { i -> tile(.04f,.10f+i*.10f,.09f,.06f,p[i]) }
+                    tile(.17f,.04f,.62f,.10f,homePanel(theme))
+                    tile(.17f,.17f,.62f,.31f,theme.hues.b)
+                    repeat(3) { row -> repeat(5) { i ->
+                        tile(.17f+i*.125f,.53f+row*.145f,.116f,.11f,p[(i+row)%p.size])
+                    } }
+                    tile(.81f,.04f,.17f,.92f,homePanel(theme))
+                    repeat(8) { i -> tile(.84f,.09f+i*.105f,.11f,.075f,p[i]) }
+                    return@Canvas
+                }
+                "skin-mosaic-pro" -> {
+                    tile(.02f,.04f,.96f,.105f,homePanel(theme))
+                    tile(.02f,.17f,.45f,.36f,theme.hues.b)
+                    tile(.49f,.17f,.24f,.17f,p[1])
+                    tile(.75f,.17f,.23f,.17f,p[2])
+                    tile(.49f,.36f,.49f,.17f,p[3])
+                    repeat(2) { row -> repeat(6) { i ->
+                        tile(.02f+i*.16f,.56f+row*.15f,.15f,.12f,p[(i+row)%p.size])
+                    } }
+                    repeat(9) { i -> tile(.02f+i*.107f,.89f,.099f,.075f,p[i]) }
+                    return@Canvas
+                }
+                "skin-ivory-lounge" -> {
+                    tile(.02f,.04f,.96f,.105f,homePanel(theme))
+                    repeat(3) { row ->
+                        tile(.02f,.18f+row*.26f,.45f,.24f,homePanel(theme))
+                        repeat(4) { i -> tile(.04f+i*.105f,.24f+row*.26f,.095f,.14f,p[(i+row)%p.size]) }
+                    }
+                    tile(.49f,.18f,.49f,.38f,theme.hues.b)
+                    tile(.49f,.59f,.49f,.37f,homePanel(theme))
+                    repeat(2) { row -> repeat(4) { i ->
+                        tile(.51f+i*.115f,.63f+row*.15f,.105f,.12f,p[(i+row*4)%p.size])
+                    } }
+                    return@Canvas
+                }
             }
             if (theme.isArtReferenceTheme()) {
                 val gold = theme.isParchmentTheme()
@@ -182,7 +222,7 @@ fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
     CompositionLocalProvider(LocalFocusSection provides "theme_gallery") {
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberHayalScrollState("theme_gallery_scroll")),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PageHeader("Tema galerisi", "Aynı düzen, farklı renk ve arka planlar. İzinler ve kurulum korunur.", onBack)
+        PageHeader("Tema galerisi", "10 tema • farklı renkler ve ekran yerleşimleri. İzinler ve kurulum korunur.", onBack)
         SetupThemePicker(ui)
         GlassButton("Tamam", Icons.Rounded.CheckCircle, onClick = onBack)
     }

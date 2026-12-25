@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,23 +60,23 @@ internal val editorAllTabs = listOf(
 internal val editorComponentTargets = listOf(
     EditorComponentTarget("all", "Tüm ekran", null, (0..13).toSet()),
     EditorComponentTarget("top", "Üst menü", null, setOf(0, 1, 3, 4, 5, 6, 7, 8, 10, 13)),
-    EditorComponentTarget("dock", "Dock", null, setOf(0, 1, 3, 4, 5, 6, 7, 9, 10, 11, 13)),
+    EditorComponentTarget("dock", "Alt menü / Dock", null, setOf(0, 1, 3, 4, 5, 6, 7, 10, 11, 13)),
     EditorComponentTarget("movies", "Film rafı", "movies", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
     EditorComponentTarget("series", "Dizi rafı", "series", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
     EditorComponentTarget("channels", "TV rafı", "channels", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
     EditorComponentTarget("favorite_tv", "Favori TV", "favorite_tv", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
     EditorComponentTarget("favorite_radio", "Favori Radyo", "favorite_radio", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
     EditorComponentTarget("radio", "Radyo rafı", "radio", setOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 13)),
-    EditorComponentTarget("continue", "İzlemeye devam et", "continue", setOf(0, 1, 3, 4, 6, 7, 8, 13)),
-    EditorComponentTarget("poster", "Büyük poster", null, setOf(0, 1, 4, 7, 8, 9, 13)),
-    EditorComponentTarget("widgets", "Widget rafı", "widgets", setOf(0, 2, 3, 4, 6, 7, 13))
+    EditorComponentTarget("continue", "İzlemeye devam et", "continue", setOf(0, 1, 2, 3, 4, 6, 7, 13)),
+    EditorComponentTarget("poster", "Büyük poster", null, setOf(0, 1, 13)),
+    EditorComponentTarget("widgets", "Widget rafı", "widgets", setOf(0, 13))
 )
 
 @Composable
-internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHomeSections, onDismiss: () -> Unit) {
+internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHomeSections, initialTargetId: String = "all", onDismiss: () -> Unit) {
     val context = LocalContext.current
     val c = ui.cfg
-    var selectedTargetId by rememberSaveable { mutableStateOf("all") }
+    var selectedTargetId by rememberSaveable(initialTargetId) { mutableStateOf(initialTargetId) }
     val target = editorComponentTargets.firstOrNull { it.id == selectedTargetId } ?: editorComponentTargets.first()
     val visibleTabs = remember(target.id) { editorAllTabs.filter { it.first in target.supportedTabs } }
     var activeTab by rememberSaveable { mutableIntStateOf(0) }
@@ -87,6 +89,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
     var revision by remember { mutableIntStateOf(0) }
     val undoStack = remember { SettingsUndoStack() }
     var undoCount by remember { mutableIntStateOf(0) }
+    var confirmHomeReset by rememberSaveable { mutableStateOf(false) }
 
     val colorSwatches = remember {
         listOf(
@@ -98,7 +101,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
     val fontOptions = listOf("Varsayılan", "Sans", "Serif", "Mono", "El yazısı")
     val fontFamilies = listOf(FontFamily.Default, FontFamily.SansSerif, FontFamily.Serif, FontFamily.Monospace, FontFamily.Cursive)
     val frame = remember(revision) { TopMenuFramePrefs.get(context) }
-    val shelfApp = target.shelfKey?.let { key -> remember(key, revision) { ShelfTitleAppearancePrefs.get(context, key) } }
+    val shelfApp = target.shelfKey?.takeUnless { it == "continue" || it == "widgets" }
+        ?.let { key -> remember(key, revision) { ShelfTitleAppearancePrefs.get(context, key) } }
 
     fun pushUndo(label: String, undo: () -> Unit) {
         undoStack.push(label, undo)
@@ -120,6 +124,8 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
         TopNavButtonPrefs.keys.forEach { TopNavButtonPrefs.setVisible(context, it, true) }
         TopMenuButtonPrefs.keys.forEach { TopMenuButtonPrefs.setVisible(context, it, true) }
         listOf("weather", "prayer", "clock").forEach { c.setWidgetEnabled(it, true) }
+        undoStack.clear()
+        undoCount = 0
         revision++
     }
 
@@ -134,7 +140,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text("ANA EKRANI DÜZENLE • 14 KATEGORİ", color = homeInk(theme), fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        Text("ANA EKRANI DÜZENLE • ${visibleTabs.size} KATEGORİ", color = homeInk(theme), fontSize = 16.sp, fontWeight = FontWeight.Black)
                         Text("Hedef: ${target.label} • Tema: ${theme.title} • Ayarlar Merkezi ile birebir senkron", color = homeMuted(theme), fontSize = 10.sp)
                     }
                     if (undoCount > 0) {
@@ -159,7 +165,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     editorComponentTargets.forEach { comp ->
                         val selected = comp.id == target.id
-                        FocusBox(Modifier.height(28.dp), RoundedCornerShape(8.dp), selected = selected, onClick = { selectedTargetId = comp.id }) { focused ->
+                        FocusBox(Modifier.height(42.dp), RoundedCornerShape(8.dp), selected = selected, onClick = { selectedTargetId = comp.id }) { focused ->
                             Box(
                                 Modifier.fillMaxHeight().clip(RoundedCornerShape(8.dp))
                                     .background(if (selected || focused) theme.hues.a.copy(alpha = .28f) else Color.White.copy(alpha = .06f))
@@ -271,7 +277,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                 ) {
                     visibleTabs.forEach { (idx, label) ->
                         val selected = activeTab == idx
-                        FocusBox(Modifier.height(32.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { activeTab = idx }) { focused ->
+                        FocusBox(Modifier.height(42.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { activeTab = idx }) { focused ->
                             Box(
                                 Modifier.fillMaxHeight().clip(RoundedCornerShape(9.dp))
                                     .background(theme.hues.a.copy(alpha = if (focused) .34f else if (selected) .22f else .07f))
@@ -289,7 +295,44 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                     Modifier.weight(1f, fill = false).verticalScroll(rememberHayalScrollState("unified_home_editor_${target.id}_tab_$activeTab")),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    when (activeTab) {
+                    val detailRows = if (target.id == "top" && activeTab in 1..8) {
+                        HayalSettingsCatalog.topMenuAndIconRows(context, ::pushUndo)
+                            .filter { SettingsAppearanceScopes.editorTab(it.title) == activeTab }
+                    } else if (target.shelfKey != null && target.id != "widgets" && activeTab in 1..8) {
+                        HayalSettingsCatalog.shelvesAndCardRows(context, theme.id, ::pushUndo)
+                            .filter {
+                                SettingsAppearanceScopes.matches(HayalSettingsCatalog.TAB_SHELVES_CARDS, target.id, it.title) &&
+                                    SettingsAppearanceScopes.editorTab(it.title) == activeTab
+                            }
+                    } else emptyList()
+                    // Scoped controls come from exactly the same preference-backed catalog as SettingsPage.
+                    if (detailRows.isNotEmpty() || (target.shelfKey != null && target.id != "widgets" && activeTab in 1..8) ||
+                        (target.id == "top" && activeTab in 1..8)) {
+                        Text("${target.label.uppercase(java.util.Locale.forLanguageTag("tr"))} • ${visibleTabs.firstOrNull { it.first == activeTab }?.second.orEmpty()}",
+                            color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (activeTab == 1) {
+                            val key = target.id
+                            val previous = sections.sizePercent(key)
+                            EditorToggleRow(theme, "Bölüm boyutu", "%$previous", true) {
+                                val delta = if (previous >= 120) -40 else 10
+                                sections.resize(key, delta)
+                                pushUndo("Bölüm boyutu") { sections.resize(key, previous - sections.sizePercent(key)) }
+                            }
+                        }
+                        if (activeTab == 2 && target.shelfKey != null && target.id != "continue") {
+                            val order = sections.shelfOrder()
+                            val index = order.indexOf(target.shelfKey)
+                            if (index >= 0 && order.size > 1) {
+                                EditorToggleRow(theme, "Raf sırası", "${index + 1}/${order.size}", true) {
+                                    sections.moveShelf(target.shelfKey, (index + 1) % order.size - index)
+                                    pushUndo("Raf sırası") { sections.setShelfOrder(order) }
+                                }
+                            }
+                        }
+                        detailRows.forEach { row ->
+                            EditorToggleRow(theme, row.title, row.value, row.value != "Kapalı", row.onClick)
+                        }
+                    } else when (activeTab) {
                         0 -> { // Genel
                             Text("BÖLÜM GÖRÜNÜRLÜĞÜ", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             HayalSettingsCatalog.homeSectionLabels.filter { target.id == "all" || it.first == target.id }.forEach { (key, label) ->
@@ -312,11 +355,19 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(label, color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
                                     FocusBox(Modifier.minimumInteractiveComponentSize().width(40.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = {
-                                        pushUndo(label) { sections.resize(key, 10) }; sections.resize(key, -10)
+                                        val before = sections.sizePercent(key)
+                                        if (before > 80) {
+                                            sections.resize(key, -10)
+                                            pushUndo(label) { sections.resize(key, before - sections.sizePercent(key)) }
+                                        }
                                     }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("−", color = homeInk(theme), fontSize = 18.sp) } }
                                     Text("%" + sections.sizePercent(key), color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.width(46.dp), textAlign = TextAlign.Center)
                                     FocusBox(Modifier.minimumInteractiveComponentSize().width(40.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = {
-                                        pushUndo(label) { sections.resize(key, -10) }; sections.resize(key, 10)
+                                        val before = sections.sizePercent(key)
+                                        if (before < 120) {
+                                            sections.resize(key, 10)
+                                            pushUndo(label) { sections.resize(key, before - sections.sizePercent(key)) }
+                                        }
                                     }) { focused -> Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("+", color = homeInk(theme), fontSize = 18.sp) } }
                                 }
                             }
@@ -332,6 +383,11 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 }
                             }
                             if (target.id == "all" || target.id == "dock") {
+                                EditorToggleRow(theme, "Dock simge aralığı", "${dockPrefs.getInt("itemGap", 4)} dp", true) {
+                                    val old = dockPrefs.getInt("itemGap", 4)
+                                    dockPrefs.edit().putInt("itemGap", if (old >= 16) 0 else old + 4).apply()
+                                    pushUndo("Dock simge aralığı") { dockPrefs.edit().putInt("itemGap", old).apply() }
+                                }
                                 EditorToggleRow(theme, "Dock simge boyutu", "${(dockPrefs.getFloat("iconScale", 1f) * 100).toInt()}%", true) {
                                     val v = dockPrefs.getFloat("iconScale", 1f)
                                     pushUndo("Dock simge boyutu") { dockPrefs.edit().putFloat("iconScale", v).apply() }
@@ -346,17 +402,22 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 key(key) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text("${index + 1}. ${labels[key] ?: key}", color = homeInk(theme), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                        if (index < 4) Text("Sabit sıra", color = homeMuted(theme), fontSize = 10.sp)
-                                        else {
+                                        run {
                                             FocusBox(Modifier.minimumInteractiveComponentSize().width(44.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = {
-                                                pushUndo("${labels[key] ?: key} sırası") { sections.moveShelf(key, 1) }
-                                                sections.moveShelf(key, -1)
+                                                if (index > 0) {
+                                                    val before = sections.shelfOrder()
+                                                    sections.moveShelf(key, -1)
+                                                    pushUndo("${labels[key] ?: key} sırası") { sections.setShelfOrder(before) }
+                                                }
                                             }) { focused ->
                                                 Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("↑", color = homeInk(theme), fontSize = 18.sp) }
                                             }
                                             FocusBox(Modifier.minimumInteractiveComponentSize().width(44.dp).height(32.dp), RoundedCornerShape(8.dp), onClick = {
-                                                pushUndo("${labels[key] ?: key} sırası") { sections.moveShelf(key, -1) }
-                                                sections.moveShelf(key, 1)
+                                                if (index < sections.shelfOrder().lastIndex) {
+                                                    val before = sections.shelfOrder()
+                                                    sections.moveShelf(key, 1)
+                                                    pushUndo("${labels[key] ?: key} sırası") { sections.setShelfOrder(before) }
+                                                }
                                             }) { focused ->
                                                 Box(Modifier.fillMaxSize().background(theme.hues.a.copy(alpha = if (focused) .30f else .08f)), contentAlignment = Alignment.Center) { Text("↓", color = homeInk(theme), fontSize = 18.sp) }
                                             }
@@ -370,9 +431,10 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 colorSwatches.forEachIndexed { idx, col ->
                                     FocusBox(Modifier.minimumInteractiveComponentSize().size(36.dp), CircleShape, onClick = {
-                                        if (target.shelfKey != null && shelfApp != null) {
-                                            pushUndo("${target.label} rengi") { ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp) }
-                                            ShelfTitleAppearancePrefs.set(context, target.shelfKey, shelfApp.copy(accent = idx))
+                                        if (target.id == "dock") {
+                                            val previous = dockPrefs.getInt("customBackgroundColor", -1)
+                                            dockPrefs.edit().putInt("customBackgroundColor", idx).apply()
+                                            pushUndo("Dock zemin rengi") { dockPrefs.edit().putInt("customBackgroundColor", previous).apply() }
                                         } else {
                                             pushUndo("Üst menü rengi") { TopMenuFramePrefs.set(context, frame) }
                                             TopMenuFramePrefs.set(context, frame.copy(backgroundColor = idx + 1, outlineColor = idx + 1))
@@ -390,8 +452,12 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                     dockPrefs.edit().putInt("visualStyle", (curStyle + 1) % 11).apply()
                                 }
                             }
-                            EditorToggleRow(theme, "Tema galerisi", theme.title, true) { onDismiss(); ui.go("theme_install") }
-                            EditorToggleRow(theme, "Arayüz yoğunluğu", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)], true) {
+                            if (target.id == "dock") HayalSettingsCatalog.dockDetailedRows(context, ::pushUndo)
+                                .filter { it.title.contains("rengi") }.forEach { row ->
+                                    EditorToggleRow(theme, row.title, row.value, true, row.onClick)
+                                }
+                            if (target.id == "all") EditorToggleRow(theme, "Tema galerisi", theme.title, true) { onDismiss(); ui.go("theme_install") }
+                            if (target.id == "all") EditorToggleRow(theme, "Arayüz yoğunluğu", listOf("Kompakt", "Dengeli", "Geniş")[c.interfaceScale.intValue.coerceIn(0, 2)], true) {
                                 val prev = c.interfaceScale.intValue
                                 pushUndo("Yoğunluk") { c.setInt("interfaceScale", c.interfaceScale, prev) }; c.cycle("interfaceScale", c.interfaceScale, 3)
                             }
@@ -399,7 +465,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                         4 -> { // Arka plan
                             val glassNames = listOf("Düşük", "Orta", "Yüksek")
                             Text("ARKA PLAN VE YÜZEY", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            EditorToggleRow(theme, "Panel şeffaflığı", glassNames[c.glass.intValue.coerceIn(0, 2)], true) {
+                            if (target.id == "all") EditorToggleRow(theme, "Panel şeffaflığı", glassNames[c.glass.intValue.coerceIn(0, 2)], true) {
                                 val prev = c.glass.intValue
                                 pushUndo("Panel şeffaflığı") { c.setInt("glass", c.glass, prev) }; c.cycle("glass", c.glass, 3)
                             }
@@ -417,8 +483,12 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                     dockPrefs.edit().putFloat("backgroundAlpha", if (prev >= .95f) 0f else (prev + .2f).coerceAtMost(1f)).apply()
                                 }
                             }
-                            EditorToggleRow(theme, "Detaylı arka plan görünümü", "Aç", true) { appearanceTarget = "background.main" to "Ana sayfa arka planı" }
-                            EditorToggleRow(theme, "Duvar kâğıdı merkezi", "Aç", true) { onDismiss(); ui.go("wallpaper") }
+                            if (target.id == "dock") {
+                                EditorToggleRow(theme, "Dock yüzeyi ayrıntıları", "Düzenle", true) { appearanceTarget = "dock.container" to "Dock yüzeyi" }
+                            } else {
+                                EditorToggleRow(theme, "Detaylı arka plan görünümü", "Aç", true) { appearanceTarget = "background.main" to "Ana sayfa arka planı" }
+                                EditorToggleRow(theme, "Duvar kâğıdı merkezi", "Aç", true) { onDismiss(); ui.go("wallpaper") }
+                            }
                         }
                         5 -> { // İkonlar
                             Text("İKONLAR VE ÜST MENÜ ÖĞELERİ", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -427,7 +497,20 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 pushUndo("Dock ikon halkası") { dockPrefs.edit().putBoolean("showIconRing", showRing).apply() }
                                 dockPrefs.edit().putBoolean("showIconRing", !showRing).apply()
                             }
-                            HayalSettingsCatalog.topIconLabels.forEach { (key, label) ->
+                            if (target.id == "dock" || target.id == "all") {
+                                val shapes = listOf("Varsayılan", "Daire", "Kesik köşe", "Kare", "Yumuşak kare")
+                                val old = dockPrefs.getInt("iconShape", 0).coerceIn(0, 4)
+                                EditorToggleRow(theme, "Dock simge şekli", shapes[old], true) {
+                                    dockPrefs.edit().putInt("iconShape", (old + 1) % shapes.size).apply()
+                                    pushUndo("Dock simge şekli") { dockPrefs.edit().putInt("iconShape", old).apply() }
+                                }
+                                val allButton = dockPrefs.getBoolean("showAllButton", true)
+                                EditorToggleRow(theme, "Tüm uygulamalar düğmesi", if (allButton) "Açık" else "Kapalı", allButton) {
+                                    dockPrefs.edit().putBoolean("showAllButton", !allButton).apply()
+                                    pushUndo("Dock Tümü düğmesi") { dockPrefs.edit().putBoolean("showAllButton", allButton).apply() }
+                                }
+                            }
+                            if (target.id == "all") HayalSettingsCatalog.topIconLabels.forEach { (key, label) ->
                                 val isNav = key in TopNavButtonPrefs.keys
                                 val visible = if (isNav) TopNavButtonPrefs.visible(context, key) else TopMenuButtonPrefs.visible(context, key)
                                 EditorToggleRow(theme, label, if (visible) "GÖRÜNÜR" else "EKLE", visible) {
@@ -441,7 +524,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                         }
                         6 -> { // Yazılar ve fontlar (with live font previews)
                             Text("YAZI BOYUTU VE FONT AİLELERİ", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            EditorToggleRow(theme, "Büyük yazı boyutu", if (c.bigText.value) "Büyük" else "Standart", c.bigText.value) {
+                            if (target.id == "all") EditorToggleRow(theme, "Büyük yazı boyutu", if (c.bigText.value) "Büyük" else "Standart", c.bigText.value) {
                                 val prev = c.bigText.value
                                 pushUndo("Yazı boyutu") { c.setBool("bigText", c.bigText, prev) }; c.flip("bigText", c.bigText)
                             }
@@ -450,6 +533,10 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                 pushUndo("Dock adları") { dockPrefs.edit().putBoolean("showLabels", showLabels).apply() }
                                 dockPrefs.edit().putBoolean("showLabels", !showLabels).apply()
                             }
+                            if (target.id == "dock") HayalSettingsCatalog.dockDetailedRows(context, ::pushUndo)
+                                .filter { it.title.contains("etiket") }.forEach { row ->
+                                    EditorToggleRow(theme, row.title, row.value, true, row.onClick)
+                                }
                             target.shelfKey?.let { sk ->
                                 val sa = shelfApp ?: return@let
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -477,11 +564,11 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                         }
                         7 -> { // Çerçeve
                             Text("ÇERÇEVE VE KÖŞE BİÇİMİ", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            EditorToggleRow(theme, "Üst menü çerçevesi", if (frame.outline) "Açık" else "Kapalı", frame.outline) {
+                            if (target.id == "all") EditorToggleRow(theme, "Üst menü çerçevesi", if (frame.outline) "Açık" else "Kapalı", frame.outline) {
                                 pushUndo("Üst menü çerçevesi") { TopMenuFramePrefs.set(context, frame) }
                                 TopMenuFramePrefs.set(context, frame.copy(outline = !frame.outline))
                             }
-                            EditorToggleRow(theme, "Üst menü köşe yarıçapı", "${frame.radius + 1}/5", true) {
+                            if (target.id == "all") EditorToggleRow(theme, "Üst menü köşe yarıçapı", "${frame.radius + 1}/5", true) {
                                 pushUndo("Üst menü köşesi") { TopMenuFramePrefs.set(context, frame) }
                                 TopMenuFramePrefs.set(context, frame.copy(radius = (frame.radius + 1) % 5))
                             }
@@ -499,6 +586,10 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                                     dockPrefs.edit().putInt("roundness", next).apply()
                                 }
                             }
+                            if (target.id == "dock") HayalSettingsCatalog.dockDetailedRows(context, ::pushUndo)
+                                .filter { it.title.contains("çerçeve") }.forEach { row ->
+                                    EditorToggleRow(theme, row.title, row.value, true, row.onClick)
+                                }
                             target.shelfKey?.let { sk ->
                                 val sa = shelfApp ?: return@let
                                 EditorToggleRow(theme, "${target.label} başlık çerçevesi", if (sa.outline) "Açık" else "Kapalı", sa.outline) {
@@ -547,6 +638,15 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                             val focusSpeeds = listOf("Hızlı", "Dengeli", "Yumuşak")
                             val focusColors = listOf("Tema rengi", "Beyaz", "Buz mavisi", "Altın", "Mor", "Yeşil")
                             Text("KUMANDA ODAK GÖRÜNÜMÜ", color = theme.hues.c, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (target.id == "dock") {
+                                val old = dockPrefs.getFloat("focusScale", 1.10f)
+                                val options = listOf(1f, 1.05f, 1.10f, 1.15f, 1.20f, 1.25f, 1.30f)
+                                val index = options.indexOfFirst { kotlin.math.abs(it - old) < .01f }.coerceAtLeast(0)
+                                EditorToggleRow(theme, "Dock seçili simge ölçeği", "${(old * 100).toInt()}%", true) {
+                                    dockPrefs.edit().putFloat("focusScale", options[(index + 1) % options.size]).apply()
+                                    pushUndo("Dock odak ölçeği") { dockPrefs.edit().putFloat("focusScale", old).apply() }
+                                }
+                            } else {
                             val fStyle = focusPrefs.getInt("style", 0).coerceIn(0, 2)
                             EditorToggleRow(theme, "Odak vurgu biçimi", focusStyles[fStyle], true) {
                                 pushUndo("Odak biçimi") { FocusAppearanceState.set(context, "style", fStyle) }
@@ -566,6 +666,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                             EditorToggleRow(theme, "Odak geçiş hızı", focusSpeeds[fSpeed], true) {
                                 pushUndo("Odak hızı") { FocusAppearanceState.set(context, "speed", fSpeed) }
                                 FocusAppearanceState.set(context, "speed", (fSpeed + 1) % 3)
+                            }
                             }
                         }
                         11 -> { // İçerik ve kaynaklar
@@ -607,8 +708,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                             EditorToggleRow(theme, "Ayarlar Merkezi", "Aç", true) { onDismiss(); ui.go("settings") }
                             EditorToggleRow(theme, "İzinler ve Sistem Erişimleri", "Aç", true) { onDismiss(); ui.go("permissions") }
                             EditorToggleRow(theme, "Tüm ana ekranı varsayılana döndür", "Sıfırla", false) {
-                                resetAllHomeAppearance()
-                                Toast.makeText(context, "Ana ekran düzeni varsayılana döndürüldü.", Toast.LENGTH_SHORT).show()
+                                confirmHomeReset = true
                             }
                         }
                     }
@@ -617,10 +717,7 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
                 if (revision < 0) Spacer(Modifier.size(0.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlassButton("Varsayılan", Icons.Rounded.Refresh, Modifier.weight(1f)) {
-                        resetAllHomeAppearance()
-                        Toast.makeText(context, "Ana ekran düzeni varsayılana döndürüldü.", Toast.LENGTH_SHORT).show()
-                    }
+                    GlassButton("Sıfırla", Icons.Rounded.Refresh, Modifier.weight(1f)) { confirmHomeReset = true }
                     GlassButton("Ayarlar", Icons.Rounded.Settings, Modifier.weight(1f)) { onDismiss(); ui.go("settings") }
                     GlassButton("Tamam", Icons.Rounded.CheckCircle, Modifier.weight(1f), onClick = onDismiss)
                 }
@@ -628,6 +725,18 @@ internal fun UnifiedHomeEditor(ui: UiCtx, theme: AppTheme, sections: UnifiedHome
         }
     }
 
+    if (confirmHomeReset) {
+        HayalDialogFocusGuard("unified_home_reset")
+        AlertDialog(onDismissRequest = { confirmHomeReset = false },
+            title = { Text("Ana ekran görünümü sıfırlansın mı?") },
+            text = { Text("Tüm ana ekranın düzeni, üst menü, dock ve raf görünüm tercihleri varsayılana döner. Kişisel uygulamalar, favoriler ve kaynaklar silinmez.") },
+            confirmButton = { TextButton(onClick = {
+                resetAllHomeAppearance()
+                confirmHomeReset = false
+                Toast.makeText(context, "Ana ekran düzeni varsayılana döndürüldü.", Toast.LENGTH_SHORT).show()
+            }) { Text("Sıfırla") } },
+            dismissButton = { TextButton(onClick = { confirmHomeReset = false }) { Text("Vazgeç") } })
+    }
     appearanceTarget?.let { t ->
         ThemeElementAppearanceDialog(
             themeId = theme.id,

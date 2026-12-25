@@ -87,15 +87,19 @@ private class BookPaperSound {
     }
 }
 @Composable private fun BookShelfRow(rowKey: String = "default", content:@Composable RowScope.()->Unit){
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Brush.verticalGradient(listOf(Color(0xFF151111),Color(0xFF38271C),Color(0xFF1B120E))))){
+    val layout=LocalHayBookLayout.current
+    val palette=LocalHayBookPalette.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Brush.verticalGradient(if(layout==HayBookLayout.LEGACY||layout==HayBookLayout.NOVA)listOf(Color(0xFF151111),Color(0xFF38271C),Color(0xFF1B120E)) else listOf(palette.panel,palette.surface)))){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_row_$rowKey")).focusGroup().padding(horizontal=12.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Bottom,content=content)
-        Box(Modifier.fillMaxWidth().height(9.dp).background(Brush.verticalGradient(listOf(Color(0xFFC09058),Color(0xFF80512D),Color(0xFF2F1A10)))))
+        Box(Modifier.fillMaxWidth().height(if(layout==HayBookLayout.LEGACY||layout==HayBookLayout.NOVA)9.dp else 3.dp).background(Brush.verticalGradient(if(layout==HayBookLayout.LEGACY||layout==HayBookLayout.NOVA)listOf(Color(0xFFC09058),Color(0xFF80512D),Color(0xFF2F1A10)) else listOf(palette.edge,palette.surface))))
     }
 }
 @Composable private fun BookShelfTile(title:String,author:String,cover:Any?,label:String,wide:Boolean,selected:Boolean=false,contentId:String=title,modifier:Modifier=Modifier,onClick:()->Unit){
     val shape=premiumControlShape(LocalTheme.current,5.dp)
+    val palette=LocalHayBookPalette.current
+    val modern=LocalHayBookLayout.current!=HayBookLayout.LEGACY
     FocusBox(modifier.width(if(wide)125.dp else 105.dp).height(if(wide)200.dp else 179.dp),shape,selected=selected,bareSurface=true,focusKey="book",contentId=contentId,onClick=onClick){focused->
-        Column(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(LocalTheme.current,focused||selected)).border(if(focused)2.dp else 1.dp,if(focused)homeFocus(LocalTheme.current) else if(selected)BookGold else Color(0xFF59402B),shape).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
+        Column(Modifier.fillMaxSize().clip(shape).background(if(modern)Brush.verticalGradient(listOf(if(focused)lerp(palette.panel,palette.accent,.12f) else palette.panel,palette.surface)) else hayalSurfaceBrush(LocalTheme.current,focused||selected)).border(if(focused)2.dp else 1.dp,if(modern)(if(focused||selected)palette.accent else palette.edge) else if(focused)homeFocus(LocalTheme.current) else if(selected)BookGold else Color(0xFF59402B),shape).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
             Box(Modifier.weight(1f).fillMaxWidth()){
                 BookCover(HayBookRecord("preview",title,author,"txt",""),Modifier.fillMaxSize())
                 if(cover!=null)AsyncImage(cover,title,Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)),contentScale=ContentScale.Fit)
@@ -156,38 +160,45 @@ private fun narrationSegmentEnd(text:String,start:Int,expressive:Boolean):Int {
     return if(gap>start)gap+1 else limit
 }
 
-private val BookGold=Color(0xFFE9C17B)
-private val BookInk=Color(0xFFF5E6D0)
-private val BookMuted=Color(0xFFBDAA90)
+private val BookGold:Color
+    @Composable get()=LocalHayBookPalette.current.accent
+private val BookInk:Color
+    @Composable get()=LocalHayBookPalette.current.ink
+private val BookMuted:Color
+    @Composable get()=LocalHayBookPalette.current.muted
 private val BookShape=RoundedCornerShape(11.dp)
 private val bookTabs=listOf("Kütüphanem","Okumaya Devam Et","Sesli Kitaplar","Keşfet","Favoriler","İndirilenler","Sınav Merkezi","Çocuk Kitaplığı","Kitap Mağazaları","Şiir ve Şairler","Yazar Stüdyosu","Dinî ve Antik Eserler")
 private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Icons.Rounded.Headphones,Icons.Rounded.Explore,Icons.Rounded.FavoriteBorder,Icons.Rounded.Download,Icons.Rounded.Quiz,Icons.Rounded.AutoStories,Icons.Rounded.Store,Icons.Rounded.EditNote,Icons.Rounded.Edit,Icons.Rounded.AccountBalance)
 
 @Composable internal fun BookPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
     val theme=LocalTheme.current
-    Column(modifier.clip(BookShape).background(Brush.verticalGradient(listOf(lerp(Color(0xFF17191D),theme.panelFill,.55f),lerp(Color(0xFF0C1119),theme.panelFill,.35f)))).border(1.dp,homeFocus(theme).copy(alpha=.38f),BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
+    val palette=LocalHayBookPalette.current
+    val panelBrush=if(LocalHayBookLayout.current==HayBookLayout.LEGACY)Brush.verticalGradient(listOf(lerp(Color(0xFF17191D),theme.panelFill,.55f),lerp(Color(0xFF0C1119),theme.panelFill,.35f))) else Brush.verticalGradient(listOf(palette.panel,palette.surface))
+    Column(modifier.clip(BookShape).background(panelBrush).border(1.dp,if(LocalHayBookLayout.current==HayBookLayout.LEGACY)homeFocus(theme).copy(alpha=.38f) else palette.edge,BookShape).padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
 }
 @Composable internal fun BookKey(label:String,icon:ImageVector,modifier:Modifier=Modifier,selected:Boolean=false,contentId:String=label.ifBlank{icon.name},action:()->Unit){
     val theme=LocalTheme.current
     val shape = premiumControlShape(theme,8.dp)
+    val palette=LocalHayBookPalette.current
+    val modern=LocalHayBookLayout.current!=HayBookLayout.LEGACY
     FocusBox(modifier.minimumInteractiveComponentSize().heightIn(min=36.dp),shape,bareSurface=true,showFocusBorder=false,focusKey="book_key",contentId=contentId,onClick=action){focused->
-        Row(Modifier.fillMaxWidth().clip(shape).background(hayalSurfaceBrush(theme,focused||selected))
-            .border(if(focused)2.dp else 1.dp,if(focused)homeFocus(theme) else if(selected)homeFocus(theme).copy(alpha=.6f) else hayalOutline(theme),shape).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
-            Icon(icon,null,tint=homeFocus(theme),modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=homeInk(theme),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().clip(shape).background(if(modern) Brush.verticalGradient(listOf(if(focused||selected)lerp(palette.panel,palette.accent,.16f) else palette.panel,palette.surface)) else hayalSurfaceBrush(theme,focused||selected))
+            .border(if(focused)2.dp else 1.dp,if(modern) (if(focused||selected)palette.accent else palette.edge) else if(focused)homeFocus(theme) else if(selected)homeFocus(theme).copy(alpha=.6f) else hayalOutline(theme),shape).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+            Icon(icon,null,tint=if(modern)palette.accent else homeFocus(theme),modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=if(modern)palette.ink else homeInk(theme),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }
 @Composable internal fun BookCover(book:HayBookRecord,modifier:Modifier=Modifier){
     val palette=listOf(Color(0xFF5B3023),Color(0xFF183E57),Color(0xFF554027),Color(0xFF4D2835),Color(0xFF23473D))
     val tint=palette[Math.floorMod(book.title.hashCode(),palette.size)]
-    Box(modifier.shadow(5.dp,RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(Brush.linearGradient(listOf(tint,Color(0xFF1B1715),tint))).border(1.dp,BookGold.copy(.55f),RoundedCornerShape(4.dp))){
+    Box(modifier.shadow(5.dp,RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(Brush.linearGradient(listOf(tint,Color(0xFF1B1715),tint))).border(1.dp,Color(0xFFE9C17B).copy(.55f),RoundedCornerShape(4.dp))){
         if(book.cover.isNotBlank())AsyncImage(File(book.cover),book.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         else {
-            Canvas(Modifier.fillMaxSize()){val x=size.width*.09f;drawLine(BookGold.copy(.6f),Offset(x,0f),Offset(x,size.height),2f);drawRect(BookGold.copy(.45f),Offset(x+3f,5f),Size((size.width-x-8f).coerceAtLeast(1f),(size.height-10f).coerceAtLeast(1f)),style=Stroke(1f));drawCircle(BookGold.copy(.13f),size.minDimension*.28f,Offset(size.width*.60f,size.height*.68f))}
+            Canvas(Modifier.fillMaxSize()){val x=size.width*.09f;drawLine(Color(0xFFE9C17B).copy(.6f),Offset(x,0f),Offset(x,size.height),2f);drawRect(Color(0xFFE9C17B).copy(.45f),Offset(x+3f,5f),Size((size.width-x-8f).coerceAtLeast(1f),(size.height-10f).coerceAtLeast(1f)),style=Stroke(1f));drawCircle(Color(0xFFE9C17B).copy(.13f),size.minDimension*.28f,Offset(size.width*.60f,size.height*.68f))}
             Column(Modifier.fillMaxSize().padding(start=10.dp,end=5.dp,top=9.dp,bottom=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween){
                 Text(book.title,color=Color(0xFFFFE8B9),fontFamily=FontFamily.Serif,fontWeight=FontWeight.Bold,fontSize=13.sp,textAlign=TextAlign.Center,maxLines=5,overflow=TextOverflow.Ellipsis)
-                Icon(Icons.Rounded.AutoStories,null,tint=BookGold.copy(.7f),modifier=Modifier.size(25.dp))
-                Text(book.author.ifBlank{book.format.uppercase()},color=BookInk,fontSize=8.sp,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Icon(Icons.Rounded.AutoStories,null,tint=Color(0xFFE9C17B).copy(.7f),modifier=Modifier.size(25.dp))
+                Text(book.author.ifBlank{book.format.uppercase()},color=Color(0xFFF5E6D0),fontSize=8.sp,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
         }
     }
@@ -245,6 +256,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val ctx=LocalContext.current
     val cfg=androidx.compose.ui.platform.LocalConfiguration.current
     val landscape=cfg.screenWidthDp>=cfg.screenHeightDp
+    val bookLayout=HayBookLayout.forTheme(LocalTheme.current.id)
     val prefs=remember{ctx.getSharedPreferences("haybook_appearance",Context.MODE_PRIVATE)}
     val scope=rememberCoroutineScope()
     var books by remember{mutableStateOf<List<HayBookRecord>>(emptyList())}
@@ -297,7 +309,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     var autoRead by rememberSaveable{mutableStateOf(true)}
     var animate by rememberSaveable{mutableStateOf(true)}
     var showLibrary by rememberSaveable{mutableStateOf(true)}
-    var drawerOpen by rememberSaveable{mutableStateOf(ctx.resources.configuration.screenWidthDp >= 650 && ctx.resources.configuration.screenWidthDp > ctx.resources.configuration.screenHeightDp)}
+    var drawerOpen by rememberSaveable(bookLayout.name){mutableStateOf(bookLayout.initialDrawer(ctx.resources.configuration.screenWidthDp >= 650 && ctx.resources.configuration.screenWidthDp > ctx.resources.configuration.screenHeightDp))}
     var popularShelf by rememberSaveable{mutableStateOf(false)}
     val referenceAtlas=rememberShelfDecor()
     var pageSound by rememberSaveable{mutableStateOf(prefs.getBoolean("pageSound",true))}
@@ -327,6 +339,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     val total=loaded?.count?:0
     val textPages=loaded?.pages.orEmpty()
     val first=remember{FocusRequester()}
+    val tabMenuFocus=remember{FocusRequester()}
     val menuToggle=remember{FocusRequester()}
     val referenceFirst=remember{FocusRequester()}
     val readerFocus=remember{FocusRequester()}
@@ -345,7 +358,9 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             withFrameNanos{}
             runCatching{
                 if(showLibrary&&controls){
-                    if(drawerOpen) first.requestFocus()
+                    if(drawerOpen) {
+                        if(bookLayout==HayBookLayout.NOVA)requestBookFocus(tabMenuFocus,first,menuToggle) else first.requestFocus()
+                    }
                     else if(returningFromReader){
                         returningFromReader=false
                         requestBookFocus(selectedShelfFocus,libraryReturnFocus,featuredFocus,referenceFirst,menuToggle)
@@ -363,7 +378,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     fun stopSpeech(){speech.stop();speaking=false;previewing=false}
     LaunchedEffect(foreground){if(!foreground)stopSpeech()}
     fun savePosition(){if(chosen.isNotBlank()&&loaded!=null&&loadedId==chosen)HayBookLibrary.savePosition(ctx,chosen,HayBookPosition(speakPage,offset,audioMs))}
-    fun returnToLibrary(){savePosition();stopSpeech();returningFromReader=!showLibrary;drawerOpen=false;showLibrary=true;controls=true;openedRevision++}
+    fun returnToLibrary(){savePosition();stopSpeech();returningFromReader=!showLibrary;drawerOpen=bookLayout==HayBookLayout.NOVA&&bookLayout.initialDrawer(cfg.screenWidthDp>=650&&cfg.screenWidthDp>cfg.screenHeightDp);showLibrary=true;controls=true;openedRevision++}
     fun selectBook(id:String){savePosition();stopSpeech();if(chosen!=id){loaded=null;loadedId="";chosen=id};textFocus=false;drawerOpen=false;showLibrary=false;controls=false;HayBookLibrary.noteOpened(ctx,id);openedRevision++}
     fun importUri(uri:Uri){if(busy)return;busy=true;error="";scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.importBook(ctx,uri)};books=HayBookLibrary.books(ctx);selectBook(b.id)}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty().ifBlank{"Kitap açılamadı."}}finally{busy=false}}}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
@@ -570,8 +585,14 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     BackHandler{back()}
     DisposableEffect(ctx){var current:Context?=ctx;while(current!=null&&current !is MainActivity)current=(current as? ContextWrapper)?.baseContext;val owner=current as? MainActivity;var last=0L;val h:(MotionEvent)->Boolean={e->val code=bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y))?:bookAxisDirection(e.getAxisValue(MotionEvent.AXIS_HAT_X),e.getAxisValue(MotionEvent.AXIS_HAT_Y));if(code!=null&&android.os.SystemClock.uptimeMillis()-last>170){last=android.os.SystemClock.uptimeMillis();dispatchPhoneRemoteKey(ctx,code)};true};owner?.bookJoystickHandler=h;onDispose{if(owner!=null&&owner.bookJoystickHandler===h)owner.bookJoystickHandler=null}}
     if(examOpen){HayBookExamPage(onBack={examOpen=false},onPdf={source->if(!busy){busy=true;scope.launch{try{val record=withContext(Dispatchers.IO){HayBookLibrary.downloadDrivingPdf(ctx,source)};books=HayBookLibrary.books(ctx);examOpen=false;selectBook(record.id);tab=0}catch(c:CancellationException){throw c}catch(ex:Exception){error=ex.message.orEmpty().ifBlank{"Belge açılamadı."};examOpen=false}finally{busy=false}}}});return}
-    androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides if (showLibrary) "haybook_tab_$tab" else "haybook_reader") {
-    BoxWithConstraints(Modifier.fillMaxSize().background(if(showLibrary)homeBackgroundBrush(LocalTheme.current) else Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
+    val visibleLayout=if(showLibrary&&controls)bookLayout else HayBookLayout.LEGACY
+    val visiblePalette=visibleLayout.palette()
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalFocusSection provides if (showLibrary) "haybook_tab_$tab" else "haybook_reader",
+        LocalHayBookLayout provides visibleLayout,
+        LocalHayBookPalette provides visiblePalette
+    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(if(showLibrary&&bookLayout!=HayBookLayout.LEGACY)Brush.verticalGradient(listOf(visiblePalette.surface,visiblePalette.panel)) else if(showLibrary)homeBackgroundBrush(LocalTheme.current) else Brush.radialGradient(listOf(Color(0xFF352416),Color(0xFF100D0C),Color(0xFF090B0D)))).onPreviewKeyEvent{e->
         val code=e.nativeKeyEvent.keyCode
         if((textFocus&&showLibrary&&controls)||dialog.isNotBlank())false else {
             val supported=(!showLibrary&&code in NativeKey.KEYCODE_F1..NativeKey.KEYCODE_F12) || code in setOf(NativeKey.KEYCODE_MENU,NativeKey.KEYCODE_BUTTON_START,NativeKey.KEYCODE_VOICE_ASSIST,NativeKey.KEYCODE_MEDIA_PLAY_PAUSE,NativeKey.KEYCODE_BUTTON_X,NativeKey.KEYCODE_BUTTON_Y,NativeKey.KEYCODE_BUTTON_B,NativeKey.KEYCODE_BUTTON_L1,NativeKey.KEYCODE_BUTTON_R1,NativeKey.KEYCODE_MEDIA_NEXT,NativeKey.KEYCODE_MEDIA_PREVIOUS,NativeKey.KEYCODE_MEDIA_STOP,NativeKey.KEYCODE_MEDIA_REWIND,NativeKey.KEYCODE_MEDIA_FAST_FORWARD,NativeKey.KEYCODE_PAGE_UP,NativeKey.KEYCODE_PAGE_DOWN) || (!controls&&!showLibrary&&code in setOf(NativeKey.KEYCODE_DPAD_UP,NativeKey.KEYCODE_DPAD_DOWN,NativeKey.KEYCODE_DPAD_LEFT,NativeKey.KEYCODE_DPAD_RIGHT,NativeKey.KEYCODE_DPAD_CENTER,NativeKey.KEYCODE_ENTER,NativeKey.KEYCODE_NUMPAD_ENTER,NativeKey.KEYCODE_BUTTON_A))
@@ -605,7 +626,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }){
         val wide=maxWidth>=650.dp&&maxWidth>maxHeight
         val showDetailPanel=wide&&maxWidth>=850.dp
-        val shelfViewport=(maxHeight-48.dp).coerceAtLeast(240.dp)
+        val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=760.dp&&!drawerOpen&&book!=null
+        val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
         val portrait=maxHeight>maxWidth
         val spread=doublePage&&!portrait
@@ -617,7 +639,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 }
                 HorizontalDivider(color=BookGold.copy(.30f))
                 BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth().focusRequester(first)){savePosition();stopSpeech();onBack()}
-                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth(),tab==i){drawerOpen=false;if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false;showLibrary=true}}}
+                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth().then(if(bookLayout==HayBookLayout.NOVA&&i==tab)Modifier.focusRequester(tabMenuFocus)else Modifier),tab==i){if(bookLayout!=HayBookLayout.NOVA||!wide||i==6)drawerOpen=false;if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false;showLibrary=true}}}
                 Spacer(Modifier.height(4.dp))
                 book?.let{b->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){BookCover(b,Modifier.width(48.dp).height(68.dp));Column(Modifier.weight(1f)){Text("Kaldığın yerden devam et",color=BookGold,fontSize=11.sp);Text(b.title,color=BookInk,fontSize=11.sp,maxLines=2);Text(if(total>0)"%"+((page+1)*100/total)else "Sesli kitap",color=BookMuted,fontSize=10.sp)}}}
                 BookKey("Kitap ekle",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="Kitap ekle"}
@@ -654,26 +676,26 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 val normalHeight=if(wide)(shelfViewport*.39f).coerceAtLeast(156.dp) else 184.dp
                 Column(Modifier.fillMaxWidth().padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(if(wide)14.dp else 10.dp)){
                     val featured = books.firstOrNull { it.id == chosen } ?: history.firstOrNull() ?: books.firstOrNull()
-                    if (featured != null) {
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF39271D),Color(0xFF161D32)))).border(1.dp,BookGold.copy(alpha=.55f),RoundedCornerShape(14.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                    if (featured != null && !showIvoryReading) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(if(bookLayout==HayBookLayout.LEGACY)listOf(Color(0xFF39271D),Color(0xFF161D32)) else listOf(visiblePalette.panel,visiblePalette.surface))).border(1.dp,BookGold.copy(alpha=.55f),RoundedCornerShape(14.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                             BookCover(featured,Modifier.width(if(wide)96.dp else 65.dp).height(if(wide)138.dp else 96.dp))
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 val hasHistory = history.any { it.id == featured.id }
                                 Text(if(hasHistory) "OKUMAYA DEVAM ET" else "KÜTÜPHANENDEN SEÇKİ",color=BookGold,fontSize=10.sp,fontWeight=FontWeight.Bold)
-                                Text(featured.title,color=Color.White,fontSize=if(wide)24.sp else 19.sp,fontFamily=FontFamily.Serif,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                Text(featured.author,color=Color(0xFFE2D3BF),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                Text(featured.title,color=if(bookLayout==HayBookLayout.LEGACY)Color.White else BookInk,fontSize=if(wide)24.sp else 19.sp,fontFamily=FontFamily.Serif,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                Text(featured.author,color=if(bookLayout==HayBookLayout.LEGACY)Color(0xFFE2D3BF) else BookInk,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 val position=HayBookLibrary.position(ctx,featured.id)
                                 if(hasHistory){
                                     val currentTotal=if(featured.id==chosen&&loadedId==chosen)total else 0
                                     val currentPage=(position.page+1).coerceAtLeast(1)
-                                    Text(if(HayBookLibrary.isAudio(featured))"Kayıtlı ses konumu" else if(currentTotal>0)"Sayfa ${currentPage.coerceAtMost(currentTotal)} / $currentTotal" else "Kaldığın sayfa: $currentPage",color=Color(0xFFE8D6B9),fontSize=11.sp)
+                                    Text(if(HayBookLibrary.isAudio(featured))"Kayıtlı ses konumu" else if(currentTotal>0)"Sayfa ${currentPage.coerceAtMost(currentTotal)} / $currentTotal" else "Kaldığın sayfa: $currentPage",color=if(bookLayout==HayBookLayout.LEGACY)Color(0xFFE8D6B9) else BookMuted,fontSize=11.sp)
                                     if(currentTotal>0&&!HayBookLibrary.isAudio(featured))LinearProgressIndicator(progress={ (currentPage.toFloat()/currentTotal).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth().height(4.dp),color=BookGold,trackColor=Color(0xFF483C30))
                                 }
                                 BookKey(if(hasHistory) "Okumaya devam et" else "Hemen oku",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth().focusRequester(featuredFocus),contentId="featured_${featured.id}"){selectBook(featured.id)}
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    if(!bookLayout.topCategories) Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         listOf(3,7,11,6,4,5).forEach { index -> BookKey(bookTabs[index],bookIcons[index],Modifier.width(if(wide)112.dp else 100.dp),contentId="premium_category_$index"){if(index==6)examOpen=true else {tab=index;popularShelf=false}} }
                     }
                     ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=referenceFirst){popularShelf=false;tab=1}
@@ -760,7 +782,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                             if(spread){PaperLeaf(book,loaded,page+1,font,spacing,theme,texture,brightness,serif,if(tracking&&speakPage==page+1)offset else -1,if(tracking&&speakPage==page+1)speakEnd else -1,marks.any{it.page==page+1},Modifier.weight(1f).fillMaxHeight().graphicsLayer{rotationY=flip.value;cameraDistance=20f*density;transformOrigin=TransformOrigin(0f,.5f)},true,{lines->visibleLines[page+1]=lines}){o->stopSpeech();speakPage=page+1;offset=o;speakEnd=(o+1).coerceAtMost(textPages.getOrNull(page+1)?.length?:0)}}
                         }
                         if(spread)Box(Modifier.align(Alignment.Center).fillMaxHeight().width(12.dp).background(Brush.horizontalGradient(listOf(Color.Transparent,Color.Black.copy(.32f),Color.Transparent))))
-                        Canvas(Modifier.align(Alignment.TopCenter).width(18.dp).height(50.dp)){val path=Path().apply{moveTo(0f,0f);lineTo(size.width,0f);lineTo(size.width,size.height);lineTo(size.width/2,size.height*.82f);lineTo(0f,size.height);close()};drawPath(path,Brush.horizontalGradient(listOf(Color(0xFF7D1822),Color(0xFFC54A47),Color(0xFF6D1020))));drawLine(BookGold,Offset(2f,1f),Offset(2f,size.height*.84f),1f)}
+                        Canvas(Modifier.align(Alignment.TopCenter).width(18.dp).height(50.dp)){val path=Path().apply{moveTo(0f,0f);lineTo(size.width,0f);lineTo(size.width,size.height);lineTo(size.width/2,size.height*.82f);lineTo(0f,size.height);close()};drawPath(path,Brush.horizontalGradient(listOf(Color(0xFF7D1822),Color(0xFFC54A47),Color(0xFF6D1020))));drawLine(Color(0xFFE9C17B),Offset(2f,1f),Offset(2f,size.height*.84f),1f)}
                     }
                     if(controls){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f).focusRequester(readerFocus)){turn(-1,spread)};BookKey("Sayfa "+(if(total>0)page+1 else 0)+" / "+total,Icons.Rounded.MenuBook,Modifier.weight(1f)){pageDraft=(page+1).toString();dialog="Sayfaya Git"};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){turn(1,spread)}}
                         if(total>0)LinearProgressIndicator(progress={((page+1f)/total).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(3.dp),color=BookGold,trackColor=Color(0xFF483C30))
@@ -798,40 +820,49 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             if(busy){if(operationProgress>=0f)LinearProgressIndicator(progress={operationProgress.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=BookGold)else LinearProgressIndicator(Modifier.fillMaxWidth(),color=BookGold);if(operationLabel.isNotBlank())Text(operationLabel,color=BookGold,fontSize=11.sp)}
             if(error.isNotBlank())Text(error,color=Color(0xFFFFBBA5),fontSize=12.sp)
             if(showLibrary&&controls){
-                Row(Modifier.fillMaxWidth().height(if(wide)52.dp else 44.dp).background(Brush.horizontalGradient(listOf(Color(0xFF2C201C),Color(0xFF192337),Color(0xFF111722)))).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.fillMaxWidth().height(if(wide)52.dp else 48.dp).background(Brush.horizontalGradient(if(bookLayout==HayBookLayout.LEGACY)listOf(Color(0xFF2C201C),Color(0xFF192337),Color(0xFF111722)) else listOf(visiblePalette.panel,visiblePalette.surface))).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     BookKey("",if(drawerOpen)Icons.Rounded.Close else Icons.Rounded.Menu,Modifier.width(39.dp).focusRequester(menuToggle)){drawerOpen=!drawerOpen}
                     Icon(Icons.Rounded.MenuBook,null,tint=homeFocus(LocalTheme.current),modifier=Modifier.size(28.dp))
-                    Text("HayBook",color=Color(0xFFFFE2AE),fontFamily=FontFamily.Serif,fontSize=if(wide)27.sp else 20.sp,fontWeight=FontWeight.Bold)
-                    if(wide){Box(Modifier.width(1.dp).height(23.dp).background(BookGold.copy(.65f)));Text("Dijital Kütüphane",color=Color(0xFFE3D7C5),fontFamily=FontFamily.Serif,fontSize=14.sp);Spacer(Modifier.width(14.dp))}
+                    Text("HayBook",color=if(bookLayout==HayBookLayout.LEGACY)Color(0xFFFFE2AE) else BookGold,fontFamily=FontFamily.Serif,fontSize=if(wide)27.sp else 20.sp,fontWeight=FontWeight.Bold)
+                    if(wide){Box(Modifier.width(1.dp).height(23.dp).background(BookGold.copy(.65f)));Text("Dijital Kütüphane",color=if(bookLayout==HayBookLayout.LEGACY)Color(0xFFE3D7C5) else BookMuted,fontFamily=FontFamily.Serif,fontSize=14.sp);Spacer(Modifier.width(14.dp))}
                     BookKey(if(query.isBlank())"Kitap veya yazar ara" else query,Icons.Rounded.Search,Modifier.weight(1f)){tab=0;drawerOpen=false;dialog="Kitap ara"}
                     BookKey(if(wide)"Filtrele" else "",Icons.Rounded.FilterList,Modifier.width(if(wide)106.dp else 38.dp)){tab=0;drawerOpen=false;dialog="Kitap filtreleri"}
                 }
+                if(bookLayout.topCategories&&!drawerOpen){
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_mosaic_tabs")).focusGroup().padding(horizontal=8.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.width(if(wide)138.dp else 124.dp),tab==i,contentId="mosaic_tab_$i"){if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false}}}
+                    }
+                }
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(drawerOpen)Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
-                    if(wide||!drawerOpen)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
-                    if(showDetailPanel && book != null) Column(Modifier.width(196.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
-                        val detailTags = remember(book.id, tagRefresh) { HayBookLibrary.tags(ctx, book.id) }
-                        val detailPos = remember(book.id, openedRevision) { HayBookLibrary.position(ctx, book.id) }
+                    if(!showIvoryReading&&(wide||!drawerOpen))Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
+                    if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)220.dp else 196.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
+                        val currentBook=book ?: return@Column
+                        val detailTags = remember(currentBook.id, tagRefresh) { HayBookLibrary.tags(ctx, currentBook.id) }
+                        val detailPos = remember(currentBook.id, openedRevision) { HayBookLibrary.position(ctx, currentBook.id) }
                         BookPanel(Modifier.fillMaxWidth()) {
-                            BookCover(book,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
-                            Text(book.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                            Text(book.author,color=BookInk,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                            Text(listOf(book.format.uppercase(Locale.ROOT), detailTags.language, detailTags.genre).filter { it.isNotBlank() && it != "Belirtilmemiş" }.joinToString(" • "),color=BookMuted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                            if (detailPos.page > 0 && !HayBookLibrary.isAudio(book)) {
+                            val hasReadingHistory=remember(currentBook.id,openedRevision){HayBookLibrary.openCount(ctx,currentBook.id)>0||detailPos!=HayBookPosition()}
+                            if(showIvoryReading)Text(if(hasReadingHistory)"Şu an okuduğum" else "Kütüphanenden seçki",color=BookGold,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                            BookCover(currentBook,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
+                            Text(currentBook.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            Text(currentBook.author,color=BookInk,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Text(listOf(currentBook.format.uppercase(Locale.ROOT), detailTags.language, detailTags.genre).filter { it.isNotBlank() && it != "Belirtilmemiş" }.joinToString(" • "),color=BookMuted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            if (detailPos.page > 0 && !HayBookLibrary.isAudio(currentBook)) {
                                 Text("Kaldığın sayfa: ${detailPos.page + 1}", color = BookGold.copy(alpha = .9f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            BookKey("Okumaya devam et",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth().focusRequester(libraryReturnFocus),contentId="detail_read"){selectBook(book.id)}
+                            BookKey(if(showIvoryReading&&!hasReadingHistory)"Hemen oku" else "Okumaya devam et",Icons.Rounded.PlayCircle,Modifier.fillMaxWidth().focusRequester(libraryReturnFocus),contentId="detail_read"){selectBook(currentBook.id)}
                             BookKey(if(chosen in favorites) "Favoriden çıkar" else "Favoriye ekle",Icons.Rounded.Favorite,Modifier.fillMaxWidth(),chosen in favorites,contentId="detail_favorite"){toggleFavorite()}
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 BookKey("Yer İmi (${marks.size})", Icons.Rounded.Bookmark, Modifier.weight(1f), contentId = "detail_marks") { dialog = "Yer İşaretleri" }
                                 BookKey("Not (${notes.size})", Icons.Rounded.EditNote, Modifier.weight(1f), contentId = "detail_notes") { dialog = "Notlar" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                BookKey("Sesli Oku", Icons.Rounded.Headphones, Modifier.weight(1f), contentId = "detail_audio") { selectBook(book.id); dialog = "Ses" }
+                                BookKey("Sesli Oku", Icons.Rounded.Headphones, Modifier.weight(1f), contentId = "detail_audio") { selectBook(currentBook.id); dialog = "Ses" }
                                 BookKey("Aktar", Icons.Rounded.Share, Modifier.weight(1f), contentId = "detail_transfer") { dialog = "Cihazlar arası aktarım" }
                             }
                         }
                     }
+                    if(showIvoryReading)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
                 }
             }
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_reader_${book?.id ?: "none"}"))){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){returnToLibrary()};reader()}}
@@ -844,7 +875,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }
     if(dialog.isNotBlank()){
         HayalDialogFocusGuard("haybook_dialog_$dialog")
-        AlertDialog(onDismissRequest={if(previewing)stopSpeech();dialog="";textFocus=false},containerColor=Color(0xFF24201B),title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
+        AlertDialog(onDismissRequest={if(previewing)stopSpeech();dialog="";textFocus=false},containerColor=visiblePalette.surface,title={Text(dialog,color=BookGold,fontWeight=FontWeight.Bold)},text={
         Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             when(dialog){
                 "Cihazlar arası aktarım"->{Text("Kitabı, okuma konumunu, yer işaretlerini ve notlarını tek .haybook dosyasına kaydet. USB, yerel paylaşım veya kendi bulut depolamana aktar; telefondaki HayBook uygulamasında içe aktar. Otomatik senkronizasyon değildir.",color=BookInk,fontSize=13.sp);BookKey("Aktarım dosyasını kaydet",Icons.Rounded.Save,Modifier.fillMaxWidth()){if(book!=null&&!busy){stopSpeech();savePosition();transferId=book.id;dialog="";transferExport.launch("kitap-"+book.id.take(12)+".haybook")}};BookKey("HayBook aktarımını aç",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="";transferImport.launch(arrayOf("*/*"))};Text("Yalnızca kişisel kullanım ve aktarma hakkın olan kitapları taşı. Dosya notlarını da içerir.",color=BookMuted,fontSize=11.sp)}

@@ -75,6 +75,7 @@ import kotlinx.coroutines.withContext
 internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Unit = {}) {
     val context = LocalContext.current
     val theme = LocalTheme.current
+    val approvedLayout = HayCastApprovedLayout.forTheme(theme.id)
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val uiScope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -159,12 +160,14 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             if(!runCatching{pairedFocus.requestFocus()}.isSuccess) runCatching{pairingFocus.requestFocus()}
         }
     }
-    val primaryQrUrl=relayUrl.ifBlank{connectionUrl}
+    val themedRelayUrl = HayCastApprovedLayout.pairingUrl(relayUrl, theme.id)
+    val themedLocalUrl = HayCastApprovedLayout.pairingUrl(connectionUrl, theme.id)
+    val primaryQrUrl=themedRelayUrl.ifBlank{themedLocalUrl}
     val qrBitmap = remember(primaryQrUrl) {
         if (primaryQrUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(primaryQrUrl, 480) }.getOrNull()
     }
-    val relayQrBitmap = remember(relayUrl) {
-        if (relayUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(relayUrl, 360) }.getOrNull()
+    val relayQrBitmap = remember(themedRelayUrl) {
+        if (themedRelayUrl.isBlank()) null else runCatching { HayTvPhoneRemote.qrCode(themedRelayUrl, 360) }.getOrNull()
     }
 
     LaunchedEffect(Unit) {
@@ -193,12 +196,23 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
+        if (approvedLayout != null) {
+            HayCastApprovedPanel(
+                layout = approvedLayout, compact = compact, localReady = connectionUrl.isNotBlank(),
+                relayReady = relayRunning, deviceCount = pairedDevices.size,
+                onPair = { runCatching { pairingFocus.requestFocus() } },
+                onMirror = { uiScope.launch { castAnchor.bringIntoView() } },
+                onPwa = { uiScope.launch { relayAnchor.bringIntoView() } },
+                onDevices = { uiScope.launch { deviceAnchor.bringIntoView(); runCatching { pairedFocus.requestFocus() } } }
+            )
+        } else {
         HayCastConnectionHero(theme, connectionUrl.isNotBlank(), relayRunning, pairedDevices.size)
         Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             GlassButton("Eşleştir",Icons.Rounded.QrCodeScanner,Modifier.weight(1f)) { runCatching{pairingFocus.requestFocus()} }
             GlassButton("Yansıt",Icons.Rounded.Cast,Modifier.weight(1f)) { uiScope.launch{castAnchor.bringIntoView()} }
             GlassButton("PWA",Icons.Rounded.PhoneAndroid,Modifier.weight(1f)) { uiScope.launch{relayAnchor.bringIntoView()} }
             GlassButton("Cihazlar",Icons.Rounded.Devices,Modifier.weight(1f)) { uiScope.launch{deviceAnchor.bringIntoView();runCatching{pairedFocus.requestFocus()}} }
+        }
         }
         Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
@@ -371,7 +385,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                         Text(relayUrl, color = homeMuted(theme), fontSize = 9.sp, lineHeight = 12.sp)
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("HayCast HTTPS röle", relayUrl))
+                            clipboard.setPrimaryClip(ClipData.newPlainText("HayCast HTTPS röle", themedRelayUrl))
                             Toast.makeText(context, "HTTPS bağlantısı kopyalandı.", Toast.LENGTH_SHORT).show()
                         }) { Text("HTTPS adresini kopyala") }
                     }
@@ -491,7 +505,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 Text(connectionUrl.substringBefore("#").substringBefore("?"), color = homeMuted(theme), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", connectionUrl))
+                    clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", themedLocalUrl))
                     Toast.makeText(context, "Güvenli HayCast bağlantısı kopyalandı.", Toast.LENGTH_SHORT).show()
                 }) { Text("Adres + QR anahtarını kopyala") }
             }

@@ -121,6 +121,63 @@ internal object SettingsCenterStore {
     }
 }
 
+
+/** A view-only subdivision of the existing catalog; no rows are duplicated or lost. */
+internal data class SettingsAreaScope(val id: String, val label: String)
+internal object SettingsAppearanceScopes {
+    const val ALL = "all"
+    fun options(tab: Int): List<SettingsAreaScope> = when (tab) {
+        HayalSettingsCatalog.TAB_TOP_MENU_ICONS -> listOf(
+            SettingsAreaScope(ALL, "Tümü"), SettingsAreaScope("visibility", "Düğme görünürlüğü"),
+            SettingsAreaScope("frame", "Üst menü çerçevesi")
+        ) + HayalSettingsCatalog.topIconLabels.map { SettingsAreaScope(it.first, it.second) }
+        HayalSettingsCatalog.TAB_SHELVES_CARDS -> listOf(
+            SettingsAreaScope(ALL, "Tümü"), SettingsAreaScope("sections", "Bölümler ve boyutlar"),
+            SettingsAreaScope("order", "Raf sıralaması")
+        ) + HayalSettingsCatalog.shelfLabels.filterNot { it.first == "widgets" }.map { SettingsAreaScope(it.first, it.second) }
+        else -> emptyList()
+    }
+
+    fun matches(tab: Int, scope: String, title: String): Boolean {
+        if (scope == ALL) return true
+        return when (tab) {
+            HayalSettingsCatalog.TAB_TOP_MENU_ICONS -> when (scope) {
+                "visibility" -> title.startsWith("Üst gezinme:") || title.startsWith("Üst durum:")
+                "frame" -> title.startsWith("Üst menü ")
+                else -> HayalSettingsCatalog.topIconLabels.firstOrNull { it.first == scope }
+                    ?.let { title.startsWith(it.second + " ikonu • ") } ?: false
+            }
+            HayalSettingsCatalog.TAB_SHELVES_CARDS -> when (scope) {
+                "sections" -> title.startsWith("Bölüm görünürlüğü:") || title.startsWith("Bölüm boyutu:")
+                "order" -> title.startsWith("Raf sırası:")
+                else -> HayalSettingsCatalog.shelfLabels.firstOrNull { it.first == scope }
+                    ?.let { title.startsWith(it.second + " • ") } ?: false
+            }
+            else -> true
+        }
+    }
+
+    /** Detailed per-component controls use the same real catalog as SettingsPage. */
+    fun editorTab(title: String): Int {
+        val field = title.substringAfter(" • ", title).lowercase(java.util.Locale.forLanguageTag("tr-TR"))
+        return when {
+            title.startsWith("Üst gezinme:") || title.startsWith("Üst durum:") -> 5
+            field.contains("konumu") -> 2
+            field.contains("renk") || field.contains("rengi") -> 3
+            field.contains("gölge") || field.contains("parlama") -> 8
+            field.contains("çerçeve") && !field.contains("zemini") || field.contains("köşe") ||
+                (field.contains("şekil") || field.contains("şekli")) || field.contains("halka") -> 7
+            field.contains("zemin") || field.contains("saydamlığı") || field.contains("karartma") ||
+                field.contains("geçiş stili") -> 4
+            field.contains("yazı") || field.contains("etiket") || field.contains("sadece simge") -> 6
+            field.contains("ikon") || field == "stil" || field.contains("kategori noktaları") -> 5
+            field.contains("boyut") || field.contains("genişli") || field.contains("yüksekli") || field.contains("ölçeği") ||
+                field.contains("boşluğu") || field.contains("sayısı") || field.contains("iç payı") -> 1
+            else -> 0
+        }
+    }
+}
+
 internal class SettingsUndoEntry(val label: String, val undo: () -> Unit)
 
 internal class SettingsUndoStack(private val maxEntries: Int = 10) {
@@ -136,6 +193,8 @@ internal class SettingsUndoStack(private val maxEntries: Int = 10) {
         entry.undo()
         return entry.label
     }
+
+    fun clear() { entries.clear() }
 
     fun peekLabel(): String? = entries.lastOrNull()?.label
     val size: Int get() = entries.size

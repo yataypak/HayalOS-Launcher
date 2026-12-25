@@ -42,6 +42,9 @@ internal fun premiumControlRadius(theme: AppTheme, fallback: androidx.compose.ui
     "skin-aurora-glass" -> 15.dp
     "skin-obsidian-cinema" -> 5.dp
     "skin-solar-luxe" -> 21.dp
+    "skin-nova-command" -> 11.dp
+    "skin-mosaic-pro" -> 13.dp
+    "skin-ivory-lounge" -> 16.dp
     else -> fallback
 }
 internal fun premiumControlShape(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp) =
@@ -71,8 +74,8 @@ fun homeDockPalette(theme: AppTheme): List<Color> = when (theme.id) {
     "horizon" -> listOf(0xFFB93761, 0xFFA52042, 0xFFAB4A61, 0xFF7F3455, 0xFFC37A62, 0xFF9A4D63, 0xFF683044, 0xFF7C6669).map { Color(it) }
     else -> listOf(6, 7, 1, 0, 4, 2, 8, 9, 3, 5).map { homePalette(theme)[it] }.let { it.take(7) + Color(0xFF697687) }
 }
-fun homeInk(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF55351F); "watercolor" -> Color(0xFF10243A); else -> if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF) }
-fun homeMuted(theme: AppTheme): Color = when (theme.id) { "gold-parchment" -> Color(0xFF785C3A); "watercolor" -> Color(0xFF52616B); else -> if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD) }
+fun homeInk(theme: AppTheme): Color = when (theme.id) { "skin-ivory-lounge" -> Color(0xFF2F1921); "gold-parchment" -> Color(0xFF55351F); "watercolor" -> Color(0xFF10243A); else -> if (theme.light) Color(0xFF172338) else Color(0xFFF2F6FF) }
+fun homeMuted(theme: AppTheme): Color = when (theme.id) { "skin-ivory-lounge" -> Color(0xFF674D4D); "gold-parchment" -> Color(0xFF785C3A); "watercolor" -> Color(0xFF52616B); else -> if (theme.light) Color(0xFF42566D) else Color(0xFFB9C9DD) }
 fun homeFocus(theme: AppTheme): Color = if (theme.isArtReferenceTheme()) theme.hues.a else if (theme.id == "midnight") Color(0xFF9ED5E2) else if (theme.id in SignatureSkins) theme.hues.a else if (theme.light) Color(0xFF3768A4) else homeCardOutline(theme)
 fun homeCardOutline(theme: AppTheme): Color = if (theme.id in SignatureSkins) theme.border1 else when (theme.id) {
     "gold-parchment" -> Color(0xFFB88A48)

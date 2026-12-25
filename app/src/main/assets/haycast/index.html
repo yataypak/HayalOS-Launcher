@@ -440,6 +440,65 @@ html:is([data-key-style="orbit"],[data-key-style="mosaic"],[data-key-style="fros
 #app [data-premium-layout=frost] .rocker{border-radius:18px;border:1px solid #ffbc84}
 #app [data-premium-layout] button:active{outline:2px solid var(--mint);outline-offset:-3px}
 #app [data-premium-layout] :is(.v8main,.v8numbers,.v8media,.v8input){scroll-margin-top:64px}
+
+/* Approved launcher families, rendered with native HTML controls, not raster mockups. */
+html[data-key-style="nova-command"]{--panel:#111e2e;--button:#1b2b3e;--ink:#f7f0dc;--line:#58718c;--sub:#b6c4d4;--mint:#e5c47d;--family-shell:#09111c;--family-head:#15273e;--family-key:linear-gradient(145deg,#273c51,#101a28);--family-accent:#ebc785;--family-radius:11px}
+html[data-key-style="mosaic-pro"]{--panel:#152c26;--button:#223f35;--ink:#f0fff1;--line:#568f75;--sub:#b7d4c1;--mint:#7ff647;--family-shell:#071c16;--family-head:#14392c;--family-key:linear-gradient(145deg,#31584a,#10271f);--family-accent:#7ff647;--family-radius:13px}
+html[data-key-style="ivory-lounge"]{color-scheme:light;--panel:#fff9ef;--button:#eee0ce;--ink:#3b1823;--line:#c7ac98;--sub:#674958;--mint:#781b35;--family-shell:#f2e7d8;--family-head:#f9eee0;--family-key:linear-gradient(155deg,#fffaf2,#e8d6c2);--family-accent:#781b35;--family-radius:16px}
+html.day[data-key-style="nova-command"]{--panel:#f0f4fa;--button:#dce5f0;--ink:#1b2e45;--line:#7995b2;--sub:#43586d;--mint:#795714;--family-shell:#e4eaf4;--family-head:#eaf0f8;--family-key:linear-gradient(145deg,#f5f8fc,#d7e2f0);--family-accent:#795714}
+html.day[data-key-style="mosaic-pro"]{--panel:#e9f7ee;--button:#cce8d6;--ink:#143729;--line:#60936f;--sub:#385c49;--mint:#226a29;--family-shell:#e0f0e7;--family-head:#d5ebdb;--family-key:linear-gradient(145deg,#f4fff6,#cce5d0);--family-accent:#226a29}
+html.day[data-key-style="ivory-lounge"]{--panel:#fffdf9;--button:#f6e9d9;--family-shell:#faf2e5;--family-head:#fff9ee;--family-key:linear-gradient(145deg,#fffdf9,#f0e1d1)}
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) body,
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) #app,
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) #app .remote-shell{background:var(--family-shell)!important;color:var(--ink)}
+#remoteThemeBrand{display:none}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) #remoteThemeBrand{display:flex;flex:0 0 100%;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.07em;color:var(--sub);border-bottom:1px solid var(--line);padding:4px}
+#remoteThemeBrand b{color:var(--family-accent);font-size:15px;letter-spacing:.035em}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .session{background:var(--family-head);padding:9px;border-radius:var(--family-radius);border:1px solid var(--line)}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .v8group{background:var(--panel);border:1px solid var(--line);border-radius:var(--family-radius);padding:8px}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) button:not(.red,.green,.blue,.yellow){background:var(--family-key);color:var(--ink);min-height:max(34px,var(--remote-key-height));box-shadow:0 2px 2px #0003,inset 0 1px 0 #fff2;border-color:var(--line)}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .controlstage{grid-template-columns:minmax(34px,.57fr) minmax(0,2.5fr) minmax(34px,.57fr);gap:7px;align-items:center}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .dpad{width:min(100%,clamp(120px,48vw,230px));max-width:100%;aspect-ratio:1;min-width:0;padding:7px;gap:3px}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .dpad button:not(.ok){background:transparent;box-shadow:none;border:none;color:var(--ink);min-height:0}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .dpad .ok{font-size:clamp(15px,4vw,21px);font-weight:900;background:var(--family-accent);color:var(--family-shell);border:1px solid var(--line);min-height:0}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .rocker{border:1px solid var(--line);border-radius:20px;background:var(--family-key)}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .rocker button{background:transparent;box-shadow:none;border:none;border-radius:12px}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .numbers{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .numbers button{height:auto;min-height:max(38px,var(--remote-key-height));font-size:15px;font-weight:800}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) #inputToggle{background:var(--family-key);color:var(--ink);border:1px solid var(--line);min-height:45px;font-size:12px}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .touchpad{background:var(--family-head);border-color:var(--line);color:var(--family-accent)}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .typing textarea{background:var(--panel);color:var(--ink);border-color:var(--line);box-shadow:none}
+#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) button:focus-visible{outline:3px solid var(--family-accent);outline-offset:1px}
+#app [data-premium-layout="nova-command"] .dpad{border-radius:50%;border:2px solid #61bee7;background:radial-gradient(ellipse at 35% 25%,#203f61,#0a1728 78%);box-shadow:0 0 11px #4eafe77a,inset 0 0 11px #72c9f249}
+html.day #app [data-premium-layout="nova-command"] .dpad{background:var(--family-key)}
+#app [data-premium-layout="nova-command"] .dpad .ok{border-radius:50%;background:#131e2c;color:#f7df9b;border:1px solid #f0ca79}
+#app [data-premium-layout="nova-command"] .v8group{border-radius:9px}
+#app [data-premium-layout="nova-command"] .numbers button{border-radius:10px}
+#app [data-premium-layout="nova-command"] .v8split{grid-template-columns:minmax(0,1fr)}
+#app [data-premium-layout="mosaic-pro"] .dpad{border-radius:27%;border:2px solid var(--family-accent);background:var(--family-key);box-shadow:0 0 9px #5aff6747}
+#app [data-premium-layout="mosaic-pro"] .dpad .ok{border-radius:50%;background:linear-gradient(155deg,#c5ff9e,#37d92c);color:#143413;border-color:#83f365}
+#app [data-premium-layout="mosaic-pro"] .v8main .controlstage{grid-template-columns:minmax(34px,.7fr) minmax(0,2.6fr) minmax(34px,.7fr)}
+#app [data-premium-layout="mosaic-pro"] .rocker{border-radius:12px}
+#app [data-premium-layout="mosaic-pro"] .v8split{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+#app [data-premium-layout="mosaic-pro"] .v8apps .shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app [data-premium-layout="mosaic-pro"] .v8apps .v8hay{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app [data-premium-layout="mosaic-pro"] .numbers button{border-radius:7px;font-size:12px}
+#app [data-premium-layout="mosaic-pro"] button.play{background:linear-gradient(145deg,#9fff61,#31e043);color:#103319;border-color:#5df672}
+#app [data-premium-layout="ivory-lounge"] .dpad{border-radius:50%;border:2px solid #d6bfa7;background:radial-gradient(ellipse at 30% 20%,#fffdf7,#ead9c8);box-shadow:0 3px 7px #7d4c4c25,inset 0 2px 3px #fff}
+#app [data-premium-layout="ivory-lounge"] .dpad .ok{border-radius:50%;background:linear-gradient(145deg,#a02d4c,#64162d);color:#fff7ed;border:1px solid #58132a}
+#app [data-premium-layout="ivory-lounge"] .rocker{border-radius:28px}
+#app [data-premium-layout="ivory-lounge"] .numbers button{border-radius:25px}
+#app [data-premium-layout="ivory-lounge"] .v8split{grid-template-columns:minmax(0,1fr)}
+#app [data-premium-layout="ivory-lounge"] .touchpad{border-radius:20px;background:linear-gradient(145deg,#ead8c5,#fff8e9)}
+#app [data-premium-layout="ivory-lounge"] button.play{background:var(--family-key);color:var(--family-accent)}
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) :is(#pwaDrawer,#overlay .dialog){background:var(--panel);color:var(--ink);border-color:var(--line)}
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) :is(#pwaDrawer,#overlay) :is(button,select,input,textarea){color:var(--ink);background:var(--family-key);border-color:var(--line)}
+html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-style="ivory-lounge"]) :is(#pwaDrawer,#overlay) :is(.muted,.v8eyebrow,.v8card small,.v8drawerHead small,.v8mi small,.pwaPrefs legend,.pwaPrefs output){color:var(--sub)}
+@media(min-width:620px){#app :is([data-premium-layout="nova-command"],[data-premium-layout="ivory-lounge"]) .v8split{grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1!important}
+ #app :is([data-premium-layout="nova-command"],[data-premium-layout="ivory-lounge"]) .v8main{grid-column:1/-1!important}
+ #app [data-premium-layout="mosaic-pro"] .v8split{grid-column:1/-1!important}}
+@media(max-width:340px){#app [data-premium-layout="mosaic-pro"] .v8split{grid-template-columns:1fr}#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .controlstage{grid-template-columns:minmax(32px,.6fr) minmax(0,2.4fr) minmax(32px,.6fr);gap:4px}}
+
 </style>
 </head>
 <body>
@@ -451,6 +510,7 @@ html:is([data-key-style="orbit"],[data-key-style="mosaic"],[data-key-style="fros
  </header>
  <div class="remote-shell">
 <div class="session">
+<div id="remoteThemeBrand"><b>HAYCAST</b><span id="remoteThemeName"></span></div>
 <button type="button" id="menuTop" aria-label="Kontrol menüsü">☰</button>
 <button type="button" id="deviceSwitch" aria-label="TV bağlantısını değiştir"><span id="deviceLabel">TV’ye bağlan</span><span id="rtt"></span></button>
 <button type="button" id="dayMode" aria-label="Açık görünüm">◐</button>
@@ -502,26 +562,36 @@ function pendingInvite(key,value){
  const storageKey='haycast_invite_'+base+'_'+key;
  try{if(value===null)sessionStorage.removeItem(storageKey);else if(value!==undefined)sessionStorage.setItem(storageKey,value);return sessionStorage.getItem(storageKey)||''}catch{return ''}
 }
-function cleanCredentialUrl(){try{const u=new URL(location.href);for(const key of ['token','pairCode','clientId','pair'])u.searchParams.delete(key);if(new URLSearchParams(u.hash.slice(1)).has('token'))u.hash='';history.replaceState(null,'',u.href)}catch{}}
+function cleanCredentialUrl(){try{const u=new URL(location.href);for(const key of ['token','pairCode','clientId','pair','style'])u.searchParams.delete(key);if(new URLSearchParams(u.hash.slice(1)).has('token'))u.hash='';history.replaceState(null,'',u.href)}catch{}}
 function newClientId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')}
 function readStored(key){try{return localStorage.getItem(key)||''}catch{return ''}}
 function writeStored(key,value){try{localStorage.setItem(key,value)}catch{}}
 function removeStored(key){try{localStorage.removeItem(key)}catch{}}
-const pwaVersion='73';
+const pwaVersion='74';
 const prefsKey='haycast_pwa_preferences_v2';
 const prefDefaults=Object.freeze({size:100,radius:8,gap:5,style:'3d',theme:0,background:0,labels:true,motion:true,haptics:false,layout:'trq',padHeight:132,keyHeight:36,openInput:false,longPress:550,doubleTap:360,deadzone:55,repeat:420,reconnect:true,autoUpdate:true,physicalKeys:true});
 const prefRanges={size:[80,140],radius:[2,18],gap:[3,12],theme:[0,3],background:[0,3],padHeight:[90,280],keyHeight:[30,60],longPress:[350,1000],doubleTap:[200,500],deadzone:[20,80],repeat:[200,800]};
-const prefChoices={style:['3d','flat','glass','orbit','mosaic','frost'],layout:['trq','trf','en']};
+const prefChoices={style:['3d','flat','glass','orbit','mosaic','frost','nova-command','mosaic-pro','ivory-lounge'],layout:['trq','trf','en']};
 function normalizePrefs(raw){const out={...prefDefaults};if(!raw||typeof raw!=='object')return out;for(const key of Object.keys(out)){const v=raw[key];if(prefRanges[key]){const [lo,hi]=prefRanges[key];if(typeof v==='number'&&Number.isFinite(v))out[key]=Math.max(lo,Math.min(hi,Math.round(v)))}else if(prefChoices[key]){if(prefChoices[key].includes(v))out[key]=v}else if(typeof v==='boolean')out[key]=v}return out}
 let savedPrefs={};try{savedPrefs=JSON.parse(readStored(prefsKey)||'{}')||{}}catch{}
 if(savedPrefs.theme===undefined&&readStored('haycast_theme')!=='')savedPrefs.theme=Number(readStored('haycast_theme'));
 if(savedPrefs.background===undefined&&readStored('haycast_background')!=='')savedPrefs.background=Number(readStored('haycast_background'));
+const approvedStyles=Object.freeze({'nova-command':'Nova Command','mosaic-pro':'Mosaic Pro','ivory-lounge':'Ivory Lounge'});
+function isApprovedStyle(style){return Object.prototype.hasOwnProperty.call(approvedStyles,style)}
+const styleHint=shareParams.get('style');
+if(isApprovedStyle(styleHint)){
+ savedPrefs.style=styleHint;
+ try{localStorage.setItem(prefsKey,JSON.stringify(normalizePrefs(savedPrefs)))}catch{}
+}
 let pwaPrefs=normalizePrefs(savedPrefs);
 const remoteGroupOrder={
  classic:['.session','.v8system','.v8main','.v8split','.v8input','.v8media','#haybookRemote','.v8tools','.remote-feedback'],
  orbit:['.session','.v8main','.v8media','.v8system','.v8input','.v8split','.v8tools','#haybookRemote','.remote-feedback'],
  mosaic:['.session','.v8system','.v8main','.v8split','.v8media','.v8tools','.v8input','#haybookRemote','.remote-feedback'],
- frost:['.session','.v8input','.v8main','.v8media','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback']
+ frost:['.session','.v8input','.v8main','.v8media','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback'],
+ 'nova-command':['.session','.v8system','.v8main','.v8split','.v8media','.v8input','.v8tools','#haybookRemote','.remote-feedback'],
+ 'mosaic-pro':['.session','.v8main','.v8media','.v8split','.v8input','.v8system','#haybookRemote','.v8tools','.remote-feedback'],
+ 'ivory-lounge':['.session','.v8system','.v8main','.v8media','.v8split','.v8input','#haybookRemote','.v8tools','.remote-feedback']
 };
 function arrangeRemote(style){
  const shell=document.querySelector('#app .remote-shell');if(!shell)return;
@@ -530,7 +600,11 @@ function arrangeRemote(style){
  const focus=document.activeElement;
  const children=remoteGroupOrder[name].map(selector=>shell.querySelector(':scope > '+selector)).filter(Boolean);
  if(children.length!==shell.children.length)return;
- if(children.some((node,index)=>shell.children[index]!==node)){children.forEach(node=>shell.append(node));if(focus&&shell.contains(focus))focus.focus({preventScroll:true})}
+ if(children.some((node,index)=>shell.children[index]!==node)){children.forEach(node=>shell.append(node))}
+ const split=shell.querySelector('.v8split'),numbers=split?.querySelector('.v8numbers'),apps=split?.querySelector('.v8apps');
+ if(numbers&&apps){const first=name==='mosaic-pro'?apps:numbers;if(split.firstElementChild!==first)split.prepend(first)}
+ if(focus&&shell.contains(focus)&&document.activeElement!==focus)focus.focus({preventScroll:true});
+ const brand=$('remoteThemeName');if(brand)brand.textContent=isApprovedStyle(name)?approvedStyles[name].toUpperCase():'';
 }
 function applyPrefs(){const doc=document.documentElement,css=doc.style,p=pwaPrefs,scale=p.size/100;
 css.setProperty('--remote-key-height',Math.round(32*scale)+'px');css.setProperty('--remote-key-font',Math.round(14*scale)+'px');css.setProperty('--remote-wheel',Math.round(160*scale)+'px');css.setProperty('--remote-key-radius',p.radius+'px');css.setProperty('--remote-key-gap',p.gap+'px');css.setProperty('--remote-pad',p.padHeight+'px');css.setProperty('--remote-keyboard',p.keyHeight+'px');
@@ -547,7 +621,7 @@ if(!localMode()){
 if(!token&&!pairCode&&!initialPair&&!readStored(forgetKey()))token=readStored(tokenKey());
 if(initialPair&&localMode()){token='';removeStored(tokenKey())}
 clientId=readStored(clientKey())||newClientId();writeStored(clientKey(),clientId);
-if(token||pairCode||initialPair)cleanCredentialUrl();
+if(token||pairCode||initialPair||isApprovedStyle(styleHint))cleanCredentialUrl();
 function status(s){$('dialogStatus').textContent=s}
 function setNow(s){$('nowplaying').textContent=s;const f=$('remoteFeedback');if(f&&!f.classList.contains('error'))f.textContent=s}
 function updateIndicators(){const w=$('wifiStatus'),bt=$('bluetoothStatus');if(w){const on=navigator.onLine;w.classList.toggle('off',!on);w.title=on?'Ağ bağlantısı var':'Ağ bağlantısı yok'}if(bt){if(navigator.bluetooth&&navigator.bluetooth.getAvailability){navigator.bluetooth.getAvailability().then(on=>{bt.classList.toggle('off',!on);bt.title=on?'Bluetooth kullanılabilir':'Bluetooth kapalı veya kullanılamıyor'}).catch(()=>{bt.classList.add('off');bt.title='Bluetooth durumu okunamadı'})}else{bt.classList.add('off');bt.title='Tarayıcı Bluetooth durumunu sunmuyor'}}}
@@ -658,7 +732,7 @@ function setDisconnected(message){const hadSession=approved;approved=false;sessi
 function normalizeConnectionAddress(raw){
  const u=new URL(raw);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Geçerli HayCast bağlantı adresi girin');
  const relay=u.pathname.match(/^\/v1\/[^/]+/);
- return {base:u.origin+(relay?relay[0]:''),pairCode:u.searchParams.get('pairCode')||'',token:u.searchParams.get('token')||'',localPair:!relay&&u.pathname==='/pair'?u.href:''};
+ return {base:u.origin+(relay?relay[0]:''),pairCode:u.searchParams.get('pairCode')||'',token:u.searchParams.get('token')||'',preferredStyle:u.searchParams.get('style')||'',localPair:!relay&&u.pathname==='/pair'?u.href:''};
 }
 async function connect(manual=true){
  if(pairingBusy||disconnecting)return;pairingBusy=true;const generation=connectionGeneration;
@@ -669,7 +743,7 @@ async function connect(manual=true){
    const entered=$('dialogBody').querySelector('#tokenInput')?.value.trim();
    if(input){
     const next=normalizeConnectionAddress(input);
-    if(next.localPair){location.assign(next.localPair);return}
+    if(next.localPair){location.assign(next.localPair);return}if(isApprovedStyle(next.preferredStyle))savePrefs({...pwaPrefs,style:next.preferredStyle});
     if(next.base!==base||next.pairCode||next.token){setDisconnected('Yeni TV bağlantısı kuruluyor');base=next.base;removeStored(forgetKey());pairCode=next.pairCode;token=next.token||(!pairCode?readStored(tokenKey()):'');clientId=readStored(clientKey())||newClientId();writeStored(clientKey(),clientId)}
    }
    if(entered&&entered!==token){setDisconnected('Eşleştirme doğrulanıyor');token=entered;pairCode=''}
@@ -730,7 +804,7 @@ async function scanQr(){
   qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
   const video=document.createElement('video');video.id='qrVideo';video.autoplay=true;video.playsInline=true;video.muted=true;video.style.cssText='width:100%;max-height:34vh;object-fit:contain;border-radius:12px;border:1px solid #d9b879;margin-top:8px';
   $('dialogBody').appendChild(video);video.srcObject=qrStream;await video.play();status('TV ekranındaki QR kodunu kameraya gösterin.');
-  const scan=async()=>{if(!qrStream)return;try{const codes=await detector.detect(video);if(codes.length){const u=new URL(codes[0].rawValue);if(!['http:','https:'].includes(u.protocol))throw Error('QR kodu geçerli bir HayCast bağlantısı değil');setDisconnected('Yeni TV bağlantısı kuruluyor');const next=normalizeConnectionAddress(u.toString());if(next.localPair){stopQrScan();location.assign(next.localPair);return}base=next.base;removeStored(forgetKey());pairCode=next.pairCode;token=next.token;clientId=readStored(clientKey())||newClientId();writeStored(clientKey(),clientId);const bi=$('dialogBody').querySelector('#baseInput'),ti=$('dialogBody').querySelector('#tokenInput');if(bi)bi.value=base;if(ti)ti.value='';stopQrScan();status('QR okundu, TV bağlantısı kuruluyor…');connect(false);return}}catch(e){if(e instanceof TypeError)status('Okunan QR kodu geçerli bir bağlantı değil')}qrFrame=requestAnimationFrame(scan)};
+  const scan=async()=>{if(!qrStream)return;try{const codes=await detector.detect(video);if(codes.length){const u=new URL(codes[0].rawValue);if(!['http:','https:'].includes(u.protocol))throw Error('QR kodu geçerli bir HayCast bağlantısı değil');setDisconnected('Yeni TV bağlantısı kuruluyor');const next=normalizeConnectionAddress(u.toString());if(next.localPair){stopQrScan();location.assign(next.localPair);return}if(isApprovedStyle(next.preferredStyle))savePrefs({...pwaPrefs,style:next.preferredStyle});base=next.base;removeStored(forgetKey());pairCode=next.pairCode;token=next.token;clientId=readStored(clientKey())||newClientId();writeStored(clientKey(),clientId);const bi=$('dialogBody').querySelector('#baseInput'),ti=$('dialogBody').querySelector('#tokenInput');if(bi)bi.value=base;if(ti)ti.value='';stopQrScan();status('QR okundu, TV bağlantısı kuruluyor…');connect(false);return}}catch(e){if(e instanceof TypeError)status('Okunan QR kodu geçerli bir bağlantı değil')}qrFrame=requestAnimationFrame(scan)};
   scan();
  }catch(e){stopQrScan();status('Kamera açılamadı: '+(e.message||'izin gerekli'))}
 }
@@ -756,13 +830,13 @@ function showPermissionStatus(){openDialog('BAĞLANTI VE İZİNLER','<p id="pwaC
 function showSettings(initialTab=0){if(!Number.isInteger(initialTab))initialTab=0;openDialog('Gelişmiş ayarlar','<div class="v8tabs" id="v8SettingsTabs"></div><div class="v8card"><div class="v8eyebrow">CANLI TUŞ ÖNİZLEMESİ</div><div class="v8preview" id="v8Preview"><button type="button" aria-label="Home tuşu görünümü">⌂ ANA</button><button type="button" aria-label="OK tuşu görünümü">OK</button><button type="button" aria-label="Oynat tuşu görünümü">▸ OYNAT</button></div></div><div class="pwaPrefs" id="pwaPrefsForm"></div><div class="dialogGrid"><button class="wide" id="savePwaPrefs">KAYDET VE UYGULA</button><button class="wide" id="resetPwaPrefs">VARSAYILAN AYARLARA DÖN</button><button class="wide" id="editShortcutSettings">UYGULAMA TUŞLARINI DÜZENLE</button><button id="refreshConnection">BAĞLANTIYI YENİLE</button><button id="fullScreen">TAM EKRAN</button><button id="installPwa">PWA YÜKLE</button><button id="checkPwaUpdate">GÜNCELLEME MERKEZİ</button></div><p class="muted">Ayarlar bu telefonda saklanır. TV izinleri ve gerçek gamepad desteği Android cihazına bağlıdır.</p>');
 const form=$('pwaPrefsForm');const controls={};function group(title){const box=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=title;box.append(legend);form.append(box);return box}
 function field(box,key,label,kind,options){const row=document.createElement('label');row.className='prefRow';const name=document.createElement('span');name.textContent=label;const holder=document.createElement('div');let control;if(kind==='select'){control=document.createElement('select');options.forEach(([value,text])=>control.add(new Option(text,String(value))));control.value=String(pwaPrefs[key])}else{control=document.createElement('input');control.type=kind;if(kind==='range'){const [lo,hi]=prefRanges[key];control.min=lo;control.max=hi;control.step=1;control.value=pwaPrefs[key];const out=document.createElement('output');const render=()=>out.textContent=control.value+(options||'');control.addEventListener('input',render);render();holder.append(control,out)}else control.checked=pwaPrefs[key]}if(kind!=='range')holder.append(control);control.id='pref_'+key;row.htmlFor=control.id;row.append(name,holder);box.append(row);controls[key]=control}
-const look=group('Kumanda görünümü');field(look,'size','Tuş boyutu','range','%');field(look,'radius','Köşe yuvarlaklığı','range',' px');field(look,'gap','Tuş aralığı','range',' px');field(look,'style','Tuş stili','select',[['3d','3 boyutlu'],['glass','Cam'],['flat','Düz'],['orbit','Aurora • Yörünge'],['mosaic','Mozaik • Kontrol merkezi'],['frost','Solar • Buzlu cam']]);field(look,'theme','Renk teması','select',[[0,'Şampanya altın'],[1,'Platin füme'],[2,'Gece mavisi'],[3,'Bakır siyah']]);field(look,'background','Arka plan','select',[[0,'Metalik'],[1,'Altın sis'],[2,'Gece siyahı'],[3,'Koyu degrade']]);field(look,'labels','Tuş açıklamalarını göster','checkbox');field(look,'motion','Animasyonları kullan','checkbox');field(look,'haptics','Dokunma titreşimi','checkbox');
+const look=group('Kumanda görünümü');field(look,'size','Tuş boyutu','range','%');field(look,'radius','Köşe yuvarlaklığı','range',' px');field(look,'gap','Tuş aralığı','range',' px');field(look,'style','Tuş stili','select',[['3d','3 boyutlu'],['glass','Cam'],['flat','Düz'],['orbit','Aurora • Yörünge'],['mosaic','Mozaik • Kontrol merkezi'],['frost','Solar • Buzlu cam'],['nova-command','Nova Command • Altın lacivert'],['mosaic-pro','Mosaic Pro • Zümrüt'],['ivory-lounge','Ivory Lounge • Fildişi bordo']]);field(look,'theme','Renk teması','select',[[0,'Şampanya altın'],[1,'Platin füme'],[2,'Gece mavisi'],[3,'Bakır siyah']]);field(look,'background','Arka plan','select',[[0,'Metalik'],[1,'Altın sis'],[2,'Gece siyahı'],[3,'Koyu degrade']]);field(look,'labels','Tuş açıklamalarını göster','checkbox');field(look,'motion','Animasyonları kullan','checkbox');field(look,'haptics','Dokunma titreşimi','checkbox');
 const input=group('Klavye ve touchpad');field(input,'layout','Klavye düzeni','select',[['trq','Türkçe Q'],['trf','Türkçe F'],['en','İngilizce QWERTY']]);field(input,'padHeight','Touchpad yüksekliği','range',' px');field(input,'keyHeight','Klavye tuş yüksekliği','range',' px');field(input,'openInput','Açılışta giriş paneli açık','checkbox');field(input,'longPress','Uzun dokunma süresi','range',' ms');field(input,'doubleTap','Çift dokunma aralığı','range',' ms');field(input,'physicalKeys','Fiziksel klavye ile kontrol','checkbox');
 const game=group('Gamepad');field(game,'deadzone','Analog ölü bölge','range','%');field(game,'repeat','Yön tekrarı','range',' ms');
-const connection=group('Bağlantı ve güncelleme');field(connection,'reconnect','Otomatik yeniden bağlan','checkbox');field(connection,'autoUpdate','Otomatik güncelleme denetimi','checkbox');const groups=[look,input,game,connection];function chooseTab(i){groups.forEach((g,j)=>g.hidden=i!==j);[...$('v8SettingsTabs').children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))};['Görünüm','Klavye / Fare','Gamepad','Sistem'].forEach((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>chooseTab(i);$('v8SettingsTabs').append(b)});chooseTab(Math.max(0,Math.min(3,initialTab)));function preview(){const size=Number(controls.size.value)/100,theme=Number(controls.theme.value),style=controls.style.value;const box=$('v8Preview');box.style.gap=controls.gap.value+'px';box.querySelectorAll('button').forEach((b,i)=>{b.style.minHeight=Math.round(32*size)+'px';b.style.borderRadius=controls.radius.value+'px';b.style.fontSize=Math.round(11*size)+'px';b.style.boxShadow=style==='flat'?'none':style==='glass'?'inset 0 1px 3px #fff3,0 2px 6px #0007':'0 3px 0 #080c12,inset 0 1px 0 #fff3';b.style.background=style==='glass'?'linear-gradient(145deg,#8192a966,#18212eaa)':['linear-gradient(145deg,#465363,#222d39)','linear-gradient(145deg,#697786,#26323e)','linear-gradient(145deg,#385777,#17283f)','linear-gradient(145deg,#6b5143,#362820)'][theme];b.style.color=i===1?themeGolds[theme]:'#edf2f8';const concepts={orbit:['#202949','#ad8bff','#61538a'],mosaic:['#203b47','#6aeadc','#466976'],frost:['#363b48','#ffb68a','#75665f']};if(concepts[style]){const [surface,accent,line]=concepts[style];b.style.background=i===1?accent:surface;b.style.color=i===1?'#10162c':'#f4f5ff';b.style.border='1px solid '+line;b.style.borderRadius=style==='orbit'?'22px':style==='mosaic'?'9px':'17px';b.style.boxShadow=style==='orbit'?'0 0 9px '+accent+'66':'none'}else{b.style.border=''}})}for(const c of Object.values(controls))c.addEventListener('input',preview);preview();
+const connection=group('Bağlantı ve güncelleme');field(connection,'reconnect','Otomatik yeniden bağlan','checkbox');field(connection,'autoUpdate','Otomatik güncelleme denetimi','checkbox');const groups=[look,input,game,connection];function chooseTab(i){groups.forEach((g,j)=>g.hidden=i!==j);[...$('v8SettingsTabs').children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))};['Görünüm','Klavye / Fare','Gamepad','Sistem'].forEach((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>chooseTab(i);$('v8SettingsTabs').append(b)});chooseTab(Math.max(0,Math.min(3,initialTab)));function preview(){const size=Number(controls.size.value)/100,theme=Number(controls.theme.value),style=controls.style.value;const box=$('v8Preview');box.style.gap=controls.gap.value+'px';box.querySelectorAll('button').forEach((b,i)=>{b.style.minHeight=Math.round(32*size)+'px';b.style.borderRadius=controls.radius.value+'px';b.style.fontSize=Math.round(11*size)+'px';b.style.boxShadow=style==='flat'?'none':style==='glass'?'inset 0 1px 3px #fff3,0 2px 6px #0007':'0 3px 0 #080c12,inset 0 1px 0 #fff3';b.style.background=style==='glass'?'linear-gradient(145deg,#8192a966,#18212eaa)':['linear-gradient(145deg,#465363,#222d39)','linear-gradient(145deg,#697786,#26323e)','linear-gradient(145deg,#385777,#17283f)','linear-gradient(145deg,#6b5143,#362820)'][theme];b.style.color=i===1?themeGolds[theme]:'#edf2f8';const concepts={orbit:['#202949','#ad8bff','#61538a'],mosaic:['#203b47','#6aeadc','#466976'],frost:['#363b48','#ffb68a','#75665f'],'nova-command':['#1b2b3e','#e5c47d','#58718c'],'mosaic-pro':['#223f35','#7ff647','#568f75'],'ivory-lounge':['#f6e9da','#781b35','#c7ac98']};if(concepts[style]){const [surface,accent,line]=concepts[style];b.style.background=i===1?accent:surface;b.style.color=style==='ivory-lounge'?(i===1?'#fff9ef':'#3b1823'):(i===1?'#10162c':'#f4f5ff');b.style.border='1px solid '+line;b.style.borderRadius=style==='orbit'?'22px':style==='mosaic'?'9px':'17px';b.style.boxShadow=style==='orbit'?'0 0 9px '+accent+'66':'none'}else{b.style.border=''}})}for(const c of Object.values(controls))c.addEventListener('input',preview);preview();
 $('savePwaPrefs').onclick=()=>{const next={};for(const [key,c] of Object.entries(controls))next[key]=c.type==='checkbox'?c.checked:prefRanges[key]?Number(c.value):c.value;if(savePrefs(next)){if(!approved||grantedScopes.has('remote'))setInputFold(pwaPrefs.openInput);status('Ayarlar kaydedildi ve uygulandı'+(pwaPrefs.haptics&&!navigator.vibrate?' • Bu tarayıcı titreşim desteklemiyor':''))}};$('resetPwaPrefs').onclick=()=>{if(savePrefs(prefDefaults)){showSettings();if(!approved||grantedScopes.has('remote'))setInputFold(false);status('Varsayılan PWA ayarları uygulandı')}};$('editShortcutSettings').onclick=showShortcutSettings;$('refreshConnection').onclick=async()=>{await connect(false);await refreshStatus();status(approved?'TV bağlantısı yenilendi':'TV bağlantısı kurulamadı')};$('fullScreen').onclick=togglePwaFullscreen;$('installPwa').onclick=installHayCast;$('checkPwaUpdate').onclick=showUpdateCenter}
 
-function showTheme(){openDialog('TEMA VE GÖRÜNÜM','<p>Renk teması</p><div class="dialogGrid">'+['Şampanya Altın','Platin Füme','Gece Mavisi','Bakır Siyah'].map((t,i)=>'<button data-theme="'+i+'">'+t+'</button>').join('')+'</div><p>Arka plan</p><div class="dialogGrid">'+['Metalik','Altın sis','Gece siyahı','Koyu degrade'].map((t,i)=>'<button data-bg="'+i+'">'+t+'</button>').join('')+'</div><div class="dialogGrid"><button class="wide" id="moreAppearance">GELİŞMİŞ GÖRÜNÜM AYARLARI</button></div>');$('moreAppearance').onclick=showSettings}
+function showTheme(){openDialog('TEMA VE GÖRÜNÜM','<p>ONAYLI HAYCAST TASARIMLARI</p><div class="dialogGrid">'+Object.entries(approvedStyles).map(([id,label])=>'<button data-remote-style="'+id+'">'+label+'</button>').join('')+'</div><p>Renk teması</p><div class="dialogGrid">'+['Şampanya Altın','Platin Füme','Gece Mavisi','Bakır Siyah'].map((t,i)=>'<button data-theme="'+i+'">'+t+'</button>').join('')+'</div><p>Arka plan</p><div class="dialogGrid">'+['Metalik','Altın sis','Gece siyahı','Koyu degrade'].map((t,i)=>'<button data-bg="'+i+'">'+t+'</button>').join('')+'</div><div class="dialogGrid"><button class="wide" id="moreAppearance">GELİŞMİŞ GÖRÜNÜM AYARLARI</button></div>');$('moreAppearance').onclick=showSettings;document.querySelectorAll('[data-remote-style]').forEach(b=>b.onclick=()=>{savePrefs({...pwaPrefs,style:b.dataset.remoteStyle});closeDialog()})}
 function showHayCast(){openBound('HAYCAST AYARLARI',connectionPanel()+'<div class="dialogGrid"><button id="refreshDevices" class="wide">BAĞLANTI / İZİN DURUMUNU YENİLE</button><div class="wide"><b>Wi-Fi / HTTPS</b><p class="muted">Yerel ağ bağlantısı veya Cloudflare güvenli rölesi.</p></div><div><b>BLE / Bluetooth</b><p class="muted">Uyumlu Android TV BLE çevrebirim desteği gerekir.</p></div><div><b>IR öğrenme</b><p class="muted">IR vericili telefon veya harici IR donanımı gerekir; öğrenme alıcısı henüz bağlı değil.</p></div><div><b>ADB uzaktan erişim</b><p class="muted">TV üzerinde ADB etkinleştirme ve güvenli cihaz eşleştirmesi gerekir; bu tarayıcıdan doğrudan ADB açılamaz.</p></div><div><b>Çoklu oda</b><p class="muted">Salon TV / yatak odası / TV Box profilleri için her TV ayrı eşleştirilir.</p></div><p class="muted wide">Cihaz başına erişim izinleri TV üzerindeki HayCast eşleştirme merkezinden yönetilir.</p></div>');$('refreshDevices')?.addEventListener('click',async()=>{await connect();await refreshStatus();})}
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>({files:showFiles,record:showRecord,cast:showCast,control:showControl,apps:showApps,playercast:showPlayerCast,content:showContent,devices:showDevices,gamepad:showGamepad,other:showOther,settings:showSettings,theme:showTheme,haycast:showHayCast,background:()=>openDialog('ARKA PLAN','<div class="dialogGrid"><button data-bg="0">Koyu füme</button><button data-bg="1">Altın sis</button><button data-bg="2">Gece siyahı</button></div>')})[b.dataset.open]());
 let remoteHoldDelay=null,remoteHoldTimer=null,remoteHeld=false,remoteHoldButton=null;

@@ -35,6 +35,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 
 enum class Kind(val label: String) { VIDEO("Sinema"), GAME("Oyun"), MUSIC("Müzik"), TOOLS("Araç") }
 
@@ -50,11 +53,34 @@ data class Stats(
 class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsRepository? = null) {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var persistedValues: Map<String, Any> = emptyMap()
+    private val themeWriteMutex = Mutex()
+    private val themeWriteGeneration = AtomicLong()
+    @Volatile private var pendingThemeId: String? = null
     // Retired launcher widgets must not be re-enabled by old backups or remote settings.
     private val retiredFeatureKeys = setOf("wWorld", "wNote", "wNews", "wSports", "wExchange", "module.news", "module.sports", "module.finance")
     init { p.edit().remove("orbitCount").remove("curve").remove("iconSize").remove("sceneColors").remove("scene").apply() }
     private fun persist(key: String, value: Any, scopedKey: String? = null) {
-        if (key == "theme" && value is Int) p.edit().putBoolean("signatureSkinCatalogV1", true).apply()
+        if (key == "theme" && value is Int) {
+            val id = Themes[value.coerceIn(0, Themes.lastIndex)].id
+            val legacyOrdinal = ThemeSelectionPolicy.legacyIndex(id)
+            p.edit().putBoolean("signatureSkinCatalogV1", true).putInt("theme", legacyOrdinal)
+                .putString(ThemeSelectionPolicy.KEY, id).apply()
+            settings?.let { repository ->
+                pendingThemeId = id
+                val generation = themeWriteGeneration.incrementAndGet()
+                io.launch {
+                    themeWriteMutex.withLock {
+                        if (generation != themeWriteGeneration.get()) return@withLock
+                        try {
+                            repository.setThemeSelection(id, legacyOrdinal)
+                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) { /* Keep the local selection pending, never revert to an old theme. */ }
+                    }
+                }
+            }
+            return
+        }
         when (value) {
             is Int -> p.edit().putInt(key, value).apply()
             is Boolean -> p.edit().putBoolean(key, value).apply()
@@ -80,7 +106,15 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
             if (key in retiredFeatureKeys) state.value = false
             else (values[key] as? Boolean)?.let { state.value = it }
         }
-        int("palette", palette); int("bg", bg); int("sort", sort); (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, p.getBoolean("signatureSkinCatalogV1", false)) }; int("city", city)
+        int("palette", palette); int("bg", bg); int("sort", sort)
+        val storedThemeId = values[ThemeSelectionPolicy.KEY] as? String
+        // Do not let a stale DataStore emission undo rapid theme switches.
+        if (pendingThemeId == null || storedThemeId == pendingThemeId) {
+            if (pendingThemeId != null && storedThemeId == pendingThemeId) pendingThemeId = null
+            if (storedThemeId != null) theme.intValue = unifiedThemeIndex(0, stableId = storedThemeId)
+            else (values["theme"] as? Int)?.let { theme.intValue = unifiedThemeIndex(it, (values["signatureSkinCatalogV1"] as? Boolean) ?: p.getBoolean("signatureSkinCatalogV1", false)) }
+        }
+        int("city", city)
         int("glass", glass); int("focusGrow", focusGrow); int("interfaceScale", interfaceScale); int("motionSpeed", motionSpeed); int("feedRefreshMinutes", feedRefreshMinutes)
         int("appIconSize", appIconSize); int("appGridSize", appGridSize)
         bool("anim", anim); bool("boot", boot); bool("clock24", clock24)
@@ -111,7 +145,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
     val showDate = mutableStateOf(p.getBoolean("showDate", true))
     val showStats = mutableStateOf(p.getBoolean("showStats", true))
     val favFirst = mutableStateOf(p.getBoolean("favFirst", true))
-    val theme = mutableIntStateOf(unifiedThemeIndex(p.getInt("theme", 0), p.getBoolean("signatureSkinCatalogV1", false)))
+    val theme = mutableIntStateOf(unifiedThemeIndex(p.getInt("theme", 0), p.getBoolean("signatureSkinCatalogV1", false), p.all[ThemeSelectionPolicy.KEY] as? String))
     val city = mutableIntStateOf(p.getInt("city", 0))
     val glass = mutableIntStateOf(p.getInt("glass", 1))
     val focusGrow = mutableIntStateOf(p.getInt("focusGrow", 1))
@@ -246,12 +280,12 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
         fun hide(vararg keys: String) { all.filter { it.first in keys }.forEach { (k, s) -> setBool(k, s, false) } }
         when (id) {
             "cinema" -> { setInt("theme", theme, themeIdx("midnight")); setInt("glass", glass, 0); setBool("anim", anim, true); hide("wSystem", "wQuick", "wPrayer", "wTimer") }
-            "game" -> { setInt("theme", theme, themeIdx("skin-sunset")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wCalendar") }
+            "game" -> { setInt("theme", theme, themeIdx("skin-mosaic-pro")); setInt("focusGrow", focusGrow, 2); setBool("anim", anim, true); hide("wPrayer", "wCalendar") }
             "night" -> { setInt("theme", theme, themeIdx("midnight")); setBool("anim", anim, false); setInt("glass", glass, 1) }
-            "minimal" -> { setInt("theme", theme, themeIdx("skin-light")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wTimer", "wCalendar", "wAnalog") }
+            "minimal" -> { setInt("theme", theme, themeIdx("skin-ivory-lounge")); hide("wSystem", "wQuick", "wMedia", "wRecent", "wTimer", "wCalendar", "wAnalog") }
             "saver" -> { setBool("anim", anim, false); setBool("boot", boot, false); setInt("glass", glass, 0); setInt("focusGrow", focusGrow, 0) }
             "work" -> {
-                setInt("theme", theme, themeIdx("skin-light"))
+                setInt("theme", theme, themeIdx("skin-ivory-lounge"))
                 setBool("wClock", wClock, true)
                 setBool("wCalendar", wCalendar, true)
                 setBool("wFav", wFav, true)
@@ -265,7 +299,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setInt("focusGrow", focusGrow, 1)
             }
             "family" -> {
-                setInt("theme", theme, themeIdx("skin-light"))
+                setInt("theme", theme, themeIdx("skin-ivory-lounge"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, true)
                 setModuleEnabled("media", moduleMedia, true)
@@ -286,7 +320,7 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
                 setBool("wFav", wFav, true)
             }
             "travel" -> {
-                setInt("theme", theme, themeIdx("skin-light"))
+                setInt("theme", theme, themeIdx("skin-ivory-lounge"))
                 setModuleEnabled("lifestyle", moduleLifestyle, true)
                 setModuleEnabled("prayer", modulePrayer, false)
                 setModuleEnabled("media", moduleMedia, false)
@@ -361,7 +395,9 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 
     fun reset() {
         p.edit().clear().apply()
-        settings?.let { repository -> io.launch { repository.resetConfig() } }
+        pendingThemeId = null
+        themeWriteGeneration.incrementAndGet()
+        settings?.let { repository -> io.launch { themeWriteMutex.withLock { repository.resetConfig() } } }
         persistedValues = emptyMap()
         palette.intValue = 0; bg.intValue = 0; sort.intValue = 0
         anim.value = true; boot.value = true; clock24.value = true

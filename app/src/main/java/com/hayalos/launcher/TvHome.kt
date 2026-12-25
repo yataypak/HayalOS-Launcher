@@ -984,9 +984,10 @@ private fun HayCastHomeQrButton(
             delay(1200L)
         }
     }
-    val qrBitmap = remember(connectionUrl) {
-        if (connectionUrl.isBlank()) null else runCatching {
-            HayTvPhoneRemote.qrCode(connectionUrl, 320).asImageBitmap()
+    val styledConnectionUrl = HayCastApprovedLayout.pairingUrl(connectionUrl, LocalTheme.current.id)
+    val qrBitmap = remember(styledConnectionUrl) {
+        if (styledConnectionUrl.isBlank()) null else runCatching {
+            HayTvPhoneRemote.qrCode(styledConnectionUrl, 320).asImageBitmap()
         }.getOrNull()
     }
     FocusBox(
@@ -1246,7 +1247,8 @@ private fun ProfileControlPanel(
                         horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val qr = remember(hayCastUrl) { runCatching { HayTvPhoneRemote.qrCode(hayCastUrl, 320).asImageBitmap() }.getOrNull() }
+                        val styledUrl = HayCastApprovedLayout.pairingUrl(hayCastUrl, theme.id)
+                        val qr = remember(styledUrl) { runCatching { HayTvPhoneRemote.qrCode(styledUrl, 320).asImageBitmap() }.getOrNull() }
                         Box(
                             Modifier.size(if (compact) 76.dp else 112.dp)
                                 .clip(RoundedCornerShape(7.dp)).background(Color.White).padding(4.dp),
@@ -2192,7 +2194,14 @@ private fun ContinueShelfAppearanceDialog(onDismiss: () -> Unit) {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, contentWidth: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, artDock: (@Composable () -> Unit)? = null, artTarget: Pair<String,Int>? = null) {
+private fun MosaicMediaPanels(
+    ui: UiCtx, compact: Boolean, accent: Color, contentWidth: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier, artDock: (@Composable () -> Unit)? = null, artTarget: Pair<String,Int>? = null,
+    premiumLayout: PremiumHomeLayout = PremiumHomeLayout.CLASSIC,
+    premiumDock: (@Composable () -> Unit)? = null,
+    premiumDockHeight: androidx.compose.ui.unit.Dp = 0.dp,
+    onHomeEdit: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val oceanTheme = false
     val themedGlass = false
@@ -2201,6 +2210,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
     val playerEnabled=HayalSections.enabled(context,"player")
     val showHero = playerEnabled&&sections.visible("poster")
     val showContinue = playerEnabled&&sections.visible("continue") && ui.cfg.wContinue.value
+    var premiumShortcutEditor by remember { mutableStateOf<PremiumHomeShortcut?>(null) }
     val themeHues = LocalTheme.current.hues
     var continueItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
     var movieItems by remember { mutableStateOf(emptyList<MosaicMediaEntry>()) }
@@ -2533,9 +2543,9 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
         val heroContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (showHero) FocusBox(
-                Modifier.weight(heroSize * when(homeTheme.id) { "skin-aurora-glass" -> 1.7f; "skin-obsidian-cinema" -> 2.35f; "skin-solar-luxe" -> .9f; else -> if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else 1f }).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
+                Modifier.weight(heroSize * when(homeTheme.id) { "skin-aurora-glass" -> 1.7f; "skin-obsidian-cinema" -> 2.35f; "skin-solar-luxe" -> .9f; else -> if (homeTheme.isParchmentTheme()) 5.8f else if (homeTheme.isArtReferenceTheme()) 2.8f else 1f }).fillMaxHeight(if (homeTheme.id == "watercolor" || premiumLayout != PremiumHomeLayout.CLASSIC) 1f else (heroSize / mediaRowSize).coerceIn(0f, 1f))
                     .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
+                        if (premiumLayout == PremiumHomeLayout.CLASSIC && event.type == KeyEventType.KeyDown && featuredItems.size > 1) {
                             when (event.key) {
                                 Key.DirectionLeft -> {
                                     featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size
@@ -2565,6 +2575,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                         )
                     },
                 RoundedCornerShape(15.dp), bareSurface = true, showFocusBorder = false,
+                onLongClick = if (premiumLayout == PremiumHomeLayout.CLASSIC) null else onHomeEdit,
                 onClick = {
                     if (mobilePreviewInput && (featured?.kind == "movie" || featured?.kind == "series") && featuredTouchPreviewIndex != featuredIndex) {
                         featuredTouchPreviewIndex = featuredIndex
@@ -2643,7 +2654,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
 
         }
         val continueContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-            if (showContinue) Column(Modifier.weight(1.05f * continueSize).fillMaxHeight(if (homeTheme.id == "watercolor") 1f else (continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(hayalSurfaceBrush(homeTheme)).border(1.dp, hayalOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showContinue) Column(Modifier.weight(1.05f * continueSize).fillMaxHeight(if (homeTheme.id == "watercolor" || premiumLayout != PremiumHomeLayout.CLASSIC) 1f else (continueSize / mediaRowSize).coerceIn(0f, 1f)).clip(RoundedCornerShape(13.dp)).background(hayalSurfaceBrush(homeTheme)).border(1.dp, hayalOutline(homeTheme), RoundedCornerShape(13.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.PlayArrow, "İzlemeye devam et", tint = homeInk(homeTheme), modifier = Modifier.size(17.dp))
                     val headingBackgrounds = listOf(Color.Transparent, Color(0xFF17243A), Color(0xFF263B59), Color(0xFF7657FF), Color(0xFF0C756B), Color(0xFF9A5420), Color(0xFF8C2945), Color(0xFF101010))
@@ -2680,7 +2691,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }
                 val continueCount = if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
                 val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) when(homeTheme.id) { "skin-aurora-glass" -> continueCount; "skin-obsidian-cinema" -> 2; "skin-solar-luxe" -> 3.coerceAtMost(continueCount); else -> 2 } else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
-                val continueRows = kotlin.math.ceil(continueCount.toFloat() / continueColumns).toInt().coerceAtLeast(1)
+                val layoutContinueColumns = if (premiumLayout == PremiumHomeLayout.NOVA_COMMAND) continueCount.coerceAtMost(5) else continueColumns
+                val continueRows = kotlin.math.ceil(continueCount.toFloat() / layoutContinueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
                 val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
                 val continueWidthInset = listOf(0.dp, 2.dp, 4.dp, 6.dp, 9.dp)[ContinueShelfPrefs.widthInset.intValue]
@@ -2689,8 +2701,8 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 val continueTextScale = listOf(.8f, .9f, 1f, 1.1f, 1.2f)[ContinueShelfPrefs.textScale.intValue]
                 repeat(continueRows) { row ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(continueGap)) {
-                        repeat(continueColumns) { col ->
-                            val cellIndex = row * continueColumns + col
+                        repeat(layoutContinueColumns) { col ->
+                            val cellIndex = row * layoutContinueColumns + col
                             if (cellIndex < continueCount) {
                             val item = continueItems.getOrNull(cellIndex)
                             if (item != null) {
@@ -2779,6 +2791,65 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
 
         }
+        val premiumShortcuts = buildList {
+            if (playerEnabled && sections.visible("channels") && TopNavButtonPrefs.visible(context, "tv")) {
+                add(PremiumHomeShortcut("tv", "Canlı TV", if (premiumLayout == PremiumHomeLayout.IVORY_LOUNGE) liveItems.firstOrNull()?.title ?: "HayPlayer" else "HayPlayer", Icons.Rounded.LiveTv, "haytv", Color(0xFF10935C)))
+            }
+            if (HayalSections.enabled(context, "book") && TopNavButtonPrefs.visible(context, "haybook")) {
+                add(PremiumHomeShortcut("book", "HayBook", "Kitaplık", Icons.Rounded.MenuBook, "haybook", Color(0xFFBA6A26)))
+            }
+        }
+        val shortcutTile: @Composable (PremiumHomeShortcut, Modifier) -> Unit = { shortcut, tileModifier ->
+            PremiumHomeShortcutTile(shortcut, homeTheme, premiumLayout, tileModifier,
+                onClick = { ui.go(shortcut.route) }, onEdit = { premiumShortcutEditor = shortcut })
+        }
+        when (premiumLayout) {
+            PremiumHomeLayout.NOVA_COMMAND -> {
+                // A cinematic stage spans the central content column. Continue is a separate filmstrip.
+                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 204.dp else 300.dp) * heroSize)
+                    .testTag("premium-home-nova-hero")) { heroContent() }
+                if (showContinue) Row(Modifier.fillMaxWidth().height((if (compact) 104.dp else 150.dp) * continueSize * if (ContinueShelfPrefs.count.intValue > 5) 1.5f else 1f)
+                    .testTag("premium-home-nova-continue")) { continueContent() }
+            }
+            PremiumHomeLayout.MOSAIC_PRO -> {
+                // Bento: hero in the left tile, real module shortcuts and watch progress on the right.
+                val hasSide = premiumShortcuts.isNotEmpty() || showContinue
+                if (showHero || hasSide) Row(Modifier.fillMaxWidth().height((if (compact) 220.dp else 312.dp) * mediaRowSize)
+                    .testTag("premium-home-mosaic-bento"), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    if (showHero) Row(Modifier.weight(if (hasSide) 1.22f else 1f).fillMaxHeight()) { heroContent() }
+                    if (hasSide) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (premiumShortcuts.isNotEmpty()) Row(Modifier.weight(if (showContinue) 0.9f else 1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(1f).fillMaxHeight()) }
+                        }
+                        if (showContinue) Row(Modifier.weight(1.1f * continueSize).fillMaxWidth()) { continueContent() }
+                    }
+                }
+                if (premiumDock != null) Box(Modifier.fillMaxWidth().testTag("premium-home-mosaic-apps")) { premiumDock() }
+            }
+            PremiumHomeLayout.IVORY_LOUNGE -> {
+                // Left: stacked continuation and module cards. Right: hero over installed-app tiles.
+                val hasLeft = showContinue || premiumShortcuts.isNotEmpty()
+                val hasRight = showHero || premiumDock != null
+                val stageHeight = maxOf(
+                    if (showHero) (if (compact) 193.dp else 282.dp) * heroSize + premiumDockHeight else premiumDockHeight,
+                    if (hasLeft) (if (compact) 180.dp else 260.dp) * continueSize else 0.dp
+                ).coerceAtLeast(80.dp)
+                if (hasLeft || hasRight) Row(Modifier.fillMaxWidth().height(stageHeight)
+                    .testTag("premium-home-ivory-stage"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasLeft) Column(Modifier.weight(if (hasRight) .44f else 1f).fillMaxHeight().testTag("premium-home-ivory-left"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (showContinue) Row(Modifier.weight(2.3f * continueSize).fillMaxWidth()) { continueContent() }
+                        premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(.9f).fillMaxWidth()) }
+                    }
+                    if (hasRight) Column(Modifier.weight(1f).fillMaxHeight().testTag("premium-home-ivory-right"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (showHero) Row(Modifier.weight(1f).fillMaxWidth()) { heroContent() }
+                        if (premiumDock != null) Box(Modifier.fillMaxWidth().testTag("premium-home-ivory-apps")) { premiumDock() }
+                    }
+                }
+            }
+            PremiumHomeLayout.CLASSIC -> {
         if (homeTheme.id == "watercolor") {
             if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 193.dp else 290.dp) * heroSize)) { heroContent() }
         } else if (showHero || showContinue) {
@@ -2795,7 +2866,13 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
             }
         }
 
+            }
+        }
+
         if (showContinueAppearance) ContinueShelfAppearanceDialog(onDismiss = { showContinueAppearance = false })
+        premiumShortcutEditor?.let { target ->
+            ThemeElementAppearanceDialog(homeTheme.id, "button.premium.shortcut.${target.key}", target.title, onDismiss = { premiumShortcutEditor = null })
+        }
 
         if (sections.visible("catalog_permission") && tvListingsSupported && !tvListingsGranted) {
             Row(
@@ -4007,9 +4084,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         else -> defaultHomeBackground
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
+        val premiumLayout = PremiumHomeLayout.forWindow(theme.id, maxWidth.value, maxHeight.value)
+        val novaNavigation = premiumLayout == PremiumHomeLayout.NOVA_COMMAND && sections.visible("top")
+        val novaWidth = if (novaNavigation) (132.dp * sections.sizeScale("top") * frameWidths[frameAppearance.widthScale]).coerceIn(101.dp, 160.dp) + 6.dp else 0.dp
         val artSidebar = theme.isArtReferenceTheme() && sections.visible("top") && maxWidth > maxHeight && maxWidth >= 640.dp
         val artSidebarWidth = if (!artSidebar) 0.dp else if (theme.isParchmentTheme()) (maxWidth * .105f).coerceIn(82.dp,132.dp) else (maxWidth * .055f).coerceIn(36.dp,60.dp)
-        val canvasWidth = (maxWidth - artSidebarWidth).coerceAtLeast(1.dp)
+        val canvasWidth = (maxWidth - artSidebarWidth - novaWidth).coerceAtLeast(1.dp)
         if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
             detectTapGestures(onLongPress = { showBackgroundAppearance = true })
@@ -4018,10 +4098,19 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         val ultraTiny = canvasWidth < 500.dp
         val compact = maxHeight < 760.dp || narrow
         val glassTheme = false
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().testTag(if (premiumLayout == PremiumHomeLayout.CLASSIC) "home-classic" else premiumLayout.layoutTag)) {
+        if (novaNavigation) NovaCommandNavigation(ui, theme, Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
+            .width((novaWidth - 6.dp).coerceAtLeast(1.dp)).fillMaxHeight(),
+            onEdit = { key -> topNavSelectedIcon = key; showTopMenuActions = true },
+            onHomeEdit = { editHome = true })
         if (artSidebar) ArtReferenceSidebar(ui, theme, Modifier.width(artSidebarWidth).fillMaxHeight().padding(5.dp), showWidgets = sections.visible("widgets"), onMenuEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if(sections.visible("top") && theme.isSignatureTheme()) {
+            if (novaNavigation) Row(Modifier.fillMaxWidth().height((if (compact) 48.dp else 56.dp) * sections.sizeScale("top"))
+                .testTag("premium-home-nova-status"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                BrandMark(if (compact) 28.dp else 34.dp)
+                Spacer(Modifier.weight(1f))
+                CompactStatusStrip(ui, compact = true, narrow = narrow, ultraCompact = ultraTiny)
+            } else if(sections.visible("top") && (theme.isSignatureTheme() || premiumLayout != PremiumHomeLayout.CLASSIC)) {
                 SignatureHomeHeader(ui,theme,compact,ultraTiny,onEdit={key -> topNavSelectedIcon=key; showTopMenuActions=true},onHomeEdit={editHome=true})
             } else if (sections.visible("top") && theme.isArtReferenceTheme()) {
                 ReferenceArtHeader(ui, theme, compact, narrow, ultraTiny, onEdit = { topNavSelectedIcon = "nav_ana"; showTopMenuActions = true }, onNavigate = { target -> artTarget = target to ((artTarget?.second ?: 0)+1) })
@@ -4110,22 +4199,36 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 72; "skin-obsidian-cinema" -> 60; "skin-solar-luxe" -> 76; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
+                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 72; "skin-obsidian-cinema" -> 60; "skin-solar-luxe" -> 76; "skin-mosaic-pro" -> 84; "skin-ivory-lounge" -> 74; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
+                val rightDock = verticalDock && premiumLayout == PremiumHomeLayout.NOVA_COMMAND
+                val inlinePremiumDock = showDock && !verticalDock && premiumLayout.inlineApps
                 val inlineArtDock = theme.isArtReferenceTheme() && showDock && !verticalDock && !ultraTiny && canvasWidth >= 640.dp
-                val verticalDockWidth = 58.dp * sections.sizeScale("dock")
+                val verticalDockWidth = (if (rightDock) 116.dp else 58.dp) * sections.sizeScale("dock")
                 val verticalDockSpace = verticalDockWidth + 8.dp
                 val dockAvailableWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).coerceAtLeast(1.dp)
                 val horizontalDockWidth = if(theme.isSignatureTheme()) dockAvailableWidth else (dockAvailableWidth * (.86f * sections.sizeScale("dock"))).coerceAtMost((dockAvailableWidth - 100.dp).coerceAtLeast(1.dp))
                 MosaicMediaPanels(ui, compact, theme.hues.a,
                     (dockAvailableWidth - (if (verticalDock) verticalDockSpace else 0.dp)).coerceAtLeast(1.dp),
                     Modifier.fillMaxSize().padding(
-                        start = if (verticalDock) verticalDockSpace else 0.dp,
-                        bottom = if (showDock && !verticalDock && !inlineArtDock) dockHeight + 6.dp else if (theme.isArtReferenceTheme()) 18.dp else 40.dp
+                        start = if (verticalDock && !rightDock) verticalDockSpace else 0.dp,
+                        end = if (rightDock) verticalDockSpace else 0.dp,
+                        bottom = if (showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) dockHeight + 6.dp else if (theme.isArtReferenceTheme() || inlinePremiumDock) 18.dp else 40.dp
                     ), artDock = if (inlineArtDock) {
                         { ArtHomeDock(ui, theme, dockHeight) }
-                    } else null, artTarget = artTarget)
-                if (showDock && !verticalDock && !inlineArtDock) {
+                    } else null, artTarget = artTarget, premiumLayout = premiumLayout,
+                    premiumDock = if (inlinePremiumDock) {
+                        {
+                            DockBar(ui, Modifier.fillMaxWidth().height(dockHeight)
+                                .clip(dockContainerShape)
+                                .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
+                                .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape),
+                                size = if (premiumLayout == PremiumHomeLayout.MOSAIC_PRO) 42.dp else 36.dp,
+                                colorfulTiles = premiumLayout == PremiumHomeLayout.MOSAIC_PRO)
+                        }
+                    } else null, premiumDockHeight = if (inlinePremiumDock) dockHeight else 0.dp,
+                    onHomeEdit = { editHome = true })
+                if (showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
                         .then(if (theme.isSignatureTheme()) Modifier.fillMaxWidth() else Modifier.width(horizontalDockWidth)).height(dockHeight)
                         .clip(dockContainerShape)
@@ -4134,16 +4237,18 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
                         ,
                         if(theme.isSignatureTheme()) 30.dp else 36.dp, angledTiles = !theme.isArtReferenceTheme() && !theme.isSignatureTheme())
                 }
-                    if(!theme.isSignatureTheme() || !showDock || verticalDock) FocusBox(Modifier.align(Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }) { focused ->
+                    if((premiumLayout == PremiumHomeLayout.CLASSIC && !theme.isSignatureTheme()) || !showDock || verticalDock) FocusBox(Modifier.align(if (rightDock) Alignment.BottomStart else Alignment.BottomEnd).width(96.dp).height(38.dp), RoundedCornerShape(10.dp), onClick = { editHome = true }) { focused ->
                         Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(Icons.Rounded.Edit, null, tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(17.dp))
                             Text("Ana Ekranı\nDüzenle", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 if (verticalDock) {
-                    DockRail(ui, Modifier.align(Alignment.CenterStart)
+                    DockRail(ui, Modifier.align(if (rightDock) Alignment.CenterEnd else Alignment.CenterStart)
                         .width(verticalDockWidth).fillMaxHeight().padding(vertical = 10.dp)
-                        , 38.dp)
+                        .then(if (rightDock) Modifier.testTag("premium-home-nova-apps") else Modifier),
+                        if (rightDock) 40.dp else 38.dp,
+                        wideTileWidth = if (rightDock) (verticalDockWidth - 16.dp).coerceAtLeast(44.dp) else null)
                 }
             }
         }
@@ -4185,6 +4290,141 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme) {
         )
     }
 }
+/** New dashboard shortcut cards are real navigation actions, never sample content. */
+private data class PremiumHomeShortcut(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val route: String,
+    val accent: Color
+)
+
+@Composable
+private fun PremiumHomeShortcutTile(
+    shortcut: PremiumHomeShortcut, theme: AppTheme, layout: PremiumHomeLayout,
+    modifier: Modifier = Modifier, onClick: () -> Unit, onEdit: () -> Unit
+) {
+    val context = LocalContext.current
+    val appearance = ThemeElementAppearancePrefs.get(context, theme.id, "button.premium.shortcut.${shortcut.key}")
+    val shape = RoundedCornerShape((6 + appearance.radius.coerceIn(0, 5) * 4).dp)
+    val ivory = layout == PremiumHomeLayout.IVORY_LOUNGE
+    val accent = if (ivory) theme.hues.a else shortcut.accent
+    FocusBox(modifier.then(themeElementSizeScale(appearance)).then(themeElementMotion(appearance))
+        .testTag("premium-shortcut-${shortcut.key}"), shape, focusSection = "premium_shortcuts",
+        focusKey = shortcut.key, bareSurface = true, showFocusBorder = false, scaleOnFocus = false,
+        onLongClick = onEdit, onClick = onClick) { focused ->
+        val base = if (appearance.background != 0x332A3548) Color(appearance.background)
+            else if (ivory) homePanel(theme) else androidx.compose.ui.graphics.lerp(theme.panelFill, accent, if (focused) .68f else .38f)
+        val foreground = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground)
+            else if (ivory) homeInk(theme) else Color.White
+        val outline = if (appearance.border != 0x667E9AB8) Color(appearance.border)
+            else if (focused) homeFocus(theme) else accent.copy(alpha = .65f)
+        val sizeFactor = .85f + appearance.textSize.coerceIn(0, 4) * .075f
+        Row(Modifier.fillMaxSize().then(if (appearance.shadow > 1 || appearance.glow > 0)
+            Modifier.shadow((appearance.shadow * 2 + appearance.glow * 3).dp, shape) else Modifier)
+            .clip(shape).background(themeElementBackgroundBrush(appearance, base, accent))
+            .border(if (focused) 2.dp else appearance.borderWidth.dp, themeElementBorderBrush(appearance, outline, accent), shape)
+            .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(shortcut.icon, null, tint = themeElementIconTint(appearance, foreground, accent), modifier = Modifier.size(if (ivory) 28.dp else 32.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(shortcut.title, color = foreground, fontFamily = themeElementFontFamily(appearance),
+                    fontSize = (if (ivory) 14 else 16).sp * sizeFactor, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shortcut.subtitle, color = foreground.copy(alpha = .85f), fontFamily = themeElementFontFamily(appearance),
+                    fontSize = 10.sp * sizeFactor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Nova converts the same top-navigation choices into a focusable vertical command rail. */
+@Composable
+private fun NovaCommandNavigation(
+    ui: UiCtx, theme: AppTheme, modifier: Modifier = Modifier, onEdit: (String) -> Unit, onHomeEdit: () -> Unit
+) {
+    val context = LocalContext.current
+    val frame = TopMenuFramePrefs.get(context)
+    val radius = listOf(8, 12, 16, 20, 24)[frame.radius.coerceIn(0, 4)].dp
+    val shape = when (frame.shape) {
+        2 -> RoundedCornerShape(0.dp)
+        3 -> androidx.compose.foundation.shape.CutCornerShape(radius)
+        4 -> RoundedCornerShape(4.dp)
+        5 -> RoundedCornerShape(50.dp)
+        else -> RoundedCornerShape(radius)
+    }
+    val base = TopIconAppearancePrefs.palette.getOrNull(frame.backgroundColor - 1) ?: homePanel(theme)
+    val edge = TopIconAppearancePrefs.palette.getOrNull(frame.outlineColor - 1) ?: hayalOutline(theme)
+    val opacity = listOf(.12f, .25f, .48f, .75f, 1f)[frame.opacity.coerceIn(0, 4)]
+    val color = base.copy(alpha = opacity)
+    val brush = if (!frame.background) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+        else when (frame.gradientStyle) {
+            0 -> Brush.verticalGradient(listOf(color, color))
+            1 -> Brush.horizontalGradient(listOf(color, theme.hues.a.copy(alpha = opacity * .3f)))
+            2 -> Brush.verticalGradient(listOf(color, theme.hues.a.copy(alpha = opacity * .25f)))
+            3 -> Brush.linearGradient(listOf(color, theme.hues.b))
+            else -> Brush.verticalGradient(listOf(color, color))
+        }
+    val entries = listOf(
+        Triple("home", "Ana Ekran", Icons.Rounded.Home),
+        Triple("tv", "HayPlayer", Icons.Rounded.PlayArrow),
+        Triple("haybook", "HayBook", Icons.Rounded.MenuBook),
+        Triple("haycast", "HayCast", Icons.Rounded.Tv),
+        Triple("apps", "Uygulamalar", Icons.Rounded.Apps),
+        Triple("recent", "Açıklar", Icons.Rounded.Apps),
+        Triple("search", "Ara", Icons.Rounded.Search)
+    ).filter { (key, _, _) -> HayalSections.pageEnabled(context, if (key == "tv") "haytv" else key)
+        && (key == "recent" || TopNavButtonPrefs.visible(context, key)) }
+    Box(modifier.testTag("premium-home-nova-nav")
+        .then(if (frame.shadow) Modifier.shadow(6.dp, shape) else Modifier)
+        .clip(shape).background(brush)
+        .border(if (frame.outline || frame.glow) (frame.outlineWidth + 1).dp else .7.dp,
+            if (frame.glow) homeFocus(theme) else edge, shape)) {
+        if (frame.imageUri.isNotBlank()) {
+            AsyncImage(frame.imageUri, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = frame.imageOverlay * .20f)))
+        }
+        Column(Modifier.fillMaxSize().padding(5.dp).verticalScroll(rememberScrollState()).focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            entries.forEachIndexed { index, (key, label, icon) ->
+                val appearanceKey = if (key == "recent") "nav_a_klar" else HayalSettingsCatalog.appearanceKeyForTopIcon(key)
+                val appearance = TopIconAppearancePrefs.get(context, appearanceKey)
+                val itemShape = TopIconAppearancePrefs.shape(context, appearanceKey)
+                val tint = TopIconAppearancePrefs.tint(context, appearanceKey, homeInk(theme))
+                FocusBox(Modifier.fillMaxWidth().height((42.dp * listOf(.9f, .95f, 1f, 1.1f, 1.2f)[frame.heightScale.coerceIn(0, 4)]))
+                    .semantics { contentDescription = label }, itemShape, focusSection = "nova_navigation",
+                    focusKey = key, focusIndex = index, bareSurface = true, showFocusBorder = false, scaleOnFocus = false,
+                    onLongClick = { if (key == "home") onHomeEdit() else onEdit(appearanceKey) },
+                    onClick = { if (key == "apps") ui.goApps("Tümü") else ui.go(if (key == "tv") "haytv" else key) }) { focused ->
+                    val surface = TopIconAppearancePrefs.background(context, appearanceKey, tint)
+                    Row(Modifier.fillMaxSize().then(if (appearance.shadow) Modifier.shadow(3.dp, itemShape) else Modifier)
+                        .clip(itemShape)
+                        .background(if (focused) hayalSurfaceBrush(theme, true) else Brush.verticalGradient(listOf(surface, surface)))
+                        .border(if (focused) 2.dp else if (appearance.outline) appearance.outlineWidth.dp else 0.dp,
+                            if (focused) homeFocus(theme) else TopIconAppearancePrefs.outlineColor(context, appearanceKey, tint), itemShape)
+                        .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val iconSize = 19.dp * TopIconAppearancePrefs.scale(context, appearanceKey)
+                        if (appearance.customGlyph.isNotBlank()) Text(appearance.customGlyph, color = tint, fontSize = iconSize.value.sp)
+                        else StyledTopIcon(icon = icon, contentDescription = label, tint = if (focused) homeFocus(theme) else tint,
+                            style = appearance.iconStyle, size = iconSize, rotation = appearance.rotation.toFloat(),
+                            modifier = if (appearance.ring) Modifier.border(1.dp, tint, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                        if (appearance.labelVisible && !appearance.iconOnly) Text(appearance.customLabel.ifBlank { label },
+                            color = homeInk(theme), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            FocusBox(Modifier.fillMaxWidth().height(40.dp), RoundedCornerShape(9.dp), focusSection = "nova_navigation",
+                focusKey = "settings", onClick = { ui.go("settings") }, onLongClick = onHomeEdit) { focused ->
+                Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.Settings, "Ayarlar", tint = if (focused) homeFocus(theme) else homeInk(theme), modifier = Modifier.size(19.dp))
+                    Text("Ayarlar", color = homeInk(theme), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
 /** Signature navigation has no side rail; real actions and long-press editing remain available. */
 @Composable
 private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, tiny: Boolean, onEdit: (String) -> Unit, active: String = "home", onHomeEdit: (() -> Unit)? = null) {
@@ -4242,7 +4482,7 @@ private fun SignatureHomeHeader(ui: UiCtx, theme: AppTheme, compact: Boolean, ti
                         val surface = if(focused) {
                             if(theme.id=="midnight") Color(0xFF34576B) else androidx.compose.ui.graphics.lerp(theme.panelFill,theme.hues.a,.22f)
                         } else TopIconAppearancePrefs.background(context,appearanceKey,tint)
-                        val premiumNav = theme.id in setOf("skin-aurora-glass","skin-obsidian-cinema","skin-solar-luxe")
+                        val premiumNav = theme.id in setOf("skin-aurora-glass","skin-obsidian-cinema","skin-solar-luxe","skin-mosaic-pro","skin-ivory-lounge")
                         val navSurface = if(premiumNav && surface.alpha < .10f) hayalSurfaceBrush(theme,focused) else Brush.verticalGradient(listOf(surface,surface))
                         Row(Modifier.fillMaxSize().then(if(appearance.shadow) Modifier.shadow(3.dp,itemShape) else Modifier)
                             .clip(itemShape).background(navSurface)
