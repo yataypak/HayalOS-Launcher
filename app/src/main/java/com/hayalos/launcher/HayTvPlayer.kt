@@ -3177,7 +3177,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 } else if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
-                if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
+                if (mediaMode == "live" && !approvedWide) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", keyHeight) { epgDialog = true }
                 if (expandedGuide) HayPlayerKey(Icons.Rounded.Tune, "Arayüz", keyHeight, description = "Player ayarları ve arayüz tasarımı") { settingsDialog = true }
                 HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, description = "Tam ekran / kontrolleri gizle") { controlsVisible = false }
                 if (rightInfo) {
@@ -3430,14 +3430,14 @@ private fun HayTvPlayerSession.PlayerContent(
                                 Text(program.title, color = playerPanelInk(), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        if (canRecord && entryPlaybackKey !in lockedChannelKeys && mayPlaySelectedEntry) {
+                        if (!ivoryPanel && canRecord && entryPlaybackKey !in lockedChannelKeys && mayPlaySelectedEntry) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 HayPlayerKey(Icons.Rounded.CalendarMonth, "Akış", 28.dp, Modifier.weight(1f), focusIdentity = "cinema_epg") { epgDialog = true }
                                 HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 28.dp, Modifier.weight(1f), selected = recordingActive, focusIdentity = "cinema_record") {
                                     recordPlanMode = "Hızlı"; scheduleRights = false; recordTargetMode = "Cihaz"; recordTargetUri = ""; recordPlanDialog = true
                                 }
                             }
-                        } else {
+                        } else if (!ivoryPanel) {
                             HayPlayerKey(Icons.Rounded.CalendarMonth, "Tüm yayın akışı", 28.dp, Modifier.fillMaxWidth(), focusIdentity = "cinema_epg") { epgDialog = true }
                         }
                     }
@@ -3488,10 +3488,11 @@ private fun HayTvPlayerSession.PlayerContent(
                                     color = playerAccent(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text(nextProgram?.title ?: "Program bilgisi yok", color = playerPanelInk(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                             }
-                            HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", 34.dp, focusIdentity = if (nova) "nova_bottom_epg" else "mosaic_bottom_epg") { epgDialog = true }
-                            HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 34.dp,
+                            if (nova) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", 34.dp, focusIdentity = "nova_bottom_epg") { epgDialog = true }
+                            else HayPlayerKey(Icons.Rounded.Info, "Program bilgisi", 34.dp, focusIdentity = "mosaic_program_info") { infoDialog = true }
+                            if (nova) HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 34.dp,
                                 enabled = canRecord && mayPlaySelectedEntry && entryPlaybackKey !in lockedChannelKeys && !recordingActive,
-                                focusIdentity = if (nova) "nova_bottom_record" else "mosaic_bottom_record") {
+                                focusIdentity = "nova_bottom_record") {
                                 recordPlanMode = "Hızlı"; scheduleRights = false; recordTargetMode = "Cihaz"; recordTargetUri = ""; recordPlanDialog = true
                             }
                         }
