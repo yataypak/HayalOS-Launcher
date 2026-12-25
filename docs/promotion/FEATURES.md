@@ -14,13 +14,13 @@ Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canl
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v72
+### HayCast ve PWA v73 (kaynak)
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
-463 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
 
 ### Modüler altyapı
 
@@ -42,7 +42,7 @@ Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kal
 
 [Tema galerisi](assets/themes/README.md)
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v72`, canlı dağıtım ve yeni ekran görüntüleri bekliyor)
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v73`, canlı dağıtım ve yeni ekran görüntüleri bekliyor)
 
 [Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
 

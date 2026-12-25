@@ -39,13 +39,10 @@ internal object CardPreviewCoordinator {
 @Composable
 internal fun SilentLiveCardPreview(streamUrl: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val previewAllowed = remember(context) {
-        HayalPerformancePolicy.allowPreview(
-            HayalImageCache.currentBudget.profile,
-            HayalDiagnostics.isSafeModeActive(context)
-        )
-    }
-    if (!previewAllowed) return
+    // Keep the still image below this layer on small/low-RAM devices and
+    // immediately dispose the decoder if policy or window focus changes.
+    if (!HayalImageCache.automaticPreviewsAllowed ||
+        !androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused) return
     val token = remember(streamUrl) { Any() }
     LaunchedEffect(token) { CardPreviewCoordinator.claim(token) }
     DisposableEffect(token) { onDispose { CardPreviewCoordinator.release(token) } }

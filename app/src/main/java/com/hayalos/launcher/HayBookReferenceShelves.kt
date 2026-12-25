@@ -127,7 +127,7 @@ internal data class ReferenceShelfBook(
                 if(b.cover!=null)AsyncImage(model=b.cover,contentDescription=b.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                 Box(Modifier.fillMaxHeight().width(9.dp).background(Brush.horizontalGradient(listOf(Color(0xC8000000),Color(0x35F8D596),Color.Transparent))))
                 Box(Modifier.fillMaxSize().border(1.dp,Color(0x88D9B36A),RoundedCornerShape(3.dp)))
-                if(focused&&b.badge.isNotBlank())Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xD51A120B)).padding(horizontal=4.dp,vertical=2.dp)){
+                if(b.badge.isNotBlank())Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xD51A120B)).padding(horizontal=4.dp,vertical=2.dp)){
                     Text(b.badge,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
@@ -158,7 +158,7 @@ internal data class ReferenceShelfBook(
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=left+4.dp,end=right+4.dp,bottom=ledge+1.dp).height(bookHeight+2.dp).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.Start),verticalAlignment=Alignment.Bottom){
             books.forEachIndexed{i,b->ReferenceBook(b,i,tileWidth,bookHeight,if(i==0)firstFocus else null)}
         }
-        FocusBox(Modifier.align(Alignment.TopStart).padding(start=if(wide)w*.06f else 7.dp,top=2.dp).width(if(wide)w*.60f else w*.94f).height(if(wide)30.dp else 30.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick=onMore){focused->
+        FocusBox(Modifier.align(Alignment.TopStart).then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier).padding(start=if(wide)w*.06f else 7.dp,top=2.dp).width(if(wide)w*.60f else w*.94f).height(if(wide)30.dp else 30.dp),RoundedCornerShape(4.dp),bareSurface=true,onClick=onMore){focused->
             Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC41D0D04),Color(0x401D0D04),Color.Transparent))).then(if(focused)Modifier.border(1.dp,shelfGold,RoundedCornerShape(4.dp))else Modifier).padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Icon(icon,null,tint=shelfGold,modifier=Modifier.size(if(wide)17.dp else 19.dp))
                 Text(title,color=shelfInk,fontSize=if(wide)16.sp else 16.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,maxLines=1,overflow=TextOverflow.Ellipsis)

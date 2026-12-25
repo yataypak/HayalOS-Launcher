@@ -94,3 +94,19 @@ Aşağıdaki liste aynı hedefe ait tekrarlanan maddeleri birleştirir. Test bek
 - **HayBook sınav medyası (CODED):** 4 özgün levha çizimi/sorusu eklendi (6 → 10 yerleşik görsel/canlandırmalı alıştırma); resmî MEB sorusu olarak etiketlenmez. Geçersiz sahne kodları filtrelenir, hız birimi km/sa olarak düzeltilir. Canlandırma duraklat/devam/başa dön, video hazırlık ve tekrar yükleme, yaşam döngüsü ve ses odağı kontrolü iyileştirildi. MEB güncel resmî örnek duyurusu bağlantısı güncellendi. Arama ve HayApps üst menü anahtarları ortaklaştırıldı. JVM regresyonu eklendi; yeni commit CI doğrulaması bekliyor. Fiziksel testler kapsam dışında.
 
 - **Katalog erişimi ve güvenlik (CODED):** HayBook filtreli raflarında ilk 60 kayıt sınırı yerine 24'lü sayfalama ve kaynak kimliğine göre tekilleştirme eklendi; aynı başlıklı farklı yazarlar artık gizlenmez. Vikikaynak'ta metni ve EPUB dışa aktarımı görülen üç yeni Ömer Seyfettin hikâyesi (Binecek Şey, Pireler, Elma) Türkçe klasik rafına eklendi; dosyalar kullanıcı seçimiyle kaynaktan indirilir, gerçek cihaz EPUB indirmesi henüz doğrulanmadı. Kaynak: https://tr.wikisource.org/wiki/Kişi:Ömer_Seyfettin . Hazır yayın URL denetiminde geçersiz portlar, yüzde kodlu ve boşluklu gizli oturum anahtarları reddedilir; kodlanmış normal değerler yanlışlıkla engellenmez. Python/JVM regresyonları eklendi. Ekran galerisi iş akışında kaynak commit ve yeni sürüm kontrolü iyileştirildi; eski APK'nın galerisini güncel diye yayımlamaz. Yeni gerçek görüntüler henüz çekilmedi. Yayıncı izinleri veya OAuth istemcisi uydurulmadı.
+
+## 26 Aralık 2026 — Birleşik denetim düzeltmeleri
+
+**Kod hazır, birleşik CI ve fiziksel cihaz doğrulaması bekleniyor.** PR #13–#21 kapsamı tek entegrasyon dalında bir araya getirildi. Ana ekranın 23 teması, üç Player görünümü ve altı HayCast tasarımı korunur.
+
+- Ayarlar: sekme 20 için yanlış 269 test beklentisi 225 gerçek satırla uyumlu hale getirildi; arama/geri alma ve dokunmatik hedefleri geliştirildi.
+- Ağ: aşırı büyük TV/radyo, logo, metadata ve güncelleme cevabı okunurken gerçek bayt sınırı; eski şifreli kaynak kayıtları okunamazsa üzerine yazılmaz. Onaylar hash anahtarlarına taşındı.
+- Kaynak güvenliği: izin belgelenmemiş topluluk dizinleri hazır çalışır yayın sayılmaz; açık kişisel kaynak onayı olmadan yüklenmez. Gizli kaynaklar SQL sayım/sayfalama öncesinde elenir; önbellek korunur.
+- HayPlayer: PIN erişimi görsel/YouTube/çoklu ekran/Cast yollarında ve mevcut PIN değişikliğinde uygulanır; gerçek kalite ölçümleri, boş durum, kayıt sınırlamaları ve erişilebilir düğmeler iyileştirildi.
+- Ana ekran: kullanılmayan üç özel ana ekran dalı ve eski IPTV ekran zinciri kaldırıldı; etkin Mosaic ana ekranı, ortak parser, oynatıcı, kayıt, EPG, kaynak merkezi ve mevcut temalar korundu. Eski games ve Player yönlendirmeleri sadeleştirildi.
+- HayCast: v73 kaynakta; QR anahtarının HTTP sorgusunda görünmemesi için fragment ve cihaz oturumu, izin iptali, çevrimdışı önbellek ve güncelleme testi. v72 canlı sürümü değiştirilmedi; v73 dış dağıtımı bekleniyor.
+- HayBook: güvenli içe aktarma, gerçek favori/geçmiş/öneri ayrımı, yanlış ve boş soru incelemesi, mobil kart okunabilirliği.
+- Performans: düşük RAM/hafif/güvenli modda otomatik kart videoları kapanır, pencere odağı kaybolunca önizleme serbest bırakılır; normal Player ve posterler korunur.
+- Tanılama ve tanıtım: URI, PIN ve oturum başlığı gizleme; yanlış etiketli eski galeri görüntüsü işaretlendi, neredeyse aynı kareleri reddeden kontrol eklendi; katalog sayıları eşitlendi.
+
+**Yerel doğrulama:** 46 kaynak regresyonu, 63 PWA kontrolü, JavaScript sözdizimi, röle/servis çalışanı izole testleri, galeri 2, katalog 5 ve yayın yardımcı 5 testi geçti. Kotlin/Android derlemesi ve gerçek Android emülatörünün son birleşik commit doğrulaması CI üzerinden bekleniyor. Fiziksel Mi Box/Fire TV/telefon, lisans belgeli gerçek yayınlar, Drive hesabı, v73 canlı röle ve güncel imzalı APK ekranları halen ayrı kabul ölçütleridir.

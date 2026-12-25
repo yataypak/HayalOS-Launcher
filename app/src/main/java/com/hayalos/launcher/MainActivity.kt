@@ -982,7 +982,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val ui = UiCtx(
         cfg, store, live, visibleApps, open, { sheet = it },
         { p ->
-            val target = when (p) { "store" -> "apps"; "games" -> "haycast"; else -> p }
+            val destination = LauncherHomePolicy.destination(p)
+            val target = destination.page
             if (!HayalSections.pageEnabled(ctx, target)) {Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlardan etkinleştir.",Toast.LENGTH_SHORT).show()}
             else {
             if (target == "perf") perfReturnPage = page
@@ -993,6 +994,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 setupReturnPage = page
                 pageStateHolder.removeState("setup")
             }
+            destination.appsTab?.let { appsTab = it }
             page = target
             }
         }, { tab -> appsTab = tab; page = "apps" }, { action -> openSys(ctx, action) },
@@ -1349,7 +1351,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     )
                 }
                 "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
-                "iptv", "iptv_settings" -> HayTvPlayerPage(
+                "iptv", "iptv_settings", "haytv" -> HayTvPlayerPage(
                     onBack = { pendingSharedMedia = ""; page = "home" },
                     initialStreamUrl = pendingSharedMedia,
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
@@ -1359,12 +1361,6 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
                 "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
-                "haytv" -> HayTvPlayerPage(
-                    onBack = { pendingSharedMedia = ""; page = "home" },
-                    initialStreamUrl = pendingSharedMedia,
-                    onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
-                    onOpenHayCast = { page = "haycast" }
-                )
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
                 "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
                 "theme_install", "wallpaper", "icons", "studio" -> PersonalizationCenter(ui, apps, page) { page = settingsSubpageReturnPage }

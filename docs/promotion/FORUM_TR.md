@@ -45,7 +45,7 @@ HayCast’te QR koduyla TV’yi eşleyin. Dokunmatik alan veya Türkçe klavye i
 
 - Mistik teması, ay ve safir tonlarıyla mevcut temaların sonuna eklendi.
 - Ayarlar Merkezi’nde kategori simgeleri ve sayı rozetleri ayrıldı. Dikey telefonda kategori seçimi ayrı sayfaya taşındı.
-- HayCast v72 kaynak kodu, açık ve koyu görünümler, bağlantı süresi ve yerel oturum kapatma sunuyor. Kayıtlı eşleştirme anahtarı bağlantı formunda gösterilmiyor.
+- HayCast v73 kaynak kodu, açık ve koyu görünümler, bağlantı süresi ve yerel oturum kapatma sunuyor. Kayıtlı eşleştirme anahtarı bağlantı formunda gösterilmiyor.
 - HayBook’ta indirilen kitapların filtresi ve devam rafının sıralaması düzeltildi. HayPlayer’da kanal sayfası artık yayın adresi değişse de kanal ve kaynak kimliğini kullanıyor.
 - Fragman aramasında güvenilir kanallar ve yayıncı bilgileri dikkate alınıyor. Hız ve bellek için fiziksel cihaz ölçümü henüz yok.
 
@@ -58,7 +58,7 @@ GitHub kaydında ayrıntılı Türkçe değişiklik açıklaması bulunmuyor. An
 - İmzalı Android 13 testinde film ve dizi fragmanları için YouTube 101/150 engeli görüldü. Fragman testi ayrı raporlanır; temel çalışma zamanı ve Android testleri yayın için zorunludur.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare üzerinde canlıya alındı; gerçek TV/telefon bağlantı testi bekliyor.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare üzerinde canlıya alındı; v73 yeni kaynak sürümüdür; canlı dağıtımı ve gerçek TV/telefon bağlantı testi bekliyor.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve çeviri bileşenleri uygun sürüm ve mimari gerektirir.
 
 ## Destek
@@ -83,13 +83,13 @@ Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canl
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v72
+### HayCast ve PWA v73 (kaynak)
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
-463 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
 
 ### Modüler altyapı
 
@@ -123,4 +123,4 @@ Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son 
 
 [Tüm tema galerisi](https://github.com/yataypak/HayalOS-Launcher/blob/d76b746859d30b81fabf9dc7bf56900e7a392c6e/docs/promotion/assets/themes/README.md) · [Premium PWA Chromium arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)
 
-Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v72 gerçek cihaz bağlantı doğrulaması ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.
+Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli görüldü. Mi Box/Mi Stick/Fire TV fiziksel doğrulaması, Google Drive OAuth, yayın kalitesi ve yeniden sunum izinleri, v73 gerçek cihaz bağlantı doğrulaması ve yeni temaların birebir görsel eşleşmesi açık işlerdir. Testler geçmeden kararlı sürüm yayınlanmaz.

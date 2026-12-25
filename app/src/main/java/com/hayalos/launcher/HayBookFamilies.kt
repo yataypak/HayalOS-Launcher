@@ -30,12 +30,14 @@ private fun openBookSource(ctx:Context,url:String,onError:()->Unit){runCatching{
 @Composable internal fun HayBookChildren(onRead:(ChildStory)->Unit){
     val ctx=LocalContext.current;var rows by remember{mutableStateOf<List<ChildStory>>(emptyList())};var age by rememberSaveable{mutableStateOf("Tümü")};var genre by rememberSaveable{mutableStateOf("Tümü")};var status by remember{mutableStateOf("")}
     LaunchedEffect(Unit){try{rows=withContext(Dispatchers.IO){storyCatalog(ctx)}}catch(c:CancellationException){throw c}catch(e:Exception){status="Çocuk kitaplığı okunamadı."}}
-    Text("Türkçe çocuk kitaplığı • "+rows.size+" resimli hikâye kaynağı",color=Color(0xFFE9C17B),fontSize=15.sp)
+    Text("Türkçe çocuk kitaplığı • "+rows.size+" hikâye kaynağı",color=Color(0xFFE9C17B),fontSize=15.sp)
+    Text("HayBook'ta okunabilir metin: "+rows.count{it.text.isNotBlank()}+" • Harici kaynak: "+rows.count{it.text.isBlank()},color=Color(0xFFBDAA90),fontSize=12.sp)
     Text("Yaş aralıkları okuma seviyesine göre HayBook önerisidir; içerik uygunluğu garantisi değildir. Ebeveynler önceden inceleyebilir.",color=Color(0xFFBDAA90),fontSize=11.sp)
     (listOf("Tümü")+hayBookAges.drop(1).dropLast(1)).chunked(2).forEach{r->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){r.forEach{v->BookKey(v,Icons.Rounded.Person,Modifier.weight(1f),age==v){age=v}}}}
     listOf("Tümü","Masal","Hikâye","Eğitici").chunked(2).forEach{r->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){r.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.weight(1f),genre==v){genre=v}}}}
     val filtered=rows.filter{(age=="Tümü"||it.age==age)&&(genre=="Tümü"||it.category==genre)}
-    Text(filtered.size.toString()+" içerik • Türkçe",color=Color(0xFFBDAA90),fontSize=11.sp)
+    Text(filtered.size.toString()+" içerik • Türkçe",color=Color(0xFFBDAA90),fontSize=12.sp)
+    if(filtered.isEmpty())Text("Bu yaş ve tür için eşleşen içerik yok.",color=Color(0xFFBDAA90),fontSize=12.sp)
     filtered.forEach{v->BookPanel(Modifier.fillMaxWidth()){
         Text(v.title,color=Color(0xFFF5E6D0),fontSize=14.sp);Text(v.age+" yaş önerisi • Seviye "+v.level+" • "+v.category,color=Color(0xFFBDAA90),fontSize=11.sp)
         if(v.text.isNotBlank())BookKey("HayBook'ta oku / dinle",Icons.Rounded.MenuBook,Modifier.fillMaxWidth()){onRead(v)}

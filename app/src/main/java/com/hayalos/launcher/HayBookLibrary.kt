@@ -127,8 +127,9 @@ internal object HayBookLibrary{
         Triple(title,author,pages)
     }
     private fun fb2(file:File):Triple<String,String,List<String>>{val doc=xml(read(file.inputStream()));return Triple(doc.getElementsByTag("book-title").firstOrNull()?.text().orEmpty(),doc.getElementsByTag("author").firstOrNull()?.text().orEmpty(),paginate(doc.getElementsByTag("body").flatMap{it.getElementsByTag("p")}.joinToString("\n\n"){it.text()}))}
-    private fun htmlText(file:File):String{
-        val doc=Jsoup.parse(file,"UTF-8")
+    internal fun htmlText(file:File):String{
+        require(file.length()<=TEXT_LIMIT){"Dosya boyutu sınırı aşıldı."}
+        val doc=Jsoup.parse(read(file.inputStream()).inputStream(),"UTF-8","")
         doc.select("script,style,iframe,nav,object,embed").remove()
         val blocks=doc.select("h1,h2,h3,h4,p,li,blockquote,pre").filter{e->e.children().none{it.tagName() in setOf("p","li","blockquote","pre")}}
         return blocks.map{it.text()}.filter{it.isNotBlank()}.joinToString("\n\n").ifBlank{doc.body().text()}
@@ -154,14 +155,15 @@ internal object HayBookLibrary{
         "cbz"->ZipFile(File(b.file)).use{decode(zipRead(it,content.images[index],20_000_000),1600)}
         else->null
     }}
-    private fun ingest(c:Context,name:String,format:String,origin:String,input:InputStream,authorHint:String=""):HayBookRecord{
+    private fun ingest(c:Context,name:String,format:String,origin:String,input:InputStream,authorHint:String="",persist:Boolean=true):HayBookRecord{
+        if(format !in bookTypes+audioTypes) input.close()
         require(format in bookTypes+audioTypes){"Desteklenenler: PDF, EPUB, TXT, FB2, CBZ, HTML, Markdown, DOCX ve ses dosyaları. DRM/MOBI/AZW/DOC/CBR için önce açık biçime dönüştür."}
         val id=UUID.randomUUID().toString();val f=File(root(c),id+"."+format);val cover=File(root(c),id+".jpg")
         try{input.use{f.outputStream().use{out->copy(it,LIMIT,out)}};var title=name.substringBeforeLast('.',name);var author=authorHint
             val meta=when(format){"epub"->epub(f,cover);"fb2"->fb2(f);else->null};if(meta!=null){title=meta.first.ifBlank{title};author=meta.second.ifBlank{author}}
             val b=HayBookRecord(id,title.take(160),author.take(100),format,f.absolutePath,cover.takeIf{it.isFile}?.absolutePath.orEmpty(),origin)
             if(!isAudio(b)){val content=load(b);require(content.count>0){"Okunabilir sayfa bulunamadı."};if(!cover.exists()&&format in setOf("pdf","cbz"))runCatching{image(b,content,0)?.let{bmp->cover.outputStream().use{bmp.compress(Bitmap.CompressFormat.JPEG,78,it)};bmp.recycle()}}}
-            return b.copy(cover=cover.takeIf{it.isFile}?.absolutePath.orEmpty()).also{add(c,it)}
+            return b.copy(cover=cover.takeIf{it.isFile}?.absolutePath.orEmpty()).also{if(persist)add(c,it)}
         }catch(e:Throwable){f.delete();cover.delete();throw e}
     }
     fun tags(c:Context,id:String):HayBookTags {
@@ -253,9 +255,13 @@ internal object HayBookLibrary{
             require(z.nextEntry?.name=="book."+format){"Kitap dosyası eksik."}
             val title=meta.optString("title","Kitap").take(160);val author=meta.optString("author").take(100)
             val nonClosing=object:java.io.FilterInputStream(z){override fun close(){}}
-            val original=meta.optString("origin");val restoredOrigin=if(original.startsWith("Tanzil Quran Text")||original.startsWith("Elmalılı meal"))original.take(200)else "HayBook aktarımı";val record=ingest(c,title+"."+format,format,restoredOrigin,nonClosing,author)
-            z.closeEntry()
-            val total=if(isAudio(record))0 else load(record).count
+            val original=meta.optString("origin");val restoredOrigin=if(original.startsWith("Tanzil Quran Text")||original.startsWith("Elmalılı meal"))original.take(200)else "HayBook aktarımı";val record=ingest(c,title+"."+format,format,restoredOrigin,nonClosing,author,persist=false)
+            val total=try {
+                z.closeEntry()
+                require(z.nextEntry==null){"Aktarım dosyasında beklenmeyen ek bölüm var."}
+                if(isAudio(record))0 else load(record).count
+            }catch(e:Throwable){File(record.file).delete();if(record.cover.isNotBlank())File(record.cover).delete();throw e}
+            add(c,record)
             fun page(v:Int)=v.coerceIn(0,(total-1).coerceAtLeast(0))
             fun positionOf(v:JSONObject)=HayBookPosition(page(v.optInt("p")),v.optInt("o").coerceIn(0,12_000_000),v.optLong("a").coerceAtLeast(0))
             savePosition(c,record.id,HayBookPosition(page(meta.optInt("page")),meta.optInt("offset").coerceIn(0,12_000_000),meta.optLong("audio").coerceAtLeast(0)))

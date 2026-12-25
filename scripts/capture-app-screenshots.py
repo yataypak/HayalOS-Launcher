@@ -14,6 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageStat
 import release_ui as ui
+from gallery_quality import visually_duplicate
 
 APK = Path(os.environ["APK_PATH"])
 PROFILE = os.environ["PROFILE"]
@@ -31,8 +32,16 @@ def record(name, note, raw):
     path = OUT / (name + ".webp")
     image.save(path, quality=88, method=6)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if any(r["sha256"] == digest for r in records):
-        raise RuntimeError(f"Yinelenen ekran: {name}")
+    duplicate = None
+    with Image.open(path) as encoded:
+        for previous in records:
+            with Image.open(OUT / previous["file"]) as prior:
+                if previous["sha256"] == digest or visually_duplicate(prior, encoded):
+                    duplicate = previous["file"]
+                    break
+    if duplicate:
+        path.unlink(missing_ok=True)
+        raise RuntimeError(f"Yinelenen veya görünüşte aynı ekran: {name} / {duplicate}")
     records.append(dict(metadata, file=path.name, note=note, sha256=digest,
                         captured_at=datetime.now(timezone.utc).isoformat(),
                         width=image.width, height=image.height))

@@ -106,6 +106,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
@@ -284,6 +285,11 @@ fun SettingsList(
     val theme = LocalTheme.current
     val h = theme.hues
     val settingsSection = "settings_list_${LocalFocusSection.current}"
+    val context = LocalContext.current
+    val touchDevice = remember(context) {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN) &&
+            !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+    }
     val listState = rememberHayalLazyListState(settingsSection, itemCount = rows.size, itemIds = rows.map { it.title })
     // Search navigates to a row without activating its potentially destructive action.
     val jumpIndex = if (jumpTitle == null) -1 else rows.indexOfFirst { it.title == jumpTitle }
@@ -317,7 +323,7 @@ fun SettingsList(
         items(rows.size, key = { i -> i.toString() + "|" + rows[i].title }) { i ->
             val r = rows[i]
             FocusBox(
-                Modifier.fillMaxWidth().testTag("settings-row-$i")
+                Modifier.fillMaxWidth().heightIn(min = LauncherHomePolicy.settingsRowMinimumDp(touchDevice).dp).testTag("settings-row-$i")
                     .then(if (i == jumpIndex) Modifier.focusRequester(jumpFocus) else Modifier)
                     .then(if (i == entryIndex && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                     .onFocusChanged { if (it.hasFocus) lastFocusedTitle = r.title }
@@ -352,7 +358,7 @@ fun SettingsList(
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(r.title, color = homeInk(LocalTheme.current), fontSize = if (compactCards) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            maxLines = if (touchDevice) 2 else 1, overflow = TextOverflow.Ellipsis)
                         if (showDescriptions && r.desc.isNotBlank()) {
                             Text(r.desc, color = homeMuted(LocalTheme.current), fontSize = 9.sp, maxLines = if (compactCards) 1 else 2, overflow = TextOverflow.Ellipsis)
                         }
@@ -2004,7 +2010,8 @@ private fun SettingsCategoryItem(
         else -> Icons.Rounded.Tune
     }
     val shape = premiumControlShape(theme,13.dp)
-    FocusBox(modifier, shape, selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
+    val categorySelected = selected
+    FocusBox(modifier.semantics { this.selected = categorySelected }, shape, selected = false,scaleOnFocus=false,onClick = onClick) { focused ->
         val active = selected || focused
         Row(
             Modifier.fillMaxSize().clip(shape)
