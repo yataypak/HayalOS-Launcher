@@ -2953,9 +2953,42 @@ private fun HayTvPlayerSession.PlayerContent(
         val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 10f).coerceIn(72.dp, 108.dp) else (maxWidth * .18f).coerceIn(64.dp, 104.dp)
         val channelLogoSize = (channelStripHeight * .54f).coerceAtLeast(18.dp).coerceAtMost(42.dp)
         val imageStream = visiblePlaybackUrl.isNotBlank() && hayIsImageStream(context, visiblePlaybackUrl)
+        val frameLayout = LocalApprovedPlayerLayout.current
+        val frameActive = frameLayout != null && controlsVisible && !epgDialog && !toolsDrawer &&
+            !libraryDialog && !sourceCenterVisible && !playerModalOpen && HayTvApprovedPlayerPolicy.canUseWidePanels(
+                maxWidth.value, maxHeight.value, adaptiveTray == "none", playerControlsLocked)
+        val frameSideWidth = (maxWidth * .23f).coerceIn(150.dp, 230.dp)
+        val frameSeekVisible = mediaMode !in setOf("live", "radio") && duration > 0L
+        val frameTop = when (frameLayout) {
+            HayTvApprovedPlayerLayout.NOVA -> 68.dp
+            HayTvApprovedPlayerLayout.MOSAIC -> 138.dp
+            HayTvApprovedPlayerLayout.IVORY -> if (frameSeekVisible) 219.dp else 188.dp
+            null -> 154.dp
+        }
+        val frameBottom = when (frameLayout) {
+            HayTvApprovedPlayerLayout.NOVA -> if (frameSeekVisible) 188.dp else 158.dp
+            HayTvApprovedPlayerLayout.MOSAIC -> if (frameSeekVisible) 192.dp else 176.dp
+            HayTvApprovedPlayerLayout.IVORY -> 72.dp
+            null -> 0.dp
+        }
+        // Keep one live playback surface mounted. Only its available rectangle changes while
+        // the theme's controls are visible; hiding controls restores edge-to-edge playback.
+        val videoViewport = if (frameActive) Modifier.fillMaxSize().padding(
+            start = horizontal + if (frameLayout == HayTvApprovedPlayerLayout.IVORY) frameSideWidth + 8.dp else 0.dp,
+            end = horizontal + frameSideWidth + 8.dp,
+            top = frameTop, bottom = frameBottom
+        ).clip(RoundedCornerShape(10.dp)) else Modifier.fillMaxSize()
 
         HayTvUiSection {
-        // Live video is always the full-screen background, never a small embedded window.
+        if (frameActive) {
+            val backdrop = when (frameLayout) {
+                HayTvApprovedPlayerLayout.NOVA -> Brush.verticalGradient(listOf(Color(0xFF0D1727), Color(0xFF151E2D)))
+                HayTvApprovedPlayerLayout.MOSAIC -> Brush.verticalGradient(listOf(Color(0xFF061C16), Color(0xFF0B281F)))
+                HayTvApprovedPlayerLayout.IVORY -> Brush.verticalGradient(listOf(Color(0xFFFFF8EE), Color(0xFFEFE1CF)))
+                null -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+            }
+            Box(Modifier.fillMaxSize().background(backdrop))
+        }
         if (youtubeVideoId != null) {
             YouTubeStreamSurface(
                 videoId = youtubeVideoId,
@@ -2984,7 +3017,8 @@ private fun HayTvPlayerSession.PlayerContent(
                         if (playing) applyPlayerVolume(player)
                     }
                 },
-                onCurrentSecond = { second -> youtubeCurrentSecond = second; position = (second * 1000f).toLong() }
+                onCurrentSecond = { second -> youtubeCurrentSecond = second; position = (second * 1000f).toLong() },
+                surfaceModifier = videoViewport
             )
             if (youtubePlaybackError.isNotBlank()) {
                 Text(
@@ -3034,7 +3068,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     ))
                 }
             },
-            modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }.then(
+            modifier = videoViewport.focusProperties { canFocus = false }.then(
                 if (imageStream || (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true)) Modifier.alpha(0f) else Modifier
             )
         )
@@ -3044,14 +3078,14 @@ private fun HayTvPlayerSession.PlayerContent(
                 model = visiblePlaybackUrl,
                 contentDescription = currentChannel?.name ?: "Paylaşılan görsel",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = videoViewport
             )
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+        Box(videoViewport.background(Brush.verticalGradient(
             0f to Color(0x99060910), .20f to Color.Transparent,
             .58f to Color.Transparent, .76f to Color(0x55060910), 1f to Color(0xE6090B10)
         )))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+        Box(videoViewport.background(Brush.horizontalGradient(
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
@@ -3105,8 +3139,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val infoCardWidth = if (wide) ((playerMaxWidth * .29f).coerceIn(220.dp, 390.dp) * 1.25f * infoPanelScale).coerceAtMost(playerMaxWidth * .56f) else minOf(playerMaxWidth * .55f, 240.dp * infoPanelScale)
             val useCenter = LocalLiveCenter.current
             val approvedLayout = LocalApprovedPlayerLayout.current
-            val approvedWide = approvedLayout != null && HayTvApprovedPlayerPolicy.canUseWidePanels(
-                maxWidth.value, maxHeight.value, adaptiveTray == "none", playerControlsLocked)
+            val approvedWide = frameActive
             val novaPanel = approvedWide && approvedLayout == HayTvApprovedPlayerLayout.NOVA
             val mosaicPanel = approvedWide && approvedLayout == HayTvApprovedPlayerLayout.MOSAIC
             val ivoryPanel = approvedWide && approvedLayout == HayTvApprovedPlayerLayout.IVORY
@@ -3117,14 +3150,12 @@ private fun HayTvPlayerSession.PlayerContent(
             // Reserve the bottom playback and seek controls, and keep the central video visible.
             val seekVisible = mediaMode !in setOf("live", "radio") && duration > 0L
             val cinemaPanelTop = when {
-                ivoryPanel -> if (seekVisible) 219.dp else 188.dp
-                novaPanel || mosaicPanel -> 154.dp
+                approvedWide -> frameTop
                 else -> 178.dp
             }
             val cinemaPanelBottom = when {
-                ivoryPanel -> 16.dp // transport and its action row live at the top
-                novaPanel -> if (seekVisible) 192.dp else 182.dp
-                mosaicPanel -> if (seekVisible) 190.dp else 160.dp
+                ivoryPanel -> 16.dp // sidebars extend beside the bottom center info card
+                novaPanel || mosaicPanel -> frameBottom
                 seekVisible -> 150.dp
                 else -> 120.dp
             }
@@ -3141,8 +3172,8 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
                 if (expandedGuide) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(if (approvedWide) "HAYPLAYER  /  " + approvedLayout?.title.orEmpty().uppercase(Locale.ROOT) else if (useCenter) "HAYPLAYER  /  CANLI MERKEZ" else "HAYPLAYER  /  CINEMA",color=if (ivoryPanel) Color(0xFFFFD99B) else playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
-                        Text(infoTitle,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(if (approvedWide) "HAYPLAYER  /  " + approvedLayout?.title.orEmpty().uppercase(Locale.ROOT) else if (useCenter) "HAYPLAYER  /  CANLI MERKEZ" else "HAYPLAYER  /  CINEMA",color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                        Text(infoTitle,color=if (ivoryPanel) playerPanelInk() else Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 } else if (!rightInfo) Spacer(Modifier.weight(1f))
                 HayPlayerKey(Icons.Rounded.PlaylistAdd, if (compactControls) "" else "Kaynaklar", keyHeight, Modifier.focusRequester(topSourceFocusRequester), description = "Kaynaklar") { sourceCenterError = ""; sourceCenterVisible = true }
@@ -3154,7 +3185,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                 }
             }
-            if (expandedGuide && !ivoryPanel) {
+            if (expandedGuide && !ivoryPanel && !novaPanel) {
                 PremiumPlayerRibbon(
                     Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = 64.dp),
                     mediaMode, category, visibleCategoryItems.map { it.title to it.filterKey },
@@ -3174,7 +3205,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             Text(if (mediaMode == "live") "● CANLI" else if (mediaMode == "radio") "♫ RADYO" else "▶ MEDYA",
                 color = Color.White, fontSize = 9.sp, modifier = Modifier.align(if (rightInfo) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(start = horizontal, end = horizontal, top = if (ivoryPanel) cinemaPanelTop - 22.dp else if (approvedWide) 138.dp else if (expandedGuide) 154.dp else if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
+                    .padding(start = horizontal, end = horizontal, top = if (ivoryPanel) cinemaPanelTop - 22.dp else if (novaPanel) frameTop + 5.dp else if (approvedWide) frameTop else if (expandedGuide) 154.dp else if (bottomInfo) 16.dp else 14.dp + infoCardHeight)
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // Exactly one list owns the shared rail state and durable focus keys.
             // Classic and expanded chooser remain horizontal; the wide Cinema overlay uses a vertical list.
@@ -3198,7 +3229,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     val cardShape = RoundedCornerShape(if (vertical) 10.dp else 7.dp)
                     val panelInk = playerPanelInk()
                     val panelMuted = playerPanelMuted()
-                    val panelFocus = if (approvedLayout == HayTvApprovedPlayerLayout.IVORY) Color(0xFF805827) else Color.White
+                    val panelFocus = if (approvedLayout == HayTvApprovedPlayerLayout.IVORY) Color(0xFF780D2C) else Color.White
                     val cardModifier = Modifier.focusRequester(cardRequester)
                         .then(if (absoluteIndex == browseChannelIndex) Modifier.focusRequester(channelEntryFocusRequester) else Modifier)
                         .bringIntoViewRequester(itemBringIntoView)
@@ -3287,6 +3318,25 @@ private fun HayTvPlayerSession.PlayerContent(
                         .padding(start = if (ivoryPanel) horizontal else 0.dp,
                         end = if (novaPanel) horizontal else 0.dp, top = cinemaPanelTop).then(panelModifier),
                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (novaPanel) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                HayPlayerKey(Icons.Rounded.ExpandMore, modeLabel, 30.dp, Modifier.weight(1f),
+                                    focusIdentity = "nova_modes") { adaptiveTray = "modes" }
+                                HayPlayerKey(Icons.Rounded.Search, "", 30.dp, description = "Kanal ara",
+                                    focusIdentity = "nova_search") { searchDialog = true }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                visibleCategoryItems.forEach { item ->
+                                    key(item.filterKey) {
+                                        HayPlayerKey(null, item.title, 28.dp, selected = category == item.filterKey,
+                                            description = "Kategori: ${item.title}", focusIdentity = "nova_category_${item.filterKey}") {
+                                            category = item.filterKey; browseChannelIndex = 0; browseFocusSignal++
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (ivoryPanel) {
                             Text("KATEGORİLER", color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             listOf(listOf("live" to "TV", "movie" to "Film"), listOf("series" to "Dizi", "radio" to "Radyo")).forEach { pair ->
@@ -3368,7 +3418,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             currentProgram?.let { program ->
-                                Text("ŞİMDİ", color = if (ivoryPanel) Color(0xFF307154) else Color(0xFF75DDBA), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("ŞİMDİ", color = if (ivoryPanel) playerAccent() else Color(0xFF75DDBA), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text(program.title, color = playerPanelInk(), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.startMillis)) + " – " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(program.endMillis)), color = playerPanelMuted(), fontSize = 10.sp)
                                 val progress = ((guideNow - program.startMillis).toDouble() / (program.endMillis - program.startMillis).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f)
@@ -3401,17 +3451,32 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 }
             }
+            if (ivoryPanel) {
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = horizontal + frameSideWidth + 8.dp, end = horizontal + frameSideWidth + 8.dp, bottom = 16.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(hayPlayerPanelBrush())
+                    .border(1.dp, playerAccent().copy(alpha = .45f), RoundedCornerShape(10.dp)).padding(7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(currentProgram?.title ?: currentChannel?.name ?: "İçerik seçilmedi",
+                            color = playerPanelInk(), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (mediaMode == "live") currentChannel?.name.orEmpty() else modeLabel,
+                            color = playerPanelMuted(), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (mediaMode == "live") HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", 34.dp,
+                        focusIdentity = "ivory_bottom_epg") { epgDialog = true }
+                    HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kayıtlar", 34.dp,
+                        focusIdentity = "ivory_recordings") { recordingsDialog = true }
+                }
+            }
             if (adaptiveTray == "none") {
-                Column(Modifier.align(if (ivoryPanel) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth()
-                    .then(if (ivoryPanel) Modifier.testTag("hayplayer_ivory_top_controls") else Modifier)
-                    .padding(start = horizontal, end = horizontal, top = if (ivoryPanel) 64.dp else 10.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (novaPanel && mediaMode == "live") {
-                        Row(Modifier.fillMaxWidth().testTag("hayplayer_nova_epg").clip(RoundedCornerShape(10.dp)).background(hayPlayerPanelBrush())
+                val nowNextStrip: @Composable (Boolean) -> Unit = { nova ->
+                        Row(Modifier.fillMaxWidth().testTag(if (nova) "hayplayer_nova_epg" else "hayplayer_mosaic_epg").clip(RoundedCornerShape(10.dp)).background(hayPlayerPanelBrush())
                             .border(1.dp, playerAccent().copy(alpha = .45f), RoundedCornerShape(10.dp)).padding(7.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text("ŞİMDİ", color = playerAccent(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("ŞİMDİ" + (currentProgram?.let { " · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.startMillis)) } ?: ""),
+                                    color = playerAccent(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text(currentProgram?.title ?: "Program bilgisi yok", color = playerPanelInk(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                                 currentProgram?.let { p ->
                                     val progress = ((guideNow - p.startMillis).toDouble() / (p.endMillis - p.startMillis).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f)
@@ -3419,17 +3484,23 @@ private fun HayTvPlayerSession.PlayerContent(
                                 }
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("SONRA", color = playerAccent(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("SONRA" + (nextProgram?.let { " · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.startMillis)) } ?: ""),
+                                    color = playerAccent(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Text(nextProgram?.title ?: "Program bilgisi yok", color = playerPanelInk(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                             }
-                            HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", 34.dp, focusIdentity = "nova_epg") { epgDialog = true }
+                            HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG", 34.dp, focusIdentity = if (nova) "nova_bottom_epg" else "mosaic_bottom_epg") { epgDialog = true }
                             HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 34.dp,
                                 enabled = canRecord && mayPlaySelectedEntry && entryPlaybackKey !in lockedChannelKeys && !recordingActive,
-                                focusIdentity = "nova_record") {
+                                focusIdentity = if (nova) "nova_bottom_record" else "mosaic_bottom_record") {
                                 recordPlanMode = "Hızlı"; scheduleRights = false; recordTargetMode = "Cihaz"; recordTargetUri = ""; recordPlanDialog = true
                             }
                         }
                     }
+                Column(Modifier.align(if (ivoryPanel) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth()
+                    .then(if (ivoryPanel) Modifier.testTag("hayplayer_ivory_top_controls") else Modifier)
+                    .padding(start = horizontal, end = horizontal, top = if (ivoryPanel) 64.dp else 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (mosaicPanel && mediaMode == "live") nowNextStrip(false)
                     if (bottomInfo) {
                         PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                     }
@@ -3475,8 +3546,13 @@ private fun HayTvPlayerSession.PlayerContent(
                         HayPlayerKey(Icons.Rounded.GridView, if (compactControls) "İçerik" else "$modeLabel / İçerik", keyHeight, Modifier.focusRequester(adaptiveBrowseFocus),
                             selected = true, enabled = !playerControlsLocked, description = "İçerik seç") { browseChannelIndex = selectedChannelPosition; adaptiveTray = "channels" }
                     }
-                    if (expandedGuide) {
+                    if (expandedGuide && !mosaicPanel) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            if (ivoryPanel) HayPlayerKey(Icons.Rounded.FiberManualRecord, "Kaydet", 28.dp,
+                                enabled = canRecord && entryPlaybackKey !in lockedChannelKeys && mayPlaySelectedEntry && !recordingActive,
+                                focusIdentity = "ivory_top_record") {
+                                recordPlanMode = "Hızlı"; scheduleRights = false; recordTargetMode = "Cihaz"; recordTargetUri = ""; recordPlanDialog = true
+                            }
                             HayPlayerKey(null,"Bilgi",28.dp,focusIdentity="cinema_info") { infoDialog=true }
                             HayPlayerKey(Icons.Rounded.Star,"Favori",28.dp,selected=currentChannel?.let { IptvVault.isFavorite(favorites,it.id,it.sourceId) } == true) { dispatchRemoteAction("favorite_toggle") }
                             HayPlayerKey(Icons.Rounded.ClosedCaption,"Altyazı",28.dp) { openTrackPicker(C.TRACK_TYPE_TEXT,"Altyazı") }
@@ -3508,6 +3584,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         Box(Modifier.width(1.dp).height(keyHeight).background(Color(0xFF415365))); toolsKey()
                     }
                     }
+                    if (novaPanel && mediaMode == "live") nowNextStrip(true)
                 }
             } else {
                 // Expanded chooser replaces either rail; never compose two lists with the same state.
@@ -5322,9 +5399,9 @@ private val LocalPlayerCinema = compositionLocalOf { false }
 private val LocalApprovedPlayerLayout = compositionLocalOf<HayTvApprovedPlayerLayout?> { null }
 private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
 @Composable private fun playerAccent(): Color = when (LocalApprovedPlayerLayout.current) {
-    HayTvApprovedPlayerLayout.NOVA -> Color(0xFF74DFFF)
-    HayTvApprovedPlayerLayout.MOSAIC -> Color(0xFFBECBFF)
-    HayTvApprovedPlayerLayout.IVORY -> Color(0xFF805321)
+    HayTvApprovedPlayerLayout.NOVA -> Color(0xFFEBC58C)
+    HayTvApprovedPlayerLayout.MOSAIC -> Color(0xFF9CED42)
+    HayTvApprovedPlayerLayout.IVORY -> Color(0xFF780D2C)
     null -> if (LocalLiveCenter.current) Color(0xFF72ECDE) else if (LocalPlayerCinema.current) Color(0xFFD9B6FF) else HayPlayerGold
 }
 @Composable private fun playerPanelInk(): Color =
@@ -5333,9 +5410,9 @@ private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
     if (LocalApprovedPlayerLayout.current == HayTvApprovedPlayerLayout.IVORY) Color(0xFF665A4D) else HayTextMuted
 @Composable private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
     when (LocalApprovedPlayerLayout.current) {
-        HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xEF234F68), Color(0xEA142F48)) else listOf(Color(0xEC17293F), Color(0xEC0A1728))
-        HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xEF4E427B), Color(0xEF2F2551)) else listOf(Color(0xEC263451), Color(0xEC1A2338))
-        HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFF6E0B4), Color(0xFFE6CFA7)) else listOf(Color(0xFFF8F1E5), Color(0xFFF0E5D4))
+        HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xEF57472E), Color(0xEA2E2B28)) else listOf(Color(0xEC17293F), Color(0xEC0A1728))
+        HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xEF294C2C), Color(0xEF163620)) else listOf(Color(0xEC142E25), Color(0xEC0B2119))
+        HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFF5E1DD), Color(0xFFEBC9C2)) else listOf(Color(0xFFF8F1E5), Color(0xFFF0E5D4))
         null -> if (LocalPlayerCinema.current) {
             if (selected) listOf(Color(0xDD6843AC), Color(0xD527194B)) else listOf(Color(0xD21D2B48), Color(0xB10B1125))
         } else if (selected) listOf(Color(0xBA786343), Color(0xB0392C1C)) else listOf(Color(0xA6263646), Color(0x990D1722))
@@ -5344,16 +5421,16 @@ private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
 @Composable private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(
     when (LocalApprovedPlayerLayout.current) {
         HayTvApprovedPlayerLayout.NOVA -> listOf(Color(0xF513263C), Color(0xFA080F1E))
-        HayTvApprovedPlayerLayout.MOSAIC -> listOf(Color(0xF52D385B), Color(0xFA171D32))
+        HayTvApprovedPlayerLayout.MOSAIC -> listOf(Color(0xF5182F24), Color(0xFA0B2017))
         HayTvApprovedPlayerLayout.IVORY -> listOf(Color(0xFBFFF8EC), Color(0xFBEDDFCA))
         null -> if (LocalPlayerCinema.current) listOf(Color(0xF51C2541), Color(0xFA0B1020)) else listOf(Color(0xF5263646), Color(0xFA0D1722))
     }
 )
 @Composable private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
     when (LocalApprovedPlayerLayout.current) {
-        HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xFF225777), Color(0xFF12364F)) else listOf(Color(0xFF23405D), Color(0xFF111E30))
-        HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xFF584B91), Color(0xFF392D60)) else listOf(Color(0xFF354564), Color(0xFF1B253A))
-        HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFEED8B0), Color(0xFFDEC095)) else listOf(Color(0xFFFDF7E9), Color(0xFFF0DFC4))
+        HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xFF594B32), Color(0xFF332B21)) else listOf(Color(0xFF23405D), Color(0xFF111E30))
+        HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xFF2C592D), Color(0xFF153D1F)) else listOf(Color(0xFF244339), Color(0xFF122B21))
+        HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFF2D9D7), Color(0xFFE7BBB9)) else listOf(Color(0xFFFDF7E9), Color(0xFFF0DFC4))
         null -> if (LocalPlayerCinema.current) {
             if (selected) listOf(Color(0xFF7040BA), Color(0xFF352064)) else listOf(Color(0xFF283550), Color(0xFF131D33))
         } else if (selected) listOf(Color(0xFF786343), Color(0xFF392C1C))
