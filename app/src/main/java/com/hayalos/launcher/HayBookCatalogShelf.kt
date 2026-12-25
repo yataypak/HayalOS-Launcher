@@ -37,8 +37,10 @@ import kotlinx.coroutines.*
     var refresh by remember{mutableIntStateOf(0)}
     var status by remember{mutableStateOf("")}
     LaunchedEffect(Unit){try{local=withContext(Dispatchers.IO){(hayBookCatalog+HayBookDiscovery.bundled(ctx)).distinctBy{it.id}}}catch(c:CancellationException){throw c}catch(e:Exception){local=hayBookCatalog;status=e.message.orEmpty()}}
-    LaunchedEffect(remote,wiki,submitted,lang,page,refresh){if(remote){status="Katalog okunuyor…";online=emptyList();try{val result=withContext(Dispatchers.IO){if(wiki)HayBookDiscovery.wikiSearch(submitted,page)else HayBookDiscovery.online(submitted,lang,page)};online=result.first;count=result.second;status=if(online.isEmpty())"Bu sayfada indirilebilir metin bulunamadı." else ""}catch(c:CancellationException){throw c}catch(e:Exception){status="Çevrimiçi katalog açılamadı. "+e.message.orEmpty().take(100)}}}
-    Text("Ücretsiz kitap keşfi • "+local.size+" yerel katalog kaydı",color=gold,fontSize=13.sp)
+    LaunchedEffect(remote,wiki,submitted,lang,page,refresh){if(remote){status="Katalog okunuyor…";online=emptyList();count=0;try{val result=withContext(Dispatchers.IO){if(wiki)HayBookDiscovery.wikiSearch(submitted,page)else HayBookDiscovery.online(submitted,lang,page)};online=result.first;count=result.second;status=if(online.isEmpty())"Bu sayfada indirilebilir metin bulunamadı." else ""}catch(c:CancellationException){throw c}catch(e:Exception){status="Çevrimiçi katalog açılamadı. "+e.message.orEmpty().take(100)}}}
+    val availableCount=remember(local,books){local.count{HayBookLibrary.findInstalledMatch(books,it)!=null}}
+    Text("Kitap keşfi • "+local.size+" katalog kaydı",color=gold,fontSize=15.sp)
+    Text("Cihazda eşleşen: "+availableCount+" • Diğer kayıtlar indirme adayıdır",color=muted,fontSize=12.sp)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Hazır katalog",Icons.Rounded.LibraryBooks,Modifier.weight(1f),!remote){remote=false;page=1};BookKey("Türkçe Vikikaynak",Icons.Rounded.MenuBook,Modifier.weight(1f),remote&&wiki){remote=true;wiki=true;page=1};BookKey("Dünya kitapları",Icons.Rounded.Public,Modifier.weight(1f),remote&&!wiki){remote=true;wiki=false;page=1}}
     OutlinedTextField(
         value = query,
@@ -54,10 +56,13 @@ import kotlinx.coroutines.*
     else {val categories=listOf("Tümü")+local.map{it.category}.distinct().sorted();categories.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{v->BookKey(v,Icons.Rounded.MenuBook,Modifier.weight(1f),category==v){category=v;page=1}}}}}
     val filtered=local.sortedBy{if(it.language=="tr")0 else 1}.filter{(category=="Tümü"||it.category==category)&&(query.isBlank()||(it.title+" "+it.author).contains(query,true))}
     val pageSize=if(wide)12 else 16;val maxPages=if(remote){val n=if(wiki)24 else 32;((count+n-1)/n).coerceAtLeast(1)} else ((filtered.size+pageSize-1)/pageSize).coerceAtLeast(1)
-    val shown=if(remote)online else filtered.drop((page-1)*pageSize).take(pageSize)
-    Text((if(remote)"Çevrimiçi sonuçlar" else filtered.size.toString()+" kayıt")+" • Sayfa "+page+" / "+maxPages,color=muted,fontSize=11.sp)
+    val currentPage=if(remote)page else page.coerceIn(1,maxPages)
+    val shown=if(remote)online else filtered.drop((currentPage-1)*pageSize).take(pageSize)
+    val columns=if(wide)3 else 2
+    Text((if(remote)"Çevrimiçi sonuçlar" else filtered.size.toString()+" kayıt")+" • Sayfa "+currentPage+" / "+maxPages,color=muted,fontSize=11.sp)
     if(status.isNotBlank())Text(status,color=muted,fontSize=11.sp)
-    shown.chunked(if(wide)3 else 4).forEach{row->Column(Modifier.fillMaxWidth().background(Color(0xFF3B2517),RoundedCornerShape(5.dp))){
+    if(shown.isEmpty()&&status.isBlank())Text("Eşleşen kitap kaydı yok. Aramayı veya filtreyi değiştir.",color=muted,fontSize=12.sp)
+    shown.chunked(columns).forEach{row->Column(Modifier.fillMaxWidth().background(Color(0xFF3B2517),RoundedCornerShape(5.dp))){
         Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{item->
             val installed=HayBookLibrary.findInstalledMatch(books,item)!=null
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
@@ -68,12 +73,12 @@ import kotlinx.coroutines.*
                     Text((if(item.language=="tr")"TR" else item.language.uppercase())+" • "+if(installed)"Aç" else "İndir",color=gold,fontSize=9.sp)
                 }
             }
-            BookKey(if(installed)"OKU" else "TAM KİTABI İNDİR",if(installed)Icons.Rounded.MenuBook else Icons.Rounded.Download,Modifier.fillMaxWidth()){if(installed)onDownload(item)else onInstall(item)}
+            BookKey(if(installed)"OKU" else "İNDİRMEYİ DENE",if(installed)Icons.Rounded.MenuBook else Icons.Rounded.Download,Modifier.fillMaxWidth()){if(installed)onDownload(item)else onInstall(item)}
             }
-        };repeat((if(wide)3 else 4)-row.size){Spacer(Modifier.weight(1f))}}
+        };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}
         Box(Modifier.fillMaxWidth().height(6.dp).background(Brush.verticalGradient(listOf(Color(0xFFC1884B),Color(0xFF704420),Color(0xFF2D160C)))))
     }}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){page=(page-1).coerceAtLeast(1)};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){page=(page+1).coerceAtMost(maxPages)}}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){page=(currentPage-1).coerceAtLeast(1)};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){page=(currentPage+1).coerceAtMost(maxPages)}}
     Text("Kitaplar seçildiğinde indirilir. Gutenberg kamu malı durumu ABD'ye göredir; yerel telif koşullarını kontrol edin. Hazır katalog kategorileri başlık ve yazara göre eşleştirilmiştir.",color=muted,fontSize=10.sp)
     Text("Türkçe Vikikaynak sonuçları uygulama içinden EPUB olarak indirilir; dış tarayıcı gerekmez. Kaynakta tamamlanmamış metinler bulunabilir.",color=muted,fontSize=10.sp)
 }

@@ -33,6 +33,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class HayExamQuestion(val id:String,val group:String,val exam:String,val section:String,val stem:String,val options:List<String>,val correct:Int,val note:String,val source:String,val imageUrl:String="",val videoUrl:String="",val scene:String="")
+/** Zero-based original session indexes; includes unanswered items. */
+internal fun hayExamReviewIndices(correct:List<Int>,answers:List<Int>):List<Int> =
+    correct.indices.filter{answers.getOrNull(it)!=correct[it]}
+
 internal object HayExamBank {
     fun parse(raw:String):List<HayExamQuestion>{
         val a=JSONArray(raw);require(a.length() in 1..5000){"1–5000 soru gerekli."}
@@ -56,13 +60,15 @@ internal object HayExamBank {
     }
     fun load(c:Context):List<HayExamQuestion>{
         val native=parse(c.assets.open("haybook/ehliyet.json").bufferedReader().use{it.readText()})
-        val imported=runCatching{parse(java.io.File(c.filesDir,"haybook_exam_import.json").readText()).map{it.copy(id="user-"+it.id,group="İçe aktarılan",source="Kullanıcı dosyası")}}.getOrDefault(emptyList())
+        val imported=runCatching{parse(android.util.AtomicFile(java.io.File(c.filesDir,"haybook_exam_import.json")).readFully().toString(Charsets.UTF_8)).map{it.copy(id="user-"+it.id,group="İçe aktarılan",source="Kullanıcı dosyası")}}.getOrDefault(emptyList())
         return native+hayExamVisualQuestions()+math()+imported
     }
     fun importQuestions(c:Context,u:Uri){
         val raw=c.contentResolver.openInputStream(u)?.use{input->val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=5_000_000){"Dosya çok büyük."};out.write(buf,0,n)};out.toString("UTF-8")}?:error("Dosya açılamadı.")
         parse(raw)
-        java.io.File(c.filesDir,"haybook_exam_import.json").writeText(raw)
+        val target=android.util.AtomicFile(java.io.File(c.filesDir,"haybook_exam_import.json"))
+        val stream=target.startWrite()
+        try{stream.write(raw.toByteArray(Charsets.UTF_8));target.finishWrite(stream)}catch(e:Throwable){target.failWrite(stream);throw e}
     }
 }
 private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}}
@@ -102,6 +108,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
         }
     }
     val q=questions.getOrNull(index)
+    val reviewIndices=remember(questions,answerList,result){if(result)hayExamReviewIndices(questions.map{it.correct},answerList)else emptyList()}
     val left=((deadline-now).coerceAtLeast(0)+999)/1000
     fun finish(){if(result||!active||!sessionComplete||questions.isEmpty())return
         val correct=questions.indices.count{answerList.getOrNull(it)==questions[it].correct}
@@ -180,7 +187,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         if(group=="Ehliyet"){BookPanel(Modifier.fillMaxWidth()){Text("GERÇEK SINAV DÜZENİNDE DENEME",color=gold,fontSize=18.sp,fontWeight=FontWeight.Bold);Text("50 soru • 45 dakika • 70 puan başarı sınırı",color=ink,fontSize=14.sp);Text("23 Trafik ve çevre · 12 İlk yardım · 9 Araç tekniği · 6 Trafik adabı",color=muted,fontSize=12.sp);Text("Sınav sırasında cevap açıklaması gösterilmez. Süre dolunca değerlendirilir. Alıştırma sorularıyla simülasyondur, resmî sınav değildir.",color=muted,fontSize=11.sp);BookKey("Sınavı başlat",Icons.Rounded.PlayArrow,Modifier.fillMaxWidth()){startDriving()}}}
                         Text("Deneme kitapları",color=gold,fontSize=15.sp,fontWeight=FontWeight.Bold)
                         selected.groupBy{it.exam}.entries.toList().chunked(if(wide)3 else 2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{(name,qs)->BookKey(name+" • "+qs.size,Icons.Rounded.Timer,Modifier.weight(1f)){start(qs,if(group=="Ehliyet")45 else 25,false)}}}}
-                        Text("Ehliyet: ehliyet.digital özgün çalışma soruları (MIT), MEB'in resmî sınavı değildir. Matematik: temel işlem alıştırmaları, YKS/LGS kapsamının tamamı değildir.",color=muted,fontSize=11.sp)
+                        Text("Ehliyet: ehliyet.digital çalışma soruları (MIT) ve HayBook özgün görsel soruları; MEB'in resmî sınavı değildir. Matematik: temel işlem alıştırmaları, YKS/LGS kapsamının tamamı değildir.",color=muted,fontSize=12.sp)
                     }
                     BookPanel(Modifier.fillMaxWidth()){
                         Text("Resmî ve ücretsiz eğitim kaynakları",color=gold,fontSize=17.sp,fontWeight=FontWeight.Bold)
@@ -199,7 +206,16 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
             else{
                 val questionPanel:@Composable ()->Unit={
                     BookPanel(Modifier.fillMaxWidth()){
-                        if(result){val correct=questions.indices.count{answerList.getOrNull(it)==questions[it].correct};val blank=answerList.count{it<0};Text("Sonuç • "+(correct*100/questions.size)+" / 100",color=gold,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("$correct doğru • "+(questions.size-correct-blank)+" yanlış • $blank boş",color=ink,fontSize=14.sp)}
+                        if(result){val correct=questions.indices.count{answerList.getOrNull(it)==questions[it].correct};val blank=answerList.count{it<0};Text("Sonuç • "+(correct*100/questions.size)+" / 100",color=gold,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("$correct doğru • "+(questions.size-correct-blank)+" yanlış • $blank boş",color=ink,fontSize=14.sp)
+                            if(reviewIndices.isEmpty())Text("Tüm cevaplar doğru.",color=gold,fontSize=13.sp)
+                            else {
+                                Text("Yanlış ve boş cevaplar: "+reviewIndices.size,color=muted,fontSize=12.sp)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                    BookKey("İlk yanlış / boş",Icons.Rounded.FilterList,Modifier.weight(1f)){index=reviewIndices.first()}
+                                    BookKey("Sonraki yanlış / boş",Icons.Rounded.SkipNext,Modifier.weight(1f)){index=reviewIndices.firstOrNull{it>index}?:reviewIndices.first()}
+                                }
+                            }
+                        }
                         Text("Soru "+(index+1)+" / "+questions.size+" • "+q.section,color=gold,fontSize=13.sp,fontWeight=FontWeight.Bold)
                         LinearProgressIndicator(progress={(answerList.count{it>=0}.toFloat()/questions.size).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=gold)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Soruyu ve şıkları oku",Icons.Rounded.VolumeUp,Modifier.weight(1f)){readQuestion()};BookKey("Otomatik oku",Icons.Rounded.Headphones,Modifier.weight(1f),autoSpeak){autoSpeak=!autoSpeak}}
@@ -214,7 +230,7 @@ private fun examOpen(ctx:Context,url:String){runCatching{ctx.startActivity(Inten
                         }
                         if(!result&&!practice&&selected>=0)BookKey("Cevabı temizle",Icons.Rounded.Close,Modifier.fillMaxWidth()){answerList=answerList.toMutableList().also{it[index]=-1}}
                         if(result||(practice&&selected>=0)){Text(if(selected==q.correct)"Doğru cevap!" else "Doğru seçenek: "+('A'+q.correct),color=gold,fontSize=14.sp);Text(q.note.ifBlank{"Kaynak açıklama vermiyor."},color=ink,fontSize=13.sp)}
-                        Text(q.source,color=muted,fontSize=10.sp)
+                        Text(q.source,color=muted,fontSize=12.sp)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){step(-1)};BookKey(if(index in flags)"İşaretli" else "İşaretle",Icons.Rounded.Bookmark,Modifier.weight(1f),index in flags){flags=if(index in flags)flags-index else flags+index};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){step(1)}}
                         if(result)BookKey("Sınav merkezine dön",Icons.Rounded.Home,Modifier.fillMaxWidth()){active=false;result=false}
                         else BookKey("Sınavı bitir",Icons.Rounded.Check,Modifier.fillMaxWidth()){confirm=true}

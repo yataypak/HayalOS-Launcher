@@ -58,4 +58,29 @@ class HayBookLibraryTest {
         assertTrue(HayBookLibrary.catalogPage(emptyList(),0,24).isEmpty())
     }
 
+
+    @Test fun reviewIncludesUnansweredAndIncorrectButNotCorrect() {
+        val keys = listOf(1, 0, 2, 1)
+        assertEquals(listOf(1, 2, 3), hayExamReviewIndices(keys, listOf(1, 1, -1, 0)))
+        assertEquals(emptyList<Int>(), hayExamReviewIndices(keys, keys))
+        assertEquals(listOf(1, 2, 3), hayExamReviewIndices(keys, listOf(1)))
+    }
+
+    @Test fun oversizedHtmlIsRejectedBeforeParsing() {
+        val file = java.io.File.createTempFile("haybook-large", ".html")
+        try {
+            java.io.RandomAccessFile(file, "rw").use { it.setLength(12L * 1024 * 1024 + 1) }
+            val failure = runCatching { HayBookLibrary.htmlText(file) }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertTrue(failure?.message.orEmpty().contains("Dosya boyutu"))
+        } finally { file.delete() }
+    }
+
+    @Test fun htmlImportStripsExecutableMarkup() {
+        val file = java.io.File.createTempFile("haybook-text", ".html")
+        try {
+            file.writeText("<html><body><p>Türkçe kitap</p><script>hidden()</script><iframe>bad</iframe></body></html>")
+            assertEquals("Türkçe kitap", HayBookLibrary.htmlText(file))
+        } finally { file.delete() }
+    }
 }
