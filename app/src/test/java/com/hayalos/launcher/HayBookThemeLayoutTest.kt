@@ -1,0 +1,31 @@
+package com.hayalos.launcher
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class HayBookThemeLayoutTest {
+    @Test fun approvedThemesHaveDistinctNavigation() {
+        val nova = HayBookLayout.forTheme("skin-nova-command")
+        val mosaic = HayBookLayout.forTheme("skin-mosaic-pro")
+        val ivory = HayBookLayout.forTheme("skin-ivory-lounge")
+        assertEquals(3, setOf(nova, mosaic, ivory).size)
+        assertTrue(nova.initialDrawer(true))
+        assertFalse(mosaic.initialDrawer(true))
+        assertTrue(mosaic.topCategories)
+        assertTrue(ivory.readingSidebar)
+        assertFalse(ivory.initialDrawer(true))
+        assertTrue(listOf(nova, mosaic, ivory).none { it.initialDrawer(false) })
+        assertEquals(3, mosaic.gridColumns(true))
+        assertEquals(2, mosaic.gridColumns(false))
+    }
+
+    @Test fun oldAndUnknownThemesKeepLegacyNavigation() {
+        for (id in listOf("default", "skin-aurora-glass", "skin-obsidian-cinema", "unknown")) {
+            val layout = HayBookLayout.forTheme(id)
+            assertEquals(HayBookLayout.LEGACY, layout)
+            assertTrue(layout.initialDrawer(true))
+            assertFalse(layout.topCategories)
+            assertFalse(layout.readingSidebar)
+        }
+    }
+}
