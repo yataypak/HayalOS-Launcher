@@ -58,6 +58,8 @@ class Phase4IntegrationTest {
         assertFalse(HayalPerformancePolicy.allowPreview(PerfProfile.HIGH, safeMode = true))
         assertTrue(HayalPerformancePolicy.allowPreview(PerfProfile.BALANCED, safeMode = false))
         assertTrue(HayalPerformancePolicy.allowPreview(PerfProfile.HIGH, safeMode = false))
+        assertFalse(HayalPerformancePolicy.allowPreview(PerfProfile.HIGH, isLowRamDevice = true))
+        assertFalse(HayalPerformancePolicy.allowPreview(PerfProfile.BALANCED, isLowRamDevice = true))
     }
 
     @Test
