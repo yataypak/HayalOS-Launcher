@@ -6,6 +6,10 @@ internal object HayTvPlaybackPresentation {
     private const val RECORDING_RESERVE = 64L * MIB
     private const val RECORDING_LIMIT = 2048L * MIB
 
+    /** An existing PIN must never be replaced by a new one without authentication. */
+    fun pinChangeAllowed(configured: Boolean, current: String, verify: (String) -> Boolean): Boolean =
+        !configured || (current.length in 4..8 && current.all(Char::isDigit) && verify(current))
+
     fun visibleUrl(url: String, permitted: Boolean): String = if (permitted) url else ""
 
     fun dimensions(width: Int, height: Int): String =
