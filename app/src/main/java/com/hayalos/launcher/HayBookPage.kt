@@ -173,7 +173,7 @@ private val bookIcons=listOf(Icons.Rounded.MenuBook,Icons.Rounded.PlayCircle,Ico
     FocusBox(modifier.minimumInteractiveComponentSize().heightIn(min=36.dp),shape,bareSurface=true,showFocusBorder=false,focusKey="book_key",contentId=contentId,onClick=action){focused->
         Row(Modifier.fillMaxWidth().clip(shape).background(hayalSurfaceBrush(theme,focused||selected))
             .border(if(focused)2.dp else 1.dp,if(focused)homeFocus(theme) else if(selected)homeFocus(theme).copy(alpha=.6f) else hayalOutline(theme),shape).padding(horizontal=6.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
-            Icon(icon,null,tint=homeFocus(theme),modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=homeInk(theme),fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Icon(icon,null,tint=homeFocus(theme),modifier=Modifier.size(17.dp));if(label.isNotBlank())Text(label,color=homeInk(theme),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }
@@ -639,16 +639,15 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     return ReferenceShelfBook(b.title,b.author,path,badge.ifBlank{if(b.id==chosen&&total>0)"%"+((page+1)*100/total).coerceIn(1,100) else "Sayfa "+pg},b.id==chosen){selectBook(b.id)}
                 }
                 fun onlineTile(b:HayBookCatalog):ReferenceShelfBook{
-                    val found=HayBookLibrary.installed(ctx,b)
+                    val found=HayBookLibrary.findInstalledMatch(books,b)
                     val cover=HayBookLibrary.coverUrl(b)
                     return if(found!=null)ReferenceShelfBook(found.title,found.author,found.cover.takeIf{it.isNotBlank()}?.let{File(it)}?:cover,"Oku",found.id==chosen){selectBook(found.id)}
                     else ReferenceShelfBook(b.title,b.author,cover,b.language.uppercase()+" • İNDİR"){download(b)}
                 }
-                val seed=(books.filter{tags[it.id]?.genre!="Çocuk ve masal"}.map{localTile(it,"Oku")}+recommended.map{onlineTile(it)}).distinctBy{it.title}
                 fun fillRow(actual:List<ReferenceShelfBook>,count:Int,extra:List<ReferenceShelfBook>):List<ReferenceShelfBook> = (actual+extra.filter{candidate->actual.none{it.title==candidate.title}}).distinctBy{it.title}.take(count)
-                val hero=fillRow(history.map{localTile(it)},3,seed)
-                val popularBooks=fillRow(popular.map{localTile(it,"Oku")},7,seed)
-                val favBooks=fillRow(fav.map{localTile(it,"Favori")},6,recommended.drop(3).map{onlineTile(it)}+seed)
+                val hero=history.take(3).map{localTile(it)}
+                val popularBooks=popular.take(7).map{localTile(it,"Oku")}
+                val favBooks=fav.take(6).map{localTile(it,"Favori")}
                 val children=fillRow(books.filter{tags[it.id]?.genre=="Çocuk ve masal"}.sortedBy{if(tags[it.id]?.language=="Türkçe")0 else 1}.map{localTile(it,(tags[it.id]?.language?:"")+" • Oku")},6,catalog.filter{it.category=="Çocuk ve masal"}.map{onlineTile(it)})
                 val religious=(listOf(ReferenceShelfBook("Kur’an-ı Kerim","Arapça asıl",null,"İndir / oku"){downloadSacred(false)},ReferenceShelfBook("Elmalılı Türkçe meal","Elmalılı M. Hamdi Yazır",null,"İndir / oku"){downloadSacred(true)})+hayBookHeritageDownloads.map{onlineTile(it)}).take(6)
                 val heroHeight=if(wide)(shelfViewport*.48f).coerceAtLeast(184.dp) else 200.dp
@@ -677,9 +676,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         listOf(3,7,11,6,4,5).forEach { index -> BookKey(bookTabs[index],bookIcons[index],Modifier.width(if(wide)112.dp else 100.dp),contentId="premium_category_$index"){if(index==6)examOpen=true else {tab=index;popularShelf=false}} }
                     }
-                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,if(history.isEmpty())"Okumaya başlamak için öneriler" else if(history.size<3)"Diğer kitaplar: öneri" else "",firstFocus=referenceFirst){popularShelf=false;tab=1}
-                    ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,if(popular.size<7)"Önerilen kitaplar da gösterilir" else ""){popularShelf=true;tab=1}
-                    ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,if(fav.size<6)"Öneriler • favorilerin ayrı tutulur" else ""){popularShelf=false;tab=4}
+                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=referenceFirst){popularShelf=false;tab=1}
+                    ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,"Okuduğun kitaplardan sıralama oluşur."){popularShelf=true;tab=1}
+                    ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,"Beğendiğin kitapları favorilerine ekle."){popularShelf=false;tab=4}
+                    ReferenceLibraryShelf("Sana Önerilenler",Icons.Rounded.AutoStories,recommended.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){tab=3}
                     ReferenceLibraryShelf("Çocuk ve Masal",Icons.Rounded.AutoStories,children,3,normalHeight,wide,referenceAtlas){tab=7}
                     ReferenceLibraryShelf("Dinî ve Tarihî Eserler",Icons.Rounded.AccountBalance,religious,4,normalHeight,wide,referenceAtlas){tab=11}
                     val turkish=HayBookLibrary.turkishStoryTitles.map{title->ReferenceShelfBook(title,"Ömer Seyfettin",null,"Türkçe • İndir"){downloadTurkish(title)}}
@@ -691,7 +691,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     BookKey("Sınav ve eğitim",Icons.Rounded.Quiz,Modifier.fillMaxWidth()){examOpen=true}
                 }
             }else BookPanel(Modifier.fillMaxWidth()){
-                Row(verticalAlignment=Alignment.CenterVertically){Text(bookTabs[tab],color=BookInk,fontFamily=FontFamily.Serif,fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("("+books.size+" kitap)",color=BookMuted,fontSize=9.sp)}
+                Row(verticalAlignment=Alignment.CenterVertically){Text(bookTabs[tab],color=BookInk,fontFamily=FontFamily.Serif,fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("Cihazda "+books.size+" kitap",color=BookMuted,fontSize=11.sp)}
                 if(tab==3){HayBookCatalogShelf(wide,books,onDownload={download(it)},onInstall={download(it,false)})}
                 else if(tab==7){HayBookChildren{story->if(!busy){busy=true;scope.launch{try{val b=withContext(Dispatchers.IO){HayBookLibrary.childBook(ctx,story)};books=HayBookLibrary.books(ctx);selectBook(b.id);tab=0}catch(c:CancellationException){throw c}catch(e:Exception){error=e.message.orEmpty()}finally{busy=false}}}}}
                 else if(tab==8){HayBookStores{importFile()}}

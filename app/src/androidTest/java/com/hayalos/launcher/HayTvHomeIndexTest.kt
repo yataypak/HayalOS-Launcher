@@ -10,6 +10,29 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HayTvHomeIndexTest {
     @Test
+    fun excludedSourcesAreFilteredBeforeCountAndPagination() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val index = HayTvHomeIndex.get(context)
+        val hidden = "hidden-test-" + java.util.UUID.randomUUID()
+        val visible = "visible-test-" + java.util.UUID.randomUUID()
+        fun source(id: String) = IptvSource(id, "Test", "m3u", "https://example.invalid/list.m3u")
+        fun item(id: String) = IptvEntry(id, id, "", group = "Test", kind = "live")
+        try {
+            index.replaceSource(source(hidden), sequenceOf(item("a"), item("b")))
+            index.replaceSource(source(visible), sequenceOf(item("c")))
+            val excluded = setOf(hidden)
+            assertEquals(0L, index.count(hidden, "live", excludedSources = excluded))
+            assertEquals(1L, index.count(visible, "live", excludedSources = excluded))
+            assertTrue(index.page(hidden, "live", limit = 1, excludedSources = excluded).isEmpty())
+            assertEquals(listOf("c"), index.page(visible, "live", limit = 1, excludedSources = excluded).map { it.id })
+            assertEquals(index.count(kind = "live") - 2, index.count(kind = "live", excludedSources = excluded))
+        } finally {
+            index.removeSource(hidden)
+            index.removeSource(visible)
+        }
+    }
+
+    @Test
     fun largeCatalogKeepsEveryEntryAndSupportsLastPage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val index = HayTvHomeIndex.get(context)

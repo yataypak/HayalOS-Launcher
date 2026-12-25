@@ -50,6 +50,24 @@ class SystemDiagnosticsAndCodecTest {
     }
 
     @Test
+    fun redactSensitiveDiagnosticsScrubsPathCredentialsAndHeaders() {
+        val sample = """
+            Decoder failed: https://stream.example/live/iptv-member/private-pass/42.ts
+            URL: https://somehost.example/movies/demo?unknown=private-signature
+            Authorization: Basic YWxhZGRpbjpvcGVuIHNlc2FtZQ==
+            Cookie: haycast_session=secret-cookie; another=secret-value
+            PIN=12345678
+            Error code: 403
+        """.trimIndent()
+        val out = redactSensitiveDiagnostics(sample)
+        listOf("iptv-member", "private-pass", "private-signature", "YWxhZGRpbj", "secret-cookie", "secret-value", "12345678").forEach {
+            assertFalse(out.contains(it))
+        }
+        assertTrue(out.contains("Error code: 403"))
+        assertTrue(out.contains("[GİZLENDİ]"))
+    }
+
+    @Test
     fun remoteProfileCodecRoundTripsAndValidatesInput() {
         val original = RemoteProfileSnapshot(
             version = 1,

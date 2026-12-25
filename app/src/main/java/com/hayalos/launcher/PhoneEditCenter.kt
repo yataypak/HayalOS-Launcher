@@ -242,8 +242,8 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 if (pairingPin.isNotBlank() && connectionUrl.isNotBlank()) {
                     Text("Eşleştirme PIN’i", color = homeMuted(theme), fontSize = 11.sp)
                     Text(pairingPin, color = homeInk(theme), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(connectionUrl.substringBefore("?").trimEnd('/') + "/pair", color = homeMuted(theme), fontSize = 11.sp)
-                    Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP kumanda içindir; uygulama kurmak için aşağıdaki HTTPS PWA QR kodunu kullan.", color = homeMuted(theme), fontSize = 11.sp)
+                    Text(connectionUrl.substringBefore("#").substringBefore("?").trimEnd('/').removeSuffix("/pair") + "/pair", color = homeMuted(theme), fontSize = 11.sp)
+                    Text("PIN ve QR 10 dakika geçerlidir. Yerel HTTP şifrelenmez; yalnız güvendiğin özel ağda kullan. Ortak Wi-Fi ve PWA kurulumu için HTTPS rölesini tercih et.", color = homeMuted(theme), fontSize = 11.sp)
                 }
                 Button(onClick={
                     errorMessage=""
@@ -488,7 +488,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(connectionUrl, color = homeMuted(theme), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
+                Text(connectionUrl.substringBefore("#").substringBefore("?"), color = homeMuted(theme), fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("HayCast bağlantısı", connectionUrl))
@@ -527,14 +527,21 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(device.deviceName + if (device.isRelay) " • HTTPS" else " • Yerel ağ", color = homeInk(theme), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("İzinler: " + device.scopes.sorted().joinToString(", "), color = homeMuted(theme), fontSize = 10.sp)
+                            Text("Eşleşme: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(device.connectedAt)), color = homeMuted(theme), fontSize = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             TextButton(modifier=if(index==0)Modifier.focusRequester(pairedFocus)else Modifier,onClick = { editingDevice = device }) { Text("İzinleri düzenle") }
-                            TextButton(onClick = {
-                                HayTvPhoneRemote.revokePairedDevice(device.id)
-                                pairedDevices = HayTvPhoneRemote.pairedDevices()
-                                restoreDeviceFocus=true
-                            }) { Text("İzni kaldır") }
+                            var revoking by remember(device.id) { mutableStateOf(false) }
+                            TextButton(enabled = !revoking, onClick = {
+                                revoking = true
+                                uiScope.launch {
+                                    val revoked = withContext(Dispatchers.IO) { HayTvPhoneRemote.revokePairedDevice(device.id) }
+                                    revoking = false
+                                    pairedDevices = HayTvPhoneRemote.pairedDevices()
+                                    restoreDeviceFocus=true
+                                    Toast.makeText(context, if (revoked) "Cihaz izni kaldırıldı." else "İptal doğrulanamadı; HTTPS bağlantısını kontrol edip tekrar dene.", Toast.LENGTH_LONG).show()
+                                }
+                            }) { Text(if (revoking) "İptal ediliyor…" else "İzni kaldır") }
                         }
                     }
                 }}

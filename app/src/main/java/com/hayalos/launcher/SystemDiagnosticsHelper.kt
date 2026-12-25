@@ -39,18 +39,21 @@ fun formatUsageDurationTurkish(ms: Long): String {
 @Suppress("SdCardPath")
 fun redactSensitiveDiagnostics(raw: String): String {
     var text = raw
-    // Bearer / Authorization başlıkları
-    text = text.replace(Regex("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+"), "$1[GİZLENDİ]")
-    // URL içindeki kullanıcı:parola@
-    text = text.replace(Regex("(https?://)[^/@\\s:]+:[^/@\\s]+@"), "$1[GİZLENDİ]@")
+    // A path or unrecognised query parameter may contain provider credentials.
+    // Keep only the scheme, never a full URL, cookie, or HTTP auth credential.
+    text = text.replace(Regex("""(?i)\b(https?|rtsp|rtmp)://[^\s"'<>]+""")) { match ->
+        match.groupValues[1] + "://[GİZLENDİ]"
+    }
+    text = text.replace(Regex("""(?im)(\b(?:authorization|cookie|set-cookie)\s*:\s*)[^\r\n]+"""), "$1[GİZLENDİ]")
+    text = text.replace(Regex("""(?i)(\b(?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]+"""), "$1[GİZLENDİ]")
     // Sorgu veya anahtar=değer biçimindeki gizli parametreler
     text = text.replace(
-        Regex("(?i)((?:password|passwd|pass|pwd|token|access_?token|refresh_?token|client_?secret|oauth|pairCode|pair_code|api_?key|secret|auth|username|user)=)([^&\\s,;\"']+)"),
+        Regex("(?i)((?:password|passwd|pass|pwd|pin|token|access_?token|refresh_?token|client_?secret|oauth|pairCode|pair_code|api_?key|secret|auth|username|user)=)([^&\\s,;\"']+)"),
         "$1[GİZLENDİ]"
     )
     // JSON string alanları: "password":"...", "token":"..."
     text = text.replace(
-        Regex("(?i)(\"(?:password|passwd|pwd|token|accessToken|access_token|refreshToken|refresh_token|clientSecret|client_secret|pairCode|apiKey|api_key|secret|authorization|username)\"\\s*:\\s*\")([^\"]+)(\")"),
+        Regex("(?i)(\"(?:password|passwd|pwd|pin|token|accessToken|access_token|refreshToken|refresh_token|clientSecret|client_secret|pairCode|apiKey|api_key|secret|authorization|username)\"\\s*:\\s*\")([^\"]+)(\")"),
         "$1[GİZLENDİ]$3"
     )
     // Özel kullanıcı dosya yollarını anonimleştir

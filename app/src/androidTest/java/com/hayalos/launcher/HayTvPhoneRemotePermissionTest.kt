@@ -66,4 +66,19 @@ class HayTvPhoneRemotePermissionTest {
         assertEquals(setOf("remote", "screen"), safe)
         assertTrue("Unknown scopes must never be retained", safe.none { it.startsWith("unknown") || it == "execute" })
     }
+    @Test
+    fun cookieSessionAndPairingInvitationHaveSeparateLifetimes() {
+        val start = 10_000L
+        val expires = start + 600_000L
+        assertTrue(HayTvPhoneRemote.isPairingTokenValid("secret", "secret", expires, start))
+        assertTrue(!HayTvPhoneRemote.isPairingTokenValid("secret", "wrong", expires, start))
+        assertTrue(!HayTvPhoneRemote.isPairingTokenValid("secret", "", expires, start))
+        assertTrue(!HayTvPhoneRemote.isPairingTokenValid("secret", "secret", expires, expires + 1L))
+        assertTrue(HayTvPhoneRemote.isLocalCookieValid(false, start, expires, start + 119_999L))
+        assertTrue(!HayTvPhoneRemote.isLocalCookieValid(false, start, expires, start + 120_000L))
+        assertTrue(HayTvPhoneRemote.isLocalCookieValid(true, start, expires, expires + 1L))
+        assertTrue(!HayTvPhoneRemote.isLocalCookieValid(true, start, expires, start + 86_400_000L))
+        assertTrue(!HayTvPhoneRemote.isLocalCookieValid(true, start, expires, start - 1L))
+    }
+
 }

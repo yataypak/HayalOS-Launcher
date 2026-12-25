@@ -159,6 +159,12 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
                 "Aktif bütçe: Coil bellek %${(HayalImageCache.currentBudget.coilMemoryPercent * 100).toInt()} • Disk ${HayalImageCache.currentBudget.coilDiskCacheMb} MB • Animasyon ölçeği ${HayalImageCache.currentBudget.animationScale} • Yenileme ${HayalImageCache.currentBudget.contentRefreshIntervalMs / 3_600_000L} sa",
                 color = Ink.muted, fontSize = 10.sp
             )
+            Text(
+                if (HayalImageCache.automaticPreviewsAllowed)
+                    "Kart video önizlemeleri: açık"
+                else "Kart video önizlemeleri: kapalı • posterler korunur; HayPlayer normal çalışır.",
+                color = Ink.muted, fontSize = 11.sp
+            )
         }
         val netSnap = remember(tick / 5) { readNetworkSnapshot(ctx) }
         val audioSnap = remember(tick / 5) { readAudioCapabilities(ctx) }

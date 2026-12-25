@@ -139,8 +139,8 @@ object HayalPerformancePolicy {
     }
 
     /** Canlı/video kart önizlemelerini yalnızca Dengeli ve Yüksek kalite modlarında açar. */
-    fun allowPreview(profile: PerfProfile, safeMode: Boolean = false): Boolean =
-        !safeMode && profile != PerfProfile.LIGHT
+    fun allowPreview(profile: PerfProfile, safeMode: Boolean = false, isLowRamDevice: Boolean = false): Boolean =
+        !safeMode && !isLowRamDevice && profile != PerfProfile.LIGHT
 }
 
 /**
@@ -153,6 +153,10 @@ internal object HayalImageCache {
     @Volatile var currentBudget: PerfBudget = HayalPerformancePolicy.budgetFor(PerfProfile.BALANCED)
         private set
     @Volatile private var loaderRef: ImageLoader? = null
+    // Observable state: active card preview composables release their players when
+    // the performance policy changes, without waiting for focus to move.
+    private val previewAllowedState = mutableStateOf(false)
+    val automaticPreviewsAllowed: Boolean get() = previewAllowedState.value
 
     @Synchronized
     fun apply(context: Context, profile: PerfProfile, safeMode: Boolean = false): PerfBudget {
@@ -160,6 +164,7 @@ internal object HayalImageCache {
         val am = app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val lowRam = am?.isLowRamDevice == true
         val budget = HayalPerformancePolicy.budgetFor(profile, lowRam, safeMode)
+        previewAllowedState.value = HayalPerformancePolicy.allowPreview(profile, safeMode, lowRam)
         if (loaderRef != null && currentBudget == budget) return budget
         val cacheDir = File(app.cacheDir, DISK_DIR)
         val loader = ImageLoader.Builder(app)

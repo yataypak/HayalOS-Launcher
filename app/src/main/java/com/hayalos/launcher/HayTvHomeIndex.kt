@@ -104,23 +104,31 @@ internal class HayTvHomeIndex private constructor(context: Context) :
         writableDatabase.delete("catalog", "source_id=?", arrayOf(sourceId))
     }
 
-    fun count(sourceId: String? = null, kind: String? = null): Long {
+    fun count(sourceId: String? = null, kind: String? = null, excludedSources: Set<String> = emptySet()): Long {
         val clauses = mutableListOf<String>()
         val args = mutableListOf<String>()
         sourceId?.let { clauses += "source_id=?"; args += it }
         kind?.let { clauses += "kind=?"; args += it }
+        if (excludedSources.isNotEmpty()) {
+            clauses += "source_id NOT IN (" + excludedSources.joinToString(",") { "?" } + ")"
+            args.addAll(excludedSources)
+        }
         val where = if (clauses.isEmpty()) "" else " WHERE " + clauses.joinToString(" AND ")
         return readableDatabase.rawQuery("SELECT COUNT(*) FROM catalog$where", args.toTypedArray()).use { cursor ->
             if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }
     }
 
-    fun page(sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100): List<IptvHomeItem> {
+    fun page(sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100, excludedSources: Set<String> = emptySet()): List<IptvHomeItem> {
         require(offset >= 0 && limit in 1..2000)
         val clauses = mutableListOf<String>()
         val args = mutableListOf<String>()
         sourceId?.let { clauses += "source_id=?"; args += it }
         kind?.let { clauses += "kind=?"; args += it }
+        if (excludedSources.isNotEmpty()) {
+            clauses += "source_id NOT IN (" + excludedSources.joinToString(",") { "?" } + ")"
+            args.addAll(excludedSources)
+        }
         return readableDatabase.query("catalog",
             arrayOf("item_id", "source_id", "source_name", "title", "group_name", "logo", "kind", "description", "genre", "release_year", "rating", "imdb_id", "cast_names"),
             clauses.takeIf { it.isNotEmpty() }?.joinToString(" AND "), args.toTypedArray(), null, null,

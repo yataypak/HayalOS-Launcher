@@ -50,7 +50,7 @@ internal object HayalDiagnostics {
         val reportFile = File(context.filesDir, CRASH_FILE)
         val previous = runCatching { reportFile.takeIf { it.isFile }?.readText().orEmpty() }.getOrDefault("")
         val combined = buildString { appendLine(redactSensitiveDiagnostics(text)); if (previous.isNotBlank()) { appendLine(); appendLine("--- Önceki çökme kayıtları ---"); append(previous) } }
-        reportFile.writeText(combined.take(MAX_REPORT_CHARS))
+        reportFile.writeText(redactSensitiveDiagnostics(combined).take(MAX_REPORT_CHARS))
         val now = System.currentTimeMillis()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val timestamps = CrashLoopPolicy.appendTimestamp(prefs.getString("crash_timestamps", "").orEmpty(), now)
@@ -119,7 +119,7 @@ internal object HayalDiagnostics {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putInt("last_exit_real_crash_count", realCrashCount)
                 .apply()
-            File(context.filesDir, "hayalos-exit-history.txt").writeText(history.take(8000))
+            File(context.filesDir, "hayalos-exit-history.txt").writeText(redactSensitiveDiagnostics(history).take(8000))
         }
     }
 

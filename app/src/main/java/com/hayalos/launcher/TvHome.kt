@@ -121,6 +121,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
@@ -1354,185 +1355,6 @@ private fun DeviceQuickChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 @Composable
-private fun UbuntuDockAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean = false,
-    onLongClick: () -> Unit = {},
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val elementKey = when (label) { "ANA" -> "dock.home"; "CANLI TV" -> "dock.live"; "TÜMÜ" -> "dock.all"; "OYUN" -> "dock.games"; "AYAR" -> "dock.settings"; else -> "dock.item" }
-    val elementAppearance = ThemeElementAppearancePrefs.get(context, LocalTheme.current.id, elementKey)
-    val elementShape = RoundedCornerShape((4 + elementAppearance.radius * 4).dp)
-    val scaleWidth = 0.85f + elementAppearance.width * 0.075f
-    val scaleHeight = 0.85f + elementAppearance.height * 0.075f
-    val hues = LocalTheme.current.hues
-    val camGlass = LocalTheme.current.id == "glass-label"
-    val mainTheme = LocalTheme.current.id == "midnight"
-    val dockAccent = when {
-        camGlass -> HayalDockAccentPalette[(label.hashCode().ushr(1)) % HayalDockAccentPalette.size]
-        mainTheme -> HayalMainDockPalette[(label.hashCode().ushr(1)) % HayalMainDockPalette.size]
-        else -> hues.a
-    }
-    FocusBox(Modifier.fillMaxWidth().height(42.dp * scaleHeight), elementShape, onClick = onClick, onLongClick = onLongClick) { focused ->
-        val active = selected || focused
-        val surfaceAccent = if (mainTheme || camGlass) dockAccent else hues.a
-        Row(
-            Modifier.fillMaxSize()
-                .clip(elementShape)
-                .background(if (elementAppearance.backgroundPack > 0) themeElementBackgroundBrush(elementAppearance, if (elementAppearance.background != 0x332A3548) Color(elementAppearance.background) else if (active) surfaceAccent.copy(alpha = .20f) else Color.Transparent, dockAccent) else if (elementAppearance.background != 0x332A3548) Brush.linearGradient(listOf(Color(elementAppearance.background), Color(elementAppearance.background))) else if (active) Brush.linearGradient(listOf(surfaceAccent.copy(alpha = if (camGlass) .25f else .22f), surfaceAccent.copy(alpha = .10f), Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                .border((1 + elementAppearance.width * 0.25f).dp, if (elementAppearance.border != 0x667E9AB8) Color(elementAppearance.border) else if (active) dockAccent.copy(alpha = if (camGlass) .68f else .48f) else Color.Transparent, elementShape),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                 .background(if (active) dockAccent else Color.Transparent))
-            Column(
-                Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    Modifier.size(27.dp * scaleWidth).clip(RoundedCornerShape((4 + elementAppearance.radius * 3).dp))
-                        .background(
-                            if (camGlass || mainTheme) Brush.linearGradient(listOf(dockAccent.copy(alpha = .34f), dockAccent.copy(alpha = .16f), dockAccent.copy(alpha = .24f)))
-                            else Brush.linearGradient(listOf(
-                                (if (active) hues.a else Color.White).copy(alpha = if (active) .20f else .055f),
-                                (if (active) hues.a else Color.White).copy(alpha = if (active) .13f else .035f)
-                            ))
-                        )
-                        .border(1.dp, if (camGlass || mainTheme) dockAccent.copy(alpha = .62f) else if (active) hues.a.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.075f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, null,
-                        tint = if (focused) Color.White else themeElementIconTint(elementAppearance, Color(elementAppearance.foreground), dockAccent),
-                        modifier = Modifier.size(16.dp * scaleWidth))
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(label, color = if (focused) Color.White else Color(elementAppearance.foreground),
-                    fontSize = 6.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun UbuntuSideDock(ui: UiCtx, modifier: Modifier = Modifier) {
-    val hues = LocalTheme.current.hues
-    val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("hayalos_side_dock", android.content.Context.MODE_PRIVATE) }
-    var hidden by rememberSaveable { mutableStateOf(false) }
-    val reopenMenuFocus = remember { FocusRequester() }
-    var showTimer by rememberSaveable { mutableStateOf(false) }
-    var advancedDockElement by remember { mutableStateOf<String?>(null) }
-    var autoHideSeconds by remember { mutableIntStateOf(prefs.getInt("autoHideSeconds", 0).coerceIn(0, 300)) }
-
-    LaunchedEffect(hidden, autoHideSeconds) {
-        if (hidden) {
-            // Menü kapatıldığında odak kaybolmasın; kumanda ile tekrar açılacak
-            // dar menü düğmesine otomatik odaklan.
-            delay(80L)
-            runCatching { reopenMenuFocus.requestFocus() }
-        } else if (autoHideSeconds > 0) {
-            delay(autoHideSeconds * 1000L)
-            hidden = true
-        }
-    }
-
-    advancedDockElement?.let { element ->
-        ThemeElementAppearanceDialog(themeId = LocalTheme.current.id, elementId = element,
-            title = "Yan menü öğesi", onDismiss = { advancedDockElement = null })
-    }
-
-    if (showTimer) {
-        Dialog(onDismissRequest = { showTimer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            HayalDialogFocusGuard("dock_timer_dialog")
-            Column(Modifier.width(310.dp).clip(RoundedCornerShape(20.dp))
-                .background(themeColor(Color(0xFF172438), LocalTheme.current)).border(1.dp, hues.a.copy(alpha = .5f), RoundedCornerShape(20.dp))
-                .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Yan menü otomatik gizleme", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Menü açıldıktan sonra ne zaman gizlensin?", color = themeColor(Color(0xFFB9C7DA), LocalTheme.current), fontSize = 10.sp)
-                listOf(0 to "Kapalı • Elle gizle", 15 to "15 saniye", 30 to "30 saniye", 60 to "1 dakika", 300 to "5 dakika").forEach { (seconds, label) ->
-                    FocusBox(Modifier.fillMaxWidth().height(36.dp), RoundedCornerShape(10.dp), onClick = {
-                        prefs.edit().putInt("autoHideSeconds", seconds).apply()
-                        autoHideSeconds = seconds
-                        showTimer = false
-                    }) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                            .background(if (focused) hues.a.copy(alpha = .22f) else Color.White.copy(alpha = .05f))
-                            .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(label, color = Color.White, fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (hidden) {
-        // 22 dp'lik küçük tutamak TV'de odağa tekrar ulaşmayı zorlaştırıyordu.
-        // Tam boy, geniş ve otomatik odaklanan açma alanı kumanda erişimini korur.
-        FocusBox(
-            Modifier.padding(start = 2.dp).width(42.dp).fillMaxHeight()
-                .focusRequester(reopenMenuFocus),
-            RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp),
-            onClick = { hidden = false }
-        ) { focused ->
-            Column(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
-                    .background(if (focused) hues.a.copy(alpha = .30f) else themeColor(Color(0xCC111C2B), LocalTheme.current))
-                    .border(1.dp, if (focused) hues.a else hues.a.copy(alpha = .38f), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Rounded.Menu, "Yan menüyü göster", tint = Color.White, modifier = Modifier.size(19.dp))
-                Text("MENÜ", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    } else {
-        Column(modifier.width(82.dp).fillMaxHeight()
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (LocalTheme.current.light) Brush.verticalGradient(listOf(themeColor(Color(0xFFF5F7FA), LocalTheme.current), themeColor(Color(0xFFE7EDF3), LocalTheme.current))) else Brush.verticalGradient(listOf(themeColor(Color(0xEE202D40), LocalTheme.current), themeColor(Color(0xE9111C2B), LocalTheme.current), themeColor(Color(0xD908111E), LocalTheme.current))))
-            .border(1.dp, hues.a.copy(alpha = 0.32f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 6.dp, vertical = 9.dp).focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center) {
-                HLogo(30.dp)
-                FocusBox(Modifier.size(22.dp), RoundedCornerShape(7.dp), onClick = { hidden = true },
-                    onLongClick = { showTimer = true }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
-                        .background(if (focused) hues.a.copy(alpha = .25f) else Color.White.copy(alpha = .06f)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, "Yan menüyü gizle • Uzun bas: süre ayarı",
-                            tint = Color.White, modifier = Modifier.size(13.dp))
-                    }
-                }
-            }
-            UbuntuDockAction("ANA", Icons.Rounded.Home, selected = false, onLongClick = { advancedDockElement = "dock.home" }) { ui.go("home") }
-            UbuntuDockAction("CANLI TV", Icons.Rounded.LiveTv, onLongClick = { advancedDockElement = "dock.live" }) { ui.go("iptv") }
-            UbuntuDockAction("TÜMÜ", Icons.Rounded.GridView, onLongClick = { advancedDockElement = "dock.all" }) { ui.goApps("Tümü") }
-            // HayApp Center menüde hazırlanmış bir yer tutucudur; henüz etkin değildir.
-            Box(
-                Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(13.dp))
-                    .background(Color.White.copy(alpha = .035f))
-                    .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(Icons.Rounded.Apps, null, tint = themeColor(Color(0xFF7F8DA1), LocalTheme.current).copy(alpha = .75f), modifier = Modifier.size(16.dp))
-                    Text("HAYAPP CENTER", color = themeColor(Color(0xFF8997AA), LocalTheme.current), fontSize = 5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("YAKINDA", color = themeColor(Color(0xFF68778B), LocalTheme.current), fontSize = 5.sp, maxLines = 1)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            UbuntuDockAction("AYAR", Icons.Rounded.Settings, onLongClick = { advancedDockElement = "dock.settings" }) { ui.go("settings") }
-        }
-    }
-}
-
-
-@Composable
 private fun ActiveMediaRail(ui: UiCtx, mediaItems: List<MobileMediaContent>, compact: Boolean) {
     val context = LocalContext.current
     val previewPrefs = remember(context) { CardPreviewPrefs(context) }
@@ -2159,374 +1981,6 @@ private fun PublishedContentRail(ui: UiCtx, compact: Boolean) {
     }
 }
 
-@Composable
-private fun HayalTvHome(ui: UiCtx, theme: AppTheme) {
-    val context = LocalContext.current
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(12)
-    val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
-    val media = ui.live.media
-    val videoApps = ui.apps.filter { it.kind == Kind.VIDEO }
-        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }.thenByDescending { ui.store.last[it.pkg] ?: 0L })
-    val musicApps = ui.apps.filter { it.kind == Kind.MUSIC }
-        .sortedWith(compareByDescending<TvApp> { ui.store.counts[it.pkg] ?: 0 }.thenByDescending { ui.store.last[it.pkg] ?: 0L })
-    var noticeTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { noticeTick++; delay(2500L) } }
-    val providerNotices = remember(noticeTick) { HayalNotificationListener.items.toList() }
-    
-
-    var mobileNavVisible by rememberSaveable { mutableStateOf(true) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 760.dp
-        val mobile = maxWidth < 600.dp
-        val headerHeight = if (compact) 48.dp else 62.dp
-        val navWidth = if (mobile) 116.dp else if (compact) 132.dp else 166.dp
-        Column(
-            Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(themeColor(Color(0xFF0B1528), LocalTheme.current), themeColor(Color(0xFF070D19), LocalTheme.current), themeColor(Color(0xFF030711), LocalTheme.current))))
-                .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 6.dp else 10.dp)
-        ) {
-            // Üst durum çubuğu: logo, saat/tarih, namaz ve Kur'an kısayolu.
-            Row(
-                Modifier.fillMaxWidth().height(headerHeight).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (mobile && !mobileNavVisible) {
-                    GlassButton("Menü", Icons.Rounded.Menu, Modifier.height(32.dp)) { mobileNavVisible = true }
-                    Spacer(Modifier.width(6.dp))
-                }
-                Spacer(Modifier.width(4.dp))
-                ClockBlock(ui, if (compact) 25.sp else 32.sp, dateSize = if (compact) 8.sp else 10.sp, forceDate = true)
-                Spacer(Modifier.width(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(greeting(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text("HayalOS TV deneyimine hoş geldin", color = themeColor(Color(0xFF9AAAC0), LocalTheme.current), fontSize = 8.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                StatusIcons(ui)
-                Spacer(Modifier.width(7.dp))
-            }
-
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
-                // Solda sabit TV gezinme menüsü.
-                if (!mobile || mobileNavVisible) Column(
-                    Modifier.width(navWidth).fillMaxHeight()
-                        .clip(RoundedCornerShape(19.dp))
-                        .background(themeColor(Color(0x99101B2D), LocalTheme.current))
-                        .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 12.dp)
-                        .focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)
-                ) {
-                    Box(Modifier.fillMaxWidth().height(if (compact) 44.dp else 52.dp), contentAlignment = Alignment.Center) {
-                        HLogo(if (compact) 32.dp else 38.dp)
-                    }
-                    GlassButton("Ana Ekran", Icons.Rounded.Home, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp), selected = false) { ui.go("home") }
-                    GlassButton("Canlı TV", Icons.Rounded.LiveTv, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.go("iptv") }
-                    GlassButton("Uygulamalar", Icons.Rounded.Apps, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Tümü") }
-                    GlassButton("Favoriler", Icons.Rounded.Star, Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp)) { ui.goApps("Favoriler") }
-                    Spacer(Modifier.weight(1f))
-                                        if (mobile) {
-                        GlassButton("Menüyü kapat", Icons.Rounded.Close, Modifier.fillMaxWidth().height(34.dp)) { mobileNavVisible = false }
-                    }
-                }
-
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)
-                ) {
-                    // Sinematik ana afiş: medya oturumu varsa gerçek albüm/film görseli kullanılır.
-                    FocusBox(
-                        Modifier.fillMaxWidth().weight(1.55f),
-                        RoundedCornerShape(22.dp),
-                        onClick = {
-                            val playingApp = media?.let { m -> ui.apps.firstOrNull { it.pkg == m.packageName } }
-                            if (playingApp != null) ui.open(playingApp)
-                            else if (featured != null) ui.open(featured)
-                            else ui.goApps("Tümü")
-                        }
-                    ) { focused ->
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(themeColor(Color(0xFF17263B), LocalTheme.current))) {
-                            if (media?.art != null) {
-                                Image(media.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                            } else {
-                                if (featured != null) {
-                                    Box(Modifier.align(Alignment.TopEnd).padding(16.dp).clip(RoundedCornerShape(12.dp)).background(themeColor(Color(0xAA101827), LocalTheme.current)).padding(8.dp)) {
-                                        Text(featured.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(themeColor(Color(0xEE070B13), LocalTheme.current), themeColor(Color(0xB8070B13), LocalTheme.current), themeColor(Color(0x11070B13), LocalTheme.current)))))
-                            Column(
-                                Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) .70f else .62f)
-                                    .padding(if (compact) 16.dp else 26.dp),
-                                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)
-                            ) {
-                                Text(if (media != null) "ŞİMDİ OYNATILIYOR" else "YÜKLÜ MEDYA UYGULAMALARI", color = themeColor(Color(0xFFFFD36F), LocalTheme.current), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                                Text(
-                                    media?.title ?: featured?.label ?: "Medya uygulamalarını keşfet",
-                                    color = Color.White, fontSize = if (compact) 24.sp else 36.sp,
-                                    fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    media?.artist?.takeIf { it.isNotBlank() } ?: if (media != null) media.app else "Cihazındaki video platformları ve gerçek medya akışı.",
-                                    color = themeColor(Color(0xFFE0E6F0), LocalTheme.current), fontSize = if (compact) 9.sp else 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GlassButton(if (media?.playing == true) "Devam Et" else "Şimdi Aç", Icons.Rounded.PlayArrow, Modifier.height(if (compact) 32.dp else 38.dp)) {
-                                        val playingApp = media?.let { m -> ui.apps.firstOrNull { it.pkg == m.packageName } }
-                                        if (playingApp != null) ui.open(playingApp) else if (featured != null) ui.open(featured) else ui.goApps("Tümü")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Netflix/YouTube/Prime gibi uygulamaların Android TV'ye yayınladığı gerçek poster akışı.
-                    PublishedContentRail(ui, compact)
-
-                    // Uygulama kartları: geniş, yatay ve kumanda odağı belirgin.
-                    Column(Modifier.fillMaxWidth().height(if (compact) 82.dp else 104.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("★  ÖNE ÇIKAN UYGULAMALAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.weight(1f))
-                            Text("Tümünü Gör  →", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        LazyRow(modifier = Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)) {
-                            items(apps.take(8), key = { it.pkg }) { app ->
-                                val appTheme = LocalTheme.current
-                                val elementId = "app.${app.pkg}"
-                                val elementAppearance = ThemeElementAppearancePrefs.get(context, appTheme.id, elementId)
-                                val appCustomized = ThemeElementAppearancePrefs.isCustomized(context, appTheme.id, elementId)
-                                val elementShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[elementAppearance.radius.coerceIn(0, 5)].dp)
-                                FocusBox(
-                                    Modifier.width((if (compact) 88.dp else 112.dp) * (0.85f + elementAppearance.width * 0.075f))
-                                        .height((if (compact) 62.dp else 82.dp) * (0.85f + elementAppearance.height * 0.075f))
-                                        .then(if (appCustomized) themeElementMotion(elementAppearance) else Modifier),
-                                    elementShape,
-                                    onLongClick = { ui.sheet(app) },
-                                    onClick = { ui.open(app) }
-                                ) { isFocused ->
-                                    Box(
-                                        Modifier.fillMaxSize().clip(elementShape)
-                                            .background(
-                                                if (isFocused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
-                                                else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                                else SolidColor(Color(elementAppearance.background))
-                                            )
-                                            .border(if (isFocused) 2.dp else (0.5f + elementAppearance.width * 0.25f + if (appCustomized) elementAppearance.glow * .35f else 0f).dp,
-                                                if (isFocused) themeColor(Color(0xFFB7C8FF), appTheme) else Color(elementAppearance.border), elementShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Image(app.icon, app.label, Modifier.size(if (compact) 34.dp else 46.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Cihazdaki gerçek video uygulamaları: kullanım sıklığı ui.top sıralamasından gelir.
-                    Column(Modifier.fillMaxWidth().weight(if (compact) .52f else .62f)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▣  CİHAZINDAKİ FİLM & TV UYGULAMALARI", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.weight(1f))
-                            Text("${videoApps.size} uygulama", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        LazyRow(modifier = Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (videoApps.isEmpty()) item {
-                                Text("Netflix, Prime Video, YouTube, Disney+, Exxen, Hulu, Stremio, TiviMate ve diğer yüklü video uygulamaları burada görünür.", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 10.sp, modifier = Modifier.width(300.dp).padding(10.dp))
-                            }
-                            items(videoApps, key = { it.pkg }) { app ->
-                                val appTheme = LocalTheme.current
-                                val elementId = "app.${app.pkg}"
-                                val elementAppearance = ThemeElementAppearancePrefs.get(context, appTheme.id, elementId)
-                                val appCustomized = ThemeElementAppearancePrefs.isCustomized(context, appTheme.id, elementId)
-                                val elementShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[elementAppearance.radius.coerceIn(0, 5)].dp)
-                                val latest = providerNotices.firstOrNull { it.packageName == app.pkg && (it.title.isNotBlank() || it.body.isNotBlank()) }
-                                val currentMedia = media?.takeIf { it.packageName == app.pkg }
-                                FocusBox(Modifier.width((if (compact) 124.dp else 160.dp) * (0.85f + elementAppearance.width * 0.075f)).fillMaxHeight()
-                                    .then(if (appCustomized) themeElementMotion(elementAppearance) else Modifier),
-                                    elementShape, bareSurface = true, showFocusBorder = false, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                                    Box(Modifier.fillMaxSize().clip(elementShape)
-                                        .background(if (focused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
-                                            else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                            else SolidColor(Color(elementAppearance.background)))
-                                        .border(if (focused) 2.dp else (0.5f + elementAppearance.width * 0.25f + if (appCustomized) elementAppearance.glow * .35f else 0f).dp,
-                                            if (focused) themeColor(Color(0xFFB7C8FF), appTheme) else Color(elementAppearance.border), elementShape)) {
-                                        when {
-                                            currentMedia?.art != null -> Image(currentMedia.art, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                            latest?.image != null -> Image(latest.image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                            else -> Image(app.icon, app.label, Modifier.align(Alignment.Center).size(if (compact) 38.dp else 48.dp))
-                                        }
-                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, themeColor(Color(0xE9000000), LocalTheme.current)))))
-                                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp)) {
-                                            Text(app.label, color = Color(elementAppearance.foreground), fontFamily = if (appCustomized) themeElementFontFamily(elementAppearance) else androidx.compose.ui.text.font.FontFamily.Default, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            val info = currentMedia?.title?.takeIf { it.isNotBlank() } ?: latest?.title?.takeIf { it.isNotBlank() }
-                                            if (info != null) Text(info, color = themeColor(Color(0xFFE1E8F5), LocalTheme.current), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            else Text("Uygulamayı aç", color = themeColor(Color(0xFFB8C8FF), LocalTheme.current), fontSize = 7.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (musicApps.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("♫  MÜZİK UYGULAMALARI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.weight(1f))
-                                Text("Spotify • YouTube Music ve diğerleri", color = themeColor(Color(0xFF9EACC0), LocalTheme.current), fontSize = 8.sp)
-                            }
-                            LazyRow(modifier = Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(musicApps, key = { it.pkg }) { app ->
-                                    val appTheme = LocalTheme.current
-                                    val elementId = "app.${app.pkg}"
-                                    val elementAppearance = ThemeElementAppearancePrefs.get(context, appTheme.id, elementId)
-                                    val appCustomized = ThemeElementAppearancePrefs.isCustomized(context, appTheme.id, elementId)
-                                    val appShape = RoundedCornerShape(listOf(0, 6, 12, 20, 28, 50)[elementAppearance.radius.coerceIn(0, 5)].dp)
-                                    FocusBox(Modifier.width(92.dp * (0.85f + elementAppearance.width * 0.075f))
-                                        .height(54.dp * (0.85f + elementAppearance.height * 0.075f))
-                                        .then(if (appCustomized) themeElementMotion(elementAppearance) else Modifier),
-                                        appShape, onLongClick = { ui.sheet(app) }, onClick = { ui.open(app) }) { focused ->
-                                        Row(Modifier.fillMaxSize().clip(appShape)
-                                            .background(if (focused) SolidColor(themeColor(Color(0xFFF4F6FC), appTheme))
-                                                else if (appCustomized) themeElementBackgroundBrush(elementAppearance, Color(elementAppearance.background), appTheme.hues.a)
-                                                else SolidColor(themeColor(Color(0xD916263C), appTheme)))
-                                            .border(if (appCustomized) (0.5f + elementAppearance.glow * .35f).dp else 0.dp,
-                                                Color(elementAppearance.border), appShape)
-                                            .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Image(app.icon, app.label, Modifier.size(28.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(app.label, color = if (focused) themeColor(Color(0xFF101827), appTheme) else if (appCustomized) Color(elementAppearance.foreground) else Color.White,
-                                                fontFamily = if (appCustomized) themeElementFontFamily(elementAppearance) else androidx.compose.ui.text.font.FontFamily.Default,
-                                                fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                }
-            }
-
-            ThemeExtraWidgets(ui, theme, compact)
-
-            if (ui.cfg.wDock.value && !LocalHideDock.current) {
-                Box(Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), contentAlignment = Alignment.Center) {
-                    DockBar(ui, Modifier.fillMaxWidth(.52f).height(if (compact) 40.dp else 48.dp), if (compact) 28.dp else 34.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CinemaTvHome(ui: UiCtx, theme: AppTheme) {
-    val c = ui.cfg
-    val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                listOf(themeColor(Color(0xFF111D30), LocalTheme.current), themeColor(Color(0xFF080D17), LocalTheme.current), themeColor(Color(0xFF050912), LocalTheme.current))
-            )
-        )
-    ) {
-        val narrow = maxWidth < 620.dp
-        val compact = maxHeight < 760.dp || narrow
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            UbuntuSideDock(ui)
-            Column(Modifier.weight(1f).fillMaxHeight().focusGroup(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 42.dp else 50.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("HAYALOS CINEMA", color = theme.hues.a, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(greeting() + " • Sinematik ana ekran", color = Ink.muted, fontSize = 8.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (!narrow) CompactStatusStrip(ui, compact)
-                    Spacer(Modifier.width(5.dp))
-                    }
-                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CompactStatusStrip(ui, compact = true, narrow = true)
-                }
-                FocusBox(Modifier.fillMaxWidth().height(if (compact) 164.dp else 214.dp), RoundedCornerShape(24.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.42f else 0.28f), themeColor(Color(0xFF172338), LocalTheme.current), themeColor(Color(0xFF080D17), LocalTheme.current))))) {
-                        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(start = 22.dp, top = 15.dp, bottom = 15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("SİNEMA • ÖNE ÇIKAN", color = theme.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Text(featured?.label ?: "İzleme dünyanı keşfet", color = Color.White, fontSize = if (compact) 24.sp else 32.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(ui.live.media?.title ?: "Uygulamalarına ve içeriklerine tek ekrandan ulaş.", color = themeColor(Color(0xFFD5DFEC), LocalTheme.current), fontSize = 10.sp, maxLines = 2)
-                            Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (featured != null) {
-                            Box(Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(if (compact) 82.dp else 116.dp)
-                                .clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-                                Image(featured.icon, featured.label, Modifier.size(if (compact) 64.dp else 92.dp))
-                            }
-                        }
-                    }
-                }
-                PublishedContentRail(ui, compact)
-                AppRowPanel(ui, "UYGULAMALARIN", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 92.dp else 116.dp),
-                    size = if (compact) 48.dp else 60.dp, action = "Tümünü gör", onAction = { ui.goApps("Tümü") })
-                ThemeExtraWidgets(ui, theme, compact)
-                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(if (compact) 54.dp else 60.dp), if (compact) 42.dp else 48.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuroraTvHome(ui: UiCtx, theme: AppTheme) {
-    val c = ui.cfg
-    val apps = (ui.favorites + ui.top + ui.recents + ui.apps).distinctBy { it.pkg }.take(24)
-    val featured = ui.top.firstOrNull() ?: ui.favorites.firstOrNull() ?: ui.apps.firstOrNull()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val narrow = maxWidth < 620.dp
-        val compact = maxHeight < 760.dp || narrow
-        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            UbuntuSideDock(ui)
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (compact) 40.dp else 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("AURORA • KEŞFET", color = theme.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text(greeting() + " • Sana özel akış", color = Ink.muted, fontSize = 8.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (!narrow) CompactStatusStrip(ui, compact)
-                    Spacer(Modifier.width(5.dp))
-                    }
-                if (narrow) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CompactStatusStrip(ui, compact = true, narrow = true)
-                }
-                FocusBox(Modifier.fillMaxWidth().height(if (compact) 154.dp else 196.dp), RoundedCornerShape(26.dp), onClick = { if (featured != null) ui.open(featured) else ui.goApps("Tümü") }) { focused ->
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
-                        .background(Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (focused) 0.38f else 0.24f), themeColor(Color(0xFF102622), LocalTheme.current), themeColor(Color(0xFF0A1418), LocalTheme.current))))) {
-                        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("SANA ÖZEL", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text(featured?.label ?: "Uygulamalarını keşfet", color = Color.White, fontSize = if (compact) 23.sp else 29.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(ui.live.media?.title ?: "Favorilerin, son açtıkların ve yayınların bir arada.", color = themeColor(Color(0xFFCBD5D1), LocalTheme.current), fontSize = 10.sp, maxLines = 2)
-                            Text("OK  •  Başlat", color = theme.hues.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (featured != null) Image(featured.icon, featured.label, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).size(if (compact) 78.dp else 104.dp))
-                    }
-                }
-                PublishedContentRail(ui, compact)
-                AppRowPanel(ui, "HIZLI ERİŞİM", apps, "Yüklü uygulama bulunamadı.", Modifier.fillMaxWidth().height(if (compact) 86.dp else 108.dp),
-                    size = if (compact) 46.dp else 54.dp, action = "Tümü", onAction = { ui.goApps("Tümü") })
-                ThemeExtraWidgets(ui, theme, compact)
-                if (c.wDock.value && ui.live.dockOrientation != DockOrientation.VERTICAL && !LocalHideDock.current) {
-                    DockBar(ui, Modifier.fillMaxWidth().height(58.dp), 46.dp)
-                }
-            }
-        }
-    }
-}
-
-
 internal data class MosaicMediaEntry(
     val id: String,
     val title: String,
@@ -2817,7 +2271,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             item.posterUri, item.packageName, item.contentType.takeIf { it in setOf("movie", "series") } ?: "tv", item.lastEngagement, item.positionMs, item.durationMs, intentUri = item.intentUri,
                             genres = item.genres))
                     }
-                    val knownSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val knownSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES.filter { HayTvSourceConsent.builtInAllowed(context, it) }).map { it.id }.toSet()
                     val watched = HayTvWatchHistory.read(context).filter { it.sourceId in knownSources }
                     watched.forEach { item ->
                         add(MosaicMediaEntry("iptv-watch:${item.sourceId}:${item.itemId}",item.title,item.subtitle,item.artwork,"",
@@ -2838,7 +2292,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
-                    val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES.filter { HayTvSourceConsent.builtInAllowed(context, it) }).map { it.id }.toSet()
                     val stremioPackage = MediaCardFeedPreferences.installedApps(context).firstOrNull { app ->
                         app.packageName.startsWith("com.stremio.") && MediaCardFeedPreferences.includes(context, app.packageName)
                     }?.packageName.orEmpty()
@@ -3018,7 +2472,11 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         }
     }
 
-    val featuredPreview = featuredItems.getOrNull(featuredIndex.coerceIn(0, (featuredItems.size - 1).coerceAtLeast(0)))
+    val featuredPreview = featuredItems.getOrNull(LauncherHomePolicy.carouselIndex(featuredIndex, featuredItems.size))
+    LaunchedEffect(featuredItems.size) {
+        featuredIndex = LauncherHomePolicy.carouselIndex(featuredIndex, featuredItems.size)
+        if (featuredTouchPreviewIndex !in featuredItems.indices) featuredTouchPreviewIndex = -1
+    }
     var heroResolvedArtwork by remember(featuredPreview?.id,featuredPreview?.artwork){mutableStateOf("")}
     var heroArtworkFailed by remember(featuredPreview?.id,featuredPreview?.artwork){mutableStateOf(false)}
     LaunchedEffect(featuredPreview?.id,featuredPreview?.artwork,heroArtworkFailed,showHero){
@@ -3071,9 +2529,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
         val heroSize = sections.sizeScale("poster")
         val continueSize = sections.sizeScale("continue")
         val mediaRowSize = maxOf(if (showHero) heroSize else 0f, if (showContinue) continueSize else 0f).coerceAtLeast(.8f)
-            val featured = featuredItems.getOrNull(
-                if (featuredItems.isEmpty()) 0 else featuredIndex.coerceIn(0, featuredItems.lastIndex)
-            )
+            val featured = featuredPreview
 
         val heroContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (showHero) FocusBox(
@@ -3145,14 +2601,14 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (homeTheme.isParchmentTheme()) .52f else if (homeTheme.isArtReferenceTheme()) .48f else .70f).padding(start = if (homeTheme.isArtReferenceTheme()) 18.dp else 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
-                        Text(featured?.title ?: "Filmleri keşfet", color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
+                        Text(LauncherHomePolicy.heroTitle(featured?.title), color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
                             fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(homeTheme.isSignatureTheme()) { if(compact) 19.sp else 28.sp } else if (compact) 13.sp else 17.sp, fontWeight = if(homeTheme.isSignatureTheme()) FontWeight.SemiBold else if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             when (featured?.kind) {
                                 "movie" -> "FİLM  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
                                 "series" -> "DİZİ  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
-                                else -> "SENİN İÇİN SEÇİLDİ"
+                                else -> "Film ve dizi kaynaklarını HayPlayer’da keşfet"
                             },
                             color = if (homeTheme.isArtReferenceTheme()) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = 8.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -3164,19 +2620,19 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = if (homeTheme.id == "watercolor") Color.White else Color(0xFF211707), modifier = Modifier.size(13.dp))
-                            Text("İzle", color = if (homeTheme.id == "watercolor") Color.White else Color(0xFF211707), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(LauncherHomePolicy.heroActionLabel(featured != null), color = if (homeTheme.id == "watercolor") Color.White else Color(0xFF211707), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Row(Modifier.align(if (homeTheme.isArtReferenceTheme()) Alignment.BottomStart else Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(18.dp))
+                    if (LauncherHomePolicy.hasCarouselNavigation(featuredItems.size)) Row(Modifier.align(if (homeTheme.isArtReferenceTheme()) Alignment.BottomStart else Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(18.dp))
                         .background(if (homeTheme.isArtReferenceTheme()) homePanel(homeTheme).copy(alpha=.90f) else Color.Black.copy(alpha = .70f)).padding(horizontal = 3.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        FocusBox(Modifier.size(24.dp), RoundedCornerShape(12.dp), bareSurface = true,
+                        FocusBox(Modifier.size(if (mobilePreviewInput) 48.dp else 28.dp).semantics { contentDescription = "Önceki içerik" }, RoundedCornerShape(12.dp), bareSurface = true,
                             onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex - 1 + featuredItems.size) % featuredItems.size }) { focusedArrow ->
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("‹", color = if (homeTheme.isArtReferenceTheme()) homeFocus(homeTheme) else if (focusedArrow) Color(0xFFFFD36F) else Color.White, fontSize = 22.sp) }
                         }
-                        Text(if (featuredItems.isEmpty()) "0/0" else "${featuredIndex.coerceIn(0, featuredItems.lastIndex) + 1}/${featuredItems.size}",
+                        Text("${LauncherHomePolicy.carouselIndex(featuredIndex, featuredItems.size) + 1}/${featuredItems.size}",
                             color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        FocusBox(Modifier.size(24.dp), RoundedCornerShape(12.dp), bareSurface = true,
+                        FocusBox(Modifier.size(if (mobilePreviewInput) 48.dp else 28.dp).semantics { contentDescription = "Sonraki içerik" }, RoundedCornerShape(12.dp), bareSurface = true,
                             onClick = { if (featuredItems.size > 1) featuredIndex = (featuredIndex + 1) % featuredItems.size }) { focusedArrow ->
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("›", color = if (homeTheme.isArtReferenceTheme()) homeFocus(homeTheme) else if (focusedArrow) Color(0xFFFFD36F) else Color.White, fontSize = 22.sp) }
                         }
@@ -3204,7 +2660,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             .width(headingWidths[ContinueShelfPrefs.headingWidth.intValue].dp)
                             .height(headingHeights[ContinueShelfPrefs.headingHeight.intValue].dp),
                         RoundedCornerShape(headingRadii[ContinueShelfPrefs.headingRadius.intValue].dp),
-                        onLongClick = { showContinueAppearance = true }, onClick = { }
+                        onLongClick = { showContinueAppearance = true }, onClick = { showContinueAppearance = true }
                     ) { focused ->
                         Box(
                             Modifier.fillMaxSize().background(
