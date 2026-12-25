@@ -106,6 +106,16 @@ internal object HayTvPhoneRemote {
 
     fun localLive(id: String) = id.startsWith("10ca1000")
 
+    /** Recheck current device scope before starting and while a peer-to-peer capture is running. */
+    fun hasLiveScreenScope(phoneHash: String): Boolean {
+        val now = System.currentTimeMillis()
+        return deviceSessions.values.any { device ->
+            device.approved && SCOPE_SCREEN in device.scopes &&
+                (if (device.isRelay) device.relayTokenHash == phoneHash
+                else device.liveId == phoneHash && now - device.createdAt < 24L * 60 * 60 * 1000)
+        }
+    }
+
     fun sendLocal(id: String, kind: String, signal: JSONObject): Boolean {
         val device = deviceSessions.values.firstOrNull {
             !it.isRelay && it.approved && SCOPE_SCREEN in it.scopes && it.liveId == id
@@ -1259,7 +1269,12 @@ internal object HayTvPhoneRemote {
             if (!HayCastRelayClient.updateDeviceScopes(hash, cleanScopes)) return false
         }
         device.scopes = cleanScopes
-        if (SCOPE_SCREEN !in cleanScopes) device.closeLive()
+        if (SCOPE_SCREEN !in cleanScopes) {
+            if (device.isRelay) device.relayTokenHash?.let { hash ->
+                publishRelaySignal(JSONObject().put("phoneHash", hash).put("kind", "ice")
+                    .put("signal", JSONObject().put("type", "viewer_disconnected")))
+            } else device.closeLive()
+        }
         return true
     }
 
