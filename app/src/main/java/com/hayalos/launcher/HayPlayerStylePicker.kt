@@ -253,11 +253,11 @@ private fun HayPlayerLayoutMiniPreview(
             }
             "IVORY" -> Column(Modifier.fillMaxSize().background(Color(0xFFF8ECDD)).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth().height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(5) { Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0xFFBB925D))) }
+                    repeat(5) { Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0xFF780D2C))) }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Column(Modifier.weight(.27f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        repeat(4) { idx -> Box(Modifier.weight(1f).fillMaxWidth().background(if (idx == 1) Color(0xFFC9A36A) else Color(0xFFE6CEAB))) }
+                        repeat(4) { idx -> Box(Modifier.weight(1f).fillMaxWidth().background(if (idx == 1) Color(0xFFAC4156) else Color(0xFFEAD1CE))) }
                     }
                     Box(Modifier.weight(.46f).fillMaxHeight().background(Color(0xFF423D35)))
                     Column(Modifier.weight(.27f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
