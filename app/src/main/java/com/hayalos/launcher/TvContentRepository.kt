@@ -317,7 +317,8 @@ object HayalPosterRepository {
                 setRequestProperty("Accept", "application/json")
             }
             if (connection.responseCode !in 200..299) null
-            else JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            else JSONObject(BoundedNetworkRead.body(connection, 8 * 1024 * 1024,
+                "İçerik bilgisi 8 MB sınırını aşıyor.").toString(Charsets.UTF_8))
         } catch (_: Exception) {
             null
         } finally {

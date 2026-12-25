@@ -428,7 +428,9 @@ internal object RadioBrowserCatalog {
                     }
                 }.getOrNull() ?: continue
                 try {
-                    val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024 * 1024) }
+                    require(connection.responseCode in 200..299) { "Radyo dizini alınamadı." }
+                    val body = BoundedNetworkRead.body(connection, 8 * 1024 * 1024,
+                        "Radyo dizini 8 MB sınırını aşıyor.").toString(Charsets.UTF_8)
                     found += parseStations(body)
                 } catch (_: Exception) {
                     // Sonraki sorgu veya Radio Browser aynası denenir.
@@ -4325,8 +4327,18 @@ private object HayTvLogoCatalog {
     private fun cachedCatalog(context: Context, fileName: String, address: String): String {
         val directory = File(context.cacheDir, "haytv-logo-catalog").apply { mkdirs() }
         val file = File(directory, fileName)
-        if (file.isFile && System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
-            return file.readText(Charsets.UTF_8)
+        fun readCached(): String? {
+            if (!file.isFile || file.length() !in 2..MAX_CATALOG_BYTES.toLong()) return null
+            return runCatching {
+                val bytes = file.inputStream().use {
+                    BoundedNetworkRead.bytes(it, MAX_CATALOG_BYTES, "Kanal logo kataloğu boyutu geçersiz.")
+                }
+                require(bytes.size >= 2)
+                bytes.toString(Charsets.UTF_8)
+            }.getOrNull()
+        }
+        if (System.currentTimeMillis() - file.lastModified() <= CACHE_MAX_AGE) {
+            readCached()?.let { return it }
         }
         return try {
             val connection = (URL(address).openConnection() as HttpURLConnection).apply {
@@ -4341,7 +4353,8 @@ private object HayTvLogoCatalog {
                 require(responseCode == HttpURLConnection.HTTP_OK) {
                     "Kanal logo kataloğu alınamadı (HTTP $responseCode)."
                 }
-                val bytes = connection.inputStream.use { it.readBytes() }
+                val bytes = BoundedNetworkRead.body(connection, MAX_CATALOG_BYTES,
+                    "Kanal logo kataloğu boyutu geçersiz.")
                 require(bytes.size in 2..MAX_CATALOG_BYTES) { "Kanal logo kataloğu boyutu geçersiz." }
                 file.writeBytes(bytes)
                 bytes.toString(Charsets.UTF_8)
@@ -4349,8 +4362,7 @@ private object HayTvLogoCatalog {
                 connection.disconnect()
             }
         } catch (error: Exception) {
-            if (file.isFile && file.length() in 2..MAX_CATALOG_BYTES.toLong()) file.readText(Charsets.UTF_8)
-            else throw error
+            readCached() ?: throw error
         }
     }
 
