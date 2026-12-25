@@ -540,7 +540,17 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_player_single_entry_and_focus_routing(self):
         player = source("HayTvPlayer.kt")
         helper = source("HayTvRemoteNavigation.kt")
-        self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 1)
+        # One primary EPG control per placement, not one literal for every layout:
+        # legacy/compact top, Nova bottom, Mosaic right, Ivory bottom.
+        self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 3)
+        self.assertIn('if (mediaMode == "live" && !approvedWide) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
+        self.assertIn('if (novaPanel && mediaMode == "live") nowNextStrip(true)', player)
+        self.assertIn('if (mosaicPanel && mediaMode == "live") nowNextStrip(false)', player)
+        self.assertIn('if (nova) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
+        self.assertIn('focusIdentity = "mosaic_epg") { epgDialog = true }', player)
+        self.assertIn('focusIdentity = "ivory_bottom_epg") { epgDialog = true }', player)
+        self.assertIn('if (mediaMode == "live" && !novaPanel && !mosaicPanel)', player)
+        self.assertIn('else if (!ivoryPanel) {', player)
         self.assertNotIn('PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi"', player)
         self.assertNotIn("quickMenuDialog", player)
         self.assertNotIn("TrackSelectionDialogBuilder", player)
@@ -597,10 +607,25 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_premium_visual_routes(self):
         player = source("HayTvPlayer.kt")
-        self.assertIn('player_visual_style', player)
+        policy = source("HayTvApprovedPlayerPolicy.kt")
+        self.assertIn('HayTvApprovedPlayerPolicy.preferenceKey(themeId)', player)
+        self.assertIn('HayTvApprovedPlayerPolicy.preferenceKey(playerThemeId)', player)
+        self.assertIn('HayTvApprovedPlayerPolicy.resolve(themeId, visualStyle)', player)
+        self.assertIn('player_visual_style', policy)
+        for theme_id in ("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge"):
+            self.assertIn(theme_id, policy)
+        for tag in ("hayplayer_nova_channels", "hayplayer_nova_epg", "hayplayer_mosaic_actions",
+                    "hayplayer_mosaic_carousel", "hayplayer_ivory_channels", "hayplayer_ivory_epg",
+                    "hayplayer_ivory_top_controls"):
+            self.assertIn(tag, player)
+        self.assertIn('val frameActive = frameLayout != null && controlsVisible', player)
+        self.assertIn('surfaceModifier = videoViewport', player)
+        self.assertIn('modifier = videoViewport.focusProperties', player)
+        self.assertIn('if (frameActive) Modifier.fillMaxSize().padding(', player)
         self.assertIn('LocalPlayerCinema provides premium', player)
         self.assertIn('PremiumPlayerRibbon(', player)
-        self.assertIn('player_visual_style', source("HayalSettingsCatalog.kt"))
+        # The independently delivered settings migration may share the policy helper.
+        self.assertRegex(source("HayalSettingsCatalog.kt"), r'player_visual_style|HayTvApprovedPlayerPolicy\.preferenceKey')
         self.assertIn('showDetailPanel=wide&&maxWidth>=850.dp', source("HayBookPage.kt"))
         self.assertIn('HayCastConnectionHero(', source("PhoneEditCenter.kt"))
         self.assertIn('premiumControlShape', source("Widgets.kt"))
