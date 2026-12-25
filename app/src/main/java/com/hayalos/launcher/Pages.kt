@@ -2102,17 +2102,24 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var favoriteSettingTabs by remember { mutableStateOf(SettingsCenterStore.favoriteTabs(ctx)) }
     var recentSettingTabs by remember { mutableStateOf(SettingsCenterStore.recentTabs(ctx)) }
     var settingsQuickFilter by rememberSaveable { mutableStateOf("all") }
+    // The detail filter narrows existing rows only; global search always examines all rows.
+    var settingsAreaScope by rememberSaveable(tab) { mutableStateOf(SettingsAppearanceScopes.ALL) }
     val undoStack = remember { SettingsUndoStack() }
     var undoRevision by remember { mutableIntStateOf(0) }
     var catalogRevision19 by remember { mutableIntStateOf(0) }
     var catalogRevision20 by remember { mutableIntStateOf(0) }
     var catalogRevision21 by remember { mutableIntStateOf(0) }
+    val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
+    val playerVisualKey = HayTvApprovedPlayerPolicy.preferenceKey(activeTheme.id)
+    val playerDefaultStyle = HayTvApprovedPlayerPolicy.defaultStyle(activeTheme.id)
     val hayTvPlayerPrefs = remember(ctx) { ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE) }
-    var playerVisualStyle by remember(ctx) { mutableStateOf(hayTvPlayerPrefs.getString("player_visual_style", "classic") ?: "classic") }
+    var playerVisualStyle by remember(ctx, playerVisualKey) {
+        mutableStateOf(HayTvApprovedPlayerPolicy.normalize(activeTheme.id, hayTvPlayerPrefs.getString(playerVisualKey, playerDefaultStyle)))
+    }
     var activeUndoToast by remember { mutableStateOf<Toast?>(null) }
-    androidx.compose.runtime.DisposableEffect(hayTvPlayerPrefs) {
+    androidx.compose.runtime.DisposableEffect(hayTvPlayerPrefs, playerVisualKey) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, _ ->
-            playerVisualStyle = prefs.getString("player_visual_style", "classic") ?: "classic"
+            playerVisualStyle = HayTvApprovedPlayerPolicy.normalize(activeTheme.id, prefs.getString(playerVisualKey, playerDefaultStyle))
             catalogRevision21++
         }
         hayTvPlayerPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -2144,7 +2151,6 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     var customShelfKind by rememberSaveable { mutableStateOf("movie") }
     val glassNames = listOf("Düşük", "Orta", "Yüksek")
     val sizeNames = listOf("Küçük", "Orta", "Büyük")
-    val activeTheme = Themes[c.theme.intValue.coerceIn(0, Themes.size - 1)]
     val settingsUiContext = ctx
     var settingsUiRevision by remember { mutableIntStateOf(0) }
     val compactSettingCards = remember(settingsUiRevision) { SettingsPresentationPrefs.compactCards(settingsUiContext) }
@@ -2367,8 +2373,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             undoStack.push(label) { undo(); catalogRevision20++ }; undoRevision++
         }
     }
-    val tabCatalog21 = remember(catalogRevision21) {
-        HayalSettingsCatalog.hayPlayerRows(ctx) { label, undo ->
+    val tabCatalog21 = remember(catalogRevision21, activeTheme.id) {
+        HayalSettingsCatalog.hayPlayerRows(ctx, activeTheme.id) { label, undo ->
             undoStack.push(label) { undo(); catalogRevision21++ }; undoRevision++
         }
     }
@@ -2562,7 +2568,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             },
             SRow("Dock uygulamalarını yönet", "${store.dock.size} özel uygulama • ana ekranda uzun basarak sırala", "Uygulamalar") { ui.goApps("Tümü") },
             SRow("Dock'u varsayılana döndür", "Özel dock sırasını temizle", "Sıfırla") { showDockResetConfirm = true }
-        )
+        ) + HayalSettingsCatalog.dockDetailedRows(ctx) { label, revert ->
+            undoStack.push(label) { revert(); dockSettingsRevision++ }
+            undoRevision++
+        }.map { row ->
+            SRow(row.title, row.desc, row.value) { row.onClick(); dockSettingsRevision++ }
+        }
         6 -> listOf(
             SRow("Sinema sahnesi", "Kızıl tema ve sade widget düzeni uygular", "Uygula") { c.applyPreset("cinema") },
             SRow("Oyun sahnesi", "Cyber tema ve belirgin kumanda odağı uygular", "Uygula") { c.applyPreset("game") },
@@ -2820,7 +2831,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         mapOf(
             1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
-            5 to 18, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
+            5 to 24, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
             10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 25, 16 to 5, 18 to 2
         )
     }
@@ -2858,6 +2869,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             settingsViewMode = SettingsViewMode.ADVANCED
                         }
                         settingsQuickFilter = "all"
+                        settingsAreaScope = SettingsAppearanceScopes.ALL
                         showCategories = false
                         settingQuery = ""
                         tab = tabId
@@ -2870,8 +2882,9 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 SRow(prefix + r.title, r.desc, "Ayara git", r.onClick)
             }
         } else {
-            if (settingsViewMode == SettingsViewMode.ADVANCED) rows else rows.filter {
-                !SettingsCenterStore.isAdvancedOnlyRow(it.title)
+            rows.filter { row ->
+                SettingsAppearanceScopes.matches(tab, settingsAreaScope, row.title) &&
+                    (settingsViewMode == SettingsViewMode.ADVANCED || !SettingsCenterStore.isAdvancedOnlyRow(row.title))
             }
         }
         val activeTabTitle = if (settingQuery.trim().isNotEmpty()) "Tüm ayarlarda ara: \"${settingQuery.trim()}\""
@@ -2906,10 +2919,11 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 if(settingQuery.isNotBlank())FocusBox(Modifier.minimumInteractiveComponentSize().size(34.dp),RoundedCornerShape(7.dp),onClick={settingQuery=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=homeInk(activeTheme),modifier=Modifier.size(16.dp))}
             }
 
-            if (!shortLandscape) LazyRow(
+            // Undo and view-mode controls must remain reachable on short landscape screens.
+            LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().height(34.dp)
+                modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else 34.dp)
             ) {
                 if (lastUndoLabel != null) {
                     item {
@@ -3077,6 +3091,27 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
 
 
+                val appearanceScopes = SettingsAppearanceScopes.options(tab)
+                if (query.isEmpty() && appearanceScopes.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 30.dp else 39.dp)
+                            .testTag("settings-area-scopes").focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(appearanceScopes.size) { index ->
+                            val area = appearanceScopes[index]
+                            val count = rows.count { SettingsAppearanceScopes.matches(tab, area.id, it.title) }
+                            SettingsCategoryItem("${area.label} ($count)", settingsAreaScope == area.id,
+                                Modifier.width(if (compact) 136.dp else 170.dp)
+                                    .height(if (shortLandscape) 29.dp else 37.dp)
+                                    .testTag("settings-area-${area.id}")
+                                    .then(if (filteredRows.isEmpty()) Modifier else Modifier.focusProperties { down = firstSettingsFocus })) {
+                                settingsAreaScope = area.id
+                            }
+                        }
+                    }
+                }
+
                 if (tab == HayalSettingsCatalog.TAB_PLAYER_MEDIA && query.isEmpty() && !shortLandscape) {
                     HayPlayerVisualStylePicker(
                         activeStyle = playerVisualStyle,
@@ -3086,12 +3121,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             if (nextStyle != playerVisualStyle) {
                                 val prevStyle = playerVisualStyle
                                 undoStack.push("HayPlayer arayüz tasarımı") {
-                                    hayTvPlayerPrefs.edit().putString("player_visual_style", prevStyle).apply()
+                                    hayTvPlayerPrefs.edit().putString(playerVisualKey, prevStyle).apply()
                                     playerVisualStyle = prevStyle
                                     catalogRevision21++
                                 }
                                 undoRevision++
-                                hayTvPlayerPrefs.edit().putString("player_visual_style", nextStyle).apply()
+                                hayTvPlayerPrefs.edit().putString(playerVisualKey, nextStyle).apply()
                                 playerVisualStyle = nextStyle
                                 catalogRevision21++
                             }
@@ -3105,7 +3140,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                             else "Aramanla eşleşen ayar bulunamadı.", color = homeMuted(activeTheme), fontSize = 11.sp)
                     }
                 } else {
-                    androidx.compose.runtime.key(tab, settingsViewMode, query.isNotEmpty()){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
+                    androidx.compose.runtime.key(tab, settingsViewMode, query.isNotEmpty(), settingsAreaScope){SettingsList(filteredRows, Modifier.weight(1f).fillMaxWidth().testTag("settings-tab-$tab"),
                         compactCards = compactSettingCards || shortLandscape,
                         showDescriptions = showSettingDescriptions && !shortLandscape, firstFocus = firstSettingsFocus,
                         jumpTitle = jumpTitle, onJumpHandled = { jumpTitle = null })}
