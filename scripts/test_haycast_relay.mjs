@@ -85,9 +85,12 @@ vm.runInNewContext(swSource,{self:workerSelf,caches,Request,Response,URL,fetch:a
 async function lifecycle(name){let task;handlers[name]({waitUntil(value){task=value;}});await task;}
 await lifecycle('install');
 stores.set('haycast-shell:'+scope+':v72',new Map());
+stores.set('haycast-shell:'+scope+':v73',new Map());
 stores.set('unrelated-cache',new Map());
 await lifecycle('activate');
 assert.equal(stores.has('haycast-shell:'+scope+':v72'),false);
+assert.equal(stores.has('haycast-shell:'+scope+':v73'),false);
+assert.equal(stores.has('haycast-shell:'+scope+':v74'),true);
 assert.equal(stores.has('unrelated-cache'),true);
 function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
 assert.equal(runFetch('index.html?token=secret'),undefined);
@@ -97,3 +100,41 @@ networkOnline=false;
 assert.match(await(await runFetch('index.html',{mode:'navigate'})).text(),/^shell/);
 assert.match(await(await runFetch('icon.svg')).text(),/^shell/);
 console.log('HayCast self-disconnect isolation and service worker offline/update/cache checks passed.');
+
+// Exercise the actual layout reordering function with a minimal DOM contract.
+// Browser CI separately tests pixel overflow and the real HTTP command for each style.
+const pwaHtml=readFileSync(new URL('../haycast-pwa/index.html',import.meta.url),'utf8');
+const arrangement=pwaHtml.slice(pwaHtml.indexOf('const remoteGroupOrder='),pwaHtml.indexOf('function applyPrefs()'));
+const defaultGroups=['.session','.v8system','.v8main','.v8split','.v8input','.v8media','#haybookRemote','.v8tools','.remote-feedback'];
+const expectedOrders={
+ 'nova-command':['.session','.v8system','.v8main','.v8split','.v8media','.v8input','.v8tools','#haybookRemote','.remote-feedback'],
+ 'mosaic-pro':['.session','.v8main','.v8media','.v8split','.v8input','.v8system','#haybookRemote','.v8tools','.remote-feedback'],
+ 'ivory-lounge':['.session','.v8system','.v8main','.v8media','.v8split','.v8input','#haybookRemote','.v8tools','.remote-feedback']
+};
+const groupNodes=defaultGroups.map(selector=>({selector}));
+const split=groupNodes[3],numbers={selector:'.v8numbers'},apps={selector:'.v8apps'};
+split.children=[numbers,apps];
+split.querySelector=selector=>split.children.find(node=>node.selector===selector);
+Object.defineProperty(split,'firstElementChild',{get:()=>split.children[0]});
+split.prepend=node=>{split.children=[node,...split.children.filter(child=>child!==node)];};
+const shell={children:[...groupNodes],dataset:{}, querySelector:selector=>groupNodes.find(node=>node.selector===selector.replace(':scope > ','')),
+ append(node){this.children=this.children.filter(child=>child!==node);this.children.push(node);},contains(node){return this.children.includes(node);}};
+const names={'nova-command':'Nova Command','mosaic-pro':'Mosaic Pro','ivory-lounge':'Ivory Lounge'},brand={textContent:''};
+const layoutContext=vm.createContext({document:{querySelector:()=>shell,activeElement:null},isApprovedStyle:style=>style in names,approvedStyles:names,$:()=>brand});
+vm.runInContext(arrangement,layoutContext);
+for(const [style,expected] of Object.entries(expectedOrders)){
+ vm.runInContext('arrangeRemote('+JSON.stringify(style)+')',layoutContext);
+ assert.deepEqual(shell.children.map(node=>node.selector),expected);
+ assert.equal(shell.dataset.premiumLayout,style);
+ assert.equal(split.firstElementChild,style==='mosaic-pro'?apps:numbers);
+ assert.equal(brand.textContent,names[style].toUpperCase());
+ assert.equal(new Set(shell.children).size,9);
+}
+for(const style of ['orbit','mosaic','frost','flat','glass','3d']){
+ vm.runInContext('arrangeRemote('+JSON.stringify(style)+')',layoutContext);
+ assert.equal(new Set(shell.children).size,9);
+}
+assert.deepEqual(shell.children.map(node=>node.selector),defaultGroups);
+assert.equal(split.firstElementChild,numbers);
+assert.equal(shell.dataset.premiumLayout,undefined);
+console.log('HayCast all nine layout switches preserve the original DOM controls and restore the classic order.');
