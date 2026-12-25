@@ -96,32 +96,25 @@ private fun signatureSkin(id: String, title: String, description: String, base: 
 }
 internal val SignatureSkins = listOf(
     signatureSkin("skin-nature", "Doğa", "Orman ve toprak", 0xFF172D21, 0xFF304A30, 0xFFC8E39A, 0xFFE1DEA8, 0xFF829B62, 0xFF50785A, 0xFF65894E, 0xFF87985D, 0xFF827457, 0xFF537F79, light = false),
-    signatureSkin("skin-love", "Aşk", "Gül ve mürdüm", 0xFF431C29, 0xFF632D3B, 0xFFF0A5B1, 0xFFF2C5A9, 0xFFB97581, 0xFF995D7A, 0xFFA56E89, 0xFFAD858C, 0xFF986A71, 0xFF745E8E, light = false),
     signatureSkin("skin-islamic", "İslami", "Zümrüt ve altın", 0xFF082D34, 0xFF104D4C, 0xFFE7CB87, 0xFFB9E3D6, 0xFFC0A469, 0xFF4C8772, 0xFF648D79, 0xFF9E884F, 0xFF728766, 0xFF567B86, light = false),
     signatureSkin("skin-space", "Uzay", "Yıldızlar ve yörünge", 0xFF0D122F, 0xFF202446, 0xFF97C9F5, 0xFFC0AFF4, 0xFF7577B1, 0xFF6263A0, 0xFF5D77AD, 0xFF7763A0, 0xFF477E9C, 0xFF8E729F, light = false),
-    signatureSkin("skin-light", "Light", "Fildişi ve grafit", 0xFFE6EDF3, 0xFFF7F9FC, 0xFF31789D, 0xFF8A6038, 0xFF9BB4C8, 0xFF527B9C, 0xFF598C80, 0xFF8B779C, 0xFFAB7958, 0xFF6D83A5, light = true),
-    signatureSkin("skin-tech", "Teknoloji", "Grafit ve turkuaz", 0xFF082A32, 0xFF123A42, 0xFF8EDDD9, 0xFFB5D8D9, 0xFF588F97, 0xFF397E89, 0xFF537F9F, 0xFF5C9090, 0xFF64856E, 0xFF7789AA, light = false),
-    signatureSkin("skin-art", "Sanat", "Mat boya ve tuval", 0xFF3A3030, 0xFF493F3B, 0xFFE4C8A3, 0xFFA9D6CC, 0xFFB4967B, 0xFFA26A73, 0xFF7C85A5, 0xFFA99066, 0xFF638B89, 0xFF976F9C, light = false),
-    signatureSkin("skin-animals", "Hayvanlar", "Safari ve doğal tonlar", 0xFF393420, 0xFF444B29, 0xFFD6E3A1, 0xFFE6C188, 0xFFA6A06C, 0xFF7E8456, 0xFFA28859, 0xFF708B72, 0xFFA17B60, 0xFF667E85, light = false),
-    signatureSkin("skin-history", "Tarih", "Taş ve bronz", 0xFF473323, 0xFF504033, 0xFFE5C891, 0xFFE6C497, 0xFFB2986F, 0xFF917451, 0xFFA28D68, 0xFF85766C, 0xFF8D8260, 0xFF9D6E62, light = false),
-    signatureSkin("skin-gs", "Galatasaray", "Sarı ve kırmızı", 0xFF301B21, 0xFF452831, 0xFFF0C873, 0xFFE69B8E, 0xFFB88969, 0xFFAC645D, 0xFFAF8A4C, 0xFF8E5664, 0xFF9D7658, 0xFFC09259, light = false),
-    signatureSkin("skin-fb", "Fenerbahçe", "Sarı ve lacivert", 0xFF12213B, 0xFF253654, 0xFFE6CB7B, 0xFFA6BCE1, 0xFF8B9FC5, 0xFF617CA9, 0xFFA99558, 0xFF728BB8, 0xFFB2A16D, 0xFF506D9A, light = false),
-    signatureSkin("skin-bjk", "Beşiktaş", "Siyah ve beyaz", 0xFF15191D, 0xFF292E34, 0xFFD7DCE1, 0xFFB0C0C7, 0xFF858F9B, 0xFF6E7987, 0xFF929AA4, 0xFF65777C, 0xFF9A9B97, 0xFF7B8493, light = false),
-    signatureSkin("skin-ts", "Trabzonspor", "Bordo ve mavi", 0xFF242337, 0xFF39334B, 0xFFA9D4E8, 0xFFE1A5B5, 0xFF8A91B3, 0xFF8A536E, 0xFF587FA5, 0xFFA66B83, 0xFF6C94AD, 0xFF776B94, light = false),
-    signatureSkin("skin-sunset", "Gün Batımı", "Mercan ve amber", 0xFF322225, 0xFF4A3338, 0xFFF2BD9B, 0xFFE7A68C, 0xFFC29280, 0xFFAD7562, 0xFFBB8C53, 0xFF9A677B, 0xFF837CA1, 0xFFAD806E, light = false),
-    signatureSkin("skin-sea", "Sahil", "Okyanus ve kum", 0xFF102D38, 0xFF224451, 0xFFA2DBDF, 0xFFE3D0A5, 0xFF79A6AB, 0xFF4B8C9F, 0xFF609E9C, 0xFF8E9C7C, 0xFF6284AA, 0xFF97A6A0, light = false),
-    // Append only: existing installations persist the catalogue index.
-    signatureSkin("skin-polar", "Kutup Işıkları", "Buz mavisi ve nane", 0xFF051426, 0xFF102F43, 0xFF80F8DA, 0xFFB3CBFF, 0xFF55ADBC, 0xFF126C78, 0xFF31558C, 0xFF43528B, 0xFF286D6B, 0xFF3C608A, light = false),
-    signatureSkin("skin-copper", "Bakır Atlas", "Antrasit ve işlenmiş bakır", 0xFF151719, 0xFF302725, 0xFFFFBF85, 0xFFFFE3B9, 0xFFD3976D, 0xFF8B4F37, 0xFF6E5945, 0xFF73494B, 0xFF455E62, 0xFF885B37, light = false),
-    signatureSkin("skin-pearl", "Gece Sedefi", "İnci pembesi ve ametist", 0xFF190D29, 0xFF39203F, 0xFFFFC6ED, 0xFFDBD0FF, 0xFFB598D5, 0xFF7F456F, 0xFF634986, 0xFF754D70, 0xFF475B86, 0xFF8D4E66, light = false),
-    signatureSkin("skin-mystic", "Mistik", "Safir ve ay ışığı", 0xFF0D0A20, 0xFF221B43, 0xFFE3C690, 0xFFC0B6FF, 0xFFA698CC, 0xFF6C4B72, 0xFF4A558C, 0xFF55497A, 0xFF415A7D, 0xFF7B5659, light = false),
+    // Existing theme IDs and their visual styles remain stable.
     signatureSkin("skin-aurora-glass", "Aurora Glass", "Kuzey ışıkları • mor ve turkuaz", 0xFF080C24, 0xFF151B39, 0xFFB699FF, 0xFF62E6EC, 0xFF766DB9, 0xFF7350C9, 0xFF267EB4, 0xFF319FA6, 0xFFA655B6, 0xFF4359A1, light = false),
     signatureSkin("skin-obsidian-cinema", "Obsidian Cinema", "Sinematik siyah • amber ve bakır", 0xFF101013, 0xFF24201E, 0xFFFFCB83, 0xFFE2A36C, 0xFFA47E56, 0xFF885632, 0xFFAB7842, 0xFF76665B, 0xFF805047, 0xFF545F69, light = false),
     signatureSkin("skin-solar-luxe", "Solar Luxe", "Aydınlık cam • mercan ve gök mavisi", 0xFFEAF2FC, 0xFFF9FAFF, 0xFFAE492F, 0xFF286690, 0xFF8DACC7, 0xFF567EAC, 0xFFB56A55, 0xFFAB8964, 0xFF508C91, 0xFF8D75AD, light = true),
+    signatureSkin("skin-nova-command", "Nova Command", "Lacivert ve şampanya altını • sol gezinme, sağ dock", 0xFF090F1A, 0xFF182638, 0xFFF1D19A, 0xFF7EA5DA, 0xFFB69B72, 0xFF304765, 0xFF62543B, 0xFF435F82, 0xFF32465B, 0xFF71654D, light = false),
+    signatureSkin("skin-mosaic-pro", "Mosaic Pro", "Zümrüt ve nane • modüler kartlar", 0xFF071A13, 0xFF102C23, 0xFF7CFF68, 0xFF55DCC0, 0xFF397D62, 0xFF20553F, 0xFF216E50, 0xFF71562E, 0xFF32536B, 0xFF31594E, light = false),
+    signatureSkin("skin-ivory-lounge", "Ivory Lounge", "Fildişi ve bordo • editoryal düzen", 0xFFF6EEE3, 0xFFFFF9F1, 0xFF7C1933, 0xFF986541, 0xFFC2A88D, 0xFFE6D7C7, 0xFFE9CFC1, 0xFFD4BDAB, 0xFFC39F8C, 0xFFECE0CF, light = true),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
-internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false): Int = if (artCatalog) index.coerceIn(0, Themes.lastIndex) else 0
-internal fun signatureLayoutId(id: String): String = if (id == "midnight" || id in SignatureSkins) "midnight" else id
+internal val approvedLayoutThemeIds = setOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge")
+internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false, stableId: String? = null): Int =
+    ThemeSelectionPolicy.resolve(stableId, index, artCatalog, Themes.map { it.id })
+internal fun signatureLayoutId(id: String): String = when {
+    id in approvedLayoutThemeIds -> id
+    id == "midnight" || id in SignatureSkins -> "midnight"
+    else -> id
+}
 
 val HayalMainDockPalette = listOf(
     Color(0xFF985666), Color(0xFF86596B), Color(0xFF497EA1), Color(0xFF516C9B),

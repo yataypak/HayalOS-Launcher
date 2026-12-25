@@ -564,7 +564,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_full_bleed_backdrops(self):
         scene = source("SignatureBackdrop.kt")
-        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea", "polar", "copper", "pearl", "mystic", "aurora-glass", "obsidian-cinema", "solar-luxe"):
+        for name in ("nature", "islamic", "space", "aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge"):
             self.assertIn('"skin-' + name + '"', scene)
         self.assertIn("SignatureSceneBackdrop(theme, modifier)", source("TvThemeCatalog.kt"))
         self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
@@ -581,8 +581,8 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 22)
-        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe"):
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 9)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge"):
             self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)
