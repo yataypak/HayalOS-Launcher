@@ -39,7 +39,7 @@ QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye
 
 ### Ayarlar ve kumanda
 
-463 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
 
 ### Modüler altyapı
 
@@ -54,7 +54,7 @@ Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli 
 
 ## Güncel ana dal
 
-23 tema, 6 PWA görünümü, 3 Player görünümü ve 463 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
+23 tema, 6 PWA görünümü, 3 Player görünümü ve 419 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
 
 Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
 
