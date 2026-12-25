@@ -1402,8 +1402,8 @@ private fun HayTvPlayerSession.PlayerContent(
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
             if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
+            if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kişisel kaynak olarak kullanmak için önce yayın hakkını kontrol edip onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
             if (channels.any { it.sourceId == radioSource.id } && pendingHomeOpen?.first != radioSource.id) return@LaunchedEffect
-            if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kullanmak için Hazır kaynaklar bölümünden onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
             val generation=manualSelectionGeneration
             loading = true
             try {
@@ -1437,12 +1437,15 @@ private fun HayTvPlayerSession.PlayerContent(
         scope.launch {
             sourceCenterLoading = true
             sourceCenterError = ""
-            val builtIn = (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS).firstOrNull {
-                it.type == type && (it.address == address.trim() || type == "radio-browser")
-            }
+            val builtIn = HayTvSourceConsent.builtInForImport(address, type)
             if (builtIn != null) {
+                if (!HayTvSourceConsent.builtInAllowed(context, builtIn)) {
+                    sourceCenterVisible = true
+                    sourceCenterError = "Topluluk dizinini kişisel kaynak olarak eklemek için önce kullanım onayı ver."
+                    sourceCenterLoading = false
+                    return@launch
+                }
                 sourceCenterVisible = false
-                HayTvSourceConsent.accept(context,builtIn.address,builtIn.type)
                 activeSourceId = builtIn.id
                 if (builtIn.type == "radio-browser") {
                     val refreshed = loadHayTvEntries(context, builtIn)
@@ -1486,9 +1489,9 @@ private fun HayTvPlayerSession.PlayerContent(
                     "Kaynakta içe aktarılabilir TV, film veya dizi içeriği bulunamadı."
                 }
                 val taggedEntries = entries.map { it.copy(sourceId = source.id) }
-                IptvHomeContentRepository.save(context, source, entries)
-                val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
+                val saved = IptvVault.loadForWrite(context).filterNot { it.id == source.id } + source
                 IptvVault.save(context, saved)
+                IptvHomeContentRepository.save(context, source, taggedEntries)
                 sources = HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + saved
                 activeSourceId = source.id
                 allEntries = allEntries.filterNot { it.sourceId == source.id } + taggedEntries
@@ -1818,7 +1821,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val ordered = listOfNotNull(preferredSource) + loadableSources.filterNot { it.id == preferredSource?.id }
             val results = kotlinx.coroutines.channels.Channel<Pair<IptvSource, Result<List<IptvEntry>>>>(2)
             val failures = mutableListOf<String>()
-            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" && (it.id == requestedSourceId || HayTvSourceConsent.builtInAllowed(context,it)) }?.id
+            val radioSourceId = allSources.firstOrNull { it.type == "radio-browser" && HayTvSourceConsent.builtInAllowed(context,it) }?.id
             var initialOpened = false
             if (radioSourceId != null && (pendingHomeOpen?.first == radioSourceId || (pendingHomeOpen==null&&lastKey?.substringBefore("|")==radioSourceId))) {
                 setMediaMode("radio", radioSourceId)
@@ -3660,9 +3663,10 @@ private fun HayTvPlayerSession.PlayerContent(
                                 require(entries.any { it.kind in setOf("live", "radio", "movie", "series", "episode") }) {
                                     "Kaynakta TV, film veya dizi içeriği bulunamadı."
                                 }
+                                val saved = IptvVault.loadForWrite(context).filterNot { it.id == source.id } + source
+                                IptvVault.save(context, saved)
                                 IptvHomeContentRepository.save(context, source, entries)
-                                val saved = IptvVault.load(context).filterNot { it.id == source.id } + source
-                                IptvVault.save(context, saved); sources = HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + saved; activeSourceId = source.id
+                                sources = HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + saved; activeSourceId = source.id
                                 editingSourceId = ""
                                 allEntries = allEntries.filterNot { it.sourceId == source.id } +
                                     entries.map { it.copy(sourceId = source.id) }
@@ -3692,7 +3696,16 @@ private fun HayTvPlayerSession.PlayerContent(
                 confirmButton = {
                     HayTvTextButton(onClick = {
                         val remaining = sources.filterNot { it.id == deleteSourceId }
-                        IptvVault.save(context, remaining)
+                        val removed = runCatching {
+                            IptvVault.save(context, remaining)
+                        }.onFailure {
+                            sourceCenterError = it.message ?: "Kayıtlar korunuyor; kaynak silinemedi."
+                            sourceCenterVisible = true
+                        }.isSuccess
+                        if (!removed) {
+                            deleteSourceId = ""
+                            return@HayTvTextButton
+                        }
                         IptvHomeContentRepository.removeSource(context, deleteSourceId)
                         sources = remaining
                         allEntries = allEntries.filterNot { it.sourceId == deleteSourceId }

@@ -2817,7 +2817,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                             item.posterUri, item.packageName, item.contentType.takeIf { it in setOf("movie", "series") } ?: "tv", item.lastEngagement, item.positionMs, item.durationMs, intentUri = item.intentUri,
                             genres = item.genres))
                     }
-                    val knownSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val knownSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES.filter { HayTvSourceConsent.builtInAllowed(context, it) }).map { it.id }.toSet()
                     val watched = HayTvWatchHistory.read(context).filter { it.sourceId in knownSources }
                     watched.forEach { item ->
                         add(MosaicMediaEntry("iptv-watch:${item.sourceId}:${item.itemId}",item.title,item.subtitle,item.artwork,"",
@@ -2838,7 +2838,7 @@ private fun MosaicMediaPanels(ui: UiCtx, compact: Boolean, accent: Color, conten
                 }.distinctBy { it.id }.sortedByDescending { it.timestamp }.take(60)
 
                 fun catalog(kind: String): List<MosaicMediaEntry> {
-                    val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES).map { it.id }.toSet()
+                    val allowedSources = (IptvVault.load(context) + HAYALOS_BUILTIN_IPTV_SOURCES.filter { HayTvSourceConsent.builtInAllowed(context, it) }).map { it.id }.toSet()
                     val stremioPackage = MediaCardFeedPreferences.installedApps(context).firstOrNull { app ->
                         app.packageName.startsWith("com.stremio.") && MediaCardFeedPreferences.includes(context, app.packageName)
                     }?.packageName.orEmpty()

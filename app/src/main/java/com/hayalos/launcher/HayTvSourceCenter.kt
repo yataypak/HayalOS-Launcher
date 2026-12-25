@@ -55,7 +55,7 @@ private val hayTvReadySources = listOf(
     HayTvReadySource("tr-radio", "Türkiye • Radyo dizini", "Radio Browser topluluk dizini • yayıncı izinleri doğrulanmadı", "Türkiye",
         "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR&limit=500&hidebroken=true&order=votes&reverse=true", "github.com/RadioBrowser",
         "İstasyonlar M3U yerine JSON dizininden keşfedilir. Dizin kaydı yayın lisansı değildir. Gerçek ses kalitesi oynatma sırasında ölçülür; istasyon metaverisi varsa gösterilir.", type = "radio-browser", icon = Icons.Rounded.Radio),
-    HayTvReadySource("verified-world", "Nexus • Çalışan dünya kanalları", "Üçüncü taraf küresel TV dizini • telif onayı gerekli", "Uluslararası",
+    HayTvReadySource("verified-world", "Nexus • Dünya kanal dizini", "Üçüncü taraf küresel TV dizini • telif onayı gerekli", "Uluslararası",
         "https://dearbulut.github.io/iptv/api/v1/channels.online.json", "github.com/dearbulut/iptv",
         "Kanal, logo, yayın adresi ve sağlık bilgileri JSON API üzerinden alınır. EPG eşleşmesi bulunan kanalların program rehberi ayrıca yüklenir.", type = "nexus", icon = Icons.Rounded.Verified),
     HayTvReadySource("open-movies", "Harici film dizini", "Üçüncü taraf VOD dizini • içerik lisansları doğrulanmadı", "Açık içerik",
@@ -123,6 +123,12 @@ internal fun HayTvSourceCenter(
     var acceptedRights by remember(pending){mutableStateOf(false)}
     var customConsent by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    var vaultReadError by remember { mutableStateOf("") }
+    LaunchedEffect(savedSources) {
+        vaultReadError = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { IptvVault.loadForWrite(context) }.exceptionOrNull()?.message.orEmpty()
+        }
+    }
     val muted = Color(0xFFB8BDCE)
     val accent = Color(0xFFAA80FF)
     val panel = Color(0xE8171A27)
@@ -168,6 +174,10 @@ internal fun HayTvSourceCenter(
                     }
                 }
                 Spacer(Modifier.height(5.dp))
+                if (vaultReadError.isNotBlank() || error.isNotBlank()) {
+                    Text(error.ifBlank { vaultReadError }, color = Color(0xFFFF9A9A), fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
                 when (section) {
                     "Kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,11 +235,15 @@ internal fun HayTvSourceCenter(
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(item.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(item.type.uppercase() + if (item.id == activeSourceId) " • ETKİN" else " • KAYITLI",
-                                                color = if (item.id == activeSourceId) Color(0xFF69D6B3) else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            val candidate = item.id.startsWith("hayalos-builtin-") && !HayTvSourceConsent.builtInAllowed(context, item)
+                                            Text(item.type.uppercase() + when {
+                                                candidate -> " • ADAY / ONAY BEKLİYOR"
+                                                item.id == activeSourceId -> " • ETKİN"
+                                                else -> " • KAYITLI"
+                                            }, color = if (candidate) Color(0xFFFFC66D) else if (item.id == activeSourceId) Color(0xFF69D6B3) else muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
                                         HayTvTextButton(onClick = {
-                                            if(item.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,item))pending=HayTvReadySource(item.id,item.name,"Hazır yayın dizini","Türkiye",item.address,"Yayın sağlayıcısı / katalog","Kullanım iznini kontrol et.",item.type)
+                                            if(item.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,item))pending=HayTvReadySource(item.id,item.name,"Topluluk dizini • yayıncı izni belgelenmedi","Türkiye",item.address,"Yayın sağlayıcısı / katalog","Kullanım iznini kontrol et.",item.type)
                                             else onSelectSource(item)
                                         }, enabled = !loading,
                                             modifier = Modifier.onFocusChanged { rowFocused = it.isFocused }) {
@@ -254,8 +268,8 @@ internal fun HayTvSourceCenter(
                     "Hazır kaynaklar" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Column(Modifier.weight(1f)){
-                                Text("Hazır yayın katalogları",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)
-                                Text("Eklemeden önce kaynak izinlerini kontrol et.",color=muted,fontSize=10.sp,maxLines=1)
+                                Text("Yayın dizinleri ve kaynak adayları",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                                Text("Harici TV/radyo dizinleri doğrulanmış yayın değildir. Yalnız yetkili olduğun kaynakları ekle.",color=muted,fontSize=10.sp,maxLines=2)
                             }
                             val (sourceSearchEditing, sourceSearchGate) = rememberTvKeyboardGate()
                             OutlinedTextField(value=search,onValueChange={search=it},readOnly=!sourceSearchEditing,
@@ -398,7 +412,6 @@ internal fun HayTvSourceCenter(
                                 }
                                 if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = accent, strokeWidth = 2.dp)
                             }
-                            if (error.isNotBlank()) Text(error, color = Color(0xFFFF9A9A), fontSize = 12.sp)
                             Spacer(Modifier.height(24.dp))
                         }
                     }
@@ -410,7 +423,7 @@ internal fun HayTvSourceCenter(
     pending?.let { item ->
         HayTvAlertDialog(onDismissRequest = { pending = null }, containerColor = Color(0xFF171522),
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
-            title = { Text("Yayın ve telif sorumluluğu", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Kişisel kaynak ekleme ve kullanım izni", color = Color.White, fontWeight = FontWeight.Bold) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title + " kaynağını HayTv Player'a eklemek üzeresin.", color = Color.White)
                 Text(item.note, color = Color(0xFFD5D0E3), fontSize = 12.sp)
@@ -419,7 +432,7 @@ internal fun HayTvSourceCenter(
                 Text("Kayıt, kopyalama ve paylaşım ayrı izin gerektirebilir. Hak sahibi bildirimi halinde bağlantılar kaldırılabilir. Bu onay HayalOS’un kanuni yükümlülüklerini ortadan kaldırmaz.",color=muted,fontSize=11.sp)
                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=acceptedRights,onCheckedChange={acceptedRights=it});Text("Kullanım hakkını kontrol ettim ve koşulları kabul ediyorum.",color=Color.White,fontSize=12.sp)}
             } },
-            confirmButton = { HayTvTextButton(enabled=acceptedRights,onClick = { HayTvSourceConsent.accept(context,item.url,item.type); pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { HayTvTextButton(enabled=acceptedRights,onClick = { HayTvSourceConsent.accept(context,item.url,item.type); HayTvSourceConsent.builtInForImport(item.url, item.type)?.let { HayTvSourceConsent.accept(context, it.address, it.type) }; pending = null; onImport(item.title, item.url, item.type, "", "", "", HayTvPortalProfile()) }) { Text("Anladım • Kaynağı ekle", color = Color(0xFFBDA4FF)) } },
             dismissButton = { HayTvTextButton(onClick = { pending = null }) { Text("Vazgeç", color = Color.White) } })
     }
     if (customConsent) {
@@ -443,7 +456,7 @@ internal fun HayTvSourceCenter(
             icon = { Icon(Icons.Rounded.GppMaybe, null, tint = Color(0xFFFFC66D)) },
             title = { Text("Kaynak eklemeden önce", color = Color.White) },
             text = { Text("Bu kaynağın yayınlarını kullanma ve izleme hakkına sahip olduğunu onaylamalısın. Üçüncü taraf M3U/JSON dosyaları veya hesaplar telif ihlali içerebilir. HayalOS kaynak sağlayıcısı değildir; izinsiz yayınları doğrulayamaz. Kendi eklediğin kaynakları hukuka uygun kullanmakla sorumlusun; bu durum HayalOS’un kanuni yükümlülüklerini kaldırmaz. Yalnızca yetkili olduğun kaynaklarla devam et.", color = Color(0xFFD5D0E3), fontSize = 12.sp) },
-            confirmButton = { HayTvTextButton(onClick = { HayTvSourceConsent.accept(context,url,type); customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
+            confirmButton = { HayTvTextButton(onClick = { HayTvSourceConsent.accept(context,url,type); HayTvSourceConsent.builtInForImport(url, type)?.let { HayTvSourceConsent.accept(context, it.address, it.type) }; customConsent = false; onImport(sourceName.ifBlank { "Kişisel IPTV Kaynağım" }, url, type, if (type in setOf("xtream", "stalker", "enigma2", "tvheadend")) username.trim() else "", if (type in setOf("xtream", "enigma2", "tvheadend")) password else "", epg.trim(), if (type == "stalker") portalProfile else HayTvPortalProfile()) }) { Text("Onaylıyorum • Devam et", color = Color(0xFFBDA4FF)) } },
             dismissButton = { HayTvTextButton(onClick = { customConsent = false }) { Text("Vazgeç", color = Color.White) } })
     }
 }
