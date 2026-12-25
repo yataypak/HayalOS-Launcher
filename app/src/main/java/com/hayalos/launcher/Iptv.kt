@@ -182,11 +182,52 @@ internal fun hayRadioKind(kind:String,group:String,sourceId:String="",sourceType
     kind.equals("radio",true)||sourceType=="radio-browser"||sourceId=="radio-browser"||sourceId=="hayalos-builtin-radio-tr"||
         (kind=="live"&&(group.contains("radyo",true)||group.contains("radio",true)||url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT) in setOf("mp3","aac","ogg","opus","m4a")))
 
+/** Source consent is a user's opt-in, never evidence of a broadcast licence. */
 internal object HayTvSourceConsent {
-    private fun prefs(ctx:Context)=ctx.getSharedPreferences("haytv_source_consent_v2",Context.MODE_PRIVATE)
-    fun accepted(ctx:Context,address:String,type:String)=prefs(ctx).getBoolean(type+"|"+address.trim(),false)
-    fun accept(ctx:Context,address:String,type:String){prefs(ctx).edit().putBoolean(type+"|"+address.trim(),true).apply()}
-    fun builtInAllowed(ctx:Context,source:IptvSource)=TurkiyeCatalog.includes(source)||source.type=="open-films"||accepted(ctx,source.address,source.type)
+    private const val PREFS = "haytv_source_consent_v2"
+    private const val HASH_PREFIX = "sha256:"
+    private fun key(address: String, type: String): String = HASH_PREFIX +
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest((type + "|" + address.trim()).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    @Synchronized
+    private fun prefs(ctx: Context): android.content.SharedPreferences {
+        val store = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Older versions exposed source URLs (including possible credentials) as preference keys.
+        // Migrate every legacy key atomically, without logging its contents.
+        val legacy = store.all.filter { (name, value) -> '|' in name && value is Boolean }
+        if (legacy.isNotEmpty()) {
+            val editor = store.edit()
+            legacy.forEach { (name, value) ->
+                val hashed = key(name.substringAfter('|'), name.substringBefore('|'))
+                if (!store.contains(hashed)) editor.putBoolean(hashed, value as Boolean)
+                editor.remove(name)
+            }
+            editor.apply()
+        }
+        return store
+    }
+
+    fun accepted(ctx: Context, address: String, type: String) =
+        (prefs(ctx).all[key(address, type)] as? Boolean) == true
+
+    @Synchronized
+    fun accept(ctx: Context, address: String, type: String) {
+        prefs(ctx).edit().putBoolean(key(address, type), true).apply()
+    }
+
+    // A listed Radio Browser query may add search parameters to the packaged directory URL.
+    fun builtInForImport(address: String, type: String): IptvSource? =
+        (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS).firstOrNull {
+            it.type == type && (it.address == address.trim() ||
+                (type == "radio-browser" && address.trim().startsWith(it.address + "&")))
+        }
+
+    // Packaged terrestrial and radio directories have no documented broadcaster
+    // grants. Only a user who explicitly opts in may use them as personal sources.
+    fun builtInAllowed(ctx: Context, source: IptvSource) =
+        source.id == HAYALOS_OPEN_FILMS.id || accepted(ctx, source.address, source.type)
 }
 
 internal val HAYALOS_OPEN_FILMS = IptvSource("hayalos-open-films","Blender • Açık lisanslı kısa filmler","open-films","https://studio.blender.org/films/")
@@ -205,14 +246,14 @@ internal fun hayOpenFilms():List<IptvEntry> = listOf(
 internal val HAYALOS_BUILTIN_IPTV_SOURCES = listOf(
     IptvSource(
         id = "hayalos-builtin-nexus-tr",
-        name = "HayalOS • Türkiye TV + EPG",
+        name = "Türkiye TV + EPG • topluluk dizini",
         type = "nexus",
         address = "https://dearbulut.github.io/iptv/api/v1/by-country/tr.json",
         epgUrl = "https://dearbulut.github.io/iptv/epg/tr.xml"
     ),
     IptvSource(
         id = "hayalos-builtin-radio-tr",
-        name = "HayalOS • Türkiye Radyo",
+        name = "Türkiye Radyo • topluluk dizini",
         type = "radio-browser",
         address = "https://de1.api.radio-browser.info/json/stations/search?countrycode=TR"
     )
@@ -907,16 +948,23 @@ object IptvHomeContentRepository {
         return index
     }
 
+    /** Old cache rows are retained but not offered on the launcher before explicit opt-in. */
+    private fun visible(context: Context, sourceId: String): Boolean {
+        val candidate = HAYALOS_BUILTIN_IPTV_SOURCES.firstOrNull { it.id == sourceId }
+        return candidate == null || HayTvSourceConsent.builtInAllowed(context, candidate)
+    }
+
     /** Existing launcher readers receive balanced previews, not the full database. */
     fun read(context: Context): List<IptvHomeItem> = runCatching {
         val db = index(context)
         (db.selected(selectedHomeLiveChannels(context).orEmpty()) + db.page(kind = "live", limit = 500) + db.page(kind = "radio", limit = 500) +
             db.page(kind = "movie", limit = 500) + db.page(kind = "series", limit = 500) +
             db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "movie", limit = 120) + db.page(sourceId = BUILTIN_CINEMETA_ID, kind = "series", limit = 120)).distinctBy { it.sourceId + "|" + it.id }
-    }.getOrElse { readLegacy(context) }
+    }.getOrElse { readLegacy(context) }.filter { visible(context, it.sourceId) }
 
     fun readPage(context: Context, sourceId: String? = null, kind: String? = null, offset: Int = 0, limit: Int = 100): List<IptvHomeItem> =
-        index(context).page(sourceId, kind, offset, limit)
+        if (sourceId != null && !visible(context, sourceId)) emptyList()
+        else index(context).page(sourceId, kind, offset, limit).filter { visible(context, it.sourceId) }
 
     fun catalogCount(context: Context, sourceId: String? = null, kind: String? = null): Long =
         index(context).count(sourceId, kind)
@@ -939,10 +987,11 @@ internal object IptvVault {
     private const val DATA = "sources_enc"
     private const val KEY_ALIAS = "hayalos_iptv_aes_v1"
 
-    private fun key(): SecretKey {
+    private fun key(createIfMissing: Boolean = true): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
         if (existing != null) return existing
+        check(createIfMissing) { "Şifreli kaynak anahtarı bulunamadı." }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
             KeyGenParameterSpec.Builder(
@@ -969,7 +1018,7 @@ internal object IptvVault {
         require(packed.size > 12) { "Şifreli IPTV kayıt verisi geçersiz." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val iv = packed.copyOfRange(0, 12)
-        cipher.init(Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, key(createIfMissing = false), javax.crypto.spec.GCMParameterSpec(128, iv))
         return cipher.doFinal(packed.copyOfRange(12, packed.size)).toString(Charsets.UTF_8)
     }
 
@@ -1042,13 +1091,19 @@ internal object IptvVault {
         }
     }
 
-    fun load(context: Context): List<IptvSource> = runCatching {
+    /** Read-only screens may render an empty state; modifying the vault must fail closed. */
+    fun load(context: Context): List<IptvSource> = runCatching { loadForWrite(context) }.getOrDefault(emptyList())
+
+    @Synchronized
+    internal fun loadForWrite(context: Context): List<IptvSource> {
+      return try {
         val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(DATA, null) ?: return emptyList()
         val array = JSONArray(open(encrypted))
         buildList {
             for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
+                val item = array.getJSONObject(i)
+                require(item.optString("id").isNotBlank() && item.optString("type").isNotBlank() && item.optString("address").isNotBlank())
                 add(
                     IptvSource(
                         id = item.optString("id"),
@@ -1068,16 +1123,24 @@ internal object IptvVault {
                 )
             }
         }
-    }.getOrDefault(emptyList())
+    } catch (_: Exception) {
+        // Never expose the ciphertext or source address in a user-visible exception.
+        throw IllegalStateException("IPTV kaynak kayıtları okunamadı. Mevcut kayıtlar korundu; anahtar veya geçerli yedekle kurtarma gerekli.")
+      }
+    }
 
+    @Synchronized
     fun add(context: Context, current: List<IptvSource>, source: IptvSource): List<IptvSource> {
-        val persisted = load(context)
+        val persisted = loadForWrite(context)
         val merged = (persisted + current + source).distinctBy { it.id }
         save(context, merged)
         return merged
     }
 
+    @Synchronized
     fun save(context: Context, sources: List<IptvSource>) {
+        // An unreadable ciphertext is not a new/empty source vault.
+        loadForWrite(context)
         val array = JSONArray()
         sources.filterNot { it.id.startsWith("hayalos-builtin-") }.forEach { source ->
             array.put(
@@ -1097,8 +1160,8 @@ internal object IptvVault {
                     .put("portalDeviceId", source.portalDeviceId).put("portalTimeZone", source.portalTimeZone)
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(DATA, seal(array.toString())).apply()
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(DATA, seal(array.toString())).commit()) { "IPTV kaynakları kaydedilemedi." }
     }
 
     /** Compatibility entry points use the unlimited, encrypted atomic chunk store. */
@@ -1157,7 +1220,7 @@ internal object IptvVault {
     fun exportBackup(context: Context, passphrase: String): String {
         require(passphrase.length >= 8) { "Yedek parolası en az 8 karakter olmalı." }
         val sourceArray = JSONArray()
-        load(context).forEach { source ->
+        loadForWrite(context).forEach { source ->
             if (source.type == "file" && source.address.startsWith("content://")) return@forEach
             sourceArray.put(JSONObject()
                 .put("id", source.id).put("name", source.name).put("type", source.type)
@@ -1232,7 +1295,7 @@ internal object IptvVault {
             }
         }
         require(restored.isNotEmpty() || array.length() == 0) { "Yedekte aktarılabilir kaynak bulunamadı." }
-        val merged = (load(context) + restored).associateBy { it.id }.values.toList()
+        val merged = (loadForWrite(context) + restored).associateBy { it.id }.values.toList()
         save(context, merged)
         val incomingFavorites = payload.optJSONArray("favorites") ?: JSONArray()
         val currentFavorites = favorites(context).toMutableSet()
@@ -1416,8 +1479,11 @@ internal object IptvRepository {
 
     suspend fun load(context: Context, source: IptvSource, refresh: Boolean = false): List<IptvEntry> =
         withContext(Dispatchers.IO) {
-            if (TurkiyeCatalog.includes(source) && (!refresh || !HayTvSourceConsent.accepted(context,source.address,source.type))) {
-                return@withContext TurkiyeCatalog.read(context, source)
+            if (TurkiyeCatalog.includes(source)) {
+                require(HayTvSourceConsent.builtInAllowed(context, source)) {
+                    "Bu topluluk dizini için önce Kaynaklar bölümünde kullanım hakkını kontrol edip onay ver."
+                }
+                if (!refresh) return@withContext TurkiyeCatalog.read(context, source)
             }
             when (source.type) {
                 "url", "hls", "dash" -> {
@@ -4192,7 +4258,7 @@ internal fun YouTubeStreamSurface(
 
 /** HayTv Player için IPTV kaynak ayrıştırıcısına kontrollü erişim. */
 internal suspend fun loadHayTvEntries(context: Context, source: IptvSource, preferCache: Boolean = false): List<IptvEntry> {
-    if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu hazır kaynak için önce yayın ve telif onayı gerekli.")
+    if(source.id in HAYALOS_BUILTIN_IPTV_SOURCES.map{it.id}&&!HayTvSourceConsent.builtInAllowed(context,source))error("Bu topluluk dizini için önce kişisel kullanım onayı gerekli.")
     if (TurkiyeCatalog.includes(source)) {
         val local = IptvRepository.load(context, source)
         if (!HayTvSourceConsent.accepted(context,source.address,source.type)) return local
