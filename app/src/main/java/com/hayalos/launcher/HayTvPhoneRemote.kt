@@ -210,10 +210,19 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || (session.headers["content-length"]?.toLongOrNull() ?: 0L) !in 1L..512L) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
                         else try {
                             val fields=HashMap<String,String>();session.parseBody(fields)
-                            val pin=JSONObject(fields["postData"].orEmpty()).optString("pin")
-                            val pairToken=verifyPairingPin(pin)
-                            if(pairToken==null) newFixedLengthResponse(Response.Status.FORBIDDEN,"application/json",JSONObject().put("ok",false).put("error","PIN yanlış, kilitli veya süresi doldu. TV ekranını kontrol edin.").toString())
-                            else newFixedLengthResponse(Response.Status.OK,"application/json",JSONObject().put("ok",true).put("path","/?token=$pairToken").toString()).apply {addHeader("Cache-Control","no-store");addHeader("Referrer-Policy","no-referrer")}
+                            val input = JSONObject(fields["postData"].orEmpty())
+                            val qr = input.optString("qr")
+                            val accepted = if (qr.isNotBlank()) isPairingTokenValid(accessToken, qr, sessionExpiresAt, System.currentTimeMillis()) else verifyPairingPin(input.optString("pin"))
+                            if (!accepted) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "Eşleştirme kodu yanlış, kilitli veya süresi doldu. TV ekranını kontrol edin.").toString())
+                            else {
+                                val device = getOrCreateLocalDevice(session, token)
+                                if (device == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV cihaz sınırına ulaşıldı.").toString())
+                                else newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("path", "/haycast/?pair=1").toString()).apply {
+                                    addHeader("Set-Cookie", localCookie(device.cookie))
+                                    addHeader("Cache-Control", "no-store")
+                                    addHeader("Referrer-Policy", "no-referrer")
+                                }
+                            }
                         }catch(_:Exception){newFixedLengthResponse(Response.Status.BAD_REQUEST,"application/json","{\"ok\":false}")}
                     }
                     path == "/haycast" || path == "/haycast/" || path == "/haycast/index.html" ||
@@ -253,34 +262,20 @@ internal object HayTvPhoneRemote {
                         if (!isExpectedHost(session) || !isTokenValid(session)) {
                             newFixedLengthResponse(Response.Status.GONE, "text/plain; charset=utf-8", "Eşleştirme kodunun süresi doldu. TV ekranından yeni QR kod oluşturun.")
                         } else {
-                            val existingCookie = browserSessionCookie(session)
-                            val existing = existingCookie?.let { deviceSessions[it] }
-                            if (existing == null && deviceSessions.size >= MAX_BROWSER_SESSIONS) {
-                                return newFixedLengthResponse(
-                                    Response.Status.SERVICE_UNAVAILABLE,
-                                    "text/plain; charset=utf-8",
-                                    "HayCast için izin verilen eşzamanlı telefon sayısına ulaşıldı. TV'deki eşleşmeleri kapatıp yeniden deneyin."
-                                )
-                            }
-                            val device = existing ?: run {
-                                val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
-                                val cookie = bytes.joinToString("") { "%02x".format(it) }
-                                val name = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
-                                BrowserDeviceSession(cookie, name, cookie, System.currentTimeMillis()).also {
-                                    deviceSessions[cookie] = it
-                                    mutablePairingRequests.tryEmit(HayCastPairingRequest(cookie, name))
-                                }
-                            }
+                            val device = getOrCreateLocalDevice(session, token) ?: return newFixedLengthResponse(
+                                Response.Status.SERVICE_UNAVAILABLE, "text/plain; charset=utf-8",
+                                "HayCast için izin verilen eşzamanlı telefon sayısına ulaşıldı."
+                            )
                             if (path == "/") {
                                 newFixedLengthResponse(Response.Status.REDIRECT, "text/plain; charset=utf-8", "HayCast tam ekran kumanda açılıyor.").apply {
-                                    addHeader("Location", "/haycast/?token=$token")
-                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    addHeader("Location", "/haycast/?pair=1")
+                                    addHeader("Set-Cookie", localCookie(device.cookie))
                                     addHeader("Cache-Control", "no-store")
                                     addHeader("Referrer-Policy", "no-referrer")
                                 }
                             } else {
                                 newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
-                                    if (existing == null) addHeader("Set-Cookie", "haycast_session=${device.cookie}; HttpOnly; SameSite=Strict; Path=/")
+                                    addHeader("Set-Cookie", localCookie(device.cookie))
                                     addHeader("Cache-Control", "no-store")
                                     addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
                                     addHeader("X-Content-Type-Options", "nosniff")
@@ -696,6 +691,8 @@ internal object HayTvPhoneRemote {
                         } else {
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject()
                                 .put("approved", device.approved).put("pending", !device.approved)
+                                .put("auth", if (device.isRelay) "relay" else "cookie")
+                                .put("deviceName", device.deviceName)
                                 .put("scopes", org.json.JSONArray().apply { device.scopes.sorted().forEach { put(it) } })
                                 .toString()).apply { addHeader("Cache-Control", "no-store") }
                         }
@@ -722,7 +719,10 @@ internal object HayTvPhoneRemote {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
                             revokeBrowserSession(session)
-                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Bağlantı sonlandırıldı.").toString())
+                            newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Bağlantı sonlandırıldı.").toString()).apply {
+                                addHeader("Set-Cookie", "haycast_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+                                addHeader("Cache-Control", "no-store")
+                            }
                         }
                     }
                     path == "/text" && session.method == Method.POST -> {
@@ -788,7 +788,7 @@ internal object HayTvPhoneRemote {
             error("Wi-Fi veya Ethernet ağının yerel IPv4 adresi bulunamadı. VPN bağlantısını kapatıp aynı ağa bağlı olduğunu kontrol et.")
         }
         serverHostAddress = ip
-        activeConnectionUrl = "http://$ip:${instance.listeningPort}/?token=$token"
+        activeConnectionUrl = "http://$ip:${instance.listeningPort}/pair#token=$token"
         context?.applicationContext?.let { HayCastDiscovery.advertise(it, instance.listeningPort) }
         return activeConnectionUrl to token
     }
@@ -1031,17 +1031,47 @@ internal object HayTvPhoneRemote {
         return true
     }
 
+    // Fragment bootstrap prevents the shared pairing token appearing in the HTTP URL.
+    // Runtime LAN authorization is bound to the random HttpOnly per-browser cookie.
+    internal fun isPairingTokenValid(expected: String, supplied: String, expiresAt: Long, now: Long): Boolean =
+        expected.isNotBlank() && supplied.isNotBlank() && now <= expiresAt &&
+            MessageDigest.isEqual(supplied.toByteArray(Charsets.UTF_8), expected.toByteArray(Charsets.UTF_8))
+
+    internal fun isLocalCookieValid(approved: Boolean, createdAt: Long, expiresAt: Long, now: Long): Boolean =
+        now >= createdAt && if (approved) now - createdAt < 24L * 60 * 60 * 1000 else
+            now <= expiresAt && !isPendingSessionExpired(createdAt, now)
+
     private fun isTokenValid(session: NanoHTTPD.IHTTPSession): Boolean {
         val expected = accessToken
         val supplied = session.parameters["token"]?.firstOrNull().orEmpty()
+        val now = System.currentTimeMillis()
         val device = browserDeviceSession(session)
-        val relaySession = device?.isRelay == true && device.approved && !device.relayTokenHash.isNullOrBlank()
-        val approvedLocal = device?.approved == true && !device.isRelay && System.currentTimeMillis() - device.createdAt < 24L * 60 * 60 * 1000
-        if (expected.isBlank() || (!relaySession && !approvedLocal && System.currentTimeMillis() > sessionExpiresAt) || supplied.isBlank()) return false
-        return MessageDigest.isEqual(
-            supplied.toByteArray(Charsets.UTF_8),
-            expected.toByteArray(Charsets.UTF_8)
-        )
+        if (expected.isBlank()) return false
+        if (device != null && !device.isRelay) {
+            return isLocalCookieValid(device.approved, device.createdAt, sessionExpiresAt, now) &&
+                (supplied.isBlank() || MessageDigest.isEqual(supplied.toByteArray(Charsets.UTF_8), expected.toByteArray(Charsets.UTF_8)))
+        }
+        if (device?.isRelay == true && device.approved && !device.relayTokenHash.isNullOrBlank()) {
+            return supplied.isNotBlank() && MessageDigest.isEqual(supplied.toByteArray(Charsets.UTF_8), expected.toByteArray(Charsets.UTF_8))
+        }
+        // Legacy QR bootstrap is accepted only while the original invitation is live.
+        return isPairingTokenValid(expected, supplied, sessionExpiresAt, now)
+    }
+
+    private fun localCookie(cookie: String) = "haycast_session=$cookie; HttpOnly; SameSite=Strict; Path=/"
+
+    @Synchronized
+    private fun getOrCreateLocalDevice(session: NanoHTTPD.IHTTPSession, generationToken: String): BrowserDeviceSession? {
+        if (accessToken.isBlank() || accessToken != generationToken) return null
+        pruneBrowserSessions()
+        browserDeviceSession(session)?.takeIf { !it.isRelay }?.let { return it }
+        if (deviceSessions.size >= MAX_BROWSER_SESSIONS) return null
+        val cookie = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val name = session.headers["user-agent"].orEmpty().take(100).ifBlank { "Telefon / tarayıcı" }
+        return BrowserDeviceSession(cookie, name, cookie, System.currentTimeMillis()).also {
+            deviceSessions[cookie] = it
+            mutablePairingRequests.tryEmit(HayCastPairingRequest(cookie, name))
+        }
     }
 
     private fun browserSessionCookie(session: NanoHTTPD.IHTTPSession): String? = session.headers["cookie"].orEmpty()
@@ -1081,7 +1111,7 @@ internal object HayTvPhoneRemote {
 
     fun approvePairing(requestId: String, scopes: Set<String> = setOf(SCOPE_REMOTE)) {
         val device = deviceSessions[requestId] ?: return
-        if (!device.approved && (device.isRelay || System.currentTimeMillis() <= sessionExpiresAt)) {
+        if (!device.approved && (device.isRelay || isLocalCookieValid(false, device.createdAt, sessionExpiresAt, System.currentTimeMillis()))) {
             device.scopes = sanitizeApprovedScopes(scopes)
             if (device.isRelay && device.scopes.isNotEmpty()) {
                 device.processing = true
@@ -1128,7 +1158,9 @@ internal object HayTvPhoneRemote {
         .map { HayCastPairedDevice(it.id, it.deviceName, it.scopes, it.createdAt, it.isRelay) }
 
     fun restoreRelayDevices() {
-        val devices = HayCastRelayClient.listDevices()
+        val priorApproved = deviceSessions.values.filter { it.isRelay && it.approved }
+        val devices = HayCastRelayClient.listDevices() ?: return
+        val activeHashes = mutableSetOf<String>()
         val now = System.currentTimeMillis()
         for (index in 0 until devices.length()) {
             val item = devices.optJSONObject(index) ?: continue
@@ -1141,12 +1173,14 @@ internal object HayTvPhoneRemote {
                 }
             }
             if (scopes.isEmpty()) continue
+            activeHashes.add(id)
+            if (deviceSessions.values.any { it.isRelay && it.relayTokenHash == id }) continue
             deviceSessions.putIfAbsent(
                 id,
                 BrowserDeviceSession(
                     id = id,
                     deviceName = item.optString("name", "Telefon / tablet"),
-                    cookie = UUID.randomUUID().toString().replace("-", ""),
+                    cookie = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) },
                     createdAt = item.optLong("created", now),
                     isRelay = true,
                     approved = true,
@@ -1155,14 +1189,30 @@ internal object HayTvPhoneRemote {
                 )
             )
         }
+        // Reconcile only after a successful server response; never clear sessions upon an I/O failure.
+        priorApproved.filter { it.relayTokenHash?.let { hash -> hash !in activeHashes } == true }
+            .forEach { device -> device.relayTokenHash?.let(::removeRevokedRelayDevice) }
     }
 
-    fun revokePairedDevice(deviceId: String) {
-        val device = deviceSessions.remove(deviceId)
-        device?.closeLive()
-        if (device?.isRelay == true) device.relayTokenHash?.let { hash ->
-            Thread({ HayCastRelayClient.revokeDevice(hash) }, "HayCast-Relay-Revoke").start()
+    fun removeRevokedRelayDevice(hash: String) {
+        if (!hash.matches(Regex("[a-f0-9]{64}"))) return
+        deviceSessions.values.filter { it.isRelay && it.relayTokenHash == hash }
+            .forEach { deviceSessions.remove(it.id, it) }
+        // Authorization revocation also terminates an already-established peer-to-peer stream.
+        publishRelaySignal(JSONObject().put("phoneHash", hash).put("kind", "ice")
+            .put("signal", JSONObject().put("type", "viewer_disconnected")))
+    }
+
+    fun revokePairedDevice(deviceId: String): Boolean {
+        val device = deviceSessions[deviceId] ?: return true
+        if (device.isRelay) {
+            val hash = device.relayTokenHash ?: return false
+            if (!HayCastRelayClient.revokeDevice(hash)) return false
+            removeRevokedRelayDevice(hash)
         }
+        deviceSessions.remove(deviceId, device)
+        device.closeLive()
+        return true
     }
 
     fun updatePairedDeviceScopes(deviceId: String, scopes: Set<String>): Boolean {
@@ -1295,22 +1345,22 @@ internal object HayTvPhoneRemote {
     }.getOrNull()
 
     @Synchronized
-    private fun verifyPairingPin(pin:String):String? {
+    private fun verifyPairingPin(pin:String):Boolean {
         val expected=currentPairingPin()
-        if(expected.isBlank() || pinFailures>=8 || accessToken.isBlank())return null
+        if(expected.isBlank() || pinFailures>=8 || accessToken.isBlank())return false
         if(pin.matches(Regex("[0-9]{8}")) && MessageDigest.isEqual(pin.toByteArray(Charsets.UTF_8),expected.toByteArray(Charsets.UTF_8))) {
             // Still requires the existing, separate TV approval and per-device scopes.
-            return accessToken
+            return true
         }
         pinFailures++
-        return null
+        return false
     }
 
     private fun pinPairingPage():String = """
         <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HayCast • Eşleştirme</title>
         <style>body{background:#142536;color:#e8eef2;font:16px system-ui;margin:24px}main{max-width:420px;margin:8vh auto;background:#1b2b3b;padding:24px;border-radius:12px}input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border-radius:8px;font:inherit}button{background:#91cddc;color:#142536;border:0}</style></head>
-        <body><main><h1>HayCast</h1><p>TV ekranındaki 8 haneli PIN'i girin. Ardından TV'den bağlantıyı onaylayın.</p><p>Yerel bağlantı HTTP kullanır. Yalnızca güvendiğiniz ağda kullanın.</p><form id="form"><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off" placeholder="8 haneli PIN" aria-label="Eşleştirme PIN'i"><button id="submit">Eşleştir</button></form><p id="status" role="status"></p></main>
-        <script>document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const b=document.getElementById('submit'),s=document.getElementById('status');b.disabled=true;try{const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:document.getElementById('pin').value})});const d=await r.json();if(!r.ok||!d.ok||typeof d.path!=='string'||!d.path.startsWith('/?token='))throw Error(d.error||'Eşleştirme reddedildi.');location.replace(d.path)}catch(e){s.textContent=e.message||'Bağlantı kurulamadı.';b.disabled=false}})</script></body></html>
+        <body><main><h1>HayCast</h1><p>TV ekranındaki 8 haneli PIN'i girin. Ardından TV'den bağlantıyı onaylayın.</p><p>Yerel HTTP şifrelenmez. Yalnızca güvendiğiniz özel ağda kullanın; ortak Wi-Fi için HTTPS rölesini tercih edin. TV'deki onay yine gereklidir.</p><form id="form"><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off" placeholder="8 haneli PIN" aria-label="Eşleştirme PIN'i"><button id="submit">Eşleştir</button></form><p id="status" role="status"></p></main>
+        <script>const b=document.getElementById('submit'),s=document.getElementById('status');async function startPair(data){b.disabled=true;try{const r=await fetch('/pair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.ok||d.path!=='/haycast/?pair=1')throw Error(d.error||'Eşleştirme reddedildi.');location.replace(d.path)}catch(e){s.textContent=e.message||'Bağlantı kurulamadı.';b.disabled=false}}document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();startPair({pin:document.getElementById('pin').value})});const qr=new URLSearchParams(location.hash.slice(1)).get('token');if(qr){history.replaceState(null,'',location.pathname);startPair({qr})}</script></body></html>
     """.trimIndent()
 
     private fun remotePage(token: String): String = """
@@ -1369,7 +1419,7 @@ internal object HayTvPhoneRemote {
         function haptic(){if(hapticToggle.checked&&'vibrate' in navigator)navigator.vibrate(12);}
         let pairingLoading=false,grantedScopes=new Set();
         function applyGrantedScopes(scopes){grantedScopes=new Set(scopes||[]);const scopeLabels={remote:'Temel kumanda',screen:'TV ekranı',apps:'Uygulamalar',player:'Player kontrolü',content:'İçerik seçimi',media:'Medya aktarımı'};document.getElementById('grantedPermissions').textContent='Verilen izinler: '+(Array.from(grantedScopes).map(s=>scopeLabels[s]).filter(Boolean).join(', ')||'Aktif izin yok');document.getElementById('mediaTransfer').hidden=!grantedScopes.has('media');const visibility={'screen':'screenPanel','content':'contentPanel','player':'player'};Object.entries(visibility).forEach(([scope,id])=>{const tab=document.querySelector('[data-tab="'+id+'"]');if(tab)tab.hidden=!grantedScopes.has(scope);});const remoteTab=document.querySelector('[data-tab="remote"]');if(remoteTab)remoteTab.hidden=!(grantedScopes.has('remote')||grantedScopes.has('apps'));const remoteAllowed=grantedScopes.has('remote');const screenImage=document.getElementById('tvScreen');if(screenImage)screenImage.style.pointerEvents=remoteAllowed?'auto':'none';const remotePanel=document.getElementById('remote');remotePanel.querySelector('.pad').hidden=!remoteAllowed;document.getElementById('textForm').hidden=!remoteAllowed;remotePanel.querySelector('.setting').hidden=!remoteAllowed;const playerActions=new Set(['epg','pip','sources','tools','library','settings','search','play_pause','prev','next','channel_prev','channel_next','item_prev','item_next','seek_back','seek_forward','aspect']);document.querySelectorAll('button[data-a]').forEach(b=>{const action=b.dataset.a;if(action==='apps'||action==='recent')b.hidden=!grantedScopes.has('apps');else if(playerActions.has(action))b.hidden=!grantedScopes.has('player');else b.hidden=!remoteAllowed;});}
-        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;if(paired&&!location.pathname.startsWith('/haycast/')){location.replace('/haycast/?token='+encodeURIComponent(token));return;}applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();if(grantedScopes.has('media'))refreshTransferStatus();}}catch(e){paired=false;applyGrantedScopes([]);document.getElementById('connection').textContent='Bağlantı yok';document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
+        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;if(paired&&!location.pathname.startsWith('/haycast/')){location.replace('/haycast/?pair=1');return;}applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();if(grantedScopes.has('media'))refreshTransferStatus();}}catch(e){paired=false;applyGrantedScopes([]);document.getElementById('connection').textContent='Bağlantı yok';document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
         checkPairing();setInterval(checkPairing,1200);
         const tabButtons=Array.from(document.querySelectorAll('[data-tab]'));
         function activateTab(button){tabButtons.forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');x.tabIndex=active?0:-1;});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));if(button.dataset.tab==='screenPanel')refreshScreen();if(button.dataset.tab==='contentPanel')refreshContent();if(button.dataset.tab==='player')refreshPlayerStatus();if(button.dataset.tab==='connectionPanel')refreshTransferStatus();}
