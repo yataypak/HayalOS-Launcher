@@ -4137,9 +4137,9 @@ private fun HayTvPlayerSession.PlayerContent(
                                         Triple(Icons.Rounded.Speed, "${playbackSpeed}x Hız", { dispatchRemoteAction("speed"); Unit }),
                                         Triple(Icons.Rounded.PictureInPictureAlt, "Mini ekran", { dispatchRemoteAction("pip"); Unit }),
                                         Triple(Icons.Rounded.GridView, "Çoklu ekran", {
-                                            val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() }
+                                            val liveEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && !isEntryLocked(it) }
                                             if (liveEntries.size >= 2) { resumeAfterMultiView = activePlayerIsPlaying(); pauseActivePlayer(); multiViewDialog = true }
-                                            else playbackError = "Çoklu ekran için en az iki canlı kanal gerekli."
+                                            else playbackError = "Çoklu ekran için en az iki kilitsiz canlı kanal gerekli."
                                         }),
                                         Triple(if (playerControlsLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, if (playerControlsLocked) "Kilidi aç" else "Kontrol kilidi", { dispatchRemoteAction("lock_controls"); Unit })
                                     )
@@ -4195,7 +4195,10 @@ private fun HayTvPlayerSession.PlayerContent(
                                 }
                                 else -> if (playerControlsLocked) Text("Önce kontrol kilidini açın.", color = HayTextMuted) else {
                         ToolAction(Icons.Rounded.Save, "Kaynak ve favori yedekleme", "Şifreli dışa aktar / geri yükle") { backupStatus = ""; backupDialog = true }
-                        ToolAction(Icons.Rounded.Cast, "Google Cast / Chromecast", "Cihaz seç ve yayını gönder") { castDialog = true }
+                        ToolAction(Icons.Rounded.Cast, "Google Cast / Chromecast", "Cihaz seç ve yayını gönder") {
+                            if (visiblePlaybackUrl.isNotBlank()) castDialog = true
+                            else playbackError = "Önce erişim izni olan bir içerik seçin."
+                        }
                         ToolAction(Icons.Rounded.Cast, "HayCast bağlantı ve izinleri", "Telefon ve tablet kontrolü") { onOpenHayCast?.invoke() ?: onBack() }
                         ToolAction(Icons.Rounded.Settings, "Player ayarları", "Oynatma ve görünüm seçenekleri") { settingsDialog = true }
                                     ToolAction(Icons.Rounded.Settings, "Kumanda ayarları") { adaptiveSettingsSection = "remote"; settingsDialog = true }
@@ -4588,7 +4591,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
         )
         if (castDialog) HayalCastPlayerDialog(
-            streamUrl = activePlaybackUrl,
+            streamUrl = visiblePlaybackUrl,
             title = currentChannel?.name.orEmpty().ifBlank { "HayalOS Medya" },
             isLive = currentChannel?.kind == "live",
             onOpenHayCast = onOpenHayCast,
@@ -4611,9 +4614,9 @@ private fun HayTvPlayerSession.PlayerContent(
             )
         }
         if (multiViewDialog) HayTvMultiViewDialog(
-            entries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() },
-            favoriteEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
-            initialEntry = currentChannel?.takeIf { it.kind == "live" && !hayIsRadioEntry(it) },
+            entries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && !isEntryLocked(it) },
+            favoriteEntries = allEntries.filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && !isEntryLocked(it) && IptvVault.isFavorite(favorites, it.id, it.sourceId) },
+            initialEntry = currentChannel?.takeIf { it.kind == "live" && !hayIsRadioEntry(it) && !isEntryLocked(it) },
             sourceNames = sources.associate { it.id to it.name },
             onClose = {
                 multiViewDialog = false
