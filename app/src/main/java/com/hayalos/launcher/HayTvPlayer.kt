@@ -1291,12 +1291,15 @@ private fun HayTvPlayerSession.PlayerContent(
             }.filter { it.second.isNotEmpty() }.toList()
     }
 
-    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.name, currentChannel?.kind, currentProgram?.title, isPlaying) {
+    LaunchedEffect(currentChannel?.sourceId, currentChannel?.id, currentChannel?.name, currentChannel?.kind, currentProgram?.title, isPlaying, volume, muted, playerControlsLocked) {
         HayTvPhoneRemote.updatePlayerStatus(
             title = currentChannel?.name.orEmpty(),
             kind = currentChannel?.kind.orEmpty(),
             program = currentProgram?.title.orEmpty(),
-            playing = isPlaying
+            playing = isPlaying,
+            volumePercent = (volume * 100).toInt(),
+            muted = muted,
+            controlsLocked = playerControlsLocked
         )
     }
 

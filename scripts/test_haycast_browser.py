@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright
 
 root = Path("haycast-pwa").resolve()
 calls = []
+mock_status = {"title":"Mock TV","playing":False,"page":"haytv","volumePercent":61,"muted":False,"controlsLocked":False,"themeId":""}
+mock_connection = {"connected":True}
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs): super().__init__(*args, directory=str(root), **kwargs)
     def log_message(self, *args): pass
@@ -19,9 +21,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
     def do_GET(self):
         path = self.path.split("?")[0]
-        if path == "/pairing-status": return self.reply({"approved": True, "connected": True, "scopes": ["remote","apps","player","screen"], "token": "mock-token"})
+        if path == "/pairing-status": return self.reply({"approved": True, "connected": mock_connection["connected"], "scopes": ["remote","apps","player","screen"], "token": "mock-token"})
         if path == "/installed-apps": return self.reply({"items":[{"packageName":"test.youtube","label":"YouTube"},{"packageName":"test.other","label":"Other TV App"}]})
-        if path == "/status": return self.reply({"title":"Mock TV","playing":False})
+        if path == "/status": return self.reply(dict(mock_status))
         return super().do_GET()
     def do_POST(self):
         path = self.path.split("?")[0]
@@ -50,10 +52,23 @@ try:
         assert page.locator("#inputFold").is_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         capture("kumanda")
+        # A currently paired handset follows real changes without a new QR code.
+        mock_status["themeId"] = "skin-nova-command"
+        page.wait_for_function("document.documentElement.dataset.keyStyle==='nova-command'")
+        mock_status["themeId"] = "skin-ivory-lounge"
+        page.wait_for_function("document.documentElement.dataset.keyStyle==='ivory-lounge'")
+        page.wait_for_function("document.getElementById('nowplaying').textContent.includes('Player ses %61')")
+        mock_connection["connected"] = False
+        page.wait_for_function("!document.getElementById('deviceSwitch').classList.contains('online')")
+        mock_connection["connected"] = True
+        mock_status["themeId"] = ""
+        page.wait_for_function("document.getElementById('deviceSwitch').classList.contains('online')")
+        page.wait_for_function("document.documentElement.dataset.keyStyle==='3d'")
         # Select each new style through the same UI a user operates. Keep all original controls.
         def change_style(style):
             page.locator("#pwaEdge").click()
             page.locator("#pwaDrawer [data-open=settings]").click()
+            if page.locator("#pref_followTvStyle").is_checked(): page.locator("#pref_followTvStyle").uncheck()
             page.locator("#pref_style").select_option(style)
             page.locator("#savePwaPrefs").click()
             page.locator("#close").click()

@@ -115,10 +115,10 @@ internal object HayTvPhoneRemote {
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
     private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var lastCommandAt: Long = 0L
-    @Volatile private var nowPlayingTitle: String = ""
-    @Volatile private var nowPlayingKind: String = ""
-    @Volatile private var nowPlayingProgram: String = ""
-    @Volatile private var nowPlaying: Boolean = false
+    private data class HayCastPlayerStatus(val title: String = "", val kind: String = "", val program: String = "", val playing: Boolean = false, val volumePercent: Int = 100, val muted: Boolean = false, val controlsLocked: Boolean = false)
+    private data class HayCastLauncherStatus(val page: String = "home", val themeId: String = "", val playerEnabled: Boolean = true, val bookEnabled: Boolean = true)
+    @Volatile private var playerStatus = HayCastPlayerStatus()
+    @Volatile private var launcherStatus = HayCastLauncherStatus()
     @Volatile private var focusedElement: String = ""
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
     private const val PENDING_SESSION_TTL_MS = 2 * 60 * 1000L
@@ -298,7 +298,7 @@ internal object HayTvPhoneRemote {
                                     android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
                                 ).flatMap { intent -> pm.queryIntentActivities(intent, 0) }
                                     .mapNotNull { it.activityInfo?.applicationInfo }
-                                    .filter { it.packageName != context?.packageName }
+                                    .filter { app -> app.packageName != context?.packageName && context?.let { AdvancedPrefs.get(it).canLaunch(app.packageName) } == true }
                                     .distinctBy { it.packageName }
                                     .map { app ->
                                         JSONObject()
@@ -328,6 +328,7 @@ internal object HayTvPhoneRemote {
                                 val launchIntent = if (validPackage) context?.packageManager?.let { it.getLeanbackLaunchIntentForPackage(packageName) ?: it.getLaunchIntentForPackage(packageName) } else null
                                 when {
                                     !validPackage -> newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Geçersiz uygulama paketi.\"}")
+                                    context?.let { AdvancedPrefs.get(it).canLaunch(packageName) } != true -> newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama mevcut profilde engellenmiş.\"}")
                                     launchIntent == null -> newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama TV’de yüklü veya başlatılabilir değil.\"}")
                                     (mutableAppLaunchRequests.subscriptionCount.value == 0 || !mutableAppLaunchRequests.tryEmit(packageName)) -> newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul.\"}")
                                     else -> newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Uygulama TV’ye iletildi.\"}")
@@ -340,6 +341,8 @@ internal object HayTvPhoneRemote {
                     path == "/cast" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
+                        } else if (context != null && !HayalSections.enabled(context, "player")) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "HayPlayer TV ayarlarında kapalı.").toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
                         } else {
@@ -662,6 +665,8 @@ internal object HayTvPhoneRemote {
                     path == "/play" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_CONTENT)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else if (context != null && !HayalSections.enabled(context, "player")) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "HayPlayer TV ayarlarında kapalı.").toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
                         } else {
@@ -674,7 +679,7 @@ internal object HayTvPhoneRemote {
                                 val exists = contentCatalog.any { it.sourceId == sourceId && it.id == entryId }
                                 if (!exists) {
                                     newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "İçerik artık TV'de bulunmuyor.").toString())
-                                } else if (!mutableContentRequests.tryEmit("$sourceId|$entryId")) {
+                                } else if (mutableContentRequests.subscriptionCount.value == 0 || !mutableContentRequests.tryEmit("$sourceId|$entryId")) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV şu anda meşgul.").toString())
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Oynatma onayı TV'ye gönderildi.").toString())
@@ -693,22 +698,33 @@ internal object HayTvPhoneRemote {
                                 .put("approved", device.approved).put("pending", !device.approved)
                                 .put("auth", if (device.isRelay) "relay" else "cookie")
                                 .put("deviceName", device.deviceName)
+                                .put("tvName", android.os.Build.MODEL.take(80))
+                                .put("connected", true)
                                 .put("scopes", org.json.JSONArray().apply { device.scopes.sorted().forEach { put(it) } })
                                 .toString()).apply { addHeader("Cache-Control", "no-store") }
                         }
                     }
                     path == "/status" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_PLAYER)) {
+                        val canViewPlayer = isAuthorized(session, SCOPE_PLAYER)
+                        val canRemote = isAuthorized(session, SCOPE_REMOTE)
+                        if (!isExpectedHost(session) || (!canViewPlayer && !canRemote)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
+                            val ui = launcherStatus
                             val snapshot = JSONObject()
-                                .put("title", nowPlayingTitle)
-                                .put("kind", nowPlayingKind)
-                                .put("program", nowPlayingProgram)
-                                .put("playing", nowPlaying)
-                                .put("focusedElement", focusedElement)
+                                .put("page", ui.page)
+                                .put("themeId", ui.themeId)
+                                .put("playerEnabled", ui.playerEnabled)
+                                .put("bookEnabled", ui.bookEnabled)
+                                .put("tvName", android.os.Build.MODEL.take(80))
                                 .put("accessibilityConnected", HayalRemoteAccessibilityService.connected)
                                 .put("serverTimeMs", System.currentTimeMillis())
+                            if (canViewPlayer) {
+                                val playback = playerStatus
+                                snapshot.put("title", playback.title).put("kind", playback.kind)
+                                    .put("program", playback.program).put("playing", playback.playing)
+                                    .put("volumePercent", playback.volumePercent).put("muted", playback.muted).put("controlsLocked", playback.controlsLocked)
+                            }
                             newFixedLengthResponse(Response.Status.OK, "application/json", snapshot.toString()).apply {
                                 addHeader("Cache-Control", "no-store")
                             }
@@ -761,6 +777,12 @@ internal object HayTvPhoneRemote {
                                 val requiredScope = requiredScopeForAction(action)
                                 if (!isAllowedRemoteAction(action)) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else if (context != null && !HayalSections.enabled(context, "player") &&
+                                    action in setOf("open_haytv", "epg", "pip", "sources", "channel_prev", "channel_next", "favorite_toggle", "lock_controls")) {
+                                    newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"HayPlayer TV ayarlarında kapalı.\"}")
+                                } else if (context != null && !HayalSections.enabled(context, "book") &&
+                                    (action == "open_haybook" || action.startsWith("book_"))) {
+                                    newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"HayBook TV ayarlarında kapalı.\"}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
                                 } else if (action == "power" && mutablePowerRequests.subscriptionCount.value == 0) {
@@ -863,10 +885,8 @@ internal object HayTvPhoneRemote {
         screenSnapshot = null
         screenError = ""
         focusedElement = ""
-        nowPlayingTitle = ""
-        nowPlayingKind = ""
-        nowPlayingProgram = ""
-        nowPlaying = false
+        // The remote server lifecycle is independent of the active Player composition.
+        // Player disposal, not QR regeneration, clears its published playback state.
         contentCatalog = emptyList()
     }
 
@@ -954,11 +974,17 @@ internal object HayTvPhoneRemote {
         if (cachedHomeItems.isNotEmpty()) updateContentCatalog(context, cachedHomeItems)
     }
 
-    fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean) {
-        nowPlayingTitle = title.take(180)
-        nowPlayingKind = kind.take(24)
-        nowPlayingProgram = program.take(180)
-        nowPlaying = playing
+    fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean, volumePercent: Int = 100, muted: Boolean = false, controlsLocked: Boolean = false) {
+        playerStatus = HayCastPlayerStatus(title.take(180), kind.take(24), program.take(180), playing, volumePercent.coerceIn(0, 100), muted, controlsLocked)
+    }
+
+    fun updateLauncherStatus(page: String, themeId: String, playerEnabled: Boolean, bookEnabled: Boolean) {
+        // Only coarse screen and public theme identifiers are exposed to paired remote users.
+        val safePage = when (page) {
+            "haytv", "haybook", "haycast", "apps", "settings", "home" -> page
+            else -> "other"
+        }
+        launcherStatus = HayCastLauncherStatus(safePage, themeId.take(48), playerEnabled, bookEnabled)
     }
 
     fun publishRemoteFocus(label: String) {
@@ -1174,7 +1200,16 @@ internal object HayTvPhoneRemote {
             }
             if (scopes.isEmpty()) continue
             activeHashes.add(id)
-            if (deviceSessions.values.any { it.isRelay && it.relayTokenHash == id }) continue
+            val existing = deviceSessions.values.firstOrNull { it.isRelay && it.relayTokenHash == id }
+            if (existing != null) {
+                val hadScreen = SCOPE_SCREEN in existing.scopes
+                existing.scopes = scopes
+                if (hadScreen && SCOPE_SCREEN !in scopes) {
+                    publishRelaySignal(JSONObject().put("phoneHash", id).put("kind", "ice")
+                        .put("signal", JSONObject().put("type", "viewer_disconnected")))
+                }
+                continue
+            }
             deviceSessions.putIfAbsent(
                 id,
                 BrowserDeviceSession(

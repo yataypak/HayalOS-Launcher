@@ -77,6 +77,7 @@ jobs:
           node --check /tmp/haycast-inline.js
           node --check haycast-pwa/sw.js
           node scripts/test_haycast_relay.mjs
+          node --test scripts/test_haycast_sync_contract.mjs
 
       - name: Premium PWA tarayıcı testi ve ekran görüntüleri
         env:

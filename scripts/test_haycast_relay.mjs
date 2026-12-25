@@ -86,11 +86,13 @@ async function lifecycle(name){let task;handlers[name]({waitUntil(value){task=va
 await lifecycle('install');
 stores.set('haycast-shell:'+scope+':v72',new Map());
 stores.set('haycast-shell:'+scope+':v73',new Map());
+stores.set('haycast-shell:'+scope+':v74',new Map());
 stores.set('unrelated-cache',new Map());
 await lifecycle('activate');
 assert.equal(stores.has('haycast-shell:'+scope+':v72'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v73'),false);
-assert.equal(stores.has('haycast-shell:'+scope+':v74'),true);
+assert.equal(stores.has('haycast-shell:'+scope+':v74'),false);
+assert.equal(stores.has('haycast-shell:'+scope+':v75'),true);
 assert.equal(stores.has('unrelated-cache'),true);
 function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
 assert.equal(runFetch('index.html?token=secret'),undefined);

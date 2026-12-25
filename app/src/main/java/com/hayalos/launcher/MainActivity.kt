@@ -809,7 +809,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
             } else if (action == "quick_settings") {
                 quick = true
             } else if (action == "vol_up" || action == "vol_down") {
-                (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(
+                if (page == "haytv") enqueueHayCastPlayerAction(action)
+                else (ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(
                     android.media.AudioManager.STREAM_MUSIC,
                     if (action == "vol_up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0
                 )
@@ -878,6 +879,10 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.appLaunchRequests.collect { packageName ->
+            if (!HayalSections.enabled(ctx, "cast") || !advanced.canLaunch(packageName)) {
+                Toast.makeText(ctx, "Bu uygulama mevcut profilde engellenmiş.", Toast.LENGTH_SHORT).show()
+                return@collect
+            }
             val launchIntent = runCatching { ctx.packageManager.getLeanbackLaunchIntentForPackage(packageName) ?: ctx.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
             if (launchIntent == null) {
                 Toast.makeText(ctx, "Bu uygulama artık başlatılamıyor.", Toast.LENGTH_SHORT).show()
@@ -906,6 +911,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.castRequests.collect { sharedUrl ->
+            if (!HayalSections.enabled(ctx, "cast") || !HayalSections.enabled(ctx, "player")) return@collect
             if (pendingCastConfirmation.isNotBlank()) {
                 Toast.makeText(ctx, "Önce TV'deki bekleyen HayCast isteğini yanıtlayın.", Toast.LENGTH_LONG).show()
                 return@collect
@@ -928,6 +934,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
     LaunchedEffect(Unit) {
         HayTvPhoneRemote.contentRequests.collect { key ->
+            if (!HayalSections.enabled(ctx, "cast") || !HayalSections.enabled(ctx, "player")) return@collect
             val sourceId = key.substringBefore("|")
             val itemId = key.substringAfter("|", "")
             if (sourceId.isBlank() || itemId.isBlank()) return@collect
@@ -964,6 +971,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
 
+    val playerEnabled = HayalSections.enabled(ctx, "player")
+    val bookEnabled = HayalSections.enabled(ctx, "book")
+    LaunchedEffect(page, theme.id, playerEnabled, bookEnabled) {
+        HayTvPhoneRemote.updateLauncherStatus(page, theme.id, playerEnabled, bookEnabled)
+    }
     val pageEnabled=HayalSections.pageEnabled(ctx,page)
     LaunchedEffect(page,pageEnabled){
         if(!pageEnabled){pendingSharedMedia="";pendingBookUri="";page="home";Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlar > Modüler özellik yönetimi ile açabilirsin.",Toast.LENGTH_SHORT).show()}
