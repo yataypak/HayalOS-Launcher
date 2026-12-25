@@ -2,7 +2,7 @@
 
 Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin beklediği satır sayılarını gösterir.
 
-> [SettingsScreenAuditTest.kt](app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) içinde 18 sekme için toplam **645 satır** denetlenir. Gizli uygulamalar ve yedekler gibi değişken kayıtlar cihazdaki sayıyı etkileyebilir.
+> [SettingsScreenAuditTest.kt](app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) içinde 18 sekme için toplam **609 satır** denetlenir. Gizli uygulamalar ve yedekler gibi değişken kayıtlar cihazdaki sayıyı etkileyebilir.
 
 ---
 
@@ -28,7 +28,7 @@ Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin
 | 13 | Sistem ve bakım | Yedekleme | 17 | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
 | 14 | Sistem ve bakım | Sistem | 25 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
 | 18 | Cihaz bağlantısı | HayCast • Sistem Bağlantıları | 2 | `Pages.kt`, `PhoneEditCenter.kt` | `HayCast` eşleştirme deposu |
-| — | **Toplam (ekran testi)** | **18 sekme (tümü dolu)** | **645** | — | — |
+| — | **Toplam (ekran testi)** | **18 sekme (tümü dolu)** | **609** | — | — |
 
 ---
 
