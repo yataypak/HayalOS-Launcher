@@ -18,7 +18,7 @@ class TurkiyeCatalogTest {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val prefix = "sourceSecurity_" + java.util.UUID.randomUUID().toString()
         return object : ContextWrapper(target) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
                 target.getSharedPreferences(prefix + "_" + name, mode)
         }
     }
