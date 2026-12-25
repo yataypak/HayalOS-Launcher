@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +62,17 @@ import java.net.URLEncoder
 object WallpaperState {
     var uri by mutableStateOf<String?>(null)
         private set
+    var opacity by mutableIntStateOf(22)
+        private set
+    fun setOpacity(context: Context, value: Int) {
+        opacity = value.coerceIn(10, 55)
+        context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).edit().putInt("wallpaper_opacity", opacity).apply()
+    }
 
     fun load(context: Context) {
-        if (uri == null) uri = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE).getString("wallpaper_uri", null)
+        val prefs = context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
+        if (uri == null) uri = prefs.getString("wallpaper_uri", null)
+        opacity = prefs.getInt("wallpaper_opacity", 22).coerceIn(10, 55)
     }
 
     fun setRemote(context: Context, value: String) {
@@ -100,11 +110,17 @@ object WallpaperState {
 @Composable
 private fun rememberWallpaperBitmap(uri: String?): ImageBitmap? {
     val ctx = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, uri) {
+    val theme = LocalTheme.current
+    val bitmap by produceState<ImageBitmap?>(null, uri, theme.id) {
         value = if (uri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
                 val parsed = Uri.parse(uri)
                 when (parsed.scheme?.lowercase()) {
+                    "hayal-art" -> {
+                        val art = GalleryArt.entries.firstOrNull { it.name == parsed.pathSegments.getOrNull(0) } ?: GalleryArt.HORIZON
+                        val palette = GalleryPalette.entries.firstOrNull { it.name == parsed.pathSegments.getOrNull(1) } ?: GalleryPalette.THEME
+                        GalleryArtRenderer.bitmap(ctx, art, palette, theme).asImageBitmap()
+                    }
                     "http", "https" -> {
                         val connection = URL(uri).openConnection() as HttpURLConnection
                         connection.connectTimeout = 12000
@@ -119,7 +135,7 @@ private fun rememberWallpaperBitmap(uri: String?): ImageBitmap? {
                         }
                     }
                     "content", "file", "android.resource" ->
-                        ctx.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                        decodeGalleryPhoto(ctx, parsed, 1920)?.asImageBitmap()
                     else -> null
                 }
             }.getOrNull()
@@ -135,7 +151,7 @@ fun WallpaperLayer() {
     LaunchedEffect(Unit) { WallpaperState.load(ctx) }
     val image = rememberWallpaperBitmap(WallpaperState.uri)
     if (image != null) {
-        Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
+        Image(image, contentDescription = "Özel duvar kâğıdı", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = WallpaperState.opacity / 100f)
     }
 }
 
@@ -191,7 +207,7 @@ object FreeWallpaperCatalog {
 fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var uri by remember { mutableStateOf(WallpaperState.uri) }
-    LaunchedEffect(Unit) { WallpaperState.load(ctx); uri = WallpaperState.uri }
+    LaunchedEffect(WallpaperState.uri) { WallpaperState.load(ctx); uri = WallpaperState.uri }
     var category by remember { mutableIntStateOf(0) }
     var selectedCredit by remember { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
@@ -210,8 +226,9 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked: Uri? ->
         if (picked != null) {
-            runCatching { ctx.contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            WallpaperState.set(ctx, picked); uri = picked.toString(); selectedCredit = "Kişisel galeri görseli"
+            if (runCatching { ctx.contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess) {
+                WallpaperState.set(ctx, picked); uri = picked.toString(); selectedCredit = "Kişisel galeri görseli"
+            } else selectedCredit = "Kalıcı dosya izni alınamadı. Başka bir fotoğraf seçin."
         }
     }
     val preview = rememberWallpaperBitmap(uri)
@@ -250,8 +267,15 @@ fun WallpaperCenterPage(ui: UiCtx, onBack: () -> Unit) {
         }
         Panel(Modifier.fillMaxWidth(), "Seçili arka plan") {
             if (preview != null) Image(preview, contentDescription = "Duvar kâğıdı önizlemesi", modifier = Modifier.fillMaxWidth().height(115.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-            Text(selectedCredit.ifBlank { "Henüz arka plan seçilmedi" }, color = Ink.muted, fontSize = 8.sp, maxLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(selectedCredit.ifBlank { if (uri != null) "Kayıtlı arka plan" else "Henüz arka plan seçilmedi" }, color = homeMuted(LocalTheme.current), fontSize = 11.sp, maxLines = 2)
+            if (uri != null && preview == null) Text("Önizleme hazırlanıyor; açılamıyorsa dosyayı yeniden seç.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(10, 22, 35, 55).forEach { value ->
+                    GlassButton("Yoğunluk %$value", Icons.Rounded.Image, selected = WallpaperState.opacity == value) { WallpaperState.setOpacity(ctx, value) }
+                }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton("Yerel sanat", Icons.Rounded.Image) { ui.go("ambient_gallery") }
                 GlassButton("Galeriden seç", Icons.Rounded.PhotoLibrary) { picker.launch(arrayOf("image/*")) }
                 GlassButton("Temaya dön", Icons.Rounded.Delete) { WallpaperState.set(ctx, null); uri = null; selectedCredit = "" }
             }
