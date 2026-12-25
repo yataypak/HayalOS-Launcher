@@ -20,6 +20,13 @@ class HayTvPlaybackPresentationTest {
         assertTrue(HayTvPlaybackPresentation.embeddedMetrics(true, 12.5f, false).contains("Ölçülemiyor"))
     }
 
+    @Test fun configuredParentalPinMustBeVerifiedBeforeReplacement() {
+        assertTrue(HayTvPlaybackPresentation.pinChangeAllowed(false, "", { false }))
+        assertFalse(HayTvPlaybackPresentation.pinChangeAllowed(true, "", { true }))
+        assertFalse(HayTvPlaybackPresentation.pinChangeAllowed(true, "9999", { it == "1234" }))
+        assertTrue(HayTvPlaybackPresentation.pinChangeAllowed(true, "1234", { it == "1234" }))
+    }
+
     @Test fun recordingCapacityKeepsReserveAndEnforcesConfiguredCap() {
         val mib = 1024L * 1024L
         assertEquals(0L, HayTvPlaybackPresentation.recordingCapacity(63 * mib))
