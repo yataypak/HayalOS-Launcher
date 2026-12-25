@@ -118,6 +118,7 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
     }.getOrDefault(false)
 
     private fun safeCloseTarget(target:String):Boolean {
+        if(com.hayalos.launcher.AdvancedPrefs.get(this).profile != com.hayalos.launcher.HayalProfile.MAIN || com.hayalos.launcher.isProtectedSystemApp(this,target)) return false
         if(target.isBlank()||target==packageName||target=="android"||target=="com.android.systemui")return false
         if(target=="moe.shizuku.privileged.api")return false
         val appInfo=runCatching{packageManager.getApplicationInfo(target,0)}.getOrNull()?:return false
@@ -227,6 +228,10 @@ class HayalRemoteAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 ACTION_OPEN_RECENTS -> {
+                    if (com.hayalos.launcher.AdvancedPrefs.get(this@HayalRemoteAccessibilityService).profile != com.hayalos.launcher.HayalProfile.MAIN) {
+                        Toast.makeText(this@HayalRemoteAccessibilityService,"Bu profilde sistem pencereleri açılmaz.",Toast.LENGTH_SHORT).show()
+                        return
+                    }
                     val opened = runCatching { performGlobalAction(GLOBAL_ACTION_RECENTS) }.getOrDefault(false)
                     if (!opened) Toast.makeText(this@HayalRemoteAccessibilityService, "Bu Android TV cihazı sistem uygulama pencerelerini göstermiyor.", Toast.LENGTH_LONG).show()
                 }
