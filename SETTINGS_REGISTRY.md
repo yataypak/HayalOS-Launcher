@@ -2,7 +2,7 @@
 
 Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin beklediği satır sayılarını gösterir.
 
-> [SettingsScreenAuditTest.kt](app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) içinde 18 sekme için toplam **639 satır** denetlenir. Gizli uygulamalar ve yedekler gibi değişken kayıtlar cihazdaki sayıyı etkileyebilir.
+> [SettingsScreenAuditTest.kt](app/src/androidTest/java/com/hayalos/launcher/SettingsScreenAuditTest.kt) içinde 18 sekme için toplam **645 satır** denetlenir. Gizli uygulamalar ve yedekler gibi değişken kayıtlar cihazdaki sayıyı etkileyebilir.
 
 ---
 
@@ -15,7 +15,7 @@ Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin
 | 19 | Görünüm ve kişiselleştirme | **Üst menü ve ikonlar** | **179** | `HayalSettingsCatalog.kt`, `TvHome.kt`, `TopIconAppearance.kt` | `hayalos_top_nav_buttons`, `hayalos_top_menu_buttons`, `hayalos_top_menu_frame`, `hayalos_top_icon_appearance` |
 | 20 | Görünüm ve kişiselleştirme | **Raflar ve kartlar** | **262** | `HayalSettingsCatalog.kt`, `UnifiedHomeTheme.kt`, `TopIconAppearance.kt` | `hayalos_unified_home`, `hayalos_shelf_title_appearance` |
 | 3 | Görünüm ve kişiselleştirme | Widget'ler | 19 | `Pages.kt`, `StudioHome.kt` | `hayalos_v2`, `WidgetLayoutState` (`HayalWidgetKeys`) |
-| 5 | Görünüm ve kişiselleştirme | Dock | 18 | `Pages.kt`, `Model.kt`, `Widgets.kt` | `hayalos_v2`, `hayalos_dock_appearance` |
+| 5 | Görünüm ve kişiselleştirme | Dock | 24 | `Pages.kt`, `Model.kt`, `Widgets.kt` | `hayalos_v2`, `hayalos_dock_appearance` |
 | 6 | Görünüm ve kişiselleştirme | Akıllı sahneler | 13 | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 4 | Uygulama yönetimi | Uygulamalar | 16 (+ gizli uygulamalar) | `Pages.kt`, `Model.kt` | `hayalos_v2` |
 | 8 | Kumanda ve medya | Kumanda | 10 | `Pages.kt`, `FocusAppearance.kt` | `hayalos_remote_focus`, `advanced` |
@@ -28,7 +28,7 @@ Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin
 | 13 | Sistem ve bakım | Yedekleme | 17 | `Pages.kt`, `HayalCloudBackup.kt` | `hayalos_backup_options`, `HayalDriveClient` |
 | 14 | Sistem ve bakım | Sistem | 25 | `Pages.kt`, `HayalComponents.kt`, `HayalDiagnostics.kt` | `hayalos_v2`, Android `Settings.ACTION_*` |
 | 18 | Cihaz bağlantısı | HayCast • Sistem Bağlantıları | 2 | `Pages.kt`, `PhoneEditCenter.kt` | `HayCast` eşleştirme deposu |
-| — | **Toplam (ekran testi)** | **18 sekme (tümü dolu)** | **639** | — | — |
+| — | **Toplam (ekran testi)** | **18 sekme (tümü dolu)** | **645** | — | — |
 
 ---
 
@@ -130,6 +130,7 @@ Bu tablo Ayarlar Merkezi ve genişletilmiş katalog için Android ekran testinin
 ## Arama, sayım ve geri alma (Undo) davranışı
 
 - **Ayar sayacı:** `SettingsPage` içindeki `tabCountMap` her ana grup ve alt kategori üzerinde gerçek satır sayısını gösterir; üst başlıkta toplam **`$totalIndexedCount gerçek ayar`** yer alır.
+- **Görünüm alt alan filtresi:** Üst menü ayarları düğme görünürlüğü, çerçeve ve her bir ikon olarak; raf ayarları görünürlük/boyut, sıralama ve her rafın görünümü olarak ayrılır. Filtre satır eklemez veya gizli ayar oluşturmaz. Dock sekmesine mevcut gerçek renk, etiket boyutu ve kenarlık tercihleri (6 satır) eklenmiştir.
 - **Kategoriler arası genel arama:** Arama kutusu boşken yalnızca aktif sekmenin satırları oluşturulur (düşük RAM performansı korunur). Arama metni girildiğinde `rowsForTab(tabId)` üzerinden görünür alt kategorilerin tamamı taranır (dinamik satırlar dahil; üç katalog sekmesinde 179 + 225 + 15 = 419 satır); başka sekmeden eşleşen sonuçlar **`[Sekme Adı] ...`** önekiyle listelenir ve tıklandığında ilgili ayar satırına gidilir ve odaklanır; işlem kullanıcı satırı seçtiğinde yürütülür. Arama aktifken kumandada **Geri** tuşu önce aramayı temizler.
 - **Geri alma (`SettingsUndoStack`):** Katalog sekmelerindeki ve uzun basışlı **`UnifiedHomeEditor`** (14 kategori, 12 bileşen hedefi) içindeki her değişiklik gerçek geri alma geri çağrısıyla kaydedilir.
 - **Düzenleyici ↔ Ayarlar eşliği:** `UnifiedHomeEditor.kt` doğrudan `TopMenuFramePrefs`, `TopIconAppearancePrefs`, `ShelfTitleAppearancePrefs`, `UnifiedHomeSections` ve `hayalos_v2` depolarını okur/yazar; iki ayrı kopya ayar yoktur.
