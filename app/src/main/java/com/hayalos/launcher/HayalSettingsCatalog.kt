@@ -270,9 +270,40 @@ internal object HayalSettingsCatalog {
         return out
     }
 
+
+    /** Dock settings backed by the exact palette/size keys consumed by AppDock and the side rail. */
+    fun dockDetailedRows(
+        ctx: Context,
+        onMutate: (String, () -> Unit) -> Unit
+    ): List<IndexedSettingRow> {
+        val p = ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
+        fun row(key: String, title: String, description: String, values: List<Int>, labels: List<String>, default: Int): IndexedSettingRow {
+            val previous = p.getInt(key, default)
+            val index = values.indexOf(previous).takeIf { it >= 0 } ?: values.indexOf(default)
+            return IndexedSettingRow(5, "Dock", title, description, labels[index]) {
+                onMutate(title) { p.edit().putInt(key, previous).apply() }
+                p.edit().putInt(key, values[(index + 1) % values.size]).apply()
+            }
+        }
+        val colorValues = (-1..9).toList()
+        val colors = listOf("Tema rengi") + shelfFrameColorNames
+        return listOf(
+            row("customBackgroundColor", "Dock zemin rengi", "Dock yüzeyinin gerçek arka plan rengini değiştirir", colorValues, colors, -1),
+            row("customTileColor", "Dock simge kartı rengi", "Uygulama simgesinin çevresindeki kartın rengini değiştirir", colorValues, colors, -1),
+            row("customBorderColor", "Dock çerçeve rengi", "Dock dış çerçevesinin gerçek rengini değiştirir", colorValues, colors, -1),
+            row("customLabelColor", "Dock etiket rengi", "Gösterilen uygulama adlarının metin rengini değiştirir", colorValues, colors, -1),
+            row("labelSize", "Dock etiket yazı boyutu", "Gösterilen uygulama adlarını 7–13 sp aralığında ayarlar", (0..6).toList(), (7..13).map { "$it sp" }, 4),
+            row("borderWidth", "Dock çerçeve kalınlığı", "Dock kenarlığı açıkken çizgiyi 0–2 dp aralığında ayarlar", (0..4).toList(), listOf("0 dp", "0,5 dp", "1 dp", "1,5 dp", "2 dp"), 2)
+        )
+    }
+
     /** Tab 21: HayPlayer, Altyazı, Bilgi Paneli ve Kumanda Zamanlaması (14 gerçek ayar). */
+    fun hayPlayerRows(ctx: Context, onMutate: (String, () -> Unit) -> Unit): List<IndexedSettingRow> =
+        hayPlayerRows(ctx, "", onMutate)
+
     fun hayPlayerRows(
         ctx: Context,
+        themeId: String,
         onMutate: (String, () -> Unit) -> Unit
     ): List<IndexedSettingRow> {
         val tabId = TAB_PLAYER_MEDIA
@@ -280,21 +311,29 @@ internal object HayalSettingsCatalog {
         val p = ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
         val out = mutableListOf<IndexedSettingRow>()
 
-        val visualStyle = p.getString("player_visual_style", "classic")
+        val policy = HayTvApprovedPlayerPolicy
+        val visualKey = policy.preferenceKey(themeId)
+        val rawStyle = p.getString(visualKey, policy.defaultStyle(themeId))
+        val visualStyle = policy.normalize(themeId, rawStyle)
+        val approved = policy.approvedLayout(themeId)
+        val availableStyles = (if (approved != null) listOf(policy.THEME_AUTO) else emptyList()) +
+            listOf("classic", "cinema", "live_center")
         val styleLabel = when (visualStyle) {
             "cinema" -> "Cinema Glass"
             "classic" -> "Klasik"
             "live_center" -> "Canlı Merkez"
-            else -> "Klasik"
+            else -> approved?.let { "${it.title} • Tema düzeni" } ?: "Klasik"
         }
         out += IndexedSettingRow(tabId, tabLabel, "HayPlayer arayüz tasarımı",
-            "Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Değişiklik anında uygulanır.", styleLabel) {
-            onMutate("HayPlayer arayüz tasarımı") { p.edit().putString("player_visual_style", visualStyle).apply() }
-            when (visualStyle) {
-                "cinema" -> p.edit().putString("player_visual_style", "live_center").apply()
-                "live_center" -> p.edit().putString("player_visual_style", "classic").apply()
-                else -> p.edit().putString("player_visual_style", "cinema").apply()
+            if (approved != null) "Tema düzeni veya üç manuel oynatıcı görünümünden birini seç. Bu tema için ayrı kaydedilir."
+            else "Klasik, dikey kanallı Cinema Glass veya alt kanal şeritli Canlı Merkez. Değişiklik anında uygulanır.", styleLabel) {
+            val hadValue = p.contains(visualKey)
+            onMutate("HayPlayer arayüz tasarımı") {
+                val editor = p.edit()
+                if (hadValue) editor.putString(visualKey, rawStyle) else editor.remove(visualKey)
+                editor.apply()
             }
+            p.edit().putString(visualKey, availableStyles[(availableStyles.indexOf(visualStyle).coerceAtLeast(0) + 1) % availableStyles.size]).apply()
         }
         val startFav = p.getBoolean("start_with_favorites", false)
         out += IndexedSettingRow(tabId, tabLabel, "Favorilerle başlat", "HayPlayer açıldığında doğrudan favori kanallarla başlar", onOff(startFav)) {
