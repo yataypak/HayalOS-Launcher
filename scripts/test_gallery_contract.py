@@ -12,6 +12,9 @@ class GalleryContractTest(unittest.TestCase):
             self.assertIn(name,c.required_screens("tv"))
             self.assertIn(name,c.required_screens("phone"))
         self.assertEqual(len(c.TV_THEME_NAMES),13)  # main layout is already captured as home
+        for theme_id,_ in c.TV_THEME_NAMES:
+            for section in ("hayplayer","haybook","haycast"):
+                self.assertIn("theme-"+theme_id.removeprefix("skin-")+"-"+section,c.required_screens("tv"))
         self.assertIn("pwa-ivory-lounge",c.required_screens("phone"))
         self.assertNotIn("pwa",c.required_screens("tv"))
         self.assertEqual(len(c.required_screens("tv")),len(set(c.required_screens("tv"))))

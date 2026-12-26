@@ -32,6 +32,17 @@ class HayBookThemeLayoutTest {
         assertTrue(HayBookLayout.forTheme("skin-obsidian-cinema").readingSidebar)
     }
 
+    @Test fun posterThemesUseDifferentShelfGeometry() {
+        val ivory=HayBookLayout.forTheme("skin-ivory-lounge")
+        val solar=HayBookLayout.forTheme("skin-solar-luxe")
+        val mosaic=HayBookLayout.forTheme("skin-mosaic-pro")
+        assertTrue(ivory.posterShelf)
+        assertEquals(4,ivory.gridColumns(true))
+        assertEquals(5,solar.gridColumns(true))
+        assertEquals(2,solar.gridColumns(false))
+        assertFalse(mosaic.posterShelf)
+    }
+
     @Test fun oldAndUnknownThemesKeepLegacyNavigation() {
         for (id in listOf("default", "midnight", "unknown")) {
             val layout = HayBookLayout.forTheme(id)

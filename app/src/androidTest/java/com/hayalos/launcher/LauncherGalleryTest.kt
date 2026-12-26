@@ -49,6 +49,7 @@ class LauncherGalleryTest {
                         1 -> SettingsPage(ui, emptyList()) {}
                         2 -> HayBookPage {}
                         3 -> HayBookExamPage({}, {})
+                        4 -> PhoneEditCenterPage({})
                     }
                 }
                 }
@@ -85,7 +86,15 @@ class LauncherGalleryTest {
             Themes.forEachIndexed { i, t -> capture(i, 1, t.id + "-settings") }
             capture(0, 2, "haybook")
             capture(0, 3, "exam")
-            assertTrue(captured.size == 2 * Themes.size + 2)
+            val detailedThemes = listOf("skin-nova-command","skin-mosaic-pro","skin-ivory-lounge",
+                "skin-aurora-tv","skin-gold-vista","skin-web-aurora-experience","skin-web-signature-studio")
+            detailedThemes.forEach { id ->
+                val index=Themes.indexOfFirst { it.id == id }
+                assertTrue(index>=0)
+                capture(index,2,id+"-haybook")
+                capture(index,4,id+"-haycast")
+            }
+            assertTrue(captured.size == 2 * Themes.size + 2 + detailedThemes.size*2)
         } finally { screen.runOnIdle { ThemeAppearanceScope.activate("midnight") } }
     }
 }

@@ -141,7 +141,7 @@ internal data class ReferenceShelfBook(
     height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",firstFocus:FocusRequester?=null,onMore:()->Unit
 ){
     val layout=LocalHayBookLayout.current
-    if(layout.topCategories || layout.readingSidebar){
+    if(layout.topCategories || layout.readingSidebar || layout.posterShelf){
         ModernReferenceShelf(title,icon,books,wide,hint,firstFocus,onMore,layout)
         return
     }
@@ -187,12 +187,12 @@ internal data class ReferenceShelfBook(
         BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
         if(books.isEmpty()){
             Text(hint.ifBlank{"Bu bölümde henüz kitap yok."},color=palette.muted,fontSize=12.sp,modifier=Modifier.padding(6.dp))
-        } else if(layout.topCategories){
+        } else if(layout.topCategories || layout.posterShelf){
             val columns=layout.gridColumns(wide)
             books.chunked(columns).forEachIndexed{rowIndex,row->
                 Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     row.forEachIndexed{columnIndex,book->
-                        ModernBookCard(book,Modifier.weight(1f).height(if(wide)174.dp else 158.dp)
+                        ModernBookCard(book,Modifier.weight(1f).height(if(wide && layout.posterShelf) 170.dp else if(wide)174.dp else 158.dp)
                             .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),false,"$title|$rowIndex|$columnIndex")
                     }
                     repeat(columns-row.size){Spacer(Modifier.weight(1f))}

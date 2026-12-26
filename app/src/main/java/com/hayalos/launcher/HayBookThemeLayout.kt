@@ -10,7 +10,12 @@ internal enum class HayBookLayout {
     val topCategories: Boolean get() = this in setOf(NATURE, SPACE, AURORA_GLASS, SOLAR, MOSAIC, AURORA_TV, WEB_AURORA)
     val readingSidebar: Boolean get() = this in setOf(ISLAMIC, OBSIDIAN, IVORY, GOLD_VISTA, WEB_SIGNATURE)
     fun initialDrawer(wide: Boolean): Boolean = wide && (this == LEGACY || this == NOVA)
-    fun gridColumns(wide: Boolean): Int = if (wide) 3 else 2
+    val posterShelf: Boolean get() = this in setOf(IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR)
+    fun gridColumns(wide: Boolean): Int = if (!wide) 2 else when (this) {
+        IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA -> 4
+        SOLAR, NATURE -> 5
+        else -> 3
+    }
 
     companion object {
         fun forTheme(id: String): HayBookLayout = when (id) {

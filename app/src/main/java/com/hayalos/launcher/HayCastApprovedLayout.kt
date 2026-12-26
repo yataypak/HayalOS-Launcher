@@ -1,5 +1,6 @@
 package com.hayalos.launcher
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -17,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -88,7 +91,7 @@ private data class HayCastConceptAction(
 @Composable
 internal fun HayCastApprovedPanel(
     layout: HayCastApprovedLayout, compact: Boolean, localReady: Boolean, relayReady: Boolean,
-    deviceCount: Int, onPair: () -> Unit, onMirror: () -> Unit, onPwa: () -> Unit, onDevices: () -> Unit
+    deviceCount: Int, pairingQr: ImageBitmap?, onPair: () -> Unit, onMirror: () -> Unit, onPwa: () -> Unit, onDevices: () -> Unit
 ) {
     val p = layout.palette()
     val actions = listOf(
@@ -121,7 +124,7 @@ internal fun HayCastApprovedPanel(
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     row.forEach { action ->
                         FocusBox(
-                            modifier = Modifier.weight(1f).heightIn(min = tileHeight),
+                            modifier = Modifier.weight(1f).height(tileHeight),
                             shape = tileShape, bareSurface = true, showFocusBorder = false,
                             focusKey = "haycast_concept_" + action.key, onClick = action.invoke
                         ) { focused ->
@@ -146,50 +149,65 @@ internal fun HayCastApprovedPanel(
         }
     }
 
+    @Composable fun pairingCard(modifier: Modifier) {
+        Column(modifier.background(p.key, tileShape).border(1.dp,p.line,tileShape).padding(10.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text("TELEFONLA BAĞLAN",color=p.accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            if(pairingQr!=null) Image(pairingQr,"HayCast eşleştirme QR kodu",Modifier.size(if(compact) 112.dp else 136.dp).background(Color.White).padding(6.dp))
+            else {
+                Icon(Icons.Rounded.QrCodeScanner,null,tint=p.accent,modifier=Modifier.size(55.dp))
+                Text("Eşleştirmeyi başlatınca QR kod oluşturulur.",color=p.muted,fontSize=11.sp)
+            }
+            FocusBox(Modifier.fillMaxWidth().height(35.dp),tileShape,bareSurface=true,focusKey="haycast_pair_shortcut",onClick=onPair){ focused ->
+                Box(Modifier.fillMaxSize().background(if(focused)p.accent else p.surface,tileShape).border(1.dp,p.line,tileShape),contentAlignment=Alignment.Center){
+                    Text(if(pairingQr==null)"Eşleştirmeyi aç" else "Eşleştirme ayarları",color=if(focused)p.selectedInk else p.ink,fontSize=12.sp)
+                }
+            }
+        }
+    }
+    @Composable fun titleBlock() {
+        Text("HAYCAST • " + layout.label,color=p.accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+        Text(if(localReady||relayReady)"Kontrol merkezi hazır" else "Telefonunu TV'ye bağla",color=p.ink,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        statusLine()
+    }
     Column(
-        Modifier.fillMaxWidth().background(p.surface, shape)
+        Modifier.fillMaxWidth().testTag("haycast-layout-"+layout.themeId).background(p.surface, shape)
             .border(1.dp, if (layout == HayCastApprovedLayout.NOVA) p.accent else p.line, shape)
             .padding(if (compact) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        when (layout) {
-            HayCastApprovedLayout.NOVA -> {
-                Text("HAYCAST  /  NOVA COMMAND", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(if (localReady || relayReady) "Kontrol merkezi hazır" else "TV'ni telefona bağla", color = p.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                statusLine()
-                actionRows(if (compact) 2 else 4, 68.dp, true)
-            }
-            HayCastApprovedLayout.MOSAIC -> {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("MOSAIC PRO • HAYCAST", color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(if (localReady || relayReady) "TV hazır" else "Bağlan", color = p.selectedInk, fontSize = 12.sp,
-                        modifier = Modifier.background(p.accent, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
-                }
-                actionRows(2, 84.dp, true)
-                statusLine()
-            }
-            HayCastApprovedLayout.AURORA_TV, HayCastApprovedLayout.GOLD_VISTA -> {
-                Text("HAYCAST • ${layout.label.uppercase(java.util.Locale.forLanguageTag("tr"))}", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(if (localReady || relayReady) "Kontrol merkezi hazır" else "TV'ni telefona bağla", color = p.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                statusLine()
-                actionRows(if (compact || layout == HayCastApprovedLayout.AURORA_TV) 2 else 4, 74.dp, true)
-            }
-            HayCastApprovedLayout.IVORY -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.Cast, contentDescription = null, tint = p.accent, modifier = Modifier.size(32.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("HayCast", color = p.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("IVORY LOUNGE • TV kumandası", color = p.muted, fontSize = 11.sp)
+        when {
+            !compact && layout in setOf(HayCastApprovedLayout.NOVA,HayCastApprovedLayout.GOLD_VISTA,HayCastApprovedLayout.WEB_SIGNATURE,HayCastApprovedLayout.OBSIDIAN) -> {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Top){
+                    pairingCard(Modifier.width(190.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        titleBlock()
+                        actionRows(2,76.dp,true)
                     }
                 }
-                statusLine()
-                actionRows(if (compact) 2 else 4, 64.dp, false)
+            }
+            !compact && layout in setOf(HayCastApprovedLayout.IVORY,HayCastApprovedLayout.SOLAR,HayCastApprovedLayout.ISLAMIC) -> {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.Top){
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        titleBlock()
+                        actionRows(2,72.dp,false)
+                    }
+                    pairingCard(Modifier.width(190.dp))
+                }
+            }
+            layout in setOf(HayCastApprovedLayout.MOSAIC,HayCastApprovedLayout.AURORA_TV,HayCastApprovedLayout.WEB_AURORA,HayCastApprovedLayout.NATURE) -> {
+                titleBlock()
+                if(compact){
+                    pairingCard(Modifier.fillMaxWidth())
+                    actionRows(2,74.dp,true)
+                }else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
+                    Column(Modifier.weight(1f)){ actionRows(2,86.dp,true) }
+                    pairingCard(Modifier.width(180.dp))
+                }
             }
             else -> {
-                Text("HAYCAST • " + layout.label, color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(if (localReady || relayReady) "Kontrol merkezi hazır" else "TV'ni telefona bağla", color = p.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                statusLine()
-                val columns = if(compact || layout in setOf(HayCastApprovedLayout.NATURE, HayCastApprovedLayout.SOLAR, HayCastApprovedLayout.WEB_AURORA)) 2 else 4
-                actionRows(columns, if(columns == 2) 76.dp else 64.dp, true)
+                titleBlock()
+                actionRows(if(compact)2 else 4,74.dp,true)
+                if(compact)pairingCard(Modifier.fillMaxWidth())
             }
         }
     }

@@ -27,6 +27,20 @@ class ReferenceFidelity(unittest.TestCase):
         self.assertIn("ThemeAppearanceScope.activate(theme.id)",read("MainActivity.kt"))
         self.assertIn("appearance_v2_migrated",read("TopIconAppearance.kt"))
         self.assertIn("placement.$placementThemeId",read("HayRadioMiniPlayer.kt"))
+    def test_layout_geometry_is_not_palette_only(self):
+        book=read("HayBookPage.kt");cast=read("HayCastApprovedLayout.kt");player=read("HayTvPlayer.kt")
+        self.assertIn("reference_side_",book)
+        self.assertIn("posterShelf",book)
+        self.assertIn('Sizin İçin Önerilenler',book)
+        self.assertIn('pairingCard(Modifier.width(190.dp))',cast)
+        self.assertIn('pairingQr!=null',cast)
+        self.assertIn('val atlasNavigation',player)
+        self.assertIn('atlas_category_',player)
+        self.assertIn('if(atlasNavigation) Alignment.BottomEnd',player)
+        capture=Path("scripts/capture-app-screenshots.py").read_text()
+        self.assertIn('guide_link("İzin merkezi")',capture)
+        self.assertIn('ui.scroll_to("Yardım", tap=True, attempts=15)',capture)
+
     def test_screenshot_frame_quality_is_not_based_only_on_filename(self):
         t=Path("app/src/androidTest/java/com/hayalos/launcher/LauncherGalleryTest.kt").read_text()
         self.assertIn("gallery-frame-",t);self.assertIn("waitForIdleSync()",t);self.assertIn("samples.size > 8",t)

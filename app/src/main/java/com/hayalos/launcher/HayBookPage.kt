@@ -626,7 +626,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }){
         val wide=maxWidth>=650.dp&&maxWidth>maxHeight
         val showDetailPanel=wide&&maxWidth>=850.dp
-        val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=760.dp&&!drawerOpen&&book!=null
+        val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen&&book!=null
         val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
         val portrait=maxHeight>maxWidth
@@ -698,10 +698,17 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     if(!bookLayout.topCategories) Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         listOf(3,7,11,6,4,5).forEach { index -> BookKey(bookTabs[index],bookIcons[index],Modifier.width(if(wide)112.dp else 100.dp),contentId="premium_category_$index"){if(index==6)examOpen=true else {tab=index;popularShelf=false}} }
                     }
-                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=referenceFirst){popularShelf=false;tab=1}
-                    ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,"Okuduğun kitaplardan sıralama oluşur."){popularShelf=true;tab=1}
+                    // Poster-oriented designs start with discoverable real books, not three empty history shelves.
+                    if(bookLayout.posterShelf) {
+                        val visibleCount=bookLayout.gridColumns(wide)
+                        ReferenceLibraryShelf("Sizin İçin Önerilenler",Icons.Rounded.AutoStories,recommended.take(visibleCount).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas,firstFocus=referenceFirst){tab=3}
+                        val selection=fillRow(popularBooks,visibleCount,catalog.filter{it.category!="Çocuk ve masal"}.map{onlineTile(it)})
+                        ReferenceLibraryShelf(if(popularBooks.isEmpty()) "Kütüphaneden Seçkiler" else "En Çok Okunan ve Seçkiler",Icons.Rounded.BarChart,selection,1,normalHeight,wide,referenceAtlas){popularShelf=popularBooks.isNotEmpty();tab=if(popularBooks.isNotEmpty())1 else 3}
+                    }
+                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=if(bookLayout.posterShelf)null else referenceFirst){popularShelf=false;tab=1}
+                    if(!bookLayout.posterShelf)ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,"Okuduğun kitaplardan sıralama oluşur."){popularShelf=true;tab=1}
                     ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,"Beğendiğin kitapları favorilerine ekle."){popularShelf=false;tab=4}
-                    ReferenceLibraryShelf("Sana Önerilenler",Icons.Rounded.AutoStories,recommended.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){tab=3}
+                    if(!bookLayout.posterShelf)ReferenceLibraryShelf("Sana Önerilenler",Icons.Rounded.AutoStories,recommended.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){tab=3}
                     ReferenceLibraryShelf("Çocuk ve Masal",Icons.Rounded.AutoStories,children,3,normalHeight,wide,referenceAtlas){tab=7}
                     ReferenceLibraryShelf("Dinî ve Tarihî Eserler",Icons.Rounded.AccountBalance,religious,4,normalHeight,wide,referenceAtlas){tab=11}
                     val turkish=HayBookLibrary.turkishStoryTitles.map{title->ReferenceShelfBook(title,"Ömer Seyfettin",null,"Türkçe • İndir"){downloadTurkish(title)}}
@@ -843,9 +850,23 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         BookPanel(Modifier.fillMaxWidth()) {
                             val hasReadingHistory=remember(currentBook.id,openedRevision){HayBookLibrary.openCount(ctx,currentBook.id)>0||detailPos!=HayBookPosition()}
                             if(showIvoryReading)Text(if(hasReadingHistory)"Şu an okuduğum" else "Kütüphanenden seçki",color=BookGold,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                            BookCover(currentBook,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
-                            Text(currentBook.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                            Text(currentBook.author,color=BookInk,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            if(showIvoryReading){
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                                    BookCover(currentBook,Modifier.width(70.dp).height(102.dp))
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                        Text(currentBook.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=15.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                                        Text(currentBook.author,color=BookInk,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        if(hasReadingHistory&&currentBook.id==chosen&&total>0&&!HayBookLibrary.isAudio(currentBook)){
+                                            LinearProgressIndicator(progress={((detailPos.page+1f)/total).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=BookGold)
+                                            Text("Sayfa ${(detailPos.page+1).coerceAtMost(total)} / $total",color=BookMuted,fontSize=10.sp)
+                                        }
+                                    }
+                                }
+                            }else{
+                                BookCover(currentBook,Modifier.align(Alignment.CenterHorizontally).width(104.dp).height(148.dp))
+                                Text(currentBook.title,color=BookGold,fontWeight=FontWeight.Bold,fontSize=17.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                                Text(currentBook.author,color=BookInk,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            }
                             Text(listOf(currentBook.format.uppercase(Locale.ROOT), detailTags.language, detailTags.genre).filter { it.isNotBlank() && it != "Belirtilmemiş" }.joinToString(" • "),color=BookMuted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                             if (detailPos.page > 0 && !HayBookLibrary.isAudio(currentBook)) {
                                 Text("Kaldığın sayfa: ${detailPos.page + 1}", color = BookGold.copy(alpha = .9f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -859,6 +880,13 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 BookKey("Sesli Oku", Icons.Rounded.Headphones, Modifier.weight(1f), contentId = "detail_audio") { selectBook(currentBook.id); dialog = "Ses" }
                                 BookKey("Aktar", Icons.Rounded.Share, Modifier.weight(1f), contentId = "detail_transfer") { dialog = "Cihazlar arası aktarım" }
+                            }
+                        }
+                        if(showIvoryReading)BookPanel(Modifier.fillMaxWidth()){
+                            listOf(3,0,1,4,5,6,7,11).forEach { index ->
+                                BookKey(bookTabs[index],bookIcons[index],Modifier.fillMaxWidth(),tab==index,contentId="reference_side_$index"){
+                                    if(index==6){savePosition();stopSpeech();examOpen=true}else{tab=index;popularShelf=false}
+                                }
                             }
                         }
                     }

@@ -205,7 +205,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         if (approvedLayout != null) {
             HayCastApprovedPanel(
                 layout = approvedLayout, compact = compact, localReady = connectionUrl.isNotBlank(),
-                relayReady = relayRunning, deviceCount = pairedDevices.size,
+                relayReady = relayRunning, deviceCount = pairedDevices.size, pairingQr = qrBitmap?.asImageBitmap(),
                 onPair = { runCatching { pairingFocus.requestFocus() } },
                 onMirror = { uiScope.launch { castAnchor.bringIntoView() } },
                 onPwa = { uiScope.launch { relayAnchor.bringIntoView() } },

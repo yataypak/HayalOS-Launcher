@@ -3270,8 +3270,11 @@ private fun HayTvPlayerSession.PlayerContent(
                 player.isCurrentMediaItemSeekable, duration, youtubeVideoId != null) && duration > 0L
                 else mediaMode !in setOf("live", "radio") && duration > 0L
             val contextScale = if (contextWide) (playerMaxHeight / 540.dp).coerceIn(.70f, 1f) else 1f
+            val atlasNavigation = contextWide && contextRail == "left" && contentKind == HayTvAdaptiveKind.TV
+            val contextRibbonTop = if(compactControls) 52.dp else 64.dp
             val cinemaPanelTop = when {
-                contextWide -> (if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) 66.dp else 142.dp)*contextScale
+                atlasNavigation -> contextRibbonTop+47.dp
+                contextWide -> if(contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) contextRibbonTop+8.dp else contextRibbonTop+78.dp
                 approvedWide -> frameTop
                 else -> 178.dp
             }
@@ -3323,8 +3326,8 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             if (expandedGuide && !ivoryPanel && !novaPanel && !(contextWide && contextLayout == HayTvAdaptiveLayout.PRISM)) {
                 PremiumPlayerRibbon(
-                    Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = 64.dp),
-                    mediaMode, category, visibleCategoryItems.map { it.title to it.filterKey },
+                    Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = if(contextWide) contextRibbonTop else 64.dp),
+                    mediaMode, category, if(atlasNavigation) emptyList() else visibleCategoryItems.map { it.title to it.filterKey },
                     onMode = { target ->
                         if (mediaMode != target) setMediaMode(target)
                         else if (target == "series" && selectedSeries != null) {
@@ -3342,7 +3345,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         category = if (target == "live") "Favori TV" else "Favori Radyo"
                         browseChannelIndex = 0; browseFocusSignal++
                     } else null,
-                    categoryHeading = if (contextWide) when (contentKind) {
+                    categoryHeading = if (contextWide && !atlasNavigation) when (contentKind) {
                         HayTvAdaptiveKind.TV -> "TV kategorileri"
                         HayTvAdaptiveKind.FILM -> "Film kategorileri"
                         HayTvAdaptiveKind.SERIES -> if (currentChannel?.kind == "episode") "Sezonlar" else "Dizi kategorileri"
@@ -3479,6 +3482,14 @@ private fun HayTvPlayerSession.PlayerContent(
                             HayTvAdaptiveKind.RADIO -> "İSTASYONLAR"
                         }
                         Text("$heading · ${visibleChannels.size}", color = playerAccent(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if(atlasNavigation){
+                            HayPlayerKey(Icons.Rounded.Search,"Kanal ara",28.dp,Modifier.fillMaxWidth(),description="Kanal ara",focusIdentity="atlas_channel_search"){searchDialog=true}
+                            Row(Modifier.fillMaxWidth().testTag("hayplayer_context_categories").horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                visibleCategoryItems.forEach { item -> key(item.filterKey) {
+                                    HayPlayerKey(null,item.title,25.dp,selected=category==item.filterKey,focusIdentity="atlas_category_${item.filterKey}"){category=item.filterKey;browseChannelIndex=0;browseFocusSignal++}
+                                } }
+                            }
+                        }
                         if (contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode") {
                             selectedSeries?.name?.let { Text(it, color = playerPanelInk(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             val seasonGroups = remember(channels, visibleCategoryItems) {
@@ -3522,7 +3533,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         HayPlayerKey(Icons.Rounded.ExpandMore, "Kategori", 29.dp, Modifier.fillMaxWidth(), description = "Kategori seç") { adaptiveTray = "categories" }
                     }
                 }
-                val infoSide = if (contextRail == "left" || contextLayout == HayTvAdaptiveLayout.CONTENT && contentKind == HayTvAdaptiveKind.FILM)
+                val infoSide = if(atlasNavigation) Alignment.BottomEnd else if (contextRail == "left" || contextLayout == HayTvAdaptiveLayout.CONTENT && contentKind == HayTvAdaptiveKind.FILM)
                     Alignment.TopEnd else Alignment.TopStart
                 val metadataEntry = currentChannel?.takeIf { mayPlaySelectedEntry }
                 val watchedMetadata = if (favoriteProfile == HayalProfile.MAIN && contentKind == HayTvAdaptiveKind.FILM)
@@ -3533,7 +3544,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         .take(3).toList()
                 }
                 Column(Modifier.align(infoSide).testTag("hayplayer_context_${contentKind.name.lowercase()}_info")
-                    .padding(start = if (infoSide == Alignment.TopStart) horizontal else 0.dp, end = if (infoSide == Alignment.TopEnd) horizontal else 0.dp, top = cinemaPanelTop)
+                    .padding(start = if (infoSide == Alignment.TopStart) horizontal else 0.dp, end = if (infoSide == Alignment.TopEnd || atlasNavigation) horizontal else 0.dp, top = if(atlasNavigation) 0.dp else cinemaPanelTop, bottom=if(atlasNavigation)cinemaPanelBottom else 0.dp)
                     .width((playerMaxWidth * .30f).coerceIn(200.dp, 320.dp)).heightIn(max = cinemaPanelHeight).then(panelShell)
                     .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(contentKind.label.uppercase(Locale.ROOT), color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
@@ -5887,7 +5898,7 @@ private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
             }
             HayPlayerKey(Icons.Rounded.GridView, "İçerikler", 30.dp, Modifier.weight(1f), focusIdentity = "cinema_browse") { onBrowse() }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        if(categories.isNotEmpty())Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             if (categoryHeading.isNotBlank()) Text(categoryHeading, modifier = Modifier.testTag("hayplayer_context_categories"), color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             categories.forEach { (label, key) ->
                 androidx.compose.runtime.key(key) {
