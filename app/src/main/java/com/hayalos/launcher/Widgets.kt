@@ -1311,6 +1311,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                 vertical = if (angledTiles) 1.dp else if (dockPadding >= 0) (dockPadding / 2).dp else if (macStyle) 7.dp else 4.dp
             ).graphicsLayer { scaleX = dockWidthScale; scaleY = dockHeightScale }
     ) {
+        val dockViewportHeight=maxHeight
         val uniqueDockItems = dockItems.distinctBy { it.pkg }
         // Mosaic Pro varies tile accents across the theme's own palette without
         // overriding explicit user tile colors or application icons.
@@ -1342,7 +1343,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                         DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact) { ui.goApps("Tümü") }
                     } else {
                         LazyRow(state = dockListState, modifier = Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
-                            itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = remember(app.pkg,app.icon,dockTileColor,colorfulTiles){accentFor(index,app)}, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton),dockTileHeight=if(colorfulTiles)maxHeight else null,onLongClick = { ui.sheet(app) }) }
+                            itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = remember(app.pkg,app.icon,dockTileColor,colorfulTiles){accentFor(index,app)}, dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton),dockTileHeight=if(colorfulTiles)dockViewportHeight else null,onLongClick = { ui.sheet(app) }) }
                         }
                         if (showAllButton) {
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
@@ -1364,7 +1365,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             itemsIndexed(rowItems, key = { _, app -> app.pkg }) { index, app ->
-                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = remember(app.pkg,app.icon,dockTileColor,colorfulTiles){accentFor(rowIndex*perRow+index,app)}, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton),dockTileHeight=if(colorfulTiles)(maxHeight/rows-2.dp).coerceAtLeast(1.dp)else null,onLongClick = { ui.sheet(app) })
+                                if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(24.dp, 34.dp), showLabels, focusScaleFactor, rowIndex * perRow + index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = remember(app.pkg,app.icon,dockTileColor,colorfulTiles){accentFor(rowIndex*perRow+index,app)}, dockTileWidth = fullDockTileWidth(rowItems.size, rowIndex == rows - 1 && showAllButton),dockTileHeight=if(colorfulTiles)(dockViewportHeight/rows-2.dp).coerceAtLeast(1.dp)else null,onLongClick = { ui.sheet(app) })
                             }
                         }
                         if (rowIndex == rows - 1 && showAllButton) {

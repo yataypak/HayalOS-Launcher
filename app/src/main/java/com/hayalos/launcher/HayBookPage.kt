@@ -627,6 +627,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }){
         val wide=maxWidth>=650.dp&&maxWidth>maxHeight
         val showDetailPanel=wide&&maxWidth>=850.dp
+        val referenceReadingWidth=(maxWidth*.34f).coerceIn(184.dp,310.dp)
         val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen
         val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
@@ -845,7 +846,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(drawerOpen)Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
                     if(!showIvoryReading&&(wide||!drawerOpen))Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
-                    if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)(maxWidth*.34f).coerceIn(184.dp,310.dp) else 196.dp).fillMaxHeight()
+                    if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)referenceReadingWidth else 196.dp).fillMaxHeight()
                         .then(if(showIvoryReading)Modifier.testTag("haybook-reference-reading-sidebar")else Modifier).verticalScroll(rememberHayalScrollState("haybook_detail"))){
                         val currentBook=book
                         if(currentBook==null)BookPanel(Modifier.fillMaxWidth()){

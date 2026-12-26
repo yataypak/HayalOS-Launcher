@@ -4604,7 +4604,7 @@ private fun PremiumHomeShortcutTile(
             .border(if (focused) 2.dp else appearance.borderWidth.dp, themeElementBorderBrush(appearance, outline, accent), shape)
             .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if(ivory&&shortcut.artwork.isNotBlank())AsyncImage(shortcut.artwork,shortcut.title,Modifier.width(58.dp).height(44.dp).clip(RoundedCornerShape(7.dp)),contentScale=ContentScale.Fit)
+            if(ivory&&shortcut.artwork.isNotBlank())AsyncImage(shortcut.artwork,shortcut.title,Modifier.width(58.dp).height(44.dp).clip(RoundedCornerShape(7.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
             else Icon(shortcut.icon,null,tint=themeElementIconTint(appearance,foreground,accent),modifier=Modifier.size(if(ivory)28.dp else 32.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(shortcut.title, color = foreground, fontFamily = themeElementFontFamily(appearance),
