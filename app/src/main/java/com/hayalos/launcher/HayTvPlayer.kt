@@ -165,27 +165,6 @@ private fun hayIsImageStream(context: android.content.Context, raw: String): Boo
     return listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp").any(path::endsWith)
 }
 
-private fun hayLiveCategoryMatches(entry: IptvEntry, selected: String): Boolean {
-    val group = entry.group.lowercase(Locale("tr", "TR"))
-    val aliases = when (selected) {
-        "Ulusal" -> listOf("ulusal", "national", "genel", "ülke", "ulke", "turkey", "türkiye")
-        "Haber" -> listOf("haber", "news", "breaking")
-        "Spor" -> listOf("spor", "sport", "beinsport", "tivibu sport")
-        "Film" -> listOf("film", "movie", "cinema")
-        "Dizi" -> listOf("dizi", "series", "tv show")
-        "Belgesel" -> listOf("belgesel", "documentary", "docu")
-        "Çocuk" -> listOf("çocuk", "cocuk", "kids", "children")
-        "Müzik" -> listOf("müzik", "muzik", "music")
-        "Yerel" -> listOf("yerel", "local", "regional")
-        "Ekonomi" -> listOf("ekonomi", "economy", "business", "finance")
-        "Dünya" -> listOf("dünya", "dunya", "world", "international")
-        "Eğlence" -> listOf("eğlence", "eglence", "entertainment", "variety")
-        "Radyo" -> listOf("radyo", "radio")
-        "Eğitim" -> listOf("eğitim", "egitim", "education")
-        else -> emptyList()
-    }
-    return aliases.any { group.contains(it) }
-}
 
 private fun hayCategoryAccent(title: String): Color = when (title) {
     "Tümü" -> Color(0xFF42C7F5)
@@ -1178,7 +1157,7 @@ private fun HayTvPlayerSession.PlayerContent(
     val categoryItems = remember(mediaMode, channels, selectedSeries, favorites) {
         val counts = linkedMapOf<String, Int>()
         fun count(key: String) { if (key.isNotBlank()) counts[key] = (counts[key] ?: 0) + 1 }
-        val liveOrder = listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
+        val liveOrder = HayTvLiveCategoryPolicy.order
         val liveMode = mediaMode == "live" || mediaMode == "radio"
         counts["Tümü"] = channels.size
         if (liveMode) { counts["Favori TV"] = 0; counts["Favori Radyo"] = 0 } else counts["Favoriler"] = 0
@@ -1188,10 +1167,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 keys.add(if (!liveMode) "Favoriler" else if (hayIsRadioEntry(entry)) "Favori Radyo" else "Favori TV")
             }
             if (liveMode) {
-                val matched = liveOrder.filter { hayLiveCategoryMatches(entry, it) }
-                keys.addAll(matched)
-                if (matched.isEmpty()) keys.add("Diğer")
-                keys.add(entry.group.trim())
+                keys.addAll(HayTvLiveCategoryPolicy.catalogKeys(entry.group))
             } else {
                 keys.add(entry.group.trim())
                 if (selectedSeries == null) keys.addAll(entry.genre.split(",", "|", ";", "•").map { it.trim() })
@@ -1215,10 +1191,7 @@ private fun HayTvPlayerSession.PlayerContent(
         if (selected == "Favori TV") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && !hayIsRadioEntry(entry)
         if (selected == "Favori Radyo") return IptvVault.isFavorite(favorites, entry.id, entry.sourceId) && hayIsRadioEntry(entry)
         if (mediaMode == "live" || mediaMode == "radio") {
-            return if (selected == "Diğer") {
-                listOf("Ulusal", "Haber", "Spor", "Film", "Dizi", "Belgesel", "Çocuk", "Müzik", "Yerel", "Ekonomi", "Dünya", "Eğlence", "Radyo", "Eğitim")
-                    .none { hayLiveCategoryMatches(entry, it) }
-            } else hayLiveCategoryMatches(entry, selected) || entry.group.equals(selected, true)
+            return HayTvLiveCategoryPolicy.matches(entry.group,selected)
         }
         return entry.group.equals(selected, true) || entry.genre.split(",", "|", ";", "•").any { it.trim().equals(selected, true) }
     }
@@ -3145,7 +3118,11 @@ private fun HayTvPlayerSession.PlayerContent(
                 approvedWide -> frameTop
                 else -> 178.dp
             }
+            val prismModePanel = contextWide && contextLayout==HayTvAdaptiveLayout.PRISM
+            val prismVod = contentKind in setOf(HayTvAdaptiveKind.FILM,HayTvAdaptiveKind.SERIES)
+            val prismModeHeight = HayTvPrismGeometry.sideHeight(playerMaxHeight.value,cinemaPanelTop.value,prismVod).dp
             val cinemaPanelBottom = when {
+                prismModePanel -> HayTvPrismGeometry.bottomReserve(playerMaxHeight.value,prismVod).dp
                 referenceSingleHeader || contentTv -> referenceFooterHeight+12.dp
                 contentFilm -> (playerMaxHeight*.34f).coerceIn(145.dp,205.dp)+10.dp
                 contentSeries -> (playerMaxHeight*.20f).coerceIn(90.dp,145.dp)+10.dp
@@ -3155,7 +3132,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 seekVisible -> 150.dp
                 else -> 120.dp
             }
-            val cinemaPanelHeight = if(contentTv)(playerMaxHeight*.47f).coerceAtLeast(116.dp) else (playerMaxHeight - cinemaPanelTop - cinemaPanelBottom - (if (useCenter) 52.dp else 0.dp)).coerceAtLeast(100.dp)
+            val cinemaPanelHeight = if(prismModePanel) prismModeHeight else if(contentTv)(playerMaxHeight*.47f).coerceAtLeast(116.dp) else (playerMaxHeight - cinemaPanelTop - cinemaPanelBottom - (if (useCenter) 52.dp else 0.dp)).coerceAtLeast(100.dp)
             val cinemaPanelWidth = when {
                 signatureColumns -> signatureListWidth
                 referenceAtlas -> atlasRailWidth
@@ -3268,9 +3245,9 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val prismPosterRail=contextWide&&contextLayout==HayTvAdaptiveLayout.PRISM
             val vodPosterRail = contextWide && contextRail == "bottom" && contentKind == HayTvAdaptiveKind.FILM
-            val slimHeight=if(prismPosterRail)(playerMaxHeight*.135f).coerceIn(62.dp,100.dp) else if(vodPosterRail)74.dp else if(wide)39.dp else 36.dp
+            val slimHeight=if(prismPosterRail)HayTvPrismGeometry.railHeight(playerMaxHeight.value).dp else if(vodPosterRail)74.dp else if(wide)39.dp else 36.dp
             val slimCardWidth=if(prismPosterRail)(playerMaxWidth*.115f).coerceIn(82.dp,175.dp) else if(vodPosterRail)78.dp else if(wide)72.dp else 62.dp
-            val slimLogoHeight = if (vodPosterRail) 47.dp else if (wide) 23.dp else 20.dp
+            val slimLogoHeight = if (vodPosterRail) 42.dp else if (wide) 20.dp else 17.dp
             val channelCard: @Composable (Int, IptvEntry, Boolean, Boolean) -> Unit = { absoluteIndex, entry, slim, vertical ->
                     val selected = entry.id == currentChannel?.id && entry.sourceId == currentChannel?.sourceId
                     var remoteFocused by remember(entry.sourceId, entry.id) { mutableStateOf(false) }
@@ -3312,8 +3289,8 @@ private fun HayTvPlayerSession.PlayerContent(
                         .testTag("hayplayer_channel_${entry.id}")
                         .padding(if (contextualGrid && vertical) 3.dp else if (vertical) 5.dp else if (slim) 1.dp else 2.dp)
                     val logo: @Composable () -> Unit = {
-                        Box(Modifier.width(if (contextualGrid && vertical) 30.dp else if (vertical) 40.dp else if (slim && vodPosterRail) 55.dp else if (slim) slimLogoHeight * 1.65f else channelLogoSize)
-                            .height(if (contextualGrid && vertical) 25.dp else if (vertical) 30.dp else if (slim) slimLogoHeight else channelLogoSize)
+                        Box(Modifier.width(if (contextualGrid && vertical) 28.dp else if (vertical) 34.dp else if (slim && vodPosterRail) 48.dp else if (slim) slimLogoHeight * 1.6f else channelLogoSize * .85f)
+                            .height(if (contextualGrid && vertical) 22.dp else if (vertical) 25.dp else if (slim) slimLogoHeight else channelLogoSize * .85f)
                             .clip(RoundedCornerShape(4.dp)).background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
                             if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
                             else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = panelInk, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
@@ -3322,7 +3299,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     if(prismPosterRail&&slim&&!vertical){
                         Box(cardModifier){
                             Box(Modifier.fillMaxSize().testTag("hayplayer_prism_card")){
-                                if(hayChannelLogoUrl(entry).isNotBlank())AsyncImage(hayChannelLogoUrl(entry),entry.name,Modifier.fillMaxSize(),contentScale=if(entry.kind=="live")ContentScale.Fit else ContentScale.Crop)
+                                if(hayChannelLogoUrl(entry).isNotBlank())AsyncImage(hayChannelLogoUrl(entry),entry.name,Modifier.fillMaxWidth(.82f).fillMaxHeight(.68f).align(Alignment.TopCenter).padding(3.dp),contentScale=if(entry.kind=="live")ContentScale.Fit else ContentScale.Crop)
                                 else Text(entry.name.take(2).uppercase(Locale.ROOT),color=panelInk,fontSize=23.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.Center))
                                 Text(entry.name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
                                     modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xD9120A1D)).padding(4.dp))
@@ -3430,7 +3407,7 @@ private fun HayTvPlayerSession.PlayerContent(
                             Row(Modifier.weight(1f).fillMaxWidth().testTag("hayplayer_content_tv_separate_categories"),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                 Column(Modifier.width((referenceWidth*referenceGeometry.categoryFraction).coerceIn(62.dp,105.dp)).fillMaxHeight().testTag("hayplayer_inline_categories_content_tv").verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(3.dp)){
                                     visibleCategoryItems.forEach{item -> key(item.filterKey){
-                                        HayPlayerKey(null,item.title,26.dp,Modifier.fillMaxWidth().testTag("hayplayer_inline_category_${item.filterKey}"),selected=category==item.filterKey,focusIdentity="content_tv_category_${item.filterKey}"){selectInlineCategory(item.filterKey)}
+                                        HayPlayerKey(null,item.title,30.dp,Modifier.fillMaxWidth().testTag("hayplayer_inline_category_${item.filterKey}"),selected=category==item.filterKey,focusIdentity="content_tv_category_${item.filterKey}"){selectInlineCategory(item.filterKey)}
                                     }}
                                 }
                                 if(visibleChannels.isEmpty())Text(if(loading)"Yükleniyor…" else "İçerik yok",Modifier.weight(1f),color=playerPanelMuted(),fontSize=11.sp)
@@ -3449,7 +3426,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
                 if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) {
                     Column(Modifier.align(Alignment.TopEnd).testTag("hayplayer_context_prism_modes").padding(top = cinemaPanelTop, end = horizontal)
-                        .width((playerMaxWidth*.135f).coerceIn(120.dp,210.dp)).heightIn(max = cinemaPanelHeight).then(panelShell).verticalScroll(rememberScrollState()).focusGroup(),
+                        .width((playerMaxWidth*.135f).coerceIn(120.dp,210.dp)).heightIn(max = prismModeHeight).then(panelShell).verticalScroll(rememberScrollState()).focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("İÇERİK TÜRÜ", color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         listOf("TV" to "live", "Film" to "movie", "Dizi" to "series", "Radyo" to "radio", "Favori TV" to "live", "Favori Radyo" to "radio").forEach { (label, target) ->
@@ -6276,10 +6253,10 @@ private fun ReferenceInlineCategories(categories:List<HayCategory>, selected:Str
     if(categories.isEmpty()) return
     val ordered=remember(categories){categories.sortedBy { if(it.filterKey=="Tümü") 0 else if(it.filterKey.startsWith("Favori")) 2 else 1 }}
     val state=rememberLazyListState()
-    LazyRow(Modifier.fillMaxWidth().height(28.dp).testTag("hayplayer_inline_categories_$placement").focusGroup(),
+    LazyRow(Modifier.fillMaxWidth().height(HayTvPrismGeometry.CATEGORY_HEIGHT.dp).testTag("hayplayer_inline_categories_$placement").focusGroup(),
         state=state,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp),contentPadding=PaddingValues(horizontal=2.dp)) {
         items(ordered,key={it.filterKey}){ item ->
-            HayPlayerKey(null,item.title,26.dp,Modifier.testTag("hayplayer_inline_category_${item.filterKey}"),
+            HayPlayerKey(null,item.title,30.dp,Modifier.testTag("hayplayer_inline_category_${item.filterKey}"),
                 selected=selected==item.filterKey,description="Kategori: ${item.title}",focusIdentity=if(placement=="atlas") "atlas_category_${item.filterKey}" else "inline_${placement}_${item.filterKey}"){onSelect(item.filterKey)}
         }
     }
