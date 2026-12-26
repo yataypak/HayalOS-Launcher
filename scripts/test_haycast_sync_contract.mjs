@@ -30,6 +30,8 @@ test('PWA theme follows actual TV theme without rewriting a manual choice',()=>{
  assert.equal(resolve({style:'flat',followTvStyle:false},'skin-ivory-lounge'),'flat');
  assert.equal(resolve({style:'flat',followTvStyle:true},'skin-aurora-tv'),'mosaic-pro');
  assert.equal(resolve({style:'flat',followTvStyle:true},'skin-gold-vista'),'nova-command');
+ assert.equal(resolve({style:'flat',followTvStyle:true},'skin-web-aurora-experience'),'mosaic-pro');
+ assert.equal(resolve({style:'flat',followTvStyle:true},'skin-web-signature-studio'),'nova-command');
  assert.equal(resolve({style:'flat',followTvStyle:false},'skin-aurora-tv'),'flat');
  assert.equal(resolve({style:'glass',followTvStyle:true},'unknown'),'glass');
 });

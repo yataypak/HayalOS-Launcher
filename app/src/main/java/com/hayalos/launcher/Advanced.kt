@@ -219,7 +219,7 @@ class AdvancedPrefs(context: Context) {
         saveValue("dock_rows", dockRows)
     }
 
-    fun dockRowsFor(themeId: String): Int = signatureLayoutId(themeId).let { id -> themeDockRows.getOrPut(id) { (dataStoreValues["dock_rows." + id] as? Int ?: p.getInt("dock_rows." + id, dockRows )).coerceIn(1, 3) } }
+    fun dockRowsFor(themeId: String): Int = signatureLayoutId(themeId).let { id -> themeDockRows.getOrPut(id) { (dataStoreValues["dock_rows." + id] as? Int ?: p.getInt("dock_rows." + id, if (id in previouslySharedThemeIds) p.getInt("dock_rows.midnight", dockRows) else dockRows)).coerceIn(1, 3) } }
     fun changeDockRows(themeId: String, value: Int) { val next = value.coerceIn(1, 3); val id = signatureLayoutId(themeId); themeDockRows[id] = next; saveValue("dock_rows." + id, next) }
 
     private fun safeSoundProfile(profile: String): String =

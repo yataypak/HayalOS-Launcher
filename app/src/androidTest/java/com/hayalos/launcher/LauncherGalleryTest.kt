@@ -8,6 +8,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.key
+import androidx.compose.runtime.SideEffect
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -31,8 +36,10 @@ class LauncherGalleryTest {
         screen.setContent {
             val frame = ui.cfg.theme.intValue to mode.intValue
             val theme = Themes[frame.first]
+            SideEffect { ThemeAppearanceScope.activate(theme.id) }
             CompositionLocalProvider(LocalTheme provides theme, LocalHues provides theme.hues) {
-                Box(Modifier.fillMaxSize().drawWithContent {
+                key(theme.id, frame.second) {
+                Box(Modifier.fillMaxSize().testTag("gallery-frame-${theme.id}-${frame.second}").drawWithContent {
                     drawContent()
                     drawn.set(frame)
                 }) {
@@ -44,6 +51,7 @@ class LauncherGalleryTest {
                         3 -> HayBookExamPage({}, {})
                     }
                 }
+                }
             }
         }
         fun capture(index: Int, page: Int, name: String) {
@@ -52,9 +60,18 @@ class LauncherGalleryTest {
             // a second redraw that can time out during the library's asynchronous startup.
             screen.waitUntil(timeoutMillis = 10_000) { drawn.get() == (index to page) }
             screen.waitForIdle()
+            screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page", useUnmergedTree = true).assertExists()
+            // The Compose draw callback precedes Android SurfaceControl presentation.
+            // Wait for the real visible compositor frame rather than labeling the old frame.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            SystemClock.sleep(600)
             val bitmap = checkNotNull(automation.takeScreenshot()) { "Ekran alınamadı • $name" }
             try {
                 assertTrue(bitmap.width > bitmap.height)
+                val samples = buildSet {
+                    for(y in 1..9) for(x in 1..15) add(bitmap.getPixel(bitmap.width*x/16,bitmap.height*y/10))
+                }
+                assertTrue("Boş/karanlık çekim: $name", samples.size > 8)
                 File(folder, "$name.png").outputStream().use {
                     assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
                 }
@@ -63,10 +80,12 @@ class LauncherGalleryTest {
                 bitmap.recycle()
             }
         }
-        Themes.forEachIndexed { i, t -> capture(i, 0, t.id) }
-        Themes.forEachIndexed { i, t -> capture(i, 1, t.id + "-settings") }
-        capture(0, 2, "haybook")
-        capture(0, 3, "exam")
-        assertTrue(captured.size == 2 * Themes.size + 2)
+        try {
+            Themes.forEachIndexed { i, t -> capture(i, 0, t.id) }
+            Themes.forEachIndexed { i, t -> capture(i, 1, t.id + "-settings") }
+            capture(0, 2, "haybook")
+            capture(0, 3, "exam")
+            assertTrue(captured.size == 2 * Themes.size + 2)
+        } finally { screen.runOnIdle { ThemeAppearanceScope.activate("midnight") } }
     }
 }

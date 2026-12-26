@@ -8,6 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -214,10 +217,11 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
                 InformationCard("Tema koleksiyonu • ${Themes.size}") {
                     InfoText("Kurulu paketteki gerçek tema kimlikleri ve renkleri. Doğrulanmış APK görüntüleri kullanım kılavuzu galerisinde görünür.", muted = true)
                     Themes.forEach { item ->
-                        val themeShape = premiumControlShape(theme, 10.dp)
+                        val themeShape = premiumControlShape(item, 10.dp)
                         Row(Modifier.fillMaxWidth().clip(themeShape).background(item.panelFill)
                             .border(1.dp, item.border1, themeShape).padding(10.dp).testTag("about-theme-${item.id}"),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SetupHomePreview(item, Modifier.width(128.dp).height(72.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, color = homeInk(item), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(item.tagline, color = homeMuted(item), fontSize = 11.sp)
@@ -231,6 +235,43 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
                     if (ui != null) InfoActionStrip(listOf(
                         InfoAction("Doğrulanmış ekran galerisi") { ui.go("guide") },
                     ), "about-theme-guide")
+                }
+                InformationCard("Onaylı tasarım referansları") {
+                    InfoText("Konsept görselleri tasarım hedefini gösterir; gerçek APK ekranı değildir.", muted = true)
+                    val concepts = listOf(
+                        "Aurora Glass" to R.drawable.hayal_concept_aurora_glass,
+                        "Obsidian Cinema" to R.drawable.hayal_concept_obsidian_cinema,
+                        "Solar Luxe" to R.drawable.hayal_concept_solar_luxe,
+                        "Nova Command" to R.drawable.hayal_concept_nova_command,
+                        "Mosaic Pro" to R.drawable.hayal_concept_mosaic_pro,
+                        "Ivory Lounge" to R.drawable.hayal_concept_ivory_lounge,
+                        "Hayal Aurora TV" to R.drawable.hayal_concept_aurora_tv,
+                        "Hayal Gold Vista" to R.drawable.hayal_concept_gold_vista,
+                        "Aurora Experience (web konsepti)" to R.drawable.hayal_concept_web_aurora_experience,
+                        "Signature Studio (web konsepti)" to R.drawable.hayal_concept_web_signature_studio
+                    )
+                    LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        items(concepts){(name,res)->
+                            Column(Modifier.width(200.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                Image(painterResource(res),name,Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Fit)
+                                Text(name,color=homeInk(theme),fontSize=12.sp,maxLines=2)
+                            }
+                        }
+                    }
+                }
+                InformationCard("HayCast • telefon kumandası"){
+                    InfoText("HayCast v77 gerçek Chromium testinden önceki arayüz örnekleri. Kurulu PWA sürümü yukarıda ayrıca gösterilir.",muted=true)
+                    val remotes=listOf("Aurora Yörünge" to R.drawable.hayal_pwa_ref_orbit,"Mozaik" to R.drawable.hayal_pwa_ref_mosaic,
+                        "Solar Buzlu Cam" to R.drawable.hayal_pwa_ref_frost,"Nova Command" to R.drawable.hayal_pwa_ref_nova_command,
+                        "Mosaic Pro" to R.drawable.hayal_pwa_ref_mosaic_pro,"Ivory Lounge" to R.drawable.hayal_pwa_ref_ivory_lounge)
+                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        items(remotes){(name,res)->
+                            Column(Modifier.width(112.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                Image(painterResource(res),name,Modifier.fillMaxWidth().height(224.dp),contentScale=ContentScale.Fit)
+                                Text(name,color=homeInk(theme),fontSize=11.sp,maxLines=2)
+                            }
+                        }
+                    }
                 }
                 InformationCard("HayPlayer ve HayRadio") {
                     InfoText("Klasik, Cinema Glass, Canlı Merkez, Atlas, Prism, Signature ve İçeriğe Özel. TV, film ve dizi kontrolleri gerçek içerik bilgisine göre uyarlanır.")

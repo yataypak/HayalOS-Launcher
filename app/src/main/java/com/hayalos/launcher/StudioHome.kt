@@ -191,7 +191,12 @@ val HayalWidgetKeys = listOf(
     "timer", "appcards"
 )
 
-fun defaultWidgetsForTheme(themeId: String): Set<String> = setOf("prayer", "quran")
+fun defaultWidgetsForTheme(themeId: String): Set<String> = when(themeId.substringBefore('.')) {
+    "skin-web-aurora-experience" -> setOf("clock","weather","media")
+    "skin-web-signature-studio" -> setOf("system","media","recent")
+    "skin-mosaic-pro" -> setOf("weather","clock","prayer")
+    else -> setOf("prayer","quran")
+}
 
 private fun defaultWidgetWidth(key: String): Int = when (key) {
     "prayer", "quran" -> 440
@@ -205,7 +210,7 @@ private fun defaultWidgetHeight(themeId: String, key: String): Int = when (key) 
     else -> 132
 }
 
-private fun layoutScope(themeId: String): String = "shared"
+private fun layoutScope(themeId: String): String = signatureLayoutId(themeId.removeSuffix(".standart"))
 
 object WidgetLayoutState {
     val order = mutableStateListOf<String>()
@@ -252,7 +257,30 @@ object WidgetLayoutState {
                 editor.apply()
             }
         }
-        val saved = prefs.getString("order.shared", null)?.split(",")?.filter { it in defaults }.orEmpty()
+        val scope = layoutScope(themeId)
+        val marker = "independent_widget_layout_v2.$scope"
+        if (!prefs.getBoolean(marker,false)) {
+            val editor = prefs.edit()
+            if (scope !in setOf("skin-web-aurora-experience","skin-web-signature-studio")) {
+                prefs.all.forEach { (key,value) ->
+                    val target = when {
+                        key == "order.shared" -> "order.$scope"
+                        key == "visible.shared" -> "visible.$scope"
+                        ".shared." in key -> key.replace(".shared.", ".$scope.")
+                        else -> null
+                    }
+                    if(target!=null && !prefs.contains(target)) when(value) {
+                        is String -> editor.putString(target,value)
+                        is Int -> editor.putInt(target,value)
+                        is Float -> editor.putFloat(target,value)
+                        is Boolean -> editor.putBoolean(target,value)
+                        is Long -> editor.putLong(target,value)
+                    }
+                }
+            }
+            editor.putBoolean(marker,true).apply()
+        }
+        val saved = prefs.getString("order.$scope", null)?.split(",")?.filter { it in defaults }.orEmpty()
         order.clear()
         order.addAll((saved + defaults).distinct())
         defaults.forEach { key ->
@@ -338,9 +366,10 @@ object WidgetLayoutState {
         }
         editor.apply()
         val snapshot = defaults.associateWith { sizes[it] ?: 1 }
+        val savedOrder = order.joinToString(",")
         io.launch {
             try {
-                HayalSettingsRepository(context).setWidgetLayout(layoutScope(themeId), order.joinToString(","), snapshot)
+                HayalSettingsRepository(context).setWidgetLayout(layoutScope(themeId), savedOrder, snapshot)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {

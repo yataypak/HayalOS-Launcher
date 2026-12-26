@@ -739,6 +739,10 @@ internal fun HayTvPlayerPage(
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    LaunchedEffect(session, visualStyle) {
+        // Opening or choosing a visual style must show it; OK/fullscreen and the configured timeout can hide it.
+        if (visualStyle != "classic") session.controlsVisible = true
+    }
     val premium = visualStyle == "cinema" || visualStyle == "live_center"
     CompositionLocalProvider(
         LocalPlayerCinema provides premium,
@@ -3021,10 +3025,17 @@ private fun HayTvPlayerSession.PlayerContent(
         val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 10f).coerceIn(72.dp, 108.dp) else (maxWidth * .18f).coerceIn(64.dp, 104.dp)
         val channelLogoSize = (channelStripHeight * .54f).coerceAtLeast(18.dp).coerceAtMost(42.dp)
         val imageStream = visiblePlaybackUrl.isNotBlank() && hayIsImageStream(context, visiblePlaybackUrl)
-        val contextLayout = HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current)
+        val fixedApproved = LocalApprovedPlayerLayout.current
+        val compactApprovedStyle = if (!HayTvApprovedPlayerPolicy.canUseWidePanels(maxWidth.value,maxHeight.value,true,false)) when(fixedApproved) {
+            HayTvApprovedPlayerLayout.NOVA -> "atlas"
+            HayTvApprovedPlayerLayout.MOSAIC -> "signature"
+            HayTvApprovedPlayerLayout.IVORY -> "prism"
+            null -> null
+        } else null
+        val contextLayout = HayTvAdaptiveLayout.fromKey(compactApprovedStyle ?: LocalPlayerVisualStyle.current)
         val contentKind = HayTvAdaptivePolicy.kind(mediaMode, currentChannel?.kind, currentChannel?.let(::hayIsRadioEntry) == true, archiveSelection != null)
         val contextWide = contextLayout != null && controlsVisible && !playerPanelOpen &&
-            HayTvApprovedPlayerPolicy.canUseWidePanels(maxWidth.value, maxHeight.value, adaptiveTray == "none", playerControlsLocked)
+            HayTvApprovedPlayerPolicy.canUseAdaptivePanels(maxWidth.value, maxHeight.value, adaptiveTray == "none", playerControlsLocked)
         val contextRail = contextLayout?.railFor(contentKind).orEmpty()
         // The Signature mosaic is only used when card labels fit. Narrow layouts retain the existing chooser.
         val contextualGrid = contextWide && contextLayout == HayTvAdaptiveLayout.SIGNATURE && maxWidth >= 960.dp
@@ -3154,7 +3165,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             },
             modifier = videoViewport.focusProperties { canFocus = false }.then(
-                if (imageStream || (radioScreenOff && currentChannel?.let { hayIsRadioEntry(it) } == true)) Modifier.alpha(0f) else Modifier
+                if (imageStream || contentKind == HayTvAdaptiveKind.RADIO) Modifier.alpha(0f) else Modifier
             )
         )
         }
@@ -3174,6 +3185,28 @@ private fun HayTvPlayerSession.PlayerContent(
             0f to Color(0x30000000), .35f to Color.Transparent, .85f to Color.Transparent, 1f to Color(0x44000000)
         )))
 
+        // Radio is audio, not an empty black video surface. Preserve the real ExoPlayer
+        // session and render a theme-aware station stage with an explicit mini-player action.
+        if (contentKind == HayTvAdaptiveKind.RADIO && currentChannel != null && !radioScreenOff &&
+            !playerModalOpen && !toolsDrawer && !libraryDialog && !sourceCenterVisible && adaptiveTray == "none") {
+            val radioTheme=LocalTheme.current
+            val stageWidth=if (controlsVisible && contextWide) .40f else .66f
+            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(radioTheme.hues.a.copy(alpha=.22f),radioTheme.hues.b,Color.Black)))){
+                Column(Modifier.align(Alignment.Center).fillMaxWidth(stageWidth).widthIn(max=520.dp)
+                    .clip(premiumControlShape(radioTheme,16.dp)).background(hayalSurfaceBrush(radioTheme,video=true))
+                    .border(1.dp,radioTheme.hues.a.copy(alpha=.66f),premiumControlShape(radioTheme,16.dp))
+                    .padding(if(compactPortrait) 14.dp else 18.dp).testTag("hayradio-full-station-stage"),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+                    val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
+                    if(logo.isNotBlank()) AsyncImage(model=logo,contentDescription="Radyo istasyonu logosu",modifier=Modifier.size((maxHeight*.16f).coerceIn(36.dp,92.dp)),contentScale=ContentScale.Fit)
+                    else Icon(Icons.Rounded.Radio,null,tint=radioTheme.hues.a,modifier=Modifier.size((maxHeight*.16f).coerceIn(36.dp,92.dp)))
+                    Text(currentChannel?.name.orEmpty(),color=Color.White,fontSize=if(compactPortrait) 18.sp else 25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+                    Text(if(isPlaying) "● CANLI • RADYO" else if(playbackRequested) "RADYO • BAĞLANIYOR / BEKLİYOR" else "RADYO • DURAKLATILDI",
+                        color=radioTheme.hues.a,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                    if(controlsVisible) HayPlayerKey(Icons.Rounded.PictureInPictureAlt,"Ana ekranda dinle",34.dp, Modifier.fillMaxWidth(),focusIdentity="radio_full_minimize") { enterMiniPlayer() }
+                }
+            }
+        }
         if((recordingActive||recordScheduledAt>0L)&&!playerModalOpen&&!toolsDrawer&&!libraryDialog&&!epgDialog){
             Row(Modifier.align(Alignment.TopEnd).padding(end=8.dp,top=if(controlsVisible)topBarHeight+8.dp else 8.dp).zIndex(8f).clip(RoundedCornerShape(8.dp)).background(Color(0xE61A1111)).border(1.dp,Color(0xFFB65C4F),RoundedCornerShape(8.dp)).padding(4.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -3236,13 +3269,14 @@ private fun HayTvPlayerSession.PlayerContent(
             val seekVisible = if (contextLayout != null) HayTvAdaptivePolicy.canSeek(contentKind,
                 player.isCurrentMediaItemSeekable, duration, youtubeVideoId != null) && duration > 0L
                 else mediaMode !in setOf("live", "radio") && duration > 0L
+            val contextScale = if (contextWide) (playerMaxHeight / 540.dp).coerceIn(.70f, 1f) else 1f
             val cinemaPanelTop = when {
-                contextWide -> if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) 66.dp else 142.dp
+                contextWide -> (if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) 66.dp else 142.dp)*contextScale
                 approvedWide -> frameTop
                 else -> 178.dp
             }
             val cinemaPanelBottom = when {
-                contextWide -> if (contextRail == "bottom") if (contentKind == HayTvAdaptiveKind.FILM) 210.dp else 164.dp else if (seekVisible) 160.dp else 122.dp
+                contextWide -> (if (contextRail == "bottom") if (contentKind == HayTvAdaptiveKind.FILM) 210.dp else 164.dp else if (seekVisible) 160.dp else 122.dp)*contextScale
                 ivoryPanel -> 16.dp // sidebars extend beside the bottom center info card
                 novaPanel || mosaicPanel -> frameBottom
                 seekVisible -> 150.dp
@@ -3831,7 +3865,7 @@ private fun HayTvPlayerSession.PlayerContent(
                             if (contextLayout == null || contentKind != HayTvAdaptiveKind.RADIO) HayPlayerKey(Icons.Rounded.HighQuality,"Kalite",28.dp) { openTrackPicker(C.TRACK_TYPE_VIDEO,"Görüntü kalitesi") }
                             if (contextLayout == null || contentKind in setOf(HayTvAdaptiveKind.FILM, HayTvAdaptiveKind.SERIES)) HayPlayerKey(Icons.Rounded.Speed,"Hız",28.dp) { dispatchRemoteAction("speed") }
                             if (contextLayout == null || contentKind != HayTvAdaptiveKind.RADIO) HayPlayerKey(Icons.Rounded.Tv,"Oran",28.dp) { cycleAspectMode() }
-                            HayPlayerKey(Icons.Rounded.PictureInPictureAlt, if (contextWide && contentKind == HayTvAdaptiveKind.RADIO) "Mini radyo" else "PIP", 28.dp) { dispatchRemoteAction("pip") }
+                            HayPlayerKey(Icons.Rounded.PictureInPictureAlt, if (contentKind == HayTvAdaptiveKind.RADIO) "Mini radyo" else "PIP", 28.dp) { dispatchRemoteAction("pip") }
                             if (contextWide && contentKind == HayTvAdaptiveKind.TV) {
                                 val supportsMultiview = remember(allEntries, lockedChannelKeys) {
                                     allEntries.asSequence().filter { it.kind == "live" && !hayIsRadioEntry(it) && it.streamUrl.isNotBlank() && !isEntryLocked(it) }.take(2).count() >= 2
@@ -5789,7 +5823,7 @@ private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
     HayTvApprovedPlayerLayout.NOVA -> Color(0xFFEBC58C)
     HayTvApprovedPlayerLayout.MOSAIC -> Color(0xFF9CED42)
     HayTvApprovedPlayerLayout.IVORY -> Color(0xFF780D2C)
-    null -> if (HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current) != null) LocalTheme.current.hues.a
+    null -> if (LocalTheme.current.id != "midnight" || HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current) != null) LocalTheme.current.hues.a
         else if (LocalLiveCenter.current) Color(0xFF72ECDE) else if (LocalPlayerCinema.current) Color(0xFFD9B6FF) else HayPlayerGold
 }
 @Composable private fun playerPanelInk(): Color =
@@ -5871,7 +5905,7 @@ private fun HayPlayerKey(icon: ImageVector?, label: String, height: androidx.com
     val section = LocalFocusSection.current
     val keyId = remember(label, description, icon?.name, focusIdentity) { buildStableFocusKey("hp_key", focusIdentity.ifBlank { description.ifBlank { label.ifBlank { icon?.name.orEmpty() } } }) }
     val requester = rememberHayalFocusRequester(section, keyId, enabled = enabled, isFocusedProvider = { focused })
-    val shape = RoundedCornerShape(if (LocalPlayerCinema.current || LocalApprovedPlayerLayout.current != null || HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current) != null) 13.dp else 8.dp)
+    val shape = premiumControlShape(LocalTheme.current, if (LocalPlayerCinema.current || LocalApprovedPlayerLayout.current != null || HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current) != null) 13.dp else 8.dp)
     val accent = playerAccent()
     val ink = playerPanelInk()
     val mutedInk = playerPanelMuted()

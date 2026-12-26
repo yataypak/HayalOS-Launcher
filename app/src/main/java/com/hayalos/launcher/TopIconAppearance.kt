@@ -73,6 +73,41 @@ data class TopIconAppearance(
     val cornerRadius: Int = 0
 )
 
+/** Current appearance namespace. The same preferences file is retained for backup/restore. */
+internal object ThemeAppearanceScope {
+    private var active = "midnight"
+    fun activate(id:String) {
+        if(active==id)return
+        active=id
+        TopIconAppearancePrefs.clearCache()
+        TopMenuFramePrefs.clearCache()
+        ShelfTitleAppearancePrefs.clearCache()
+    }
+    fun key(raw:String):String = if(active=="midnight") raw else "theme.$active.$raw"
+    fun preferences(context:Context,file:String):android.content.SharedPreferences {
+        val p=context.getSharedPreferences(file,Context.MODE_PRIVATE)
+        if(active=="midnight")return p
+        val marker=key("appearance_v2_migrated")
+        if(!p.getBoolean(marker,false)){
+            val editor=p.edit()
+            if(active !in setOf("skin-web-aurora-experience","skin-web-signature-studio")){
+                p.all.filterKeys{!it.startsWith("theme.")}.forEach{(name,value)->
+                    val target=key(name)
+                    if(!p.contains(target))when(value){
+                        is Boolean->editor.putBoolean(target,value)
+                        is Int->editor.putInt(target,value)
+                        is Float->editor.putFloat(target,value)
+                        is Long->editor.putLong(target,value)
+                        is String->editor.putString(target,value)
+                    }
+                }
+            }
+            editor.putBoolean(marker,true).apply()
+        }
+        return p
+    }
+}
+
 object TopIconAppearancePrefs {
     private val cache = mutableStateMapOf<String, TopIconAppearance>()
     private val loaded = mutableSetOf<String>()
@@ -89,8 +124,8 @@ object TopIconAppearancePrefs {
     )
     fun get(context: Context, key: String): TopIconAppearance {
         if (loaded.add(key)) {
-            val p = context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE)
-            val readKey = key
+            val p = ThemeAppearanceScope.preferences(context,"hayalos_top_icon_appearance")
+            val readKey = ThemeAppearanceScope.key(key)
             cache[key] = TopIconAppearance(
                 shape = (p.getInt("${readKey}_shape", 2).let { saved -> if (readKey == "prayer" && saved == 1 && !p.contains("${readKey}_shape")) 2 else saved }).coerceIn(0, shapes.lastIndex),
                 color = p.getInt("${readKey}_color", 0).coerceIn(0, palette.size),
@@ -118,20 +153,21 @@ object TopIconAppearancePrefs {
     }
     fun set(context: Context, key: String, value: TopIconAppearance) {
         cache[key] = value
-        context.getSharedPreferences("hayalos_top_icon_appearance", Context.MODE_PRIVATE).edit()
-            .putInt("${key}_shape", value.shape).putInt("${key}_color", value.color)
-            .putInt("${key}_size", value.size).putBoolean("${key}_ring", value.ring)
-            .putBoolean("${key}_iconBackground", value.iconBackground)
-            .putInt("${key}_backgroundColor", value.backgroundColor)
-            .putInt("${key}_backgroundOpacity", value.backgroundOpacity)
-            .putBoolean("${key}_outline", value.outline).putInt("${key}_outlineColor", value.outlineColor)
-            .putInt("${key}_outlineWidth", value.outlineWidth).putBoolean("${key}_shadow", value.shadow)
-            .putInt("${key}_rotation", value.rotation).putInt("${key}_iconStyle", value.iconStyle)
-            .putBoolean("${key}_iconOnly", value.iconOnly).putBoolean("${key}_labelVisible", value.labelVisible)
-            .putString("${key}_customLabel", value.customLabel).putString("${key}_customGlyph", value.customGlyph)
-            .putInt("${key}_horizontalPadding", value.horizontalPadding)
-            .putInt("${key}_verticalPadding", value.verticalPadding)
-            .putInt("${key}_cornerRadius", value.cornerRadius).apply()
+        val storageKey=ThemeAppearanceScope.key(key)
+        ThemeAppearanceScope.preferences(context,"hayalos_top_icon_appearance").edit()
+            .putInt("${storageKey}_shape", value.shape).putInt("${storageKey}_color", value.color)
+            .putInt("${storageKey}_size", value.size).putBoolean("${storageKey}_ring", value.ring)
+            .putBoolean("${storageKey}_iconBackground", value.iconBackground)
+            .putInt("${storageKey}_backgroundColor", value.backgroundColor)
+            .putInt("${storageKey}_backgroundOpacity", value.backgroundOpacity)
+            .putBoolean("${storageKey}_outline", value.outline).putInt("${storageKey}_outlineColor", value.outlineColor)
+            .putInt("${storageKey}_outlineWidth", value.outlineWidth).putBoolean("${storageKey}_shadow", value.shadow)
+            .putInt("${storageKey}_rotation", value.rotation).putInt("${storageKey}_iconStyle", value.iconStyle)
+            .putBoolean("${storageKey}_iconOnly", value.iconOnly).putBoolean("${storageKey}_labelVisible", value.labelVisible)
+            .putString("${storageKey}_customLabel", value.customLabel).putString("${storageKey}_customGlyph", value.customGlyph)
+            .putInt("${storageKey}_horizontalPadding", value.horizontalPadding)
+            .putInt("${storageKey}_verticalPadding", value.verticalPadding)
+            .putInt("${storageKey}_cornerRadius", value.cornerRadius).apply()
     }
     fun tint(context: Context, key: String, fallback: Color): Color {
         val index = get(context, key).color
@@ -472,40 +508,43 @@ object TopMenuFramePrefs {
     private val cached = mutableStateOf<TopMenuFrameAppearance?>(null)
     fun get(context: Context): TopMenuFrameAppearance {
         cached.value?.let { return it }
-        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val p = ThemeAppearanceScope.preferences(context,FILE)
         return TopMenuFrameAppearance(
-            background = p.getBoolean("background", true),
-            outline = p.getBoolean("outline", false),
-            radius = p.getInt("radius", 0).coerceIn(0, 4),
-            opacity = p.getInt("opacity", 2).coerceIn(0, 4),
-            outlineWidth = p.getInt("outlineWidth", 1).coerceIn(0, 3),
-            shape = p.getInt("shape", 0).coerceIn(0, 5),
-            backgroundColor = p.getInt("backgroundColor", 0).coerceIn(0, 10),
-            outlineColor = p.getInt("outlineColor", 0).coerceIn(0, 10),
-            gradientStyle = p.getInt("gradientStyle", 1).coerceIn(0, 4),
-            shadow = p.getBoolean("shadow", true),
-            glow = p.getBoolean("glow", false),
-            widthScale = p.getInt("widthScale", 4).coerceIn(0, 4),
-            heightScale = p.getInt("heightScale", 2).coerceIn(0, 4),
-            imageUri = p.getString("imageUri", "") ?: "",
-            imageOverlay = p.getInt("imageOverlay", 2).coerceIn(0, 4)
+            background = p.getBoolean(ThemeAppearanceScope.key("background"), true),
+            outline = p.getBoolean(ThemeAppearanceScope.key("outline"), false),
+            radius = p.getInt(ThemeAppearanceScope.key("radius"), 0).coerceIn(0, 4),
+            opacity = p.getInt(ThemeAppearanceScope.key("opacity"), 2).coerceIn(0, 4),
+            outlineWidth = p.getInt(ThemeAppearanceScope.key("outlineWidth"), 1).coerceIn(0, 3),
+            shape = p.getInt(ThemeAppearanceScope.key("shape"), 0).coerceIn(0, 5),
+            backgroundColor = p.getInt(ThemeAppearanceScope.key("backgroundColor"), 0).coerceIn(0, 10),
+            outlineColor = p.getInt(ThemeAppearanceScope.key("outlineColor"), 0).coerceIn(0, 10),
+            gradientStyle = p.getInt(ThemeAppearanceScope.key("gradientStyle"), 1).coerceIn(0, 4),
+            shadow = p.getBoolean(ThemeAppearanceScope.key("shadow"), true),
+            glow = p.getBoolean(ThemeAppearanceScope.key("glow"), false),
+            widthScale = p.getInt(ThemeAppearanceScope.key("widthScale"), 4).coerceIn(0, 4),
+            heightScale = p.getInt(ThemeAppearanceScope.key("heightScale"), 2).coerceIn(0, 4),
+            imageUri = p.getString(ThemeAppearanceScope.key("imageUri"), "") ?: "",
+            imageOverlay = p.getInt(ThemeAppearanceScope.key("imageOverlay"), 2).coerceIn(0, 4)
         ).also { cached.value = it }
     }
     fun set(context: Context, value: TopMenuFrameAppearance) {
         cached.value = value
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean("background", value.background).putBoolean("outline", value.outline)
-            .putInt("radius", value.radius).putInt("opacity", value.opacity)
-            .putInt("outlineWidth", value.outlineWidth).putInt("shape", value.shape)
-            .putInt("backgroundColor", value.backgroundColor).putInt("outlineColor", value.outlineColor)
-            .putInt("gradientStyle", value.gradientStyle).putBoolean("shadow", value.shadow)
-            .putBoolean("glow", value.glow).putInt("widthScale", value.widthScale)
-            .putInt("heightScale", value.heightScale).putString("imageUri", value.imageUri)
-            .putInt("imageOverlay", value.imageOverlay).apply()
+        ThemeAppearanceScope.preferences(context,FILE).edit()
+            .putBoolean(ThemeAppearanceScope.key("background"), value.background).putBoolean(ThemeAppearanceScope.key("outline"), value.outline)
+            .putInt(ThemeAppearanceScope.key("radius"), value.radius).putInt(ThemeAppearanceScope.key("opacity"), value.opacity)
+            .putInt(ThemeAppearanceScope.key("outlineWidth"), value.outlineWidth).putInt(ThemeAppearanceScope.key("shape"), value.shape)
+            .putInt(ThemeAppearanceScope.key("backgroundColor"), value.backgroundColor).putInt(ThemeAppearanceScope.key("outlineColor"), value.outlineColor)
+            .putInt(ThemeAppearanceScope.key("gradientStyle"), value.gradientStyle).putBoolean(ThemeAppearanceScope.key("shadow"), value.shadow)
+            .putBoolean(ThemeAppearanceScope.key("glow"), value.glow).putInt(ThemeAppearanceScope.key("widthScale"), value.widthScale)
+            .putInt(ThemeAppearanceScope.key("heightScale"), value.heightScale).putString(ThemeAppearanceScope.key("imageUri"), value.imageUri)
+            .putInt(ThemeAppearanceScope.key("imageOverlay"), value.imageOverlay).apply()
     }
     fun reset(context: Context) {
         cached.value = TopMenuFrameAppearance()
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
+        val p=ThemeAppearanceScope.preferences(context,FILE)
+        val fields=listOf("background","outline","radius","opacity","outlineWidth","shape","backgroundColor","outlineColor",
+            "gradientStyle","shadow","glow","widthScale","heightScale","imageUri","imageOverlay")
+        val editor=p.edit();fields.forEach{editor.remove(ThemeAppearanceScope.key(it))};editor.apply()
     }
     fun clearCache() { cached.value = null }
 }
@@ -671,12 +710,12 @@ object ShelfTitleAppearancePrefs {
             "live" -> "channels"
             else -> return
         }
-        val prefix = alias + "_"
+        val prefix = ThemeAppearanceScope.key(alias) + "_"
         val editor = p.edit()
         var changed = false
         p.all.forEach { (name, value) ->
             if (name.startsWith(prefix)) {
-                val target = key + "_" + name.removePrefix(prefix)
+                val target = ThemeAppearanceScope.key(key) + "_" + name.removePrefix(prefix)
                 if (!p.contains(target)) {
                     when (value) {
                         is Boolean -> editor.putBoolean(target, value)
@@ -692,10 +731,10 @@ object ShelfTitleAppearancePrefs {
     }
 
     fun get(context: Context, key: String): ShelfTitleAppearance {
-        val storageKey = canonicalKey(key)
+        val storageKey = ThemeAppearanceScope.key(canonicalKey(key))
         if (loaded.add(storageKey)) {
-            val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            migrateAlias(p, storageKey)
+            val p = ThemeAppearanceScope.preferences(context,FILE)
+            migrateAlias(p, canonicalKey(key))
             cache[storageKey] = ShelfTitleAppearance(
                 p.getBoolean("${storageKey}_background", true),
                 p.getBoolean("${storageKey}_outline", true),
@@ -733,10 +772,10 @@ object ShelfTitleAppearancePrefs {
         return cache[storageKey] ?: ShelfTitleAppearance()
     }
     fun set(context: Context, key: String, a: ShelfTitleAppearance) {
-        val storageKey = canonicalKey(key)
+        val storageKey = ThemeAppearanceScope.key(canonicalKey(key))
         loaded.add(storageKey)
         cache[storageKey] = a
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+        ThemeAppearanceScope.preferences(context,FILE).edit()
             .putBoolean("${storageKey}_background", a.background)
             .putBoolean("${storageKey}_outline", a.outline)
             .putBoolean("${storageKey}_iconBackground", a.iconBackground)

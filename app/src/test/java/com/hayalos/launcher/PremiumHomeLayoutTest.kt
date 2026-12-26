@@ -25,8 +25,19 @@ class PremiumHomeLayoutTest {
         }
     }
 
+    @Test fun approvedWebAndShowcaseLayoutsAreIndependentlySelectable() {
+        val expected = mapOf("skin-aurora-glass" to "premium-home-aurora-glass",
+            "skin-obsidian-cinema" to "premium-home-obsidian-cinema",
+            "skin-solar-luxe" to "premium-home-solar-luxe",
+            "skin-web-aurora-experience" to "premium-home-web-aurora",
+            "skin-web-signature-studio" to "premium-home-web-signature")
+        expected.forEach { (id, tag) ->
+            assertEquals(tag, PremiumHomeLayout.forWindow(id, 960f, 540f).layoutTag)
+            assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(id, 360f, 780f))
+        }
+    }
     @Test fun legacyThemesAndSmallOrInvalidWindowKeepTheSafeExistingLayout() {
-        listOf("midnight", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "watercolor", "unknown").forEach {
+        listOf("midnight", "skin-nature", "skin-islamic", "skin-space", "watercolor", "unknown").forEach {
             assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, 960f, 540f))
         }
         listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge").forEach {

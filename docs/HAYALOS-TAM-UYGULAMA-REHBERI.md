@@ -58,8 +58,10 @@ Kurulum daha sonra **Ayarlar → Sistem → İlk kurulum sihirbazı** üzerinden
 | Ivory Lounge | Fildişi ve bordo, içerik ve vitrin düzeni |
 | Hayal Aurora TV | Gece mavisi ve turkuaz, sinematik vitrin + poster şeridi, izlemeye devam |
 | Hayal Gold Vista | Siyah ve altın, dağ manzarası ve yatay medya/uygulama rafları |
+| Aurora Experience | Kuzey ışıkları, üst durum alanı, ikonlu modül dock’u ve raflar |
+| Signature Studio | Şampanya altını, sol menü, sinematik sahne ve alt uygulama dock’u |
 
-Son beş temada özgün ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook ve HayCast yüzeyleri vardır. Hayal Aurora TV ile üst, Hayal Gold Vista ile sağ mini radyo görünümü önerilir; önceki kişisel radyo konum tercihi korunur. Dar ekran ve düşük donanım durumunda uyumlu düzen tercih edilir. Önceki kaldırılmış tema seçimi ana temaya taşınır; kişisel kaynaklar silinmez.
+On referans odaklı temada özgün ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook ve HayCast yüzeyleri vardır. Hayal Aurora TV ile üst, Hayal Gold Vista ile sağ mini radyo görünümü önerilir; önceki kişisel radyo konum tercihi korunur. Dar ekran ve düşük donanım durumunda uyumlu düzen tercih edilir. Önceki kaldırılmış tema seçimi ana temaya taşınır; kişisel kaynaklar silinmez.
 
 - **Ana ekran:** Rafları ve kartları ihtiyacınıza göre düzenleyin. Kullanılabilir kategori ve içerikler kaynaklara bağlıdır.
 - **Üst menü ve ikonlar / Raflar ve kartlar / Dock:** Görünüm, ölçü, simgeler, çerçeve, animasyon ve ilgili seçenekleri bölümüne göre değiştirin.

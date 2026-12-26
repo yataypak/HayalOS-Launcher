@@ -13,6 +13,8 @@ internal object HayRadioMiniPolicy {
             else -> HayRadioMiniLayout.HORIZONTAL_COMPACT
         }
 
+    fun sideWidth(viewportWidthDp:Int):Int = (viewportWidthDp*.24f).toInt().coerceIn(252,300)
+
     fun canAutoCollapse(enabled: Boolean, playing: Boolean, focused: Boolean,
                         settings: Boolean, microphone: Boolean, collapsed: Boolean) =
         enabled && playing && !focused && !settings && !microphone && !collapsed
@@ -27,8 +29,9 @@ internal object HayRadioMiniPolicy {
     fun preferredPosition(stored: String?, themeId: String): String =
         stored?.takeIf { it in setOf("top","bottom","left","right") }
             ?: when(themeId) {
-                "skin-aurora-tv" -> "top"
-                "skin-gold-vista" -> "right"
+                "skin-aurora-tv", "skin-web-aurora-experience", "skin-solar-luxe" -> "top"
+                "skin-gold-vista", "skin-web-signature-studio", "skin-nova-command" -> "right"
+                "skin-ivory-lounge" -> "left"
                 else -> "bottom"
             }
 

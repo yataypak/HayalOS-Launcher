@@ -597,8 +597,8 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 11)
-        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista"):
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 13)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista", "web-aurora-experience", "web-signature-studio"):
             self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)

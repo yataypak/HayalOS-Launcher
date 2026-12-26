@@ -1,0 +1,33 @@
+import unittest
+from pathlib import Path
+D=Path("app/src/main/java/com/hayalos/launcher")
+def read(name):return (D/name).read_text()
+class ReferenceFidelity(unittest.TestCase):
+    def test_web_reference_themes_are_live_and_not_only_palette(self):
+        theme=read("Themes.kt");home=read("TvHome.kt");layout=read("PremiumHomeLayout.kt")
+        for id,tag in (("skin-web-aurora-experience","premium-home-web-aurora"),("skin-web-signature-studio","premium-home-web-signature")):
+            self.assertIn(id,theme);self.assertIn(id,layout);self.assertIn(tag,home)
+            for name in ("HayBookThemeLayout.kt","HayCastApprovedLayout.kt","HayTvApprovedPlayerPolicy.kt","HayalSetup.kt"):
+                self.assertIn(id,read(name))
+        self.assertIn("premium-home-showcase-shortcuts",home)
+        self.assertIn("premium-home-mosaic-status",home)
+        self.assertIn("horizontalReferenceShelf",home)
+    def test_scene_assets_and_radio_controls(self):
+        for asset in ("hayal_ref_aurora.webp","hayal_ref_gold.webp"):
+            self.assertTrue((Path("app/src/main/res/drawable-nodpi")/asset).stat().st_size>2000)
+        self.assertIn("hayradio-full-station-stage",read("HayTvPlayer.kt"))
+        self.assertIn("Ana ekranda dinle",read("HayTvPlayer.kt"))
+        self.assertIn("home-radio-idle-side",read("TvHome.kt"))
+        self.assertIn("home-radio-idle-top",read("TvHome.kt"))
+        self.assertIn("canUseAdaptivePanels",read("HayTvApprovedPlayerPolicy.kt"))
+    def test_independent_preference_migration(self):
+        self.assertIn("signatureLayoutId(id: String): String = id",read("Themes.kt"))
+        self.assertIn("layout_v2_migrated",read("TvThemeCatalog.kt"))
+        self.assertIn("independent_widget_layout_v2",read("StudioHome.kt"))
+        self.assertIn("ThemeAppearanceScope.activate(theme.id)",read("MainActivity.kt"))
+        self.assertIn("appearance_v2_migrated",read("TopIconAppearance.kt"))
+        self.assertIn("placement.$placementThemeId",read("HayRadioMiniPlayer.kt"))
+    def test_screenshot_frame_quality_is_not_based_only_on_filename(self):
+        t=Path("app/src/androidTest/java/com/hayalos/launcher/LauncherGalleryTest.kt").read_text()
+        self.assertIn("gallery-frame-",t);self.assertIn("waitForIdleSync()",t);self.assertIn("samples.size > 8",t)
+if __name__=="__main__": unittest.main()

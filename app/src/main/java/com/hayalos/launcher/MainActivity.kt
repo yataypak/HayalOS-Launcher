@@ -446,6 +446,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     }
 
     val theme = Themes[cfg.theme.intValue.coerceIn(0, Themes.size - 1)]
+    androidx.compose.runtime.SideEffect { ThemeAppearanceScope.activate(theme.id) }
     LaunchedEffect(theme.id) {
         // Bozuk/uyumsuz bir widget tercihi uygulamanın açılışını durdurmasın.
         runCatching { WidgetLayoutState.load(ctx, theme.id, defaultWidgetsForTheme(theme.id)) }

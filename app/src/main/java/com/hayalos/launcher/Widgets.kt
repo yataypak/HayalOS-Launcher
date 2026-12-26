@@ -1069,7 +1069,8 @@ private fun ReferenceDockTile(
     val activeTheme = LocalTheme.current
     val context = LocalContext.current
     val appearance = ThemeElementAppearancePrefs.get(context, activeTheme.id, "app.${app.pkg}", defaultRadius = 4)
-    val itemShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else shape
+    val itemShape = if (appearance.radius != 4) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp)
+        else if (activeTheme.id in approvedLayoutThemeIds) premiumControlShape(activeTheme,8.dp) else shape
     val widthScale = 0.85f + appearance.width * 0.075f
     val heightScale = 0.85f + appearance.height * 0.075f
     val customBackground = appearance.background != 0x332A3548 || appearance.backgroundPack > 0
@@ -1117,6 +1118,8 @@ private fun ReferenceDockTile(
                             green = (accent.green * 1.12f).coerceAtMost(1f),
                             blue = (accent.blue * 1.12f).coerceAtMost(1f)), secondary)
                         else if (activeTheme.light) listOf(androidx.compose.ui.graphics.lerp(accent, Color.White, .68f), androidx.compose.ui.graphics.lerp(accent, Color.White, .88f))
+                        else if (activeTheme.id in setOf("skin-aurora-tv","skin-gold-vista","skin-web-aurora-experience","skin-web-signature-studio","skin-obsidian-cinema")) listOf(
+                            androidx.compose.ui.graphics.lerp(activeTheme.panelFill, accent, .18f), activeTheme.hues.b)
                         else listOf(accent.copy(alpha = .92f), deepAccent.copy(alpha = .96f))
                     ),
                     itemShape

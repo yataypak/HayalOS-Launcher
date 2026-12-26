@@ -107,16 +107,16 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-ivory-lounge", "Ivory Lounge", "Fildişi ve bordo • editoryal düzen", 0xFFF6EEE3, 0xFFFFF9F1, 0xFF7C1933, 0xFF986541, 0xFFC2A88D, 0xFFE6D7C7, 0xFFE9CFC1, 0xFFD4BDAB, 0xFFC39F8C, 0xFFECE0CF, light = true),
     signatureSkin("skin-aurora-tv", "Hayal Aurora TV", "Gece mavisi ve turkuaz • sinematik vitrin", 0xFF031822, 0xFF123541, 0xFF28E4F1, 0xFF80D6D9, 0xFF4A8E9D, 0xFF095D75, 0xFF1B718C, 0xFF287B75, 0xFF24556E, 0xFF335A83, light = false),
     signatureSkin("skin-gold-vista", "Hayal Gold Vista", "Dağ manzarası • siyah ve altın raflar", 0xFF17130E, 0xFF2B241A, 0xFFFFC95B, 0xFFE4BD78, 0xFF947345, 0xFF67542D, 0xFF70462B, 0xFF9B7138, 0xFF3A564C, 0xFF5B4B79, light = false),
+    signatureSkin("skin-web-aurora-experience", "Aurora Experience", "Web vitrini • kuzey ışıkları, modül dock ve geniş raflar", 0xFF061722, 0xFF142E3B, 0xFF32E5DF, 0xFFF1CF8D, 0xFF4C8991, 0xFF1C6372, 0xFF315B78, 0xFF286D64, 0xFF2B465C, 0xFF67593C, light = false),
+    signatureSkin("skin-web-signature-studio", "Signature Studio", "Web vitrini • grafit, şampanya altını, sol menü", 0xFF121111, 0xFF282523, 0xFFF1CE91, 0xFFCCB38D, 0xFF8D7759, 0xFF6A5437, 0xFF4E4741, 0xFF755C45, 0xFF3A4541, 0xFF655347, light = false),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
-internal val approvedLayoutThemeIds = setOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
+internal val approvedLayoutThemeIds = setOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio")
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false, stableId: String? = null): Int =
     ThemeSelectionPolicy.resolve(stableId, index, artCatalog, Themes.map { it.id })
-internal fun signatureLayoutId(id: String): String = when {
-    id in approvedLayoutThemeIds -> id
-    id == "midnight" || id in SignatureSkins -> "midnight"
-    else -> id
-}
+internal fun signatureLayoutId(id: String): String = id
+/** Six previously shared themes inherit the old user settings once, then remain independent. */
+internal val previouslySharedThemeIds = setOf("skin-nature", "skin-islamic", "skin-space", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe")
 
 val HayalMainDockPalette = listOf(
     Color(0xFF985666), Color(0xFF86596B), Color(0xFF497EA1), Color(0xFF516C9B),

@@ -26,10 +26,14 @@ class HayBookThemeLayoutTest {
         assertTrue(aurora.topCategories)
         assertTrue(gold.readingSidebar)
         assertFalse(aurora.initialDrawer(false))
+        assertTrue(HayBookLayout.forTheme("skin-web-aurora-experience").topCategories)
+        assertTrue(HayBookLayout.forTheme("skin-web-signature-studio").readingSidebar)
+        assertTrue(HayBookLayout.forTheme("skin-aurora-glass").topCategories)
+        assertTrue(HayBookLayout.forTheme("skin-obsidian-cinema").readingSidebar)
     }
 
     @Test fun oldAndUnknownThemesKeepLegacyNavigation() {
-        for (id in listOf("default", "skin-aurora-glass", "skin-obsidian-cinema", "unknown")) {
+        for (id in listOf("default", "midnight", "unknown")) {
             val layout = HayBookLayout.forTheme(id)
             assertEquals(HayBookLayout.LEGACY, layout)
             assertTrue(layout.initialDrawer(true))

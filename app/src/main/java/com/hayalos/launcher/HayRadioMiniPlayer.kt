@@ -87,6 +87,7 @@ internal object HayRadioMini {
     var favorite by mutableStateOf(false)
         private set
     private var gain = 1f
+    private var placementThemeId = "midnight"
     var audioSessionId by mutableIntStateOf(0)
         private set
     var sleepUntil by mutableLongStateOf(0L)
@@ -212,12 +213,22 @@ internal object HayRadioMini {
     fun toggleMute(){muted=!muted;applyVolume();publish()}
     fun changeNightMode(value:Boolean){night=value;ctx?.let{prefs(it).edit().putBoolean("night",value).apply()};applyVolume();publish()}
     private fun applyVolume(){player?.volume=HayRadioMiniPolicy.effectiveVolume(volume,muted,night,gain)}
-    fun move(value:String){placement=HayRadioMiniPolicy.position(value);ctx?.let{prefs(it).edit().putString("placement",placement).apply()}}
+    fun move(value:String){placement=HayRadioMiniPolicy.position(value);ctx?.let{prefs(it).edit().putString("placement.$placementThemeId",placement).apply()}}
     fun applyThemePlacement(themeId:String){
         val context=ctx?:return
-        placement=HayRadioMiniPolicy.preferredPosition(prefs(context).getString("placement",null),themeId)
+        placementThemeId=themeId
+        val p=prefs(context)
+        val key="placement.$themeId"
+        val migrated="$key.migrated"
+        if(!p.getBoolean(migrated,false)){
+            val editor=p.edit().putBoolean(migrated,true)
+            if(themeId !in setOf("skin-web-aurora-experience","skin-web-signature-studio") && !p.contains(key))
+                p.getString("placement",null)?.let{editor.putString(key,it)}
+            editor.apply()
+        }
+        placement=HayRadioMiniPolicy.preferredPosition(p.getString(key,null),themeId)
     }
-    fun resetPlacement(themeId:String){ctx?.let{prefs(it).edit().remove("placement").apply()};applyThemePlacement(themeId)}
+    fun resetPlacement(themeId:String){ctx?.let{prefs(it).edit().remove("placement.$themeId").putBoolean("placement.$themeId.migrated",true).apply()};applyThemePlacement(themeId)}
     fun toggleFavorite(){val context=ctx?:return;val item=entry?:return;if(!activeAllowed()){close();return};favorite=IptvVault.isFavorite(IptvVault.toggleFavorite(context,item.id,item.sourceId),item.id,item.sourceId)}
     fun timer(minutes:Int){sleepUntil=if(minutes>0)android.os.SystemClock.elapsedRealtime()+minutes*60_000L else 0}
     fun tick(){if(entry!=null&&!activeAllowed())close();if(sleepUntil>0&&android.os.SystemClock.elapsedRealtime()>=sleepUntil){sleepUntil=0;close()}}
@@ -360,7 +371,7 @@ internal object HayRadioMini {
     val panelWidth=when{
         collapsed&&side->Modifier.width(58.dp)
         collapsed->Modifier.widthIn(max=340.dp).fillMaxWidth(.84f)
-        layout==HayRadioMiniLayout.SIDE_PANEL->Modifier.width(300.dp)
+        layout==HayRadioMiniLayout.SIDE_PANEL->Modifier.width(HayRadioMiniPolicy.sideWidth(viewportWidthDp?:screen.screenWidthDp).dp)
         layout==HayRadioMiniLayout.HORIZONTAL_WIDE->Modifier.widthIn(max=1140.dp).fillMaxWidth(.91f)
         else->Modifier.widthIn(max=620.dp).fillMaxWidth(.96f)
     }

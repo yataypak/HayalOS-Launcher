@@ -11,9 +11,16 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
     MOSAIC_PRO("skin-mosaic-pro", "premium-home-mosaic", true),
     IVORY_LOUNGE("skin-ivory-lounge", "premium-home-ivory", true),
     AURORA_TV("skin-aurora-tv", "premium-home-aurora-tv", true),
-    GOLD_VISTA("skin-gold-vista", "premium-home-gold-vista", true);
+    GOLD_VISTA("skin-gold-vista", "premium-home-gold-vista", true),
+    AURORA_GLASS("skin-aurora-glass", "premium-home-aurora-glass", true),
+    OBSIDIAN_CINEMA("skin-obsidian-cinema", "premium-home-obsidian-cinema", true),
+    SOLAR_LUXE("skin-solar-luxe", "premium-home-solar-luxe", true),
+    WEB_AURORA("skin-web-aurora-experience", "premium-home-web-aurora", true),
+    WEB_SIGNATURE("skin-web-signature-studio", "premium-home-web-signature", true);
 
-    val scenic: Boolean get() = this == AURORA_TV || this == GOLD_VISTA
+    val scenic: Boolean get() = this in setOf(AURORA_TV, GOLD_VISTA)
+    val showcase: Boolean get() = this in setOf(AURORA_GLASS, OBSIDIAN_CINEMA, SOLAR_LUXE)
+    val sideNavigation: Boolean get() = this == NOVA_COMMAND || this == WEB_SIGNATURE
 
     companion object {
         fun forWindow(themeId: String, widthDp: Float, heightDp: Float): PremiumHomeLayout {

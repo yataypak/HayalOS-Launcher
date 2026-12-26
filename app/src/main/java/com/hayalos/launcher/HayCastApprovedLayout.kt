@@ -28,7 +28,15 @@ internal enum class HayCastApprovedLayout(val themeId: String, val pwaStyle: Str
     MOSAIC("skin-mosaic-pro", "mosaic-pro", "Mosaic Pro"),
     IVORY("skin-ivory-lounge", "ivory-lounge", "Ivory Lounge"),
     AURORA_TV("skin-aurora-tv", "mosaic-pro", "Hayal Aurora TV"),
-    GOLD_VISTA("skin-gold-vista", "nova-command", "Hayal Gold Vista");
+    GOLD_VISTA("skin-gold-vista", "nova-command", "Hayal Gold Vista"),
+    NATURE("skin-nature", "mosaic-pro", "Doğa"),
+    ISLAMIC("skin-islamic", "nova-command", "İslami"),
+    SPACE("skin-space", "orbit", "Uzay"),
+    AURORA_GLASS("skin-aurora-glass", "orbit", "Aurora Glass"),
+    OBSIDIAN("skin-obsidian-cinema", "3d", "Obsidian Cinema"),
+    SOLAR("skin-solar-luxe", "frost", "Solar Luxe"),
+    WEB_AURORA("skin-web-aurora-experience", "mosaic-pro", "Aurora Experience"),
+    WEB_SIGNATURE("skin-web-signature-studio", "nova-command", "Signature Studio");
 
     companion object {
         fun forTheme(themeId: String) = entries.firstOrNull { it.themeId == themeId }
@@ -66,6 +74,11 @@ private fun HayCastApprovedLayout.palette() = when (this) {
     HayCastApprovedLayout.IVORY -> HayCastConceptPalette(
         Color(0xFFFFF8ED), Color(0xFFF0E1CF), Color(0xFF781B35), Color(0xFFC7AC98),
         Color(0xFF3B1823), Color(0xFF70525F), Color(0xFFFFF9EF))
+    else -> {
+        val theme=Themes.first { it.id == themeId }
+        HayCastConceptPalette(tvThemeBackground(theme.id).base, theme.panelFill, theme.hues.a, theme.border1,
+            homeInk(theme), homeMuted(theme), if(theme.light) Color.White else Color(0xFF102027))
+    }
 }
 
 private data class HayCastConceptAction(
@@ -90,6 +103,7 @@ internal fun HayCastApprovedPanel(
         HayCastApprovedLayout.IVORY -> 18.dp
         HayCastApprovedLayout.AURORA_TV -> 14.dp
         HayCastApprovedLayout.GOLD_VISTA -> 10.dp
+        else -> premiumControlRadius(Themes.first { it.id == layout.themeId },12.dp)
     }
     val shape = RoundedCornerShape(radius)
     val tileShape = if (layout == HayCastApprovedLayout.IVORY) RoundedCornerShape(24.dp) else shape
@@ -169,6 +183,13 @@ internal fun HayCastApprovedPanel(
                 }
                 statusLine()
                 actionRows(if (compact) 2 else 4, 64.dp, false)
+            }
+            else -> {
+                Text("HAYCAST • " + layout.label, color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (localReady || relayReady) "Kontrol merkezi hazır" else "TV'ni telefona bağla", color = p.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                statusLine()
+                val columns = if(compact || layout in setOf(HayCastApprovedLayout.NATURE, HayCastApprovedLayout.SOLAR, HayCastApprovedLayout.WEB_AURORA)) 2 else 4
+                actionRows(columns, if(columns == 2) 76.dp else 64.dp, true)
             }
         }
     }

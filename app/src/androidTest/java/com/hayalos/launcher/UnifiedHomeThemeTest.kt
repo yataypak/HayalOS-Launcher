@@ -8,17 +8,17 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun twelveThemesPreserveSelectedIdsAndNewIndependentLayouts() {
+    @Test fun fourteenThemesPreserveSelectedIdsAndNewIndependentLayouts() {
         val ids = listOf("midnight", "skin-nature", "skin-islamic", "skin-space",
             "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe",
-            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
+            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio")
         assertEquals(ids, Themes.map { it.id })
-        assertEquals(12, Themes.map { it.id }.toSet().size)
+        assertEquals(14, Themes.map { it.id }.toSet().size)
         assertEquals(2, Themes.count { it.light })
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())
             assertEquals(10, homePalette(theme).size)
-            assertEquals(if (i >= 7) theme.id else "midnight", signatureLayoutId(theme.id))
+            assertEquals(theme.id, signatureLayoutId(theme.id))
             assertEquals(i, unifiedThemeIndex(0, stableId = theme.id))
         }
         assertEquals(4, unifiedThemeIndex(20, true))
@@ -32,11 +32,11 @@ class UnifiedHomeThemeTest {
     @Test fun premiumShapesAreDistinctAndExistingDefaultsArePreserved() {
         val expected = mapOf("skin-aurora-glass" to 15f, "skin-obsidian-cinema" to 5f,
             "skin-solar-luxe" to 21f, "skin-nova-command" to 11f,
-            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f)
+            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f, "skin-web-aurora-experience" to 12f, "skin-web-signature-studio" to 8f)
         Themes.forEach { theme ->
             assertEquals(expected[theme.id] ?: 8f, premiumControlRadius(theme, androidx.compose.ui.unit.Dp(8f)).value)
         }
-        assertEquals(11, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
+        assertEquals(13, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
     }
 
     @Test fun oldThemeOrdinalAndStableIdSurviveCfgRecreation() {
@@ -59,6 +59,35 @@ class UnifiedHomeThemeTest {
         } finally { prefs.edit().clear().commit() }
     }
 
+    @Test fun iconFrameAndShelfAppearanceDoNotLeakBetweenThemes() {
+        val c=InstrumentationRegistry.getInstrumentation().targetContext
+        val a="reference-test-a";val b="reference-test-b";val icon="reference-test-icon";val shelf="reference-test-shelf"
+        try {
+            ThemeAppearanceScope.activate(a)
+            TopIconAppearancePrefs.set(c,icon,TopIconAppearancePrefs.get(c,icon).copy(customLabel="A",size=6))
+            ShelfTitleAppearancePrefs.set(c,shelf,ShelfTitleAppearancePrefs.get(c,shelf).copy(cardWidth=4))
+            TopMenuFramePrefs.set(c,TopMenuFrameAppearance(radius=3))
+            ThemeAppearanceScope.activate(b)
+            TopIconAppearancePrefs.set(c,icon,TopIconAppearancePrefs.get(c,icon).copy(customLabel="B",size=1))
+            ShelfTitleAppearancePrefs.set(c,shelf,ShelfTitleAppearancePrefs.get(c,shelf).copy(cardWidth=0))
+            TopMenuFramePrefs.set(c,TopMenuFrameAppearance(radius=1))
+            ThemeAppearanceScope.activate(a)
+            assertEquals("A",TopIconAppearancePrefs.get(c,icon).customLabel)
+            assertEquals(4,ShelfTitleAppearancePrefs.get(c,shelf).cardWidth)
+            assertEquals(3,TopMenuFramePrefs.get(c).radius)
+            ThemeAppearanceScope.activate(b)
+            assertEquals("B",TopIconAppearancePrefs.get(c,icon).customLabel)
+            assertEquals(0,ShelfTitleAppearancePrefs.get(c,shelf).cardWidth)
+            assertEquals(1,TopMenuFramePrefs.get(c).radius)
+        } finally {
+            ThemeAppearanceScope.activate("midnight")
+            listOf("hayalos_top_icon_appearance","hayalos_top_menu_frame","hayalos_shelf_title_appearance").forEach { file ->
+                val prefs=c.getSharedPreferences(file,0);val editor=prefs.edit()
+                prefs.all.keys.filter{it.startsWith("theme.$a.")||it.startsWith("theme.$b.")}.forEach{editor.remove(it)}
+                editor.commit()
+            }
+        }
+    }
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sections = UnifiedHomeSections(context, "test_shelf_order")

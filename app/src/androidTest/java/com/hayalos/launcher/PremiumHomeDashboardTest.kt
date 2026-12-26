@@ -19,7 +19,7 @@ class PremiumHomeDashboardTest {
 
     @Test fun tvDashboardsRenderDistinctRealSlotsAndLaunchModuleRoutes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
+        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "skin-web-aurora-experience", "skin-web-signature-studio")
         // A standalone feature branch can test topology before the palette registry lands.
         val themes = ids.map { id -> Themes.firstOrNull { it.id == id } ?: Themes.first().copy(id = id) }
         val sectionKeys = listOf("top", "poster", "continue", "dock", "channels")
@@ -74,6 +74,16 @@ class PremiumHomeDashboardTest {
             screen.onNodeWithTag("premium-home-gold-vista", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-gold-shelves", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-scenic-apps", useUnmergedTree = true).assertExists()
+            for (index in 5..7) {
+                screen.runOnIdle { mode.value = themes[index] }
+                screen.onNodeWithTag("premium-home-showcase-stage", useUnmergedTree = true).assertExists()
+                screen.onNodeWithTag("premium-home-showcase-shortcuts", useUnmergedTree = true).assertExists()
+            }
+            screen.runOnIdle { mode.value = themes[8] }
+            screen.onNodeWithTag("premium-home-web-aurora-module-dock", useUnmergedTree = true).assertExists()
+            screen.runOnIdle { mode.value = themes[9] }
+            screen.onNodeWithTag("premium-home-web-signature-stage", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-nova-nav", useUnmergedTree = true).assertExists()
         } finally {
             sections.zip(originals).forEach { (s, values) -> values.forEach { (name, enabled) -> s.set(name, enabled) } }
             HayalSections.set(context, "player", originalPlayer)

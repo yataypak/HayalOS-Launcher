@@ -1,5 +1,10 @@
 package com.hayalos.launcher
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +23,19 @@ import kotlin.random.Random
 /** Independent full-screen artwork; media and interactive controls are never baked into it. */
 @Composable
 internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
+    val originalArt = when (theme.id) {
+        "skin-aurora-tv", "skin-web-aurora-experience" -> R.drawable.hayal_ref_aurora
+        "skin-gold-vista", "skin-web-signature-studio" -> R.drawable.hayal_ref_gold
+        else -> 0
+    }
+    if (originalArt != 0) {
+        Box(modifier.fillMaxSize()) {
+            Image(painterResource(originalArt), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color.Black.copy(alpha=.22f), Color.Black.copy(alpha=if (theme.id == "skin-gold-vista") .30f else .16f), Color.Black.copy(alpha=.60f)))))
+        }
+        return
+    }
     Canvas(modifier.fillMaxSize()) {
         drawRect(homeBackgroundBrush(theme))
         val w=size.width; val h=size.height
