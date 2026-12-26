@@ -60,11 +60,10 @@ class HayalSettingsRepository(private val context: Context) {
     private val perThemeKey = booleanPreferencesKey("theme_independent_layouts")
     fun dockOrientation(themeId: String): Flow<DockOrientation> = context.hayalDataStore.data.map {
         runCatching {
-            val fallback = when (themeId) {
-                "skin-nova-command" -> "VERTICAL"
-                "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista" -> "HORIZONTAL"
-                else -> it[legacyOrientationKey] ?: "HORIZONTAL"
-            }
+            val layout=PremiumHomeLayout.forWindow(themeId,960f,540f)
+            val fallback=if(layout.defaultVerticalDock) "VERTICAL"
+                else if(layout!=PremiumHomeLayout.CLASSIC) "HORIZONTAL"
+                else it[legacyOrientationKey] ?: "HORIZONTAL"
             DockOrientation.valueOf(it[orientationKey(themeId)] ?: fallback)
         }.getOrDefault(DockOrientation.HORIZONTAL)
     }

@@ -335,6 +335,8 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
         val fallback = if (key in shelfKeys && layout != PremiumHomeLayout.CLASSIC)
             layout.referenceShelfDefault(key)
         else if (key=="catalog_permission" && layout!=PremiumHomeLayout.CLASSIC) false
+        else if(key=="poster" && layout==PremiumHomeLayout.GOLD_VISTA) false
+        else if(key=="continue" && layout in setOf(PremiumHomeLayout.GOLD_VISTA,PremiumHomeLayout.WEB_AURORA,PremiumHomeLayout.WEB_SIGNATURE)) false
         else if (key=="radio_bar") prefs.getBoolean("$themeId.radio", true)
         else if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets"
         return prefs.getBoolean("$themeId.$key", fallback)

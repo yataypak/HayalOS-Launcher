@@ -1201,24 +1201,26 @@ private fun ReferenceDockAllTile(ui: UiCtx, tileWidth: Dp, iconSize: Dp, onLongC
 }
 
 @Composable
-private fun DockAllAppsButton(onLongClick: () -> Unit, onClick: () -> Unit) {
+private fun DockAllAppsButton(onLongClick: () -> Unit, compact:Boolean=false,onClick: () -> Unit) {
     val theme = LocalTheme.current
     val shape = premiumControlShape(theme,11.dp)
-    FocusBox(Modifier.width(58.dp).height(36.dp), shape,
+    FocusBox(Modifier.width(if(compact)30.dp else 58.dp).height(if(compact)30.dp else 36.dp), shape,
         onLongClick = onLongClick, onClick = onClick) { focused ->
         Row(Modifier.fillMaxSize().clip(shape)
             .background(hayalSurfaceBrush(theme,focused))
             .border(if (focused) 1.5.dp else 1.dp, if (focused) homeFocus(theme) else theme.hues.a.copy(alpha = .55f), shape)
             .padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Apps, null, tint = homeInk(theme), modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(3.dp))
-            Text("Tümü", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            if(!compact) {
+                Spacer(Modifier.width(3.dp))
+                Text("Tümü", color = homeInk(theme), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
 
 @Composable
-fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false, colorfulTiles: Boolean = false) {
+fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTiles: Boolean = false, colorfulTiles: Boolean = false, referenceCompact:Boolean=false) {
     if (LocalHideDock.current) return
     val t = LocalTheme.current
     val glassTheme = t.id == "glass-label"
@@ -1234,7 +1236,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val appearanceRevision = dockAppearanceRevision
     val iconShapeKind = if (angledTiles) 2 else dockPrefs.getInt("iconShape", if (t.isParchmentTheme()) 1 else 0).coerceIn(0, 4)
     val showIconRing = if (themedGlass) false else dockPrefs.getBoolean("showIconRing", true)
-    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", if (angledTiles) 7 else 9))
+    val dockItems = selectDockApps(ui, dockPrefs.getString("source", "smart") ?: "smart", dockPrefs.getInt("maxItems", if (referenceCompact) 6 else if(colorfulTiles||t.id=="skin-ivory-lounge")5 else if (angledTiles) 7 else 9))
     val iconScale = dockPrefs.getFloat("iconScale", 1f).coerceIn(.65f, 2f)
     val dockWidthScale = if (t.isSignatureTheme()) 1f else dockPrefs.getFloat("dockWidthScale", 1f).coerceIn(.7f, 1.3f)
     val dockHeightScale = dockPrefs.getFloat("dockHeightScale", 1f).coerceIn(.7f, 1.3f)
@@ -1244,7 +1246,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
     val dockLabelColor = if (customLabelColorIndex in dockPalette.indices) dockPalette[customLabelColorIndex] else if (t.isArtReferenceTheme() || t.isSignatureTheme()) homeInk(t) else null
     val dockTileColor = if (customTileColorIndex in dockPalette.indices) dockPalette[customTileColorIndex] else null
     val itemGap = if (angledTiles) 0.dp else dockPrefs.getInt("itemGap", 4).coerceIn(0, 16).dp
-    val showLabels = dockPrefs.getBoolean("showLabels", true)
+    val showLabels = dockPrefs.getBoolean("showLabels", !referenceCompact)
     val backgroundAlpha = dockPrefs.getFloat("backgroundAlpha", .72f).coerceIn(0f, 1f)
     val visualStyle = dockPrefs.getInt("visualStyle", 0).coerceIn(0, 10)
     val macStyle = visualStyle == 4 || visualStyle == 5
@@ -1323,22 +1325,22 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         // Fit every visible app across the actual row; overflow remains horizontally scrollable.
         fun fullDockTileWidth(count: Int, hasAll: Boolean): Dp? {
             if (!t.isSignatureTheme() || angledTiles || count <= 0) return null
-            val rowWidth = maxWidth - (if (hasAll) 60.dp else 0.dp)
-            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(82.dp)
+            val rowWidth = maxWidth - (if(hasAll)if(referenceCompact)32.dp else 60.dp else 0.dp)
+            return ((rowWidth - itemGap * (count - 1)) / count).coerceAtLeast(if (referenceCompact) 30.dp else 82.dp)
         }
         if (dockRows == 1) {
             val dockListState = rememberHayalLazyListState("dock_row", itemCount = uniqueDockItems.size)
             androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "dock") {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (dockItems.isEmpty()) {
-                        DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+                        DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact) { ui.goApps("Tümü") }
                     } else {
                         LazyRow(state = dockListState, modifier = Modifier.weight(1f).focusGroup(), horizontalArrangement = Arrangement.spacedBy(angledItemGap), verticalAlignment = Alignment.CenterVertically) {
                             itemsIndexed(uniqueDockItems, key = { _, app -> app.pkg }) { index, app -> if (angledTiles) ReferenceDockTile(app, ui, referenceTileWidth, (size * iconScale).coerceIn(26.dp, 38.dp), showLabels, focusScaleFactor, index, onLongClick = { ui.sheet(app) }) else AppTile(app, ui, dockIconSize, label = showLabels, focusScaleFactor = focusScaleFactor, shapeKind = iconShapeKind, showIconRing = showIconRing, labelSize = dockLabelSize, labelColorOverride = dockLabelColor, tileAccentOverride = accentFor(index), dockTileWidth = fullDockTileWidth(uniqueDockItems.size, showAllButton), onLongClick = { ui.sheet(app) }) }
                         }
                         if (showAllButton) {
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
-                            else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+                            else DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact) { ui.goApps("Tümü") }
                         }
                     }
                 }
@@ -1361,7 +1363,7 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
                         }
                         if (rowIndex == rows - 1 && showAllButton) {
                             if (angledTiles) ReferenceDockAllTile(ui, referenceTileWidth, size, onLongClick = { showDockAppearance = true })
-                            else DockAllAppsButton(onLongClick = { showDockAppearance = true }) { ui.goApps("Tümü") }
+                            else DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact) { ui.goApps("Tümü") }
                         }
                     }
                 }

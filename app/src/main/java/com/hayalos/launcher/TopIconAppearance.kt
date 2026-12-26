@@ -83,6 +83,7 @@ internal object ThemeAppearanceScope {
         TopMenuFramePrefs.clearCache()
         ShelfTitleAppearancePrefs.clearCache()
     }
+    fun currentId():String=active
     fun key(raw:String):String = if(active=="midnight") raw else "theme.$active.$raw"
     fun preferences(context:Context,file:String):android.content.SharedPreferences {
         val p=context.getSharedPreferences(file,Context.MODE_PRIVATE)

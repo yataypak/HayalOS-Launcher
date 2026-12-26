@@ -301,7 +301,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("detectTapGestures(onLongPress = { showDockAppearance = true })", dock)
         self.assertNotIn("detectTapGestures(onLongPress = { showDockContainerAppearance = true })", home)
         self.assertIn("onLongClick = { ui.sheet(app) }", dock)
-        self.assertIn("DockAllAppsButton(onLongClick = { showDockAppearance = true })", dock)
+        self.assertIn("DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact)", dock)
 
     def test_launcher_remote_focus_recovery(self):
         ui = source("Ui.kt")

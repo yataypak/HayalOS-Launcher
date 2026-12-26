@@ -2008,7 +2008,9 @@ internal data class MosaicMediaEntry(
 )
 
 internal object ContinueShelfPrefs {
-    private var loaded = false
+    private var loadedTheme: String? = null
+    private fun storageKey(themeId:String,key:String)=if(themeId=="midnight")key else "theme.$themeId.$key"
+    private fun defaultCount(themeId:String)=PremiumHomeLayout.forWindow(themeId,960f,540f).defaultContinueCount
     val count = mutableIntStateOf(4)
     val gap = mutableIntStateOf(1)
     val radius = mutableIntStateOf(2)
@@ -2025,28 +2027,31 @@ internal object ContinueShelfPrefs {
     val headingX = mutableIntStateOf(1)
     val headingY = mutableIntStateOf(0)
     val headingWeight = mutableIntStateOf(1)
-    fun load(context: android.content.Context) {
-        if (loaded) return
+    fun load(context: android.content.Context, themeId:String=ThemeAppearanceScope.currentId()) {
+        if (loadedTheme==themeId) return
         val p = context.getSharedPreferences("hayalos_continue_shelf", 0)
-        count.intValue = p.getInt("count", 4).coerceIn(1, 10)
-        gap.intValue = p.getInt("gap", 1).coerceIn(0, 4)
-        radius.intValue = p.getInt("radius", 2).coerceIn(0, 5)
-        widthInset.intValue = p.getInt("widthInset", p.getInt("inset", 1)).coerceIn(0, 4)
-        heightInset.intValue = p.getInt("heightInset", p.getInt("inset", 1)).coerceIn(0, 4)
-        border.intValue = p.getInt("border", 1).coerceIn(0, 3)
-        textScale.intValue = p.getInt("textScale", 2).coerceIn(0, 4)
-        headingBackground.intValue = p.getInt("headingBackground", 0).coerceIn(0, 7)
-        headingTextColor.intValue = p.getInt("headingTextColor", 0).coerceIn(0, 7)
-        headingSize.intValue = p.getInt("headingSize", 3).coerceIn(0, 4)
-        headingWidth.intValue = p.getInt("headingWidth", 2).coerceIn(0, 3)
-        headingHeight.intValue = p.getInt("headingHeight", 0).coerceIn(0, 3)
-        headingRadius.intValue = p.getInt("headingRadius", 2).coerceIn(0, 5)
-        headingX.intValue = p.getInt("headingX", 1).coerceIn(0, 3)
-        headingY.intValue = p.getInt("headingY", 0).coerceIn(0, 3)
-        headingWeight.intValue = p.getInt("headingWeight", 1).coerceIn(0, 2)
-        loaded = true
+        fun pref(key:String,default:Int)=p.getInt(storageKey(themeId,key),default)
+        count.intValue = pref("count",defaultCount(themeId)).coerceIn(1,10)
+        gap.intValue = pref("gap", 1).coerceIn(0, 4)
+        radius.intValue = pref("radius", 2).coerceIn(0, 5)
+        widthInset.intValue = pref("widthInset", pref("inset", 1)).coerceIn(0, 4)
+        heightInset.intValue = pref("heightInset", pref("inset", 1)).coerceIn(0, 4)
+        border.intValue = pref("border", 1).coerceIn(0, 3)
+        textScale.intValue = pref("textScale", 2).coerceIn(0, 4)
+        headingBackground.intValue = pref("headingBackground", 0).coerceIn(0, 7)
+        headingTextColor.intValue = pref("headingTextColor", 0).coerceIn(0, 7)
+        headingSize.intValue = pref("headingSize", 3).coerceIn(0, 4)
+        headingWidth.intValue = pref("headingWidth", 2).coerceIn(0, 3)
+        headingHeight.intValue = pref("headingHeight", 0).coerceIn(0, 3)
+        headingRadius.intValue = pref("headingRadius", 2).coerceIn(0, 5)
+        headingX.intValue = pref("headingX", 1).coerceIn(0, 3)
+        headingY.intValue = pref("headingY", 0).coerceIn(0, 3)
+        headingWeight.intValue = pref("headingWeight", 1).coerceIn(0, 2)
+        loadedTheme=themeId
     }
     fun set(context: android.content.Context, key: String, value: Int) {
+        val themeId=ThemeAppearanceScope.currentId()
+        load(context,themeId)
         val bounded = when (key) {
             "count" -> value.coerceIn(1, 10)
             "gap" -> value.coerceIn(0, 4)
@@ -2077,11 +2082,11 @@ internal object ContinueShelfPrefs {
             "headingY" -> headingY.intValue = bounded
             "headingWeight" -> headingWeight.intValue = bounded.coerceAtMost(2)
         }
-        context.getSharedPreferences("hayalos_continue_shelf", 0).edit().putInt(key, bounded).apply()
+        context.getSharedPreferences("hayalos_continue_shelf", 0).edit().putInt(storageKey(themeId,key),bounded).apply()
     }
     fun reset(context: android.content.Context) {
         load(context)
-        mapOf("count" to 4, "gap" to 1, "radius" to 2, "widthInset" to 1,
+        mapOf("count" to defaultCount(ThemeAppearanceScope.currentId()), "gap" to 1, "radius" to 2, "widthInset" to 1,
             "heightInset" to 1, "border" to 1, "textScale" to 2,
             "headingBackground" to 0, "headingTextColor" to 0, "headingSize" to 3,
             "headingWidth" to 2, "headingHeight" to 0, "headingRadius" to 2,
@@ -2089,7 +2094,7 @@ internal object ContinueShelfPrefs {
         ).forEach { (key, value) -> set(context, key, value) }
     }
 
-    internal fun clearCache() { loaded = false }
+    internal fun clearCache() { loadedTheme = null }
 
 }
 
@@ -2200,6 +2205,7 @@ private fun MosaicMediaPanels(
     premiumLayout: PremiumHomeLayout = PremiumHomeLayout.CLASSIC,
     premiumDock: (@Composable () -> Unit)? = null,
     premiumDockHeight: androidx.compose.ui.unit.Dp = 0.dp,
+    viewportHeight: androidx.compose.ui.unit.Dp = 440.dp,
     onHomeEdit: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -2245,7 +2251,7 @@ private fun MosaicMediaPanels(
     val continuePreviewsEnabled = continuePreviewPrefs.trailersEnabled() && !continuePreviewPrefs.lowDataMode()
     val continuePreviewDelay = continuePreviewPrefs.delayMs()
     var touchContinuePreviewId by remember { mutableStateOf<String?>(null) }
-    ContinueShelfPrefs.load(context)
+    ContinueShelfPrefs.load(context,homeTheme.id)
 
     LaunchedEffect(context, tvListingsGranted,playerEnabled,favoriteProfile) {
         if(!playerEnabled){continueItems=emptyList();movieItems=emptyList();seriesItems=emptyList();liveItems=emptyList();favoriteTvItems=emptyList();favoriteRadioItems=emptyList();radioItems=emptyList();return@LaunchedEffect}
@@ -2526,6 +2532,11 @@ private fun MosaicMediaPanels(
         }
     }
 
+    fun referenceHeight(region:String, fallback:androidx.compose.ui.unit.Dp):androidx.compose.ui.unit.Dp {
+        val fraction=premiumLayout.referenceHeightFraction(region)
+        return if(fraction>0f && viewportHeight.value.isFinite())
+            (viewportHeight*fraction).coerceAtLeast(fallback*.62f) else fallback
+    }
     val contentScroll = rememberScrollState()
     val artAnchors = remember { UnifiedHomeSections.shelfKeys.associateWith { BringIntoViewRequester() } }
     LaunchedEffect(artTarget) {
@@ -2860,7 +2871,7 @@ private fun MosaicMediaPanels(
             }
         }
         val landscapeReferenceShelf:@Composable (String,List<MosaicMediaEntry>) -> Unit={ title, entries ->
-            val height=if(compact)82.dp else 116.dp
+            val height=referenceHeight("poster",if(compact)82.dp else 116.dp)
             Column(Modifier.fillMaxWidth().testTag("premium-home-web-landscape-"+title),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(title,color=homeInk(homeTheme),fontSize=if(compact)13.sp else 17.sp,fontWeight=FontWeight.Bold)
                 if(entries.isEmpty())FocusBox(Modifier.fillMaxWidth().height(height),RoundedCornerShape(10.dp),onClick={ui.go("haytv")}){ focused ->
@@ -2884,7 +2895,7 @@ private fun MosaicMediaPanels(
             }
         }
         val scenicContinue: @Composable () -> Unit = {
-            if (showContinue) Row(Modifier.fillMaxWidth().height((if (compact) 94.dp else 130.dp) * continueSize *
+            if (showContinue) Row(Modifier.fillMaxWidth().height(referenceHeight("continue",if(compact)94.dp else 130.dp) * continueSize *
                 if (ContinueShelfPrefs.count.intValue > 5) 1.7f else 1f).testTag("premium-home-scenic-continue")) { continueContent() }
         }
         val scenicApps: @Composable () -> Unit = {
@@ -2927,11 +2938,11 @@ private fun MosaicMediaPanels(
         when (premiumLayout) {
             PremiumHomeLayout.AURORA_GLASS, PremiumHomeLayout.OBSIDIAN_CINEMA, PremiumHomeLayout.SOLAR_LUXE -> {
                 val hasSide = premiumShortcuts.isNotEmpty()
-                val stageHeight = when (premiumLayout) {
+                val stageHeight = referenceHeight("stage", when (premiumLayout) {
                     PremiumHomeLayout.OBSIDIAN_CINEMA -> if (compact) 184.dp else 268.dp
                     PremiumHomeLayout.SOLAR_LUXE -> if (compact) 170.dp else 240.dp
                     else -> if (compact) 180.dp else 252.dp
-                }
+                })
                 if (showHero || hasSide) Row(Modifier.fillMaxWidth().height(stageHeight * heroSize)
                     .testTag("premium-home-showcase-stage"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showHero) Row(Modifier.weight(if (hasSide) 3.4f else 1f).fillMaxHeight()) { heroContent() }
@@ -2940,7 +2951,7 @@ private fun MosaicMediaPanels(
                         premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(1f).fillMaxWidth()) }
                     }
                 }
-                if (showContinue || featuredItems.isNotEmpty()) Row(Modifier.fillMaxWidth().height((if (compact) 92.dp else 126.dp) * continueSize),
+                if (showContinue || featuredItems.isNotEmpty()) Row(Modifier.fillMaxWidth().height(referenceHeight("continue",if(compact)92.dp else 126.dp) * continueSize),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showContinue) Row(Modifier.weight(1.25f).fillMaxHeight()) { continueContent() }
                     if (featuredItems.isNotEmpty()) Box(Modifier.weight(1f).fillMaxHeight()) { cinematicPosterStrip() }
@@ -2952,9 +2963,9 @@ private fun MosaicMediaPanels(
             }
             PremiumHomeLayout.WEB_AURORA -> {
                 // Approved website TV: full-width scenic backdrop, icon-led module dock, then media shelves.
-                if (showHero) Spacer(Modifier.fillMaxWidth().height((if (compact) 107.dp else 174.dp)*heroSize)
+                if (showHero) Spacer(Modifier.fillMaxWidth().height(referenceHeight("stage",if(compact)107.dp else 174.dp)*heroSize)
                     .testTag("premium-home-web-aurora-banner"))
-                if (premiumShortcuts.isNotEmpty()) Row(Modifier.fillMaxWidth().height(if (compact) 56.dp else 76.dp)
+                if (premiumShortcuts.isNotEmpty()) Row(Modifier.fillMaxWidth().height(referenceHeight("modules",if(compact)56.dp else 76.dp))
                     .testTag("premium-home-web-aurora-module-dock"), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(1f).fillMaxHeight()) }
                 }
@@ -2966,7 +2977,7 @@ private fun MosaicMediaPanels(
             }
             PremiumHomeLayout.WEB_SIGNATURE -> {
                 // Website TV: scenic image is uninterrupted, not the common text-heavy hero card.
-                if (showHero && premiumLayout.scenicBanner()) Spacer(Modifier.fillMaxWidth().height((if (compact) 182.dp else 260.dp)*heroSize)
+                if (showHero && premiumLayout.scenicBanner()) Spacer(Modifier.fillMaxWidth().height(referenceHeight("stage",if(compact)182.dp else 260.dp)*heroSize)
                     .testTag("premium-home-web-signature-stage"))
                 landscapeReferenceShelf("Öne Çıkanlar",featuredItems)
                 if(premiumLayout.continueBeforeDock())scenicContinue()
@@ -2974,7 +2985,7 @@ private fun MosaicMediaPanels(
                 if(!premiumLayout.continueBeforeDock())scenicContinue()
             }
             PremiumHomeLayout.AURORA_TV -> {
-                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 174.dp else 246.dp) * heroSize)
+                if (showHero) Row(Modifier.fillMaxWidth().height(referenceHeight("stage",if(compact)174.dp else 246.dp)*heroSize)
                     .testTag("premium-home-aurora-stage"), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(Modifier.weight(.46f).fillMaxHeight().testTag("premium-home-aurora-hero")) { heroContent() }
                     Box(Modifier.weight(.54f).fillMaxHeight()) { cinematicPosterStrip() }
@@ -2985,21 +2996,21 @@ private fun MosaicMediaPanels(
             PremiumHomeLayout.GOLD_VISTA -> Unit // Primary shelves and apps come first; featured and continue remain below.
             PremiumHomeLayout.NOVA_COMMAND -> {
                 // A cinematic stage spans the central content column. Continue is a separate filmstrip.
-                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 184.dp else 300.dp) * heroSize)
+                if (showHero) Row(Modifier.fillMaxWidth().height(referenceHeight("stage",if(compact)184.dp else 300.dp)*heroSize)
                     .testTag("premium-home-nova-hero")) { heroContent() }
                 if (playerEnabled) Column(Modifier.fillMaxWidth().testTag("premium-home-nova-recommendations"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text("Sizin İçin Seçtiklerimiz",color=homeInk(homeTheme),fontSize=15.sp,fontWeight=FontWeight.Bold)
-                    Box(Modifier.fillMaxWidth().height(if(compact) 85.dp else 124.dp)) { cinematicPosterStrip() }
+                    Box(Modifier.fillMaxWidth().height(referenceHeight("recommendations",if(compact)85.dp else 124.dp))) { cinematicPosterStrip() }
                 }
-                if (showContinue) Row(Modifier.fillMaxWidth().height((if (compact) 104.dp else 150.dp) * continueSize * if (ContinueShelfPrefs.count.intValue > 5) 1.5f else 1f)
+                if (showContinue) Row(Modifier.fillMaxWidth().height(referenceHeight("continue",if(compact)104.dp else 150.dp)*continueSize* if (ContinueShelfPrefs.count.intValue > 5) 1.5f else 1f)
                     .testTag("premium-home-nova-continue")) { continueContent() }
             }
             PremiumHomeLayout.MOSAIC_PRO -> {
                 // Bento: hero in the left tile, real module shortcuts and watch progress on the right.
                 val hasSide = premiumShortcuts.isNotEmpty() || showContinue
-                if (showHero || hasSide) Row(Modifier.fillMaxWidth().height((if (compact) 265.dp else 312.dp) * mediaRowSize)
+                if (showHero || hasSide) Row(Modifier.fillMaxWidth().height(referenceHeight("stage",if(compact)265.dp else 312.dp)*mediaRowSize)
                     .testTag("premium-home-mosaic-bento"), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    if (showHero) Row(Modifier.weight(if (hasSide) 1.22f else 1f).fillMaxHeight()) { heroContent() }
+                    if (showHero) Row(Modifier.weight(if(hasSide) .92f else 1f).fillMaxHeight()) { heroContent() }
                     if (hasSide) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (premiumShortcuts.isNotEmpty()) Row(Modifier.weight(if (showContinue) 0.9f else 1f).fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3017,13 +3028,13 @@ private fun MosaicMediaPanels(
                 // Left: stacked continuation and module cards. Right: hero over installed-app tiles.
                 val hasLeft = showContinue || premiumShortcuts.isNotEmpty()
                 val hasRight = showHero || premiumDock != null
-                val stageHeight = maxOf(
-                    if (showHero) (if (compact) 193.dp else 282.dp) * heroSize + premiumDockHeight + 40.dp else premiumDockHeight + 40.dp,
-                    if (hasLeft) (if (compact) 180.dp else 260.dp) * continueSize else 0.dp
-                ).coerceAtLeast(80.dp)
+                val stageHeight = referenceHeight("stage",maxOf(
+                    if(showHero)(if(compact)193.dp else 282.dp)*heroSize + premiumDockHeight + 40.dp else premiumDockHeight + 40.dp,
+                    if(hasLeft)(if(compact)180.dp else 260.dp)*continueSize else 0.dp
+                )).coerceAtLeast(140.dp)
                 if (hasLeft || hasRight) Row(Modifier.fillMaxWidth().height(stageHeight)
                     .testTag("premium-home-ivory-stage"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (hasLeft) Column(Modifier.weight(if (hasRight) .44f else 1f).fillMaxHeight().testTag("premium-home-ivory-left"),
+                    if (hasLeft) Column(Modifier.weight(if(hasRight) .62f else 1f).fillMaxHeight().testTag("premium-home-ivory-left"),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (showContinue) Row(Modifier.weight(2.3f * continueSize).fillMaxWidth()) { continueContent() }
                         premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(.9f).fillMaxWidth()) }
@@ -4284,7 +4295,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
         val premiumLayout = PremiumHomeLayout.forWindow(theme.id, maxWidth.value, maxHeight.value)
         val novaNavigation = premiumLayout.sideNavigation && sections.visible("top")
-        val novaWidth = if (novaNavigation) (132.dp * sections.sizeScale("top") * frameWidths[frameAppearance.widthScale]).coerceIn(101.dp, 160.dp) + 6.dp else 0.dp
+        val novaWidth = if (novaNavigation) (maxWidth*.155f*sections.sizeScale("top")*frameWidths[frameAppearance.widthScale]).coerceIn(101.dp,180.dp) + 6.dp else 0.dp
         val artSidebar = theme.isArtReferenceTheme() && sections.visible("top") && maxWidth > maxHeight && maxWidth >= 640.dp
         val artSidebarWidth = if (!artSidebar) 0.dp else if (theme.isParchmentTheme()) (maxWidth * .105f).coerceIn(82.dp,132.dp) else (maxWidth * .055f).coerceIn(36.dp,60.dp)
         val canvasWidth = (maxWidth - artSidebarWidth - novaWidth).coerceAtLeast(1.dp)
@@ -4304,7 +4315,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         val radioSide = radioVisible && wantsRadioSide && canvasWidth >= 700.dp && maxHeight >= 390.dp
         val radioTop = radioVisible && (radioPlacement == "top" || (wantsRadioSide && !radioSide))
         val radioBottom = radioVisible && radioPlacement == "bottom"
-        val radioSideSpace = if (radioSide) (if (idleRadio) 190.dp else if (HayRadioMini.collapsed) 58.dp else HayRadioMiniPolicy.sideWidth((canvasWidth - (if (ultraTiny) 8.dp else if(narrow) 16.dp else 28.dp)).value.toInt()).dp) + 8.dp else 0.dp
+        val radioIdleWidth=(canvasWidth*.22f).coerceIn(155.dp,250.dp)
+        val radioSideSpace = if (radioSide) (if (idleRadio) radioIdleWidth else if (HayRadioMini.collapsed) 58.dp else HayRadioMiniPolicy.sideWidth((canvasWidth - (if (ultraTiny) 8.dp else if(narrow) 16.dp else 28.dp)).value.toInt()).dp) + 8.dp else 0.dp
         val radioLeft = radioSide && radioPlacement == "left"
         val radioViewportWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).value.toInt()
         val radioViewportHeight = maxHeight.value.toInt()
@@ -4439,14 +4451,14 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
             else if (radioTop) HayRadioMiniBar(onExpand = onExpandRadio,
                 modifier = Modifier.align(Alignment.CenterHorizontally).testTag("home-radio-top"),
                 viewportWidthDp = radioViewportWidth, viewportHeightDp = radioViewportHeight, forceHorizontal = wantsRadioSide)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 72; "skin-obsidian-cinema" -> 60; "skin-solar-luxe" -> 76; "skin-mosaic-pro" -> 84; "skin-ivory-lounge" -> 74; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
+                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 34; "skin-obsidian-cinema" -> 34; "skin-solar-luxe" -> 34; "skin-mosaic-pro" -> 84; "skin-ivory-lounge" -> 74; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 val rightDock = verticalDock && premiumLayout == PremiumHomeLayout.NOVA_COMMAND
                 val inlinePremiumDock = showDock && !verticalDock && premiumLayout.inlineApps
                 val inlineArtDock = theme.isArtReferenceTheme() && showDock && !verticalDock && !ultraTiny && canvasWidth >= 640.dp
-                val verticalDockWidth = (if (rightDock) 116.dp else 58.dp) * sections.sizeScale("dock")
+                val verticalDockWidth = (if(rightDock)(canvasWidth*.18f).coerceIn(112.dp,180.dp) else 58.dp) * sections.sizeScale("dock")
                 val verticalDockSpace = verticalDockWidth + 8.dp
                 val dockAvailableWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).coerceAtLeast(1.dp)
                 val horizontalDockWidth = if(theme.isSignatureTheme()) dockAvailableWidth else (dockAvailableWidth * (.86f * sections.sizeScale("dock"))).coerceAtMost((dockAvailableWidth - 100.dp).coerceAtLeast(1.dp))
@@ -4455,7 +4467,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                     Modifier.fillMaxSize().padding(
                         start = (if (radioLeft) radioSideSpace else 0.dp) + (if (verticalDock && !rightDock) verticalDockSpace else 0.dp),
                         end = (if (radioSide && !radioLeft) radioSideSpace else 0.dp) + (if (rightDock) verticalDockSpace else 0.dp),
-                        bottom = if (showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) dockHeight + 6.dp else if (theme.isArtReferenceTheme() || inlinePremiumDock) 18.dp else 40.dp
+                        bottom = if(showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) dockHeight+6.dp else if(premiumLayout!=PremiumHomeLayout.CLASSIC) 4.dp else if(theme.isArtReferenceTheme()||inlinePremiumDock)18.dp else 40.dp
                     ), artDock = if (inlineArtDock) {
                         { ArtHomeDock(ui, theme, dockHeight) }
                     } else null, artTarget = artTarget, premiumLayout = premiumLayout,
@@ -4465,10 +4477,12 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                                 .clip(dockContainerShape)
                                 .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                                 .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape),
-                                size = if (premiumLayout == PremiumHomeLayout.MOSAIC_PRO) 42.dp else 36.dp,
-                                colorfulTiles = premiumLayout == PremiumHomeLayout.MOSAIC_PRO)
+                                size = if(premiumLayout.showcase) 24.dp else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO)42.dp else 36.dp,
+                                colorfulTiles = premiumLayout==PremiumHomeLayout.MOSAIC_PRO,
+                                referenceCompact = premiumLayout.showcase)
                         }
                     } else null, premiumDockHeight = if (inlinePremiumDock) dockHeight else 0.dp,
+                    viewportHeight=(maxHeight-4.dp).coerceAtLeast(1.dp),
                     onHomeEdit = { editHome = true })
                 if (showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
@@ -4492,7 +4506,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                         if (rightDock) 40.dp else 38.dp,
                         wideTileWidth = if (rightDock) (verticalDockWidth - 16.dp).coerceAtLeast(44.dp) else null)
                 }
-                if (radioSide && idleRadio) ScenicRadioIdle(ui, theme, true, Modifier.align(if (radioLeft) Alignment.CenterStart else Alignment.CenterEnd).width(190.dp).testTag("home-radio-idle-side"))
+                if (radioSide && idleRadio) ScenicRadioIdle(ui, theme, true, Modifier.align(if (radioLeft) Alignment.CenterStart else Alignment.CenterEnd).width(radioIdleWidth).testTag("home-radio-idle-side"))
                 else if (radioSide) HayRadioMiniBar(
                     onExpand = onExpandRadio,
                     modifier = Modifier.align(if (radioLeft) Alignment.CenterStart else Alignment.CenterEnd)

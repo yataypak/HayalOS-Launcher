@@ -56,4 +56,15 @@ class PremiumHomeLayoutTest {
         assertTrue(PremiumHomeLayout.SOLAR_LUXE.referenceQuickLinks)
         assertFalse(PremiumHomeLayout.WEB_SIGNATURE.referenceQuickLinks)
     }
+    @Test fun referenceViewportBudgetsAndHistoryCardsAreDistinct() {
+        assertEquals(.73f,PremiumHomeLayout.MOSAIC_PRO.referenceHeightFraction("stage"),.0001f)
+        assertTrue(PremiumHomeLayout.IVORY_LOUNGE.referenceHeightFraction("stage") >
+            PremiumHomeLayout.NOVA_COMMAND.referenceHeightFraction("stage"))
+        assertTrue(PremiumHomeLayout.WEB_AURORA.referenceHeightFraction("modules")>0f)
+        assertEquals(0f,PremiumHomeLayout.WEB_SIGNATURE.referenceHeightFraction("modules"),.001f)
+        assertEquals(1,PremiumHomeLayout.IVORY_LOUNGE.defaultContinueCount)
+        assertEquals(1,PremiumHomeLayout.MOSAIC_PRO.defaultContinueCount)
+        assertEquals(3,PremiumHomeLayout.NOVA_COMMAND.defaultContinueCount)
+        assertEquals(4,PremiumHomeLayout.CLASSIC.defaultContinueCount)
+    }
 }

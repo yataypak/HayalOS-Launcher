@@ -39,6 +39,24 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
         else -> false
     }
 
+    /** Fraction of the actual available panel height, not of an assumed device dp size. */
+    fun referenceHeightFraction(region: String): Float = when (this) {
+        AURORA_GLASS -> when(region) {"stage" -> .54f; "continue" -> .23f; else -> 0f}
+        OBSIDIAN_CINEMA -> when(region) {"stage" -> .57f; "continue" -> .23f; else -> 0f}
+        SOLAR_LUXE -> when(region) {"stage" -> .52f; "continue" -> .24f; else -> 0f}
+        NOVA_COMMAND -> when(region) {"stage" -> .43f; "recommendations" -> .18f; "continue" -> .23f; else -> 0f}
+        MOSAIC_PRO -> if(region=="stage") .73f else 0f
+        IVORY_LOUNGE -> if(region=="stage") .94f else 0f
+        AURORA_TV -> when(region) {"stage" -> .46f; "continue" -> .22f; else -> 0f}
+        WEB_AURORA -> when(region) {"stage" -> .29f; "poster" -> .15f; "modules" -> .13f; else -> 0f}
+        WEB_SIGNATURE -> when(region) {"stage" -> .48f; "poster" -> .23f; else -> 0f}
+        else -> 0f
+    }
+    val defaultContinueCount: Int get() = when(this) {
+        MOSAIC_PRO, IVORY_LOUNGE -> 1
+        NOVA_COMMAND -> 3
+        else -> 4
+    }
     val referenceQuickLinks: Boolean get() = showcase || this == MOSAIC_PRO || this == IVORY_LOUNGE
     val defaultVerticalDock: Boolean get() = this == NOVA_COMMAND
 

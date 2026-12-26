@@ -161,7 +161,7 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
-    fun all419CatalogRowsMutatePersistAndUndoCleanly() {
+    fun all420CatalogRowsMutatePersistAndUndoCleanly() {
         val ctx = InMemoryPrefsContext()
         ContinueShelfPrefs.clearCache()
 
@@ -174,7 +174,7 @@ class Hayal650SettingsAuditTest {
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
             loader = { _, onMutate -> HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight", onMutate) },
-            expectedCount = 225,
+            expectedCount = 226,
             expectedTabId = HayalSettingsCatalog.TAB_SHELVES_CARDS
         )
         verifyCatalogRowsMutatePersistAndUndo(
@@ -404,7 +404,7 @@ class Hayal650SettingsAuditTest {
         val allCatalogRows = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> } +
             HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> } +
             HayalSettingsCatalog.hayPlayerRows(ctx) { _, _ -> }
-        assertEquals(419, allCatalogRows.size)
+        assertEquals(420, allCatalogRows.size)
         val subtitleHits = SettingsCenterStore.filterRows(allCatalogRows, "altyazi", SettingsViewMode.ADVANCED)
         assertTrue(subtitleHits.any { it.tabId == HayalSettingsCatalog.TAB_PLAYER_MEDIA })
         val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)
