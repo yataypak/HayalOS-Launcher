@@ -5,9 +5,9 @@ internal enum class HayTvAdaptiveLayout(val key: String, val label: String, val 
     ATLAS("atlas", "Atlas", "left"),
     PRISM("prism", "Prizma", "bottom"),
     SIGNATURE("signature", "İmza", "right"),
+    CONTENT("content_adaptive", "İçeriğe Özel", "auto"),
     HTML_RIGHT("html_right","Sağ Kanal Listesi","right"),
-    HTML_THEATER("html_theater","Üç Sütunlu Sinema","right"),
-    CONTENT("content_adaptive", "İçeriğe Özel", "auto");
+    HTML_THEATER("html_theater","Üç Sütunlu Sinema","right");
 
     fun railFor(kind: HayTvAdaptiveKind): String = if (this != CONTENT) rail else when (kind) {
         HayTvAdaptiveKind.TV -> "left"

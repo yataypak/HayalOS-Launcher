@@ -31,9 +31,9 @@ internal fun PremiumHomeLayout.htmlMetrics(): HtmlHomeMetrics = when(this) {
     PremiumHomeLayout.ECLIPSE -> HtmlHomeMetrics(listOf(354, 190, 56), 10, listOf(800,340))
     PremiumHomeLayout.TERRA -> HtmlHomeMetrics(listOf(308, 236, 56), 10, listOf(365,719))
     PremiumHomeLayout.GOLD_AURORA -> HtmlHomeMetrics(listOf(206, 108, 88), 12, listOf(552,648))
-    PremiumHomeLayout.SKY -> HtmlHomeMetrics(listOf(190,75,90,63,36), 8, listOf(1212))
-    PremiumHomeLayout.NEON -> HtmlHomeMetrics(listOf(73,188,62,77,39), 8, listOf(1212))
-    PremiumHomeLayout.THEATER -> HtmlHomeMetrics(listOf(254,136,80,38), 8, listOf(1212))
+    PremiumHomeLayout.SKY -> HtmlHomeMetrics(listOf(190,111,128,127,36), 8, listOf(1212))
+    PremiumHomeLayout.NEON -> HtmlHomeMetrics(listOf(111,188,128,128,39), 7, listOf(1212))
+    PremiumHomeLayout.THEATER -> HtmlHomeMetrics(listOf(254,188,118,38), 9, listOf(1212))
     else -> error("HTML layout required")
 }
 
@@ -93,22 +93,22 @@ internal fun ApprovedHtmlHome(
             }
             PremiumHomeLayout.SKY -> {
                 Slot(190,"hero",showHero){hero()}
-                Slot(75,"apps",showApps){apps()}
-                Slot(90,"history",showHistory){history()}
-                Slot(63,"catalog",showMedia){catalog()}
+                Slot(111,"apps",showApps){apps()}
+                Slot(128,"history",showHistory){Box(Modifier.fillMaxWidth().height((121*unit).dp)){history()}}
+                Slot(127,"catalog",showMedia){catalog()}
                 Slot(36,"radio",showRadio){radio()}
             }
             PremiumHomeLayout.NEON -> {
-                Slot(73,"apps",showApps){apps()}
+                Slot(111,"apps",showApps){apps()}
                 Slot(188,"hero",showHero){hero()}
-                Slot(62,"catalog",showMedia){catalog()}
-                Slot(77,"history",showHistory){history()}
+                Slot(128,"catalog",showMedia){catalog()}
+                Slot(128,"history",showHistory){Box(Modifier.fillMaxWidth().height((108*unit).dp)){history()}}
                 Slot(39,"radio",showRadio){radio()}
             }
             PremiumHomeLayout.THEATER -> {
                 Slot(254,"hero",showHero){hero()}
-                Slot(136,"catalog",showMedia){catalog()}
-                Slot(80,"apps",showApps){apps()}
+                Slot(188,"catalog",showMedia){catalog()}
+                Slot(118,"apps",showApps){apps()}
                 Slot(38,"radio",showRadio){radio()}
             }
             else -> Unit

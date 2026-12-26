@@ -641,7 +641,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 }
                 HorizontalDivider(color=BookGold.copy(.30f))
                 BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth().focusRequester(first)){savePosition();stopSpeech();onBack()}
-                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth().then(if(bookLayout==HayBookLayout.NOVA&&i==tab)Modifier.focusRequester(tabMenuFocus)else Modifier),tab==i){if(bookLayout!=HayBookLayout.NOVA||!wide||i==6)drawerOpen=false;if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false;showLibrary=true}}}
+                bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.fillMaxWidth().then(if(bookLayout==HayBookLayout.NOVA&&i==tab)Modifier.focusRequester(tabMenuFocus)else Modifier),tab==i){if(bookLayout !in setOf(HayBookLayout.NOVA,HayBookLayout.ECLIPSE,HayBookLayout.TERRA,HayBookLayout.NEON)||!wide||i==6)drawerOpen=false;if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false;showLibrary=true}}}
                 Spacer(Modifier.height(4.dp))
                 book?.let{b->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){BookCover(b,Modifier.width(48.dp).height(68.dp));Column(Modifier.weight(1f)){Text("Kaldığın yerden devam et",color=BookGold,fontSize=11.sp);Text(b.title,color=BookInk,fontSize=11.sp,maxLines=2);Text(if(total>0)"%"+((page+1)*100/total)else "Sesli kitap",color=BookMuted,fontSize=10.sp)}}}
                 BookKey("Kitap ekle",Icons.Rounded.FolderOpen,Modifier.fillMaxWidth()){dialog="Kitap ekle"}

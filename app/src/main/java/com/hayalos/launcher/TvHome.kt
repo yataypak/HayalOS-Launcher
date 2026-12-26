@@ -3019,7 +3019,19 @@ private fun MosaicMediaPanels(
                 hero={Row(Modifier.fillMaxSize()){heroContent()}},
                 history={Row(Modifier.fillMaxSize()){continueContent()}},
                 catalog=htmlCatalog,posters=cinematicPosterStrip,
-                apps={premiumDock?.invoke()},radio={embeddedRadio?.invoke()},
+                apps={
+                    if(premiumLayout in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON,PremiumHomeLayout.THEATER))
+                        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Row(Modifier.fillMaxWidth().height(22.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text("Uygulamalarınız",color=homeInk(homeTheme),fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                                FocusBox(Modifier.width(110.dp).fillMaxHeight(),homeTheme.shape(),onClick={ui.goApps("Tümü")},onLongClick=onHomeEdit){focused->
+                                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Tüm uygulamalar ›",color=if(focused)homeFocus(homeTheme)else homeMuted(homeTheme),fontSize=10.sp)}
+                                }
+                            }
+                            Box(Modifier.weight(1f).fillMaxWidth()){premiumDock?.invoke()}
+                        }
+                    else premiumDock?.invoke()
+                },radio={embeddedRadio?.invoke()},
                 showHero=showHero,showHistory=showContinue,showApps=premiumDock!=null,showRadio=embeddedRadio!=null,showMedia=playerEnabled)
             PremiumHomeLayout.AURORA_GLASS, PremiumHomeLayout.OBSIDIAN_CINEMA, PremiumHomeLayout.SOLAR_LUXE -> {
                 val hasSide = premiumShortcuts.isNotEmpty()
@@ -4581,8 +4593,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                                 .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                                 .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape),
                                 size = if(premiumLayout.htmlReference) 33.dp else if(premiumLayout.showcase) 24.dp else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO)52.dp else 36.dp,
-                                colorfulTiles = premiumLayout==PremiumHomeLayout.MOSAIC_PRO,
-                                referenceCompact = premiumLayout.showcase)
+                                colorfulTiles = premiumLayout==PremiumHomeLayout.MOSAIC_PRO||premiumLayout.htmlReference,
+                                referenceCompact = premiumLayout.showcase, referenceModules=premiumLayout.htmlReference)
                         }
                     } else null, premiumDockHeight = if (inlinePremiumDock) dockHeight else 0.dp,
                     viewportHeight=(maxHeight-4.dp).coerceAtLeast(1.dp),

@@ -5401,7 +5401,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 val activeVisualStyle = LocalPlayerVisualStyle.current
                 val approvedThemeStyle = HayTvApprovedPlayerPolicy.approvedLayout(playerThemeId)
                 Text("HayPlayer arayüz tasarımı", color = HayPurpleBright, fontWeight = FontWeight.Bold)
-                Text("Tema düzeni, Klasik, Cinema Glass, Canlı Merkez veya içerik uyarlamalı Atlas, Prism, Signature, İçeriğe Özel. Yayın kesilmeden değişir.", color = HayTextMuted, fontSize = 11.sp)
+                Text("Tema düzeni, Klasik, Sinema Camı, Canlı Merkez, Atlas, Prizma, İmza, İçeriğe Özel, Sağ Kanal Listesi ve Üç Sütunlu Sinema. Yayın kesilmeden değişir.", color = HayTextMuted, fontSize = 11.sp)
                 if (approvedThemeStyle != null) HayTvTextButton(
                     onClick = { prefs.edit().putString(HayTvApprovedPlayerPolicy.preferenceKey(playerThemeId), HayTvApprovedPlayerPolicy.THEME_AUTO).apply() },
                     modifier = Modifier.fillMaxWidth()
@@ -5409,7 +5409,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     Text((if (activeVisualStyle == HayTvApprovedPlayerPolicy.THEME_AUTO) "✓ " else "") + approvedThemeStyle.title + " • Tema düzeni", color = Color.White)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("classic" to "Klasik", "cinema" to "Cinema Glass", "live_center" to "Canlı Merkez").forEach { (key, label) ->
+                    listOf("classic" to "Klasik", "cinema" to "Sinema Camı", "live_center" to "Canlı Merkez").forEach { (key, label) ->
                         val selected = activeVisualStyle == key
                         HayTvTextButton(
                             onClick = { prefs.edit().putString(HayTvApprovedPlayerPolicy.preferenceKey(playerThemeId), key).apply() },
