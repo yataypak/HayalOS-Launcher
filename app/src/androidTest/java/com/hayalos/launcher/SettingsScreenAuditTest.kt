@@ -19,7 +19,7 @@ class SettingsScreenAuditTest {
     // actions, Android permission dialogs, account or backup flows in a row sweep.
     private val counts = mapOf(
         1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 24, 6 to 13, 7 to 14, 8 to 10,
-        9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 25, 16 to 5, 18 to 2,
+        9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 26, 16 to 5, 18 to 2,
         19 to 179, 20 to 225, 21 to 15
     )
 
@@ -64,7 +64,9 @@ class SettingsScreenAuditTest {
         (14 to "Ekran koruyucu ayarları") to Settings.ACTION_DREAM_SETTINGS,
         (14 to "İlk kurulum sihirbazı") to "setup",
         (14 to "İzinler ve sistem erişimleri") to "permissions",
-        (14 to "Performance Lab ve sistem durumu") to "perf",
+        (14 to "Sistem sağlık merkezi • Performance Lab") to "perf",
+        (14 to "Hayal Galeri ve Uyku") to "ambient_gallery",
+        (14 to "Çökme ve tanılama raporu") to "contact",
         (14 to "HayalOS kullanım kılavuzu") to "guide",
         (14 to "Hakkımızda, iletişim ve geri bildirim") to "about",
         (18 to "HayCast • Telefon bağlantısı") to "phone_edit",
@@ -167,6 +169,7 @@ class SettingsScreenAuditTest {
                     screen.onNodeWithTag("settings-category-$tab").performClick()
                     val list = screen.onNodeWithTag("settings-tab-$tab")
                     val count = counts.getValue(tab)
+                    if (tab == 14) screen.onNodeWithTag("settings-category-14").assert(hasText("26"))
                     repeat(count) { row ->
                         list.performScrollToIndex(row)
                         val node = screen.onNode(hasTestTag("settings-row-$row") and hasAnyAncestor(hasTestTag("settings-tab-$tab")))

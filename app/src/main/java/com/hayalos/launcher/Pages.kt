@@ -2851,7 +2851,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
             3 to 5 + HayalWidgetKeys.size, 4 to 16 + all.count { it.pkg in store.hidden },
             5 to 24, 6 to 13, 7 to 14, 8 to 10, 9 to 8, 21 to tabCatalog21.size,
-            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 25, 16 to 5, 18 to 2
+            10 to 12, 12 to 6, 13 to 17 + driveFiles.size, 14 to 26, 16 to 5, 18 to 2
         )
     }
     val totalIndexedCount = remember(tabCountMap) { tabCountMap.values.sum() }
