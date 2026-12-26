@@ -250,16 +250,31 @@ def progressed(log: str, kind: str) -> bool:
     return len(positions) >= 2 and positions[-1] - positions[0] >= 2000
 
 
+def open_haycast_for_picker() -> None:
+    # Wait for the actual destination, not merely for a tapped accessibility node.
+    # Retry a missed touch only when the launcher home is still visible; never
+    # dismiss an application error, permission dialog, or unrelated screen.
+    ready = ("Video / müzik aç", "Video ve müzik", "Eşleştirmeyi aç",
+             "Eşleştirme ayarları", "Eşleştirme", "Telefonu bağla")
+    for attempt in range(3):
+        ui.wait("HayCast", tap=True, timeout=20)
+        try:
+            ui.wait(*ready, timeout=15 if attempt < 2 else 30)
+            return
+        except RuntimeError:
+            root = ui.tree()
+            if attempt == 2 or not ui.locate(root, ("HayCast",), prefer_clickable=True) or not ui.locate(root, ("İzlemeye devam et", "ÖNE ÇIKAN")):
+                raise
+            print("::warning::HayCast tap did not navigate; retrying verified home entry.", flush=True)
+
+
 def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     ui.home()
     pid = assert_process_alive("home")
-    ui.wait("HayCast", tap=True)
-    # Compact phones expose the primary media shortcut; TV layouts expose the
-    # equivalent real video/audio tiles in the HayCast dashboard.
-    ui.wait("Video / müzik aç", "Eşleştirmeyi aç", "Eşleştirme ayarları")
+    open_haycast_for_picker()
     save_screenshot(output_dir, "haycast-connection-center")
     try:
-        ui.wait("Video / müzik aç", tap=True, timeout=8)
+        ui.wait("Video / müzik aç", "Video ve müzik", tap=True, timeout=8)
     except RuntimeError:
         ui.scroll_to("Videolar" if kind=="video" else "Müzikler",tap=True,attempts=8)
     ui.choose_media_file(file.name, kind)

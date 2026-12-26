@@ -38,7 +38,7 @@ class HayPlayerVodControlsInstrumentationTest{
         prefs.edit().putString(HayTvApprovedPlayerPolicy.preferenceKey(theme.id),"html_right").putInt("controls_hide_seconds",1).apply()
         fun waitTag(tag:String){screen.waitUntil(12000){screen.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
         fun missing(tag:String){screen.waitUntil(12000){screen.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isEmpty()}}
-        fun touchVideo(){screen.onNodeWithTag("hayplayer-video-gesture-surface",useUnmergedTree=true).performTouchInput{click(center)}}
+        fun touchVideo(){waitTag("hayplayer-video-gesture-surface");screen.onNodeWithTag("hayplayer-video-gesture-surface",useUnmergedTree=true).performTouchInput{click(center)}}
         try{
             screen.setContent{CompositionLocalProvider(LocalTheme provides theme,LocalHues provides theme.hues){Box(Modifier.fillMaxSize()){
                 HayTvPlayerPage(onBack={},initialEntry=tv,initialCatalog=listOf(tv,film,series,ep),initialSources=listOf(src),initialPrograms=emptyList())

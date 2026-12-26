@@ -2889,20 +2889,29 @@ private fun HayTvPlayerSession.PlayerContent(
         val videoViewport = if(signatureColumns) Modifier.fillMaxSize().padding(
             start=horizontal,end=horizontal+signatureListWidth+signatureInfoWidth+12.dp,
             top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp
-        ).clip(RoundedCornerShape(10.dp)).testTag("hayplayer_signature_video")
+        ).clip(RoundedCornerShape(10.dp))
         else if(htmlRight||htmlTheater) Modifier.fillMaxSize().padding(
             start=horizontal+if(htmlTheater)theaterCategoryWidth+6.dp else 0.dp,
             end=horizontal+signatureListWidth+6.dp,top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp
-        ).clip(RoundedCornerShape(10.dp)).testTag("hayplayer_html_video")
+        ).clip(RoundedCornerShape(10.dp))
         else if(referenceAtlas)Modifier.fillMaxSize().padding(start=horizontal+atlasRailWidth+6.dp,end=horizontal,top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp)
-            .clip(RoundedCornerShape(10.dp)).testTag("hayplayer_atlas_video")
+            .clip(RoundedCornerShape(10.dp))
         else if(htmlPrism)Modifier.fillMaxSize().padding(start=horizontal,end=horizontal,top=referenceHeaderHeight+5.dp,bottom=HayTvPrismGeometry.bottomReserve(playerMaxHeight.value,contentKind in setOf(HayTvAdaptiveKind.FILM,HayTvAdaptiveKind.SERIES)).dp)
-            .clip(RoundedCornerShape(10.dp)).testTag("hayplayer_html_video")
+            .clip(RoundedCornerShape(10.dp))
         else if (frameActive) Modifier.fillMaxSize().padding(
             start = horizontal + if (frameLayout == HayTvApprovedPlayerLayout.IVORY) frameSideWidth + 8.dp else 0.dp,
             end = horizontal + frameSideWidth + 8.dp,
             top = frameTop, bottom = frameBottom
         ).clip(RoundedCornerShape(10.dp)) else Modifier.fillMaxSize()
+
+        // Only the presentation layer carries the layout marker. Reusing a tagged
+        // modifier would shadow the independent touch-target semantics on Compose.
+        val videoFrameTag = when {
+            signatureColumns -> "hayplayer_signature_video"
+            htmlRight || htmlTheater || htmlPrism -> "hayplayer_html_video"
+            referenceAtlas -> "hayplayer_atlas_video"
+            else -> null
+        }
 
         HayTvUiSection {
         if (frameActive) {
@@ -3006,7 +3015,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 modifier = videoViewport
             )
         }
-        Box(videoViewport.background(Brush.verticalGradient(
+        Box(videoViewport.then(videoFrameTag?.let { Modifier.testTag(it) } ?: Modifier).background(Brush.verticalGradient(
             0f to Color(0x99060910), .20f to Color.Transparent,
             .58f to Color.Transparent, .76f to Color(0x55060910), 1f to Color(0xE6090B10)
         )))
