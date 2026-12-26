@@ -21,13 +21,19 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Tasarım koleksiyonu
 
-[![12 tema • tanıtım](https://img.shields.io/badge/12_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
+[![14 tema • tanıtım](https://img.shields.io/badge/14_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
 
 | Hayal Aurora TV | Hayal Gold Vista |
 | :---: | :---: |
 | ![Hayal Aurora TV tasarım konsepti](docs/promotion/assets/designs/aurora-tv.webp) | ![Hayal Gold Vista tasarım konsepti](docs/promotion/assets/designs/gold-vista.webp) |
 
-*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [Tüm 12 temanın görsel tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
+*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [Tüm 14 temanın görsel tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
+
+| Aurora Experience (web konsepti) | Signature Studio (web konsepti) |
+| :---: | :---: |
+| ![Aurora Experience](docs/promotion/assets/designs/web-aurora-experience.webp) | ![Signature Studio](docs/promotion/assets/designs/web-signature-studio.webp) |
+
+[**Ayrıntılı tanıtım: Launcher, 14 tema, Player, PWA, gerçek test görüntüleri ve iletişim**](docs/promotion/index.html)
 
 ## Güncel özellikler
 
@@ -35,13 +41,13 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-| 12 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
+| 14 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
 | --- | --- | --- | --- |
 | Nova Command, Mosaic Pro, Ivory Lounge | Klasik ve premium PWA seçenekleri | Atlas / Prism / Signature / İçeriğe Özel ve önceki düzenler | Denetim kapsamı |
 
-### 12 tema ve kişiselleştirme
+### 14 tema ve kişiselleştirme
 
-12 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV ve Hayal Gold Vista. Son beş tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV, Hayal Gold Vista, Aurora Experience ve Signature Studio. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
@@ -53,7 +59,7 @@ HayRadio Mini üst/alt şerit ve sol/sağ panel olarak çalışır. Gece modu, u
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v77 (kaynak)
+### HayCast ve PWA v78 (kaynak)
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 

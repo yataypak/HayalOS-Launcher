@@ -74,7 +74,7 @@ def open_guide():
         raise RuntimeError("Uygulama üst menüsü görünmüyor")
     ui.shell("input", "swipe", *point, *point, 900)
     ui.wait("Ayar ara", "Ayarlar Merkezi", "Görünüm ve kişiselleştirme")
-    ui.wait("Yardım", tap=True)
+    ui.scroll_to("Yardım", tap=True, attempts=15)
     ui.wait("HAYALOS • KULLANIM KILAVUZU")
 
 
@@ -234,10 +234,10 @@ def main():
     ui.shell("input", "swipe", *point, *point, 900)
     ui.wait("Ayar ara", "Tema galerisi")
     shot("settings", "Ayarlar")
-    ui.wait("Yardım", tap=True)
+    ui.scroll_to("Yardım", tap=True, attempts=15)
     ui.wait("HAYALOS • KULLANIM KILAVUZU")
     shot("guide", "Çevrimdışı kullanım kılavuzu")
-    ui.scroll_to("İzin merkezi", tap=True)
+    guide_link("İzin merkezi")
     ui.wait("İzin ve erişim merkezi")
     shot("permissions", "İzin ve erişim merkezi")
     details("movie", "FİLM")

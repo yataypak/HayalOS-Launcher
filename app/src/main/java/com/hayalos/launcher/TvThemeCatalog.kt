@@ -47,6 +47,8 @@ internal fun premiumControlRadius(theme: AppTheme, fallback: androidx.compose.ui
     "skin-ivory-lounge" -> 16.dp
     "skin-aurora-tv" -> 14.dp
     "skin-gold-vista" -> 10.dp
+    "skin-web-aurora-experience" -> 12.dp
+    "skin-web-signature-studio" -> 8.dp
     else -> fallback
 }
 internal fun premiumControlShape(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp) =
@@ -312,10 +314,35 @@ fun UnifiedHomeBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
 internal class UnifiedHomeSections(private val context: android.content.Context, themeId: String) {
     private val themeId = signatureLayoutId(themeId)
     private val prefs = context.getSharedPreferences("hayalos_unified_home", 0)
+    init {
+        val marker = "$themeId.layout_v2_migrated"
+        if (themeId in previouslySharedThemeIds && !prefs.getBoolean(marker, false)) {
+            val editor = prefs.edit()
+            prefs.all.filterKeys { it.startsWith("midnight.") }.forEach { (key, value) ->
+                val target = "$themeId." + key.removePrefix("midnight.")
+                if (!prefs.contains(target)) when (value) {
+                    is Boolean -> editor.putBoolean(target, value)
+                    is Int -> editor.putInt(target, value)
+                    is String -> editor.putString(target, value)
+                }
+            }
+            editor.putBoolean(marker, true).apply()
+        }
+    }
     fun visible(key: String): Boolean {
         revision.intValue
-        return prefs.getBoolean("$themeId.$key", if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets")
+        val layout = PremiumHomeLayout.forWindow(themeId, 960f, 540f)
+        val fallback = if (key in shelfKeys && layout != PremiumHomeLayout.CLASSIC)
+            layout.referenceShelfDefault(key)
+        else if (key=="catalog_permission" && layout!=PremiumHomeLayout.CLASSIC) false
+        else if(key=="poster" && layout==PremiumHomeLayout.GOLD_VISTA) false
+        else if(key=="dock" && layout==PremiumHomeLayout.WEB_AURORA) false
+        else if(key=="continue" && layout in setOf(PremiumHomeLayout.GOLD_VISTA,PremiumHomeLayout.WEB_AURORA,PremiumHomeLayout.WEB_SIGNATURE)) false
+        else if (key=="radio_bar") prefs.getBoolean("$themeId.radio", true)
+        else if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets"
+        return prefs.getBoolean("$themeId.$key", fallback)
     }
+    fun homeShelfVisible(key: String): Boolean = visible(key)
     fun set(key: String, visible: Boolean) {
         prefs.edit().putBoolean("$themeId.$key", visible).apply()
         revision.intValue++
@@ -356,7 +383,7 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     }
     fun reset() {
         val editor = prefs.edit()
-        prefs.all.keys.filter { it.startsWith("$themeId.") }.forEach { editor.remove(it) }
+        prefs.all.keys.filter { it.startsWith("$themeId.") && !it.endsWith(".layout_v2_migrated") }.forEach { editor.remove(it) }
         editor.apply()
         revision.intValue++
     }

@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -141,7 +142,7 @@ internal data class ReferenceShelfBook(
     height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",firstFocus:FocusRequester?=null,onMore:()->Unit
 ){
     val layout=LocalHayBookLayout.current
-    if(layout.topCategories || layout.readingSidebar){
+    if(layout.topCategories || layout.readingSidebar || layout.posterShelf){
         ModernReferenceShelf(title,icon,books,wide,hint,firstFocus,onMore,layout)
         return
     }
@@ -184,25 +185,68 @@ internal data class ReferenceShelfBook(
     val palette=LocalHayBookPalette.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.surface)
         .border(1.dp,palette.edge,RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
+        if(layout==HayBookLayout.IVORY)FocusBox(Modifier.fillMaxWidth().height(30.dp)
+            .then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(6.dp),
+            bareSurface=true,focusKey="ivory_shelf_$title",onClick=onMore){focused->
+            Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(title,color=if(focused)palette.accent else palette.ink,fontSize=17.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
+                Icon(Icons.Rounded.ChevronRight,"Tümünü gör",tint=palette.accent,modifier=Modifier.size(20.dp))
+            }
+        }else BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
         if(books.isEmpty()){
             Text(hint.ifBlank{"Bu bölümde henüz kitap yok."},color=palette.muted,fontSize=12.sp,modifier=Modifier.padding(6.dp))
-        } else if(layout.topCategories){
+        } else if(layout.topCategories || layout.posterShelf){
             val columns=layout.gridColumns(wide)
+            BoxWithConstraints(Modifier.fillMaxWidth()){
+            val posterCardHeight=(((maxWidth-7.dp*(columns-1))/columns)*1.55f).coerceIn(112.dp,246.dp)
+            Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
             books.chunked(columns).forEachIndexed{rowIndex,row->
                 Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     row.forEachIndexed{columnIndex,book->
-                        ModernBookCard(book,Modifier.weight(1f).height(if(wide)174.dp else 158.dp)
+                        ModernBookCard(book,Modifier.weight(1f).height(if(wide&&layout.posterShelf)posterCardHeight else if(wide)174.dp else 158.dp)
                             .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),false,"$title|$rowIndex|$columnIndex")
                     }
                     repeat(columns-row.size){Spacer(Modifier.weight(1f))}
                 }
+            }
+            }
             }
         } else {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_ivory_$title")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 books.forEachIndexed{i,book->
                     ModernBookCard(book,Modifier.width(if(wide)210.dp else 178.dp).height(124.dp)
                         .then(if(i==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),true,"$title|$i")
+                }
+            }
+        }
+    }
+}
+
+/** Mosaic's reference is a full cover wall, not generic shelf cards. */
+@Composable internal fun MosaicReferenceBookGrid(books:List<ReferenceShelfBook>,wide:Boolean,viewport:Dp,firstFocus:FocusRequester?){
+    val palette=LocalHayBookPalette.current
+    val columns=if(wide)5 else 2
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("haybook-mosaic-cover-grid")){
+        val cardWidth=(maxWidth-7.dp*(columns-1))/columns
+        val cardHeight=minOf(cardWidth*1.46f,(viewport-16.dp)/2).coerceAtLeast(105.dp)
+        Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+            books.chunked(columns).forEachIndexed{rowIndex,row->
+                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    row.forEachIndexed{columnIndex,book->
+                        val shape=RoundedCornerShape(8.dp)
+                        FocusBox(Modifier.weight(1f).height(cardHeight).testTag("haybook-mosaic-cover_${rowIndex}_${columnIndex}")
+                            .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),
+                            shape,bareSurface=true,showFocusBorder=false,selected=book.selected,focusKey="mosaic_cover",contentId=book.title+"|"+book.author,onClick=book.open){focused->
+                            Box(Modifier.fillMaxSize().clip(shape).background(palette.panel).border(if(focused)2.dp else 1.dp,if(focused||book.selected)palette.accent else palette.edge,shape)){
+                                BookCover(HayBookRecord("cover",book.title,book.author,"txt",""),Modifier.fillMaxSize())
+                                if(book.cover!=null)AsyncImage(book.cover,book.title,Modifier.fillMaxSize().padding(2.dp),contentScale=ContentScale.Fit)
+                                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))).padding(5.dp)){
+                                    Text(book.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
                 }
             }
         }

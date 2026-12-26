@@ -1,0 +1,470 @@
+[
+  {
+    "code": "T01",
+    "title": "HayalOS ana tema",
+    "note": "Tek üst menü; sol vitrin, sağ devam; yatay film/dizi/kanal, tam dock. Eski modül adları güncel HayBook ile değiştirilir.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "2aa7222ea425ad3cf407dee4e2c212cf75e7cee19f6559002ea21a2e62780367",
+    "source_filename": "HayalOS_onayli_tasarim_duzeltilmis.png"
+  },
+  {
+    "code": "T02",
+    "title": "Doğa",
+    "note": "Ana temanın aynı düzenli iskeleti; yeşil doğal çerçeve ve fon.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "953a85e8a62a111c23c3c387ca0a677d8fe05d12e55a307d90cee0e9620a0dbf",
+    "source_filename": "image-gen-1(7).png"
+  },
+  {
+    "code": "T03",
+    "title": "İslami",
+    "note": "Ana tema boyutları; zümrüt ve altın geometrik çerçeveler, gerçek namaz bilgisi.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "e87829dee3b69e937dcaf87ce2d9b7fcebb6c322b8a9d2157a6483e27f4f2c25",
+    "source_filename": "image-gen-3(6).png"
+  },
+  {
+    "code": "T04",
+    "title": "Uzay",
+    "note": "Ana tema iskeleti, kozmik fon ve mor/mavi aydınlatma.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "1bf71d8a5c0c018526bea8ef6a8de44032e6ba732c402e411f3564bf1f7d72b4",
+    "source_filename": "image-gen-4(4).png"
+  },
+  {
+    "code": "T05",
+    "title": "Aurora Glass",
+    "note": "İki üst katman; geniş vitrin, 4 sağ kısa modül kartı; tek alt şerit.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "a04c27d7c80908cc69220a4d69e5e3f97cdf7fcf8206abde677788aea93afc64",
+    "source_filename": "aurora-glass.webp"
+  },
+  {
+    "code": "T06",
+    "title": "Obsidian Cinema",
+    "note": "Grafit/altın sinematik çerçeve, vitrin sol / modüller sağ.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "5f3638727fc65a1b128b5e1894f6ffa1c49fa6e8c96b9884488b7feafd896383",
+    "source_filename": "obsidian-cinema.webp"
+  },
+  {
+    "code": "T07",
+    "title": "Solar Luxe",
+    "note": "Açık renk, vitrin sol, sağ beyaz modül kartları, düşük tek dock.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "0f57efddd2c2f42e065654abda179d15e0825786cebff37898455b224087c6e2",
+    "source_filename": "solar-luxe.webp"
+  },
+  {
+    "code": "T08",
+    "title": "Nova Command",
+    "note": "Sol kalıcı navigasyon, sağ uygulamalar, ortada vitrin ve iki film şeridi. Alt bölüm örnekleri de referanstır.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "819ff5ef6c39c65d7762ce4f124e8e79a6674c56668211a7830caa0c314e8aec",
+    "source_filename": "HayalOS-NOVA-COMMAND.png"
+  },
+  {
+    "code": "T09",
+    "title": "Mosaic Pro",
+    "note": "Bento; sol vitrin, sağ 2×2 TV/Kitap/devam/durum, büyük alt uygulamalar.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "f7ad8e963b742ffbdd6006af8480281b1c9558bacbbf61e90e7f2ff9dd473660",
+    "source_filename": "HayalOS-MOSAIC-PRO.png"
+  },
+  {
+    "code": "T10",
+    "title": "Ivory Lounge",
+    "note": "Sol devam/TV/kitap kartları; sağ büyük vitrin ve uygulamalar; krem/bordo.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "10eec98ba6a61072e5e4966204e8a734b9a2c63adc107ced11dfc8916121f934",
+    "source_filename": "HayalOS-IVORY-LOUNGE.png"
+  },
+  {
+    "code": "T11 / R01",
+    "title": "Hayal Aurora TV • üst radyo",
+    "note": "Üst yatay radyo altında hero/poster, devam, uygulamalar ve tek alt navigasyon.",
+    "group": "14 aktif tema / radyo",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "5e0a16b998fb039d466197db2f02bc47180438bd1f93c28d884e4b2cdabc0ee7",
+    "source_filename": "04-Radyo-Ust-Bar.png"
+  },
+  {
+    "code": "T12 / R02",
+    "title": "Hayal Gold Vista • yan radyo",
+    "note": "Sağ dikey radyo; sol film/dizi/kanal/uygulama satırları, alt navigasyon.",
+    "group": "14 aktif tema / radyo",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "a79eb188d52e17a0419549e46b89541bd2f56f1f99a0e8fb833a82be68d6c94c",
+    "source_filename": "05-Radyo-Yan-Bar.png"
+  },
+  {
+    "code": "T13",
+    "title": "Aurora Experience • web TV tasarımı",
+    "note": "TV ekranını esas al: geniş manzara, 6 modül tuşu, iki raf; web sayfasının kendisi telefon/masaüstü uyumlu ayrı iş.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "09b9f2e27e3e5f0ed21c106f1f65a58e545c44787e9315ebda43b4ef770b7709",
+    "source_filename": "HayalOS-Web-Aurora-Experience.png"
+  },
+  {
+    "code": "T14",
+    "title": "Signature Studio • web TV tasarımı",
+    "note": "TV ekranını esas al: sol menü, manzaralı geniş alan, tek öne çıkanlar satırı ve uygulama dock. Küçük tema örnekleri önce renk/arka plan alt seçeneği.",
+    "group": "14 aktif tema",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "4ee09105b1157923debaf0283a9b03ae8ddf890afce9a9a3fc4f3abac35e441e",
+    "source_filename": "HayalOS-Web-Signature-Studio.png"
+  },
+  {
+    "code": "P01",
+    "title": "Atlas",
+    "note": "Sol kanal arama+kat.+dikey liste, alt sağ EPG, tek alt transport.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "85c2bf077843bb141fdaacc4fa28d25de3a8392eeab35d780a13dd433dbd60d3",
+    "source_filename": "HayPlayer-01-Atlas.png"
+  },
+  {
+    "code": "P02",
+    "title": "Prism",
+    "note": "Sağ dikey modlar, sol üst kısa bilgi, alt poster carousel ve kontroller.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "87bbe21829a19e5907722537df14a91d39fb25e551b20578225927c0d5683940",
+    "source_filename": "HayPlayer-02-Prism.png"
+  },
+  {
+    "code": "P03",
+    "title": "Signature",
+    "note": "Sol video, orta 2 kolon içerik, sağ program akışı: üç sütun.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "f48570037cff3c8dac5d8b605234ca94a4e7b56ef7eee9f7517370eba632cd3a",
+    "source_filename": "HayPlayer-03-Signature.png"
+  },
+  {
+    "code": "P04",
+    "title": "Canlı TV • içeriğe özel",
+    "note": "Sol dikey kategori + kanal rayı; üst sağ EPG; alt tek medya barı.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "011c4a1952aca421df4ee29440e7c51a0697a8cf8db7616895ed3b7d5ea8a510",
+    "source_filename": "01-Canli-TV.png"
+  },
+  {
+    "code": "P05",
+    "title": "Film • içeriğe özel",
+    "note": "Tam video, sol alt kategori, sağ alt devam posterleri, zaman çizgisi.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "351b3f1e80f0196dc5ca575c0a28760c453af4338e02c1860f6a41bcbe328aeb",
+    "source_filename": "02-Film.png"
+  },
+  {
+    "code": "P06",
+    "title": "Dizi • içeriğe özel",
+    "note": "Sağ sezon+bölüm listesi; sol hikâye/başlık; altta bölüm transport.",
+    "group": "HayPlayer",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "1c8f3bec0d909bbe0589b256ebf31eccd99d5bb869e9ec8c87af60ce4a4f01d0",
+    "source_filename": "03-Dizi.png"
+  },
+  {
+    "code": "P07",
+    "title": "Neon Canlı TV",
+    "note": "Sol kanallar, sağ EPG, merkez gerçek video, alt bilgi ve kontrol.",
+    "group": "HayPlayer",
+    "kind": "Önceki bölüm referansı",
+    "sha256": "47aa0e8543a78a8d49664dcd3e3b99d316fea54d5298adb348a62653ff57c69f",
+    "source_filename": "HayalOS Player: İstanbul’da Neon TV Keyfi.png"
+  },
+  {
+    "code": "B01",
+    "title": "HayBook Ivory",
+    "note": "Sol okuma durumu ve menü; sağ 4 posterlik öneriler ve popüler satır.",
+    "group": "HayBook",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "3b8a1f49cf117af32bb8db42902c889064d18607f66525ec0f9d44269d84dcd3",
+    "source_filename": "haybook-concept.webp"
+  },
+  {
+    "code": "B02",
+    "title": "HayBook ahşap kütüphane",
+    "note": "Gerçek raf/kapak ve seçilebilir kitap; kategoriler yatay raflar.",
+    "group": "HayBook",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "3ce7179998b78bc618047b94d6810b192bed4a3c8f83ad376c48d5d479362e61",
+    "source_filename": "HayBook: Sıcak Işıklı Dijital Kütüphane.png"
+  },
+  {
+    "code": "B03",
+    "title": "HayBook sıcak ahşap alternatif",
+    "note": "İkinci özgün raf ve kapak örneği; aynı gerçek kütüphane altyapısı.",
+    "group": "HayBook",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "35e01920938cfc3e9ef18bc6ea2de988f70621116509acbf35cd441108e4ec77",
+    "source_filename": "HayBook: Sıcak Işıklı Dijital Kütüphane(1).png"
+  },
+  {
+    "code": "B04",
+    "title": "HayBook kitap okuma",
+    "note": "Açık çift sayfa, sol kütüphane, alt okuma/ses ve sayfa kontrolü.",
+    "group": "HayBook",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "59e5188f5413cd5180895b7fe5329df62bcb99d7d16b5a86708beb4938834a63",
+    "source_filename": "HayBook: İstanbul’da Bir Sabah.png"
+  },
+  {
+    "code": "B05",
+    "title": "HayBook koyu kitaplık",
+    "note": "Koyu gerçek raflar, kategori listesi ve kitap kapakları; görsel tasarım örneği.",
+    "group": "HayBook",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "f16fc57b55d7c5f52b4a907ea77eab9b8ee5894a0f71b7dad94edc6dddabad54",
+    "source_filename": "HayBook: Karanlık Temada Kitaplık.png"
+  },
+  {
+    "code": "C01 / W04",
+    "title": "HayCast bağlantı, QR, klavye ve gamepad",
+    "note": "Eşleştirme kartı, kumanda, klavye, touchpad ve yatay gamepad aynı sistem.",
+    "group": "HayCast / PWA",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "86606c81b311da6a73b2be9aed4f649070f851dde9c09ea0f3d839f0d4bae789",
+    "source_filename": "HayCast HayalOS Bağlantı Merkezi.png"
+  },
+  {
+    "code": "C02 / W05",
+    "title": "HayCast Türkçe kumanda ve geçişler",
+    "note": "Gerçek PIN/QR; dokunmatik ve klavye, yatay kumanda.",
+    "group": "HayCast / PWA",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "36c3aadd9dd76e45e4a09b8751ae221b4372cd0344ee1323a795531c00865861",
+    "source_filename": "HayCast Türkçe Uzaktan Kumanda Arayüzü.png"
+  },
+  {
+    "code": "C03",
+    "title": "HayCast TV canlı yayın merkezi",
+    "note": "Yansıtılan/aktarılmış gerçek içerik; ekran ve kontrol işlevleri.",
+    "group": "HayCast / PWA",
+    "kind": "Önceki bölüm referansı",
+    "sha256": "4454359fa2d0533a91a97c23fba406bcdc4d5e3986e9d8c6296e24a39c55797f",
+    "source_filename": "HayCast HayalOS Canlı Yayın Merkezi.png"
+  },
+  {
+    "code": "C04",
+    "title": "HayCast TV bağlantı ekranı",
+    "note": "TV bağlantı durumu, QR, gerçek cihaz kontrolü.",
+    "group": "HayCast / PWA",
+    "kind": "Önceki bölüm referansı",
+    "sha256": "2463bb377314b05912993fdae876ade1058448b5236257271c740ab2563ea96d",
+    "source_filename": "HayCast Neon Akıllı TV Arayüzü.png"
+  },
+  {
+    "code": "W01–W03",
+    "title": "PWA • üç farklı kumanda",
+    "note": "Dairesel, grid ve touchpad düzenleri birbirinden fiziksel olarak farklı.",
+    "group": "HayCast / PWA",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "e1dfa346fb552243c53a78d6cb4a284da96ea5de5e3247140568e9f0f9f47fd2",
+    "source_filename": "HayalOS PWA Kumanda Tasarımları.png"
+  },
+  {
+    "code": "W06",
+    "title": "PWA • neon kumanda ve sayılar",
+    "note": "Kumanda + sayısal panel; tuşlar gerçek komutlara bağlı.",
+    "group": "HayCast / PWA",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "d9726a0c93d9baf156f378133bd764eba2b416cdafa7d9d7d543988ad69df864",
+    "source_filename": "HayalOS Neon TV Kumandası.png"
+  },
+  {
+    "code": "A01",
+    "title": "Ayarlar merkezi",
+    "note": "İkonlu kategori kartları; alt ayar kendi sayfasına açılır.",
+    "group": "Diğer bölümler",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "ab514843170db275bffd11d72794d7245ca206e8d501e3c08db9c86f0c090665",
+    "source_filename": "HayalOS Ayarlar: Neon Kontrol Merkezi.png"
+  },
+  {
+    "code": "A02",
+    "title": "Ana Ekran Düzenleyicisi",
+    "note": "Sağ canlı düzenleme paneli; gerçek görünürlük/ölçü/sıra/kaydet.",
+    "group": "Diğer bölümler",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "dbaf2071195b6d2a86204fbf4e020a49ffb97fb1076c28e861e8a31c14f86191",
+    "source_filename": "HayalOS Ana Ekran Düzenleyicisi.png"
+  },
+  {
+    "code": "A03",
+    "title": "Uygulama merkezi",
+    "note": "Sol kategori ve üst arama; klasörler ve gerçek yüklü uygulamalar.",
+    "group": "Diğer bölümler",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "567c885c12a8ce7ec51448eff093273c6ef3734b3ab8328c0444d5cf8e7f7ff5",
+    "source_filename": "HayalOS Uygulamalar Merkezi(1).png"
+  },
+  {
+    "code": "A04",
+    "title": "Kurulum sihirbazı",
+    "note": "Adım adım izinler, varsayılan launcher ve son özet.",
+    "group": "Diğer bölümler",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "c55d0b10661c4dadfd4b5813f94f2d751dd629d0edbdd2bb27a246616a1a51c8",
+    "source_filename": "HayalOS Kurulum Sihirbazı.png"
+  },
+  {
+    "code": "A05",
+    "title": "Yeni kurulum deneyimi",
+    "note": "Animasyonlu maskot, izinler ve gerçek durum; önceki kurulum referansı.",
+    "group": "Diğer bölümler",
+    "kind": "Onaylı/etkin referans",
+    "sha256": "8460bf13ce7952687fec4744d80660c0a761e15a5c6533619d33a203110f1812",
+    "source_filename": "HayalOS Yeni Kurulum Deneyimi.png"
+  },
+  {
+    "code": "X01",
+    "title": "Prism • ana ekran eski taslak",
+    "note": "İlk üç öneriden biri; Player Prism ile aynı değil. 14 aktif tema dışında ayrı konsept.",
+    "group": "Önceki alternatifler",
+    "kind": "Ayrı eski konsept",
+    "sha256": "2fda0dcd18b4633d643bcd6a86ebcb730b632584eff43542ffaccf099b0f8d49",
+    "source_filename": "HayalOS-PRISM-konsept.png"
+  },
+  {
+    "code": "X02",
+    "title": "Metro • ana ekran eski taslak",
+    "note": "Kırmızı/mavi kutu tasarımı; ayrı eski konsept, seçili 14 tema dışında.",
+    "group": "Önceki alternatifler",
+    "kind": "Ayrı eski konsept",
+    "sha256": "194cb7d987fd247c0d8002b7f9fc36e2a831cc0b50bda53ff9ab58bdfa2d06c3",
+    "source_filename": "HayalOS-METRO-konsept.png"
+  },
+  {
+    "code": "X03",
+    "title": "Atelier • ana ekran eski taslak",
+    "note": "Krem/editorial tasarım; Ivory Lounge ile aynı değil.",
+    "group": "Önceki alternatifler",
+    "kind": "Ayrı eski konsept",
+    "sha256": "24041c4e2c50811ae821e6776c81db06a7496a9aa10bf43716a8279719652e7c",
+    "source_filename": "HayalOS-ATELIER-konsept.png"
+  },
+  {
+    "code": "X04",
+    "title": "Üç sinematik tema • tam orijinal",
+    "note": "Aurora Glass, Obsidian Cinema ve Solar Luxe görsellerinin ortak orijinali.",
+    "group": "Önceki alternatifler",
+    "kind": "Kaynak koleksiyonu",
+    "sha256": "72d46e56eec15dffc1b174fee9d6a167b84965a8b63e587e438117dc891a8c7d",
+    "source_filename": "HayalOS Launcher: Üç Temalı Sinematik Arayüz.png"
+  },
+  {
+    "code": "X05",
+    "title": "Neon ekosistem • önceki vitrin",
+    "note": "Tasarımlar ve bölüm örnekleri; güncel onaylı özel ekranların yerine geçmez.",
+    "group": "Önceki alternatifler",
+    "kind": "Kaynak koleksiyonu",
+    "sha256": "a02fc96390122f5db237b90ab6af217a39dd4cac998b76645bd9b64f96375b4f",
+    "source_filename": "HayalOS Neon Arayüz Vitrini.png"
+  },
+  {
+    "code": "X06",
+    "title": "Neon medya ekosistemi",
+    "note": "Tema ve PWA detay örnekleri.",
+    "group": "Önceki alternatifler",
+    "kind": "Kaynak koleksiyonu",
+    "sha256": "19e4cf6e25e68bbd0cbbb74de0666cb814b65f2e779909335ea38e298083d852",
+    "source_filename": "HayalOS Neon Medya Ekosistemi.png"
+  },
+  {
+    "code": "X07",
+    "title": "Neon TV tasarım sistemi",
+    "note": "Eski bütünsel B/C/PWA ve ayar görünüm referansı.",
+    "group": "Önceki alternatifler",
+    "kind": "Kaynak koleksiyonu",
+    "sha256": "71c7b8647b005791a7d8fdba184f4721e05388852b8d28c5ea38986aebb682b0",
+    "source_filename": "HayalOS Neon TV Tasarım Sistemi.png"
+  },
+  {
+    "code": "X08",
+    "title": "Sinematik TV ana ekranı",
+    "note": "Eski sinematik öneri; güncel 14 tema kimliğinden ayrı.",
+    "group": "Önceki alternatifler",
+    "kind": "Kaynak koleksiyonu",
+    "sha256": "8a9a5b6dc2ed0fa98fb524396cbd24060ee649e4f711033a2fc590c1c1f04d90",
+    "source_filename": "HayalOS Sinematik Akıllı TV Ana Ekranı.png"
+  },
+  {
+    "code": "V01",
+    "title": "Aşk • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "a307cd89ca6b378f069878c8e174701678b2331b5dad23a47990e8111db3b5bf",
+    "source_filename": "image-gen-2(7).png"
+  },
+  {
+    "code": "V02",
+    "title": "Light • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "35646e7a29056e44dd0b5b2632644d95363e148dd80aaa602042ada1735805f8",
+    "source_filename": "image-gen-5(4).png"
+  },
+  {
+    "code": "V03",
+    "title": "Teknoloji • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "b1e7a3371fdf0a433e2da32cffd378d5657c57ae0833bd26a38b7050f3ac3446",
+    "source_filename": "image-gen-6(4).png"
+  },
+  {
+    "code": "V04",
+    "title": "Sahil • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "514f455181514ddb14a17e01aa6c103a16978ea347ef6cbee549bcc0188d3fca",
+    "source_filename": "image-gen-7(3).png"
+  },
+  {
+    "code": "V05",
+    "title": "Sanat • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "45cd499d751f7a252de30f169f448451ad7983ae5c25d47c6b196b83ef3e2584",
+    "source_filename": "image-gen-8(3).png"
+  },
+  {
+    "code": "V06",
+    "title": "Takım • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "6753bbcdeaa8f85d71b3857ac88b079d3ee969fb98cf9d1fa28fd2ec6ea5f3a6",
+    "source_filename": "image-gen-9(2).png"
+  },
+  {
+    "code": "V07",
+    "title": "Tarih • eski varyant",
+    "note": "Aynı ana ekran iskeletinin önceki görsel varyantı; son 14 aktif tema dışında arşiv.",
+    "group": "Önceki alternatifler",
+    "kind": "Arşiv varyantı",
+    "sha256": "95cb578e59e999d341cde8de046f03f692c8594bb6e29b82d4460aad9112d6b1",
+    "source_filename": "image-gen-10.png"
+  }
+]

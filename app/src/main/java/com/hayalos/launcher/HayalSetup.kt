@@ -144,7 +144,7 @@ private fun setupSystem(ctx: Context, action: String, packageUri: Boolean = fals
 
 /** Layout and palette preview; no media requests or permission side effects. */
 @Composable
-private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
+internal fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(9.dp))) {
         UnifiedHomeBackdrop(theme)
         Canvas(Modifier.fillMaxSize()) {
@@ -179,6 +179,21 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
                         tile(.02f+i*.16f,.56f+row*.15f,.15f,.12f,p[(i+row)%p.size])
                     } }
                     repeat(9) { i -> tile(.02f+i*.107f,.89f,.099f,.075f,p[i]) }
+                    return@Canvas
+                }
+                "skin-web-aurora-experience" -> {
+                    tile(.02f,.03f,.96f,.09f,homePanel(theme))
+                    tile(.02f,.14f,.96f,.28f,theme.hues.b)
+                    repeat(6) { i -> tile(.02f+i*.16f,.45f,.15f,.15f,p[i]) }
+                    repeat(2) { row -> repeat(5) { i -> tile(.02f+i*.195f,.64f+row*.17f,.18f,.145f,p[(i+row)%p.size]) } }
+                    return@Canvas
+                }
+                "skin-web-signature-studio" -> {
+                    tile(.02f,.03f,.17f,.94f,homePanel(theme))
+                    repeat(5) { i -> tile(.04f,.11f+i*.13f,.13f,.09f,p[i]) }
+                    tile(.21f,.03f,.77f,.51f,theme.hues.b)
+                    repeat(5) { i -> tile(.21f+i*.155f,.58f,.145f,.18f,p[i]) }
+                    repeat(7) { i -> tile(.21f+i*.11f,.82f,.10f,.13f,p[i]) }
                     return@Canvas
                 }
                 "skin-aurora-tv" -> {

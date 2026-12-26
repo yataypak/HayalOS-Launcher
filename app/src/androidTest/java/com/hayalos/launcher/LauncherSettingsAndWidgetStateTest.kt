@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,15 +57,15 @@ class LauncherSettingsAndWidgetStateTest {
             val before = WidgetLayoutState.isVisible(key)
             WidgetLayoutState.toggleVisibility(context, themeId, key)
             assertEquals("Görünürlük değişmedi: $key", !before, WidgetLayoutState.isVisible(key))
-            val savedVisible = prefs.getString("visible.shared", "").orEmpty().split(",").toSet()
+            val savedVisible = prefs.getString("visible.$themeId", "").orEmpty().split(",").toSet()
             assertEquals("Görünürlük kaydedilmedi: $key", !before, key in savedVisible)
         }
 
         WidgetLayoutState.resize(context, themeId, "clock", width = 414, height = 222)
         assertEquals(414, WidgetLayoutState.width("clock"))
         assertEquals(222, WidgetLayoutState.height("clock"))
-        assertEquals(414, prefs.getInt("width.shared.clock", -1))
-        assertEquals(222, prefs.getInt("height.shared.clock", -1))
+        assertEquals(414, prefs.getInt("width.$themeId.clock", -1))
+        assertEquals(222, prefs.getInt("height.$themeId.clock", -1))
 
         val widthBeforeSizeAction = WidgetLayoutState.width("clock")
         val heightBeforeSizeAction = WidgetLayoutState.height("clock")
@@ -87,15 +88,20 @@ class LauncherSettingsAndWidgetStateTest {
         WidgetLayoutState.moveVisibleDirectional(context, themeId, "clock", 0, -1, 3, allVisible)
         assertEquals(orderBefore, WidgetLayoutState.order.toList())
 
-        val savedOrder = prefs.getString("order.shared", "").orEmpty().split(",")
+        val savedOrder = prefs.getString("order.$themeId", "").orEmpty().split(",")
         assertEquals(WidgetLayoutState.order.toList(), savedOrder)
-        val sharedOrder = WidgetLayoutState.order.toList()
-        val sharedClockWidth = WidgetLayoutState.width("clock")
-        val sharedClockVisible = WidgetLayoutState.isVisible("clock")
-        WidgetLayoutState.load(context, "aurora")
-        assertEquals(sharedOrder, WidgetLayoutState.order.toList())
-        assertEquals(sharedClockWidth, WidgetLayoutState.width("clock"))
-        assertEquals(sharedClockVisible, WidgetLayoutState.isVisible("clock"))
+        val savedThemeOrder = WidgetLayoutState.order.toList()
+        val savedClockWidth = WidgetLayoutState.width("clock")
+        val savedClockVisible = WidgetLayoutState.isVisible("clock")
+        val other="android_test_widget_layout_other"
+        WidgetLayoutState.load(context, other)
+        WidgetLayoutState.reset(context, other)
+        assertNotEquals(savedClockWidth, WidgetLayoutState.width("clock"))
+        WidgetLayoutState.resize(context, other, "clock",width=300)
+        WidgetLayoutState.load(context, themeId)
+        assertEquals(savedThemeOrder, WidgetLayoutState.order.toList())
+        assertEquals(savedClockWidth, WidgetLayoutState.width("clock"))
+        assertEquals(savedClockVisible, WidgetLayoutState.isVisible("clock"))
     }
 
     @Test

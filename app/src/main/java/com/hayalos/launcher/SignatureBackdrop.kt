@@ -1,5 +1,10 @@
 package com.hayalos.launcher
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +23,19 @@ import kotlin.random.Random
 /** Independent full-screen artwork; media and interactive controls are never baked into it. */
 @Composable
 internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
+    val originalArt = when (theme.id) {
+        "skin-aurora-tv", "skin-web-aurora-experience" -> R.drawable.hayal_ref_aurora
+        "skin-gold-vista", "skin-web-signature-studio" -> R.drawable.hayal_ref_gold
+        else -> 0
+    }
+    if (originalArt != 0) {
+        Box(modifier.fillMaxSize()) {
+            Image(painterResource(originalArt), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color.Black.copy(alpha=.22f), Color.Black.copy(alpha=if (theme.id == "skin-gold-vista") .30f else .16f), Color.Black.copy(alpha=.60f)))))
+        }
+        return
+    }
     Canvas(modifier.fillMaxSize()) {
         drawRect(homeBackgroundBrush(theme))
         val w=size.width; val h=size.height
@@ -33,8 +51,8 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
         when(theme.id) {
             "skin-aurora-glass" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF070A20), Color(0xFF122B48), Color(0xFF090D25))))
-                glow(Color(0xFF4C20C9).copy(alpha=.48f),.12f,.35f,.65f)
-                glow(Color(0xFF04BFC3).copy(alpha=.38f),.83f,.12f,.72f)
+                glow(Color(0xFF6425EA).copy(alpha=.76f),.07f,.40f,.78f)
+                glow(Color(0xFF09DDD5).copy(alpha=.70f),.83f,.12f,.83f)
                 repeat(13) { i ->
                     val y=.08f+i*.023f
                     val path=Path().apply { moveTo(-w*.1f,h*(y+.18f)); cubicTo(w*.24f,h*(y-.25f),w*.55f,h*(y+.29f),w*1.1f,h*(y-.09f)) }
@@ -45,8 +63,8 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
             }
             "skin-obsidian-cinema" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF121114),Color(0xFF08090D),Color(0xFF17100C))))
-                glow(Color(0xFFD38830).copy(alpha=.28f),.04f,.89f,.55f)
-                glow(Color(0xFFA35A2F).copy(alpha=.24f),.97f,.08f,.58f)
+                glow(Color(0xFFE9A63F).copy(alpha=.57f),.02f,.89f,.55f)
+                glow(Color(0xFFC27631).copy(alpha=.50f),.97f,.02f,.56f)
                 repeat(6) { i ->
                     val n=i*.025f
                     for (flip in listOf(false,true)) {
@@ -76,7 +94,9 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
                 }
             }
             "skin-mosaic-pro" -> {
-                glow(Color(0xFF229763).copy(alpha=.30f),.82f,.12f,.66f)
+                glow(Color(0xFF229763).copy(alpha=.55f),.82f,.12f,.66f)
+                drawPath(Path().apply{moveTo(0f,h*.53f);lineTo(w*.27f,h);lineTo(w*.12f,h);lineTo(0f,h*.76f);close()},Color(0xFF16894D).copy(alpha=.74f))
+                drawPath(Path().apply{moveTo(w*.58f,0f);lineTo(w*.80f,h*.42f);lineTo(w,h*.05f);lineTo(w,0f);close()},Color(0xFF16884F).copy(alpha=.46f))
                 repeat(4) { i->
                     val shift=i*.08f
                     drawPath(Path().apply {moveTo(w*(.70f+shift),0f);lineTo(w,h*(.28f+shift));lineTo(w,h*(.46f+shift));lineTo(w*(.59f+shift),0f);close()},

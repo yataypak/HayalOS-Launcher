@@ -136,6 +136,9 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/outputs/connected_android_test_additional_output/
+            !app/build/outputs/connected_android_test_additional_output/**/gallery/*-haybook.png
+            !app/build/outputs/connected_android_test_additional_output/**/gallery/*-haycast.png
+            !app/build/outputs/connected_android_test_additional_output/**/gallery/*-hayplayer.png
             app/build/test-results/
             app/build/reports/lint-results-*
             app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/
@@ -146,4 +149,25 @@ jobs:
             pdfcomponent/build/reports/lint-results-*
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
+      - name: Preserve haybook theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-haybook-theme-gallery-${{ github.run_number }}
+          path: app/build/outputs/connected_android_test_additional_output/**/gallery/*-haybook.png
+          if-no-files-found: ignore
+      - name: Preserve haycast theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-haycast-theme-gallery-${{ github.run_number }}
+          path: app/build/outputs/connected_android_test_additional_output/**/gallery/*-haycast.png
+          if-no-files-found: ignore
+      - name: Preserve hayplayer theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-hayplayer-theme-gallery-${{ github.run_number }}
+          path: app/build/outputs/connected_android_test_additional_output/**/gallery/*-hayplayer.png
           if-no-files-found: ignore

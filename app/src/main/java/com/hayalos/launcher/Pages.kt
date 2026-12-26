@@ -82,6 +82,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -2018,6 +2020,8 @@ private fun SettingsCategoryItem(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    dashboard: Boolean = false,
+    subtitle: String = "",
     onClick: () -> Unit
 ) {
     val theme = LocalTheme.current
@@ -2038,6 +2042,8 @@ private fun SettingsCategoryItem(
         "Bildirim ve izin merkezi" -> Icons.Rounded.Notifications
         "Güncellemeler" -> Icons.Rounded.Refresh
         "Yedekleme" -> Icons.Rounded.Storage
+        "Bağlantı ve aksesuarlar" -> Icons.Rounded.Wifi
+        "Cihaz bağlantısı" -> Icons.Rounded.Devices
         "Sistem", "Sistem ve bakım" -> Icons.Rounded.Settings
         "Oyunlar" -> Icons.Rounded.StarBorder
         else -> Icons.Rounded.Tune
@@ -2054,16 +2060,19 @@ private fun SettingsCategoryItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(29.dp).clip(RoundedCornerShape(9.dp))
+                Modifier.size(if(dashboard)46.dp else 29.dp).clip(RoundedCornerShape(9.dp))
                     .background(hues.a.copy(alpha = if (active) .27f else .09f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(categoryIcon, null, tint = if (active) hues.a else homeMuted(theme), modifier = Modifier.size(16.dp))
+                Icon(categoryIcon, null, tint = if (active) hues.a else homeMuted(theme), modifier = Modifier.size(if(dashboard)25.dp else 16.dp))
             }
             Spacer(Modifier.width(9.dp))
-            Text(categoryName, modifier = Modifier.weight(1f), color = if (active) homeInk(theme) else homeMuted(theme),
-                fontSize = 11.sp, fontFamily = artTitleFont(theme), fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Text(categoryName,color=if(active||dashboard)homeInk(theme) else homeMuted(theme),
+                    fontSize=if(dashboard)15.sp else 11.sp,fontFamily=artTitleFont(theme),fontWeight=if(active||dashboard)FontWeight.Bold else FontWeight.Medium,
+                    maxLines=if(dashboard)2 else 1,overflow=TextOverflow.Ellipsis)
+                if(dashboard&&subtitle.isNotBlank())Text(subtitle,color=homeMuted(theme),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+            }
             if (count.isNotEmpty()) {
                 Text(count, color = if (active) homeInk(theme) else homeMuted(theme), fontSize = 10.sp,
                     modifier = Modifier.background(hues.a.copy(alpha = .12f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
@@ -2846,6 +2855,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> emptyList()
     }
     val rows = rowsForTab(tab)
+    val searchRowsProvider:(Int)->List<SRow> = {id->rowsForTab(id)}
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
             1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
@@ -2859,20 +2869,23 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
     CompositionLocalProvider(LocalFocusSection provides if (settingQuery.isBlank()) "settings_$tab" else "settings_search") {
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackgroundBrush(activeTheme))) {
         if (activeTheme.isArtReferenceTheme() || activeTheme.id in SignatureSkins) UnifiedHomeBackdrop(activeTheme)
+        val settingsMaxWidth = maxWidth
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
-        val artSettingsSidebar = maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)
+        val artSettingsSidebar = (maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)) && activeTheme.id !in setOf("skin-ivory-lounge","skin-solar-luxe")
         val portrait = maxHeight > maxWidth && compact
-        var showCategories by rememberSaveable { mutableStateOf(true) }
-        val categoriesOnly = portrait && showCategories && settingQuery.isBlank()
+        var showCategories by rememberSaveable { mutableStateOf(!initialAppearance) }
+        val categoriesOnly = showCategories && settingQuery.isBlank()
+        val referenceSettings=ReferenceSettingsLayout.forTheme(activeTheme.id,!portrait&&maxWidth>=610.dp)
+        var fullSettingsCatalog by rememberSaveable(activeTheme.id){mutableStateOf(false)}
         fun goBack() {
             when {
                 settingQuery.isNotBlank() -> settingQuery = ""
-                portrait && !showCategories -> showCategories = true
+                !initialAppearance && !showCategories -> showCategories = true
                 else -> onBack()
             }
         }
-        androidx.activity.compose.BackHandler(enabled = portrait && !showCategories) { goBack() }
+        androidx.activity.compose.BackHandler(enabled = !initialAppearance && !showCategories) { goBack() }
         val scaleSpec = LocalDisplayScale.current
         val horizontalPadding = if (shortLandscape) 8.dp else if (compact) 12.dp else (scaleSpec.safeHorizontalPaddingDp / 2 + 10).coerceIn(18, 34).dp
         val activeSubcategories = settingsGroups.getOrNull(mainGroup)?.second.orEmpty()
@@ -2881,7 +2894,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         androidx.activity.compose.BackHandler(enabled = query.isNotEmpty()) { settingQuery = "" }
         val filteredRows = if (query.isNotEmpty()) {
             val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
-                rowsForTab(tabId).map { row ->
+                searchRowsProvider(tabId).map { row ->
                     IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
                         // Do not persist a different view mode just to reveal an advanced result.
                         if (SettingsCenterStore.isAdvancedOnlyRow(row.title)) {
@@ -2987,6 +3000,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     item {
                         FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
                             settingsQuickFilter = if (settingsQuickFilter == "fav") "all" else "fav"
+                            showCategories=false
                         }) { focused ->
                             Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || settingsQuickFilter == "fav")).border(1.dp, hayalOutline(activeTheme, focused || settingsQuickFilter == "fav"), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Favoriler (${favoriteSettingTabs.size})", color = homeInk(activeTheme), fontSize = 10.sp)
@@ -2998,6 +3012,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                     item {
                         FocusBox(Modifier.height(30.dp), RoundedCornerShape(8.dp), onClick = {
                             settingsQuickFilter = if (settingsQuickFilter == "recent") "all" else "recent"
+                            showCategories=false
                         }) { focused ->
                             Row(Modifier.fillMaxHeight().background(hayalSurfaceBrush(activeTheme, focused || settingsQuickFilter == "recent")).border(1.dp, hayalOutline(activeTheme, focused || settingsQuickFilter == "recent"), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Son kullanılanlar", color = homeInk(activeTheme), fontSize = 10.sp)
@@ -3015,21 +3030,31 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            if (categoriesOnly) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("settings-groups"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(settingsGroups.size) { index ->
-                        val group = settingsGroups[index]
-                        val count = group.second.sumOf { tabCountMap[it] ?: 0 }
-                        SettingsCategoryItem("${group.first} ($count)", mainGroup == index,
-                            Modifier.fillMaxWidth().height(54.dp).testTag("settings-group-$index")) {
-                            settingsQuickFilter = "all"
+            if(categoriesOnly&&referenceSettings!=ReferenceSettingsLayout.CATALOG&&!fullSettingsCatalog){
+                ReferenceSettingsLanding(referenceSettings,activeTheme,ui,Modifier.weight(1f),
+                    onGroup={index->settingsQuickFilter="all";openSettingsGroup(index);showCategories=false},onAll={fullSettingsCatalog=true})
+            }else if(categoriesOnly){
+                val groupColumns=if(portrait)1 else if(settingsMaxWidth>=1050.dp)3 else 2
+                val groupSubtitle=listOf("Temalar • ana ekran • ikonlar • raflar","TV • film • dizi • radyo • kaynaklar",
+                    "Uygulama grupları • görünürlük", "Kumanda • ses • medya","Profiller • güvenlik • izinler",
+                    "Ağ ve aksesuarlar","Güncellemeler • yedek • bakım","HayCast • cihaz eşleştirme")
+                Column(Modifier.weight(1f).fillMaxWidth().testTag("settings-dashboard-grid")){
+                LazyVerticalGrid(GridCells.Fixed(groupColumns),Modifier.fillMaxSize().testTag("settings-groups").focusGroup(),
+                    contentPadding=PaddingValues(4.dp),verticalArrangement=Arrangement.spacedBy(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    items(settingsGroups.size){index->
+                        val group=settingsGroups[index]
+                        val count=group.second.sumOf{tabCountMap[it]?:0}
+                        SettingsCategoryItem("${group.first} ($count)",mainGroup==index,Modifier.fillMaxWidth().height(if(shortLandscape)72.dp else 94.dp).testTag("settings-group-$index"),dashboard = true,subtitle=groupSubtitle[index]){
+                            settingsQuickFilter="all"
                             openSettingsGroup(index)
-                            showCategories = false
+                            showCategories=false
                         }
                     }
                 }
+                }
             }
-            if (!artSettingsSidebar && !portrait) LazyRow(
+
+            if (!artSettingsSidebar && !portrait && !categoriesOnly) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
                 contentPadding = PaddingValues(end = 4.dp),
                 modifier = Modifier.fillMaxWidth().height(if (shortLandscape) 31.dp else if (compact) 48.dp else 56.dp).testTag("settings-groups")

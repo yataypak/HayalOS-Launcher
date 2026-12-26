@@ -18,6 +18,10 @@ class HayTvAdaptivePlayerPolicyTest {
         assertEquals("signature", policy.defaultStyle("skin-gold-vista"))
         assertEquals("player_visual_style_skin-aurora-tv", policy.preferenceKey("skin-aurora-tv"))
         assertEquals("prism", policy.normalize("skin-gold-vista", "prism"))
+        assertEquals("content_adaptive", policy.defaultStyle("skin-web-aurora-experience"))
+        assertEquals("atlas", policy.defaultStyle("skin-web-signature-studio"))
+        assertTrue(policy.canUseAdaptivePanels(720f,405f,true,false))
+        assertFalse(policy.canUseAdaptivePanels(360f,780f,true,false))
     }
     @Test fun activeContentDeterminesControls() {
         assertEquals(HayTvAdaptiveKind.TV, HayTvAdaptivePolicy.kind("movie","live",false,false))

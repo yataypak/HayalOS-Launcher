@@ -20,7 +20,7 @@ class SettingsScreenAuditTest {
     private val counts = mapOf(
         1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 24, 6 to 13, 7 to 14, 8 to 10,
         9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 26, 16 to 5, 18 to 2,
-        19 to 179, 20 to 225, 21 to 15
+        19 to 182, 20 to 226, 21 to 15
     )
 
     private val routes = mapOf(
@@ -120,6 +120,8 @@ class SettingsScreenAuditTest {
         try {
             SettingsCenterStore.setViewMode(context, SettingsViewMode.ADVANCED)
             screen.setContent { SettingsPage(ui, emptyList()) {} }
+            screen.onNodeWithTag("settings-dashboard-grid").assertIsDisplayed()
+            screen.onNodeWithTag("settings-group-0").performClick()
             screen.onNodeWithTag("settings-tabs").performScrollToIndex(2)
             screen.onNodeWithTag("settings-category-19").performClick()
             screen.onNodeWithTag("settings-area-scopes").performScrollToIndex(3)
@@ -130,8 +132,8 @@ class SettingsScreenAuditTest {
             screen.runOnIdle { assertTrue(actions.isEmpty()) }
             screen.onNodeWithTag("settings-area-scopes").performScrollToIndex(0)
             screen.onNodeWithTag("settings-area-all").performClick()
-            screen.onNodeWithTag("settings-tab-19").performScrollToIndex(178)
-            screen.onNodeWithTag("settings-row-178").assertIsDisplayed()
+            screen.onNodeWithTag("settings-tab-19").performScrollToIndex(181)
+            screen.onNodeWithTag("settings-row-181").assertIsDisplayed()
         } finally { SettingsCenterStore.setViewMode(context, oldMode) }
     }
 

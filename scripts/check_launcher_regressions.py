@@ -233,7 +233,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("recordSeason", player)
         self.assertIn("posterFailed", home)
         self.assertIn('val defaultShelfOrder = listOf("movies", "series", "channels", "radio",', source("TvThemeCatalog.kt"))
-        self.assertIn('sections.shelfOrder().forEach { shelfKey ->', home)
+        self.assertIn('sections.shelfOrder().filter { sections.homeShelfVisible(it) }.forEach { shelfKey ->', home)
         self.assertIn('sections.moveShelf(key, next - from)', source("HayalSettingsCatalog.kt"))
         self.assertIn('sections.setShelfOrder(before)', source("HayalSettingsCatalog.kt"))
         for label in ("Film İzle", "Dizi İzle", "TV İzle", "Radyo Dinle"):
@@ -301,7 +301,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertNotIn("detectTapGestures(onLongPress = { showDockAppearance = true })", dock)
         self.assertNotIn("detectTapGestures(onLongPress = { showDockContainerAppearance = true })", home)
         self.assertIn("onLongClick = { ui.sheet(app) }", dock)
-        self.assertIn("DockAllAppsButton(onLongClick = { showDockAppearance = true })", dock)
+        self.assertIn("DockAllAppsButton(onLongClick = { showDockAppearance = true },compact=referenceCompact)", dock)
 
     def test_launcher_remote_focus_recovery(self):
         ui = source("Ui.kt")
@@ -597,8 +597,8 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 11)
-        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista"):
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 13)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista", "web-aurora-experience", "web-signature-studio"):
             self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)
@@ -756,7 +756,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_epg_recording_selection_is_channel_scoped(self):
         player = source("HayTvPlayer.kt")
-        self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
+        self.assertIn("recordPlanProgram?.takeIf{it in guide.channelPrograms&&it.endMillis>now}", player)
         self.assertIn('recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null', player)
         self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        recordTargetMode="Cihaz";recordTargetUri="";recordTargetError=""\n        scheduleRights=false\n        recordPlanProgram=null', player)
 

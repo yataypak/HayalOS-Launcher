@@ -96,8 +96,8 @@ def locate(root, labels, picker=False, *, package=PACKAGE, prefer_clickable=Fals
     return best
 
 
-def is_pixel_launcher_anr(root):
-    """Return Wait button coordinates only for Pixel Launcher's cold-boot ANR dialog."""
+def is_pixel_launcher_anr(root, *, close=False):
+    """Identify only the separate stock Pixel Launcher ANR, never HayalOS."""
     if root is None:
         return None
     texts = [
@@ -108,7 +108,7 @@ def is_pixel_launcher_anr(root):
     joined = " ".join(texts)
     if "pixel launcher" not in joined or ("isn't responding" not in joined and "yanıt vermiyor" not in joined):
         return None
-    return locate(root, ("Wait", "Bekle"), package="android", prefer_clickable=True)
+    return locate(root, ("Close app", "Uygulamayı kapat") if close else ("Wait", "Bekle"), package="android", prefer_clickable=True)
 
 
 def wait(*labels, tap=False, picker=False, timeout=45, prefer_clickable=None):
@@ -126,14 +126,16 @@ def wait(*labels, tap=False, picker=False, timeout=45, prefer_clickable=None):
                 time.sleep(.6)
                 continue
         # On headless swiftshader cold boot, Pixel Launcher can briefly trigger an ANR
-        # dialog above the app under test. Click Wait only for Pixel Launcher (never HayalOS).
-        if pixel_anr_dismissals < 3:
-            wait_btn = is_pixel_launcher_anr(root)
-            if wait_btn:
-                print("::warning::Dismissing cold-boot Pixel Launcher ANR dialog (Wait).", flush=True)
-                shell("input", "tap", *wait_btn)
+        # dialog above the app under test. If waiting repeatedly fails, dismiss
+        # only the stock Pixel Launcher process; never close HayalOS or skip a step.
+        if pixel_anr_dismissals < 5:
+            close_stock = pixel_anr_dismissals >= 2
+            button = is_pixel_launcher_anr(root, close=close_stock) or is_pixel_launcher_anr(root)
+            if button:
+                print("::warning::Dismissing unrelated Pixel Launcher ANR dialog.", flush=True)
+                shell("input", "tap", *button)
                 pixel_anr_dismissals += 1
-                time.sleep(1.5)
+                time.sleep(2)
                 continue
         point = locate(root, labels, picker, prefer_clickable=use_clickable)
         if point:

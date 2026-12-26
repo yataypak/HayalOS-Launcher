@@ -9,6 +9,8 @@ root = Path("haycast-pwa").resolve()
 calls = []
 mock_status = {"title":"Mock TV","playing":False,"page":"haytv","volumePercent":61,"muted":False,"controlsLocked":False,"themeId":""}
 mock_connection = {"connected":True}
+# Test-only installed icon, never uses a remote brand image or external URL.
+mock_app_icon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABD0lEQVR4nNXYsRHCMAwF0A/HEqlpoGAENmAPZsoeaZiDAjZgDKh8F0zsKNGXZNSSRO++sA3Z3PbnNxqubTRgrpoH7iQXnQ5HM8D9+ah+XgVawvIeJWhxxB44Sb9JoDeu1vcHGIUr9W9+FX8Bo9NLNXaoE+yGXvuIalFGbImkfQe7oTeB0hcJG2myiplpmm4zDKT5PqhFumzUmpG7niRrkO5H3dI0w85iKTIM+LpcRdeJfvIzSwpL5ZrgUhzglOAaWCrzBDU4wBioxQFGI2bAUtETZOIAYoJsWCpKglY4gAC0xAEZcO5FjleNHf/1xx2ITzHvP5lgFHKqb3HE3shSv+o+mG5q9g2r9CGW1fwq/gA4g0+S7i/GDAAAAABJRU5ErkJggg=="
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs): super().__init__(*args, directory=str(root), **kwargs)
     def log_message(self, *args): pass
@@ -22,7 +24,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/pairing-status": return self.reply({"approved": True, "connected": mock_connection["connected"], "scopes": ["remote","apps","player","screen"], "token": "mock-token"})
-        if path == "/installed-apps": return self.reply({"items":[{"packageName":"test.youtube","label":"YouTube"},{"packageName":"test.other","label":"Other TV App"}]})
+        if path == "/installed-apps": return self.reply({"items":[{"packageName":"test.youtube","label":"YouTube","icon":mock_app_icon},{"packageName":"test.other","label":"Other TV App","icon":"https://example.invalid/untrusted.png"}]})
         if path == "/status": return self.reply(dict(mock_status))
         return super().do_GET()
     def do_POST(self):
@@ -36,7 +38,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f"http://127.0.0.1:{server.server_port}/index.html?token=mock-token"
 try:
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
+        browser=p.chromium.launch(headless=True,args=["--no-sandbox"],executable_path=os.getenv("HAYCAST_CHROMIUM") or None)
         page=browser.new_page(viewport={"width":390,"height":844},service_workers="block")
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
@@ -49,6 +51,8 @@ try:
         page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Mock TV') || document.getElementById('remoteFeedback').textContent.includes('TV bağlı')")
         assert page.locator("#numbers button").all_text_contents()==["1","2","3","4","5","6","7","8","9","←","0","OK"]
         assert page.locator("#shortcuts button").count()==6
+        page.wait_for_function("document.querySelector('#shortcuts button img')?.naturalWidth===40")
+        assert page.locator("#shortcuts img").count()==1
         assert page.locator("#inputFold").is_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         capture("kumanda")
@@ -87,6 +91,25 @@ try:
             assert sorted(order) == sorted(original_order) and order != original_order
             new_orders.append(tuple(order))
             assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
+            if style=="orbit":
+                assert page.locator(".reference-orbit-nav [data-action=home]").count()==1
+                assert page.locator(".controlstage .dpad").bounding_box()["width"]>=180
+                assert page.locator(".reference-shortcuts #shortcuts").is_visible()
+            if style=="mosaic":
+                assert page.locator(".reference-mosaic-grid button").count()==8
+                assert page.locator(".controlstage").is_hidden()
+                page.locator("#referenceMosaicMode").click()
+            if style == "frost":
+                assert page.locator(".reference-frost-side button").count()==4
+                pad=page.locator(".controlstage #touchpad").bounding_box()
+                side=page.locator(".reference-frost-side").bounding_box()
+                volume=page.locator(".controlstage [data-ref-slot=volume]").bounding_box()
+                assert side["x"]+side["width"]<=pad["x"]+2
+                assert pad["x"]+pad["width"]<=volume["x"]+2
+                assert page.locator(".controlstage #touchpad").is_visible(), "Frost must have a real primary touchpad"
+                assert page.locator(".dpad").is_hidden()
+                assert page.locator("#frostPadMode").is_visible()
+                page.locator("#frostPadMode").click()
             assert page.locator(".dpad [data-action=ok]").is_visible()
             before_commands = len(calls)
             with page.expect_response(lambda response: "/command" in response.url and response.request.method == "POST") as command_response:
@@ -94,6 +117,15 @@ try:
             assert command_response.value.ok
             page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Komut TV')")
             assert any(path == "/command" and payload.get("action") == "ok" for path, payload in calls[before_commands:]), style
+            if style=="mosaic":
+                page.locator("#referenceMosaicMode").click()
+                assert page.locator(".controlstage").is_hidden()
+            if style == "frost":
+                page.locator("#frostPadMode").click()
+                assert page.locator(".controlstage #touchpad").is_visible()
+                assert page.locator(".dpad").is_hidden()
+            else:
+                assert page.locator("#inputFold #touchpad").count()==1
             if style in ("nova-command", "mosaic-pro", "ivory-lounge"):
                 assert page.locator("#remoteThemeBrand").is_visible()
                 assert page.locator("#remoteThemeName").inner_text() == style.replace("-", " ").upper()
@@ -102,7 +134,8 @@ try:
                 page.set_viewport_size({"width": width, "height": height})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (style, width)
             page.set_viewport_size({"width":390,"height":844})
-            page.evaluate("window.scrollTo(0,0)")
+            page.evaluate("document.documentElement.scrollTop=0;document.body.scrollTop=0;window.scrollTo(0,0)")
+            page.wait_for_timeout(300)
             capture("kumanda-" + style)
             page.locator('[data-jump="v8numbers"]').click()
             assert page.locator('#numbers button:focus').count() == 1
@@ -116,6 +149,9 @@ try:
         for style in ("flat", "glass", "3d"):
             change_style(style)
             assert group_order() == original_order
+            assert page.locator(".v8apps #shortcuts").count()==1
+            assert page.locator(".session #remoteJump").count()==1
+            assert page.locator(".v8system #powerKey").count()==1
             assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
             before_commands = len(calls)
             with page.expect_response(lambda response: "/command" in response.url and response.request.method == "POST") as command_response:
@@ -128,6 +164,12 @@ try:
             page.set_viewport_size({"width": 390, "height": 844})
         change_style("3d")
         assert group_order() == original_order
+        if os.getenv("HAYCAST_LAYOUT_ONLY")=="1":
+            assert not errors, errors
+            print("HayCast nine layouts, responsive geometry, actual mock-TV commands and layout restoration passed.")
+            browser.close()
+            raise SystemExit(0)
+
         assert page.locator(".remote-shell").get_attribute("data-premium-layout") is None
         page.locator("#dayMode").click()
         assert page.locator("html.day").count() == 1

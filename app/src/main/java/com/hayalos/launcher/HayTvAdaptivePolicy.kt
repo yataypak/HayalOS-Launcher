@@ -56,3 +56,32 @@ internal object HayTvAdaptivePolicy {
     fun nextEpisodeIndex(current: Int, size: Int): Int? =
         (current + 1).takeIf { current >= 0 && it in 0 until size }
 }
+
+/** Geometry taken from the reference screens, independent of colors and playback. */
+internal enum class HayTvReferencePanelMode {
+    STANDARD, ATLAS, PRISM, SIGNATURE_COLUMNS, CONTENT_TV, CONTENT_FILM, CONTENT_SERIES, CONTENT_RADIO
+}
+internal data class HayTvReferenceGeometry(
+    val mode: HayTvReferencePanelMode,
+    val videoFraction: Float = 1f,
+    val listFraction: Float = .28f,
+    val infoFraction: Float = .30f,
+    val categoryFraction: Float = 0f
+) {
+    companion object {
+        fun resolve(layout: HayTvAdaptiveLayout?, kind: HayTvAdaptiveKind, widthDp: Float): HayTvReferenceGeometry =
+            when {
+                layout == HayTvAdaptiveLayout.SIGNATURE && kind == HayTvAdaptiveKind.TV && widthDp >= 760f ->
+                    HayTvReferenceGeometry(HayTvReferencePanelMode.SIGNATURE_COLUMNS,.52f,.29f,.19f)
+                layout == HayTvAdaptiveLayout.ATLAS -> HayTvReferenceGeometry(HayTvReferencePanelMode.ATLAS,listFraction=.22f,infoFraction=.26f)
+                layout == HayTvAdaptiveLayout.PRISM -> HayTvReferenceGeometry(HayTvReferencePanelMode.PRISM)
+                layout == HayTvAdaptiveLayout.CONTENT -> when(kind) {
+                    HayTvAdaptiveKind.TV -> HayTvReferenceGeometry(HayTvReferencePanelMode.CONTENT_TV,listFraction=.23f,infoFraction=.27f,categoryFraction=.10f)
+                    HayTvAdaptiveKind.FILM -> HayTvReferenceGeometry(HayTvReferencePanelMode.CONTENT_FILM,infoFraction=.27f)
+                    HayTvAdaptiveKind.SERIES -> HayTvReferenceGeometry(HayTvReferencePanelMode.CONTENT_SERIES,listFraction=.31f,infoFraction=.32f)
+                    HayTvAdaptiveKind.RADIO -> HayTvReferenceGeometry(HayTvReferencePanelMode.CONTENT_RADIO)
+                }
+                else -> HayTvReferenceGeometry(HayTvReferencePanelMode.STANDARD)
+            }
+    }
+}

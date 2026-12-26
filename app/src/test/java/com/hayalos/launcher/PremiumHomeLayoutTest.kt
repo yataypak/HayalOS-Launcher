@@ -25,8 +25,19 @@ class PremiumHomeLayoutTest {
         }
     }
 
+    @Test fun approvedWebAndShowcaseLayoutsAreIndependentlySelectable() {
+        val expected = mapOf("skin-aurora-glass" to "premium-home-aurora-glass",
+            "skin-obsidian-cinema" to "premium-home-obsidian-cinema",
+            "skin-solar-luxe" to "premium-home-solar-luxe",
+            "skin-web-aurora-experience" to "premium-home-web-aurora",
+            "skin-web-signature-studio" to "premium-home-web-signature")
+        expected.forEach { (id, tag) ->
+            assertEquals(tag, PremiumHomeLayout.forWindow(id, 960f, 540f).layoutTag)
+            assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(id, 360f, 780f))
+        }
+    }
     @Test fun legacyThemesAndSmallOrInvalidWindowKeepTheSafeExistingLayout() {
-        listOf("midnight", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "watercolor", "unknown").forEach {
+        listOf("midnight", "skin-nature", "skin-islamic", "skin-space", "watercolor", "unknown").forEach {
             assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, 960f, 540f))
         }
         listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge").forEach {
@@ -35,5 +46,25 @@ class PremiumHomeLayoutTest {
             assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, 960f, 0f))
             assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, Float.NaN, 540f))
         }
+    }
+    @Test fun referenceScreensDoNotAppendTheMainThemeByDefault() {
+        val shelfKeys = listOf("movies","series","channels","radio","favorite_tv","favorite_radio","widgets")
+        assertEquals(listOf("movies","series","channels"),shelfKeys.filter(PremiumHomeLayout.GOLD_VISTA::referenceShelfDefault))
+        PremiumHomeLayout.entries.filter { it !in setOf(PremiumHomeLayout.CLASSIC,PremiumHomeLayout.GOLD_VISTA) }
+            .forEach { layout -> assertTrue(shelfKeys.none(layout::referenceShelfDefault)) }
+        assertTrue(PremiumHomeLayout.NOVA_COMMAND.defaultVerticalDock)
+        assertTrue(PremiumHomeLayout.SOLAR_LUXE.referenceQuickLinks)
+        assertFalse(PremiumHomeLayout.WEB_SIGNATURE.referenceQuickLinks)
+    }
+    @Test fun referenceViewportBudgetsAndHistoryCardsAreDistinct() {
+        assertEquals(.73f,PremiumHomeLayout.MOSAIC_PRO.referenceHeightFraction("stage"),.0001f)
+        assertTrue(PremiumHomeLayout.IVORY_LOUNGE.referenceHeightFraction("stage") >
+            PremiumHomeLayout.NOVA_COMMAND.referenceHeightFraction("stage"))
+        assertTrue(PremiumHomeLayout.WEB_AURORA.referenceHeightFraction("modules")>0f)
+        assertEquals(0f,PremiumHomeLayout.WEB_SIGNATURE.referenceHeightFraction("modules"),.001f)
+        assertEquals(1,PremiumHomeLayout.IVORY_LOUNGE.defaultContinueCount)
+        assertEquals(1,PremiumHomeLayout.MOSAIC_PRO.defaultContinueCount)
+        assertEquals(3,PremiumHomeLayout.NOVA_COMMAND.defaultContinueCount)
+        assertEquals(4,PremiumHomeLayout.CLASSIC.defaultContinueCount)
     }
 }

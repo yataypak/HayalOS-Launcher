@@ -9,7 +9,11 @@ internal enum class HayTvApprovedPlayerLayout(val themeId: String, val title: St
 
 internal object HayTvApprovedPlayerPolicy {
     const val THEME_AUTO = "theme_auto"
-    private val adaptiveThemeDefaults = mapOf("skin-aurora-tv" to "atlas", "skin-gold-vista" to "signature")
+    private val adaptiveThemeDefaults = mapOf(
+        "skin-nature" to "content_adaptive", "skin-islamic" to "signature", "skin-space" to "prism",
+        "skin-aurora-glass" to "prism", "skin-obsidian-cinema" to "cinema", "skin-solar-luxe" to "live_center",
+        "skin-aurora-tv" to "atlas", "skin-gold-vista" to "signature",
+        "skin-web-aurora-experience" to "content_adaptive", "skin-web-signature-studio" to "atlas")
     val manualStyles = listOf("classic", "cinema", "live_center") + HayTvAdaptiveLayout.values().map { it.key }
 
     fun approvedLayout(themeId: String): HayTvApprovedPlayerLayout? =
@@ -26,6 +30,10 @@ internal object HayTvApprovedPlayerPolicy {
 
     fun resolve(themeId: String, style: String?): HayTvApprovedPlayerLayout? =
         if (normalize(themeId, style) == THEME_AUTO) approvedLayout(themeId) else null
+
+    /** Adaptive rails remain available on lower-dp landscape TV devices; fixed theme panels need more room. */
+    fun canUseAdaptivePanels(widthDp: Float, heightDp: Float, trayClosed: Boolean, locked: Boolean): Boolean =
+        widthDp >= 640f && heightDp >= 350f && widthDp >= heightDp * 1.35f && trayClosed && !locked
 
     /** Narrow/portrait, a modal browse tray, or control lock use the compact shared controls. */
     fun canUseWidePanels(widthDp: Float, heightDp: Float, trayClosed: Boolean, locked: Boolean): Boolean =

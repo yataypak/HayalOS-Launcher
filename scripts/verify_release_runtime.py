@@ -254,9 +254,14 @@ def verify_picker(kind: str, file: Path, output_dir: Path) -> None:
     ui.home()
     pid = assert_process_alive("home")
     ui.wait("HayCast", tap=True)
-    ui.wait("Video / müzik aç")
+    # Compact phones expose the primary media shortcut; TV layouts expose the
+    # equivalent real video/audio tiles in the HayCast dashboard.
+    ui.wait("Video / müzik aç", "Eşleştirmeyi aç", "Eşleştirme ayarları")
     save_screenshot(output_dir, "haycast-connection-center")
-    ui.wait("Video / müzik aç", tap=True)
+    try:
+        ui.wait("Video / müzik aç", tap=True, timeout=8)
+    except RuntimeError:
+        ui.scroll_to("Videolar" if kind=="video" else "Müzikler",tap=True,attempts=8)
     ui.choose_media_file(file.name, kind)
     ui.wait("Kaynaklar", "Oynat / duraklat", "HAYTV KAYNAK MERKEZİ", timeout=45)
     deadline = time.monotonic() + 45

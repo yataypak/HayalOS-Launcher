@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -19,7 +20,7 @@ class PremiumHomeDashboardTest {
 
     @Test fun tvDashboardsRenderDistinctRealSlotsAndLaunchModuleRoutes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
+        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "skin-web-aurora-experience", "skin-web-signature-studio")
         // A standalone feature branch can test topology before the palette registry lands.
         val themes = ids.map { id -> Themes.firstOrNull { it.id == id } ?: Themes.first().copy(id = id) }
         val sectionKeys = listOf("top", "poster", "continue", "dock", "channels")
@@ -35,6 +36,11 @@ class PremiumHomeDashboardTest {
         val live = Live().apply { dockOrientation = DockOrientation.VERTICAL }
         val cfg = Cfg(prefs).apply { wDock.value = true; wContinue.value = true }
         val ui = UiCtx(cfg, Store(prefs, context), live, emptyList(), {}, {}, { routes.add(it) }, {}, {}, {}, {})
+        fun assertReferenceOrder(first:String,second:String,horizontal:Boolean){
+            val a=screen.onNodeWithTag(first,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val b=screen.onNodeWithTag(second,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$first must be before $second", if(horizontal)a.right<=b.left+2f else a.bottom<=b.top+2f)
+        }
         try {
             sections.forEach { s -> sectionKeys.forEach { s.set(it, true) } }
             HayalSections.set(context, "player", true)
@@ -50,10 +56,14 @@ class PremiumHomeDashboardTest {
             screen.onNodeWithTag("premium-home-nova-nav", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-nova-hero", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-nova-apps", useUnmergedTree = true).assertExists()
+            assertReferenceOrder("premium-home-nova-nav","premium-home-nova-hero",true)
+            assertReferenceOrder("premium-home-nova-hero","premium-home-nova-apps",true)
 
             screen.runOnIdle { mode.value = themes[1]; live.dockOrientation = DockOrientation.HORIZONTAL }
             screen.onNodeWithTag("premium-home-mosaic-bento", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-mosaic-apps", useUnmergedTree = true).assertExists()
+            assertReferenceOrder("premium-home-mosaic-bento","premium-home-mosaic-apps",false)
+            screen.onNodeWithTag("premium-home-nova-nav",useUnmergedTree=true).assertDoesNotExist()
             screen.onNodeWithTag("premium-shortcut-tv").performClick()
             screen.runOnIdle { assertEquals("haytv", routes.last()) }
 
@@ -61,6 +71,8 @@ class PremiumHomeDashboardTest {
             screen.onNodeWithTag("premium-home-ivory-left", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-ivory-right", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-ivory-apps", useUnmergedTree = true).assertExists()
+            assertReferenceOrder("premium-home-ivory-left","premium-home-ivory-right",true)
+            screen.onNodeWithTag("premium-home-mosaic-bento",useUnmergedTree=true).assertDoesNotExist()
             screen.onNodeWithTag("premium-shortcut-book").performClick()
             screen.runOnIdle { assertEquals("haybook", routes.last()) }
 
@@ -74,6 +86,17 @@ class PremiumHomeDashboardTest {
             screen.onNodeWithTag("premium-home-gold-vista", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-gold-shelves", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-home-scenic-apps", useUnmergedTree = true).assertExists()
+            for (index in 5..7) {
+                screen.runOnIdle { mode.value = themes[index] }
+                screen.onNodeWithTag("premium-home-showcase-stage", useUnmergedTree = true).assertExists()
+                screen.onNodeWithTag("premium-home-showcase-shortcuts", useUnmergedTree = true).assertExists()
+                assertReferenceOrder("premium-home-showcase-stage","premium-home-showcase-footer",false)
+            }
+            screen.runOnIdle { mode.value = themes[8] }
+            screen.onNodeWithTag("premium-home-web-aurora-module-dock", useUnmergedTree = true).assertExists()
+            screen.runOnIdle { mode.value = themes[9] }
+            screen.onNodeWithTag("premium-home-web-signature-stage", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-nova-nav", useUnmergedTree = true).assertExists()
         } finally {
             sections.zip(originals).forEach { (s, values) -> values.forEach { (name, enabled) -> s.set(name, enabled) } }
             HayalSections.set(context, "player", originalPlayer)

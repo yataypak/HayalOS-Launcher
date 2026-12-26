@@ -69,13 +69,14 @@ internal object HayalSettingsCatalog {
         "channels" to "TV İzle",
         "favorite_tv" to "Favori TV",
         "favorite_radio" to "Favori Radyo",
-        "radio" to "Radyo Dinle",
+        "radio" to "Radyo rafı",
+        "radio_bar" to "Radyo Player barı",
         "widgets" to "Ek widget rafı",
         "catalog_permission" to "İçerik erişimi hatırlatması",
         "dock" to "Dock"
     )
 
-    val sizedSectionLabels = homeSectionLabels.filter { it.first != "widgets" && it.first != "catalog_permission" }
+    val sizedSectionLabels = homeSectionLabels.filter { it.first != "widgets" && it.first != "catalog_permission" && it.first != "radio_bar" }
 
     private fun onOff(v: Boolean) = if (v) "Açık" else "Kapalı"
     private fun iconColorLabel(i: Int) = if (i < 0) "Tema rengi" else iconColorNames.getOrElse(i) { "Tema rengi" }
@@ -101,7 +102,7 @@ internal object HayalSettingsCatalog {
             }
         }
         TopMenuButtonPrefs.keys.forEach { key ->
-            val label = topIconLabels.firstOrNull { it.first == key }?.second ?: key
+            val label = topIconLabels.firstOrNull { it.first == key }?.second ?: mapOf("wifi" to "Wi-Fi","sound" to "Ses","notifications" to "Bildirimler")[key] ?: key
             val visible = TopMenuButtonPrefs.visible(ctx, key)
             out += IndexedSettingRow(tabId, tabLabel, "Üst durum: $label", "Üst menüdeki $label göstergesini göster veya gizle", onOff(visible)) {
                 val prev = visible
