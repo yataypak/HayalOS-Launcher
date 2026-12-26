@@ -2816,7 +2816,7 @@ private fun MosaicMediaPanels(
         }
         val premiumShortcuts = buildList {
             if (playerEnabled && TopNavButtonPrefs.visible(context, "tv")) {
-                add(PremiumHomeShortcut("tv", if(premiumLayout==PremiumHomeLayout.WEB_AURORA)"HayPlayer" else "Canlı TV", if (premiumLayout == PremiumHomeLayout.IVORY_LOUNGE) liveItems.firstOrNull()?.title ?: "HayPlayer" else "HayPlayer", Icons.Rounded.LiveTv, "haytv", Color(0xFF10935C),if(premiumLayout==PremiumHomeLayout.IVORY_LOUNGE)liveItems.firstOrNull()?.artwork.orEmpty()else ""))
+                add(PremiumHomeShortcut("tv", if(premiumLayout==PremiumHomeLayout.WEB_AURORA)"HayPlayer" else "Canlı TV", if (premiumLayout in setOf(PremiumHomeLayout.IVORY_LOUNGE,PremiumHomeLayout.MOSAIC_PRO)) liveItems.firstOrNull()?.title ?: "Canlı yayınlar" else "HayPlayer", Icons.Rounded.LiveTv, "haytv", Color(0xFF10935C),if(premiumLayout in setOf(PremiumHomeLayout.IVORY_LOUNGE,PremiumHomeLayout.MOSAIC_PRO))liveItems.firstOrNull()?.artwork.orEmpty()else ""))
             }
             if (HayalSections.enabled(context, "book") && TopNavButtonPrefs.visible(context, "haybook")) {
                 add(PremiumHomeShortcut("book", "HayBook", "Kitaplık", Icons.Rounded.MenuBook, "haybook", Color(0xFFBA6A26)))
@@ -4331,7 +4331,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (novaNavigation) Row(Modifier.fillMaxWidth().height((if (compact) 48.dp else 56.dp) * sections.sizeScale("top"))
                 .testTag("premium-home-nova-status"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if(premiumLayout!=PremiumHomeLayout.WEB_SIGNATURE)BrandMark(if (compact) 28.dp else 34.dp)
+                if(premiumLayout==PremiumHomeLayout.NOVA_COMMAND)Text("Ana Ekran",color=homeInk(theme),fontSize=if(compact)13.sp else 17.sp,fontWeight=FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 CompactStatusStrip(ui, compact = true, narrow = narrow, ultraCompact = ultraTiny)
             } else if(sections.visible("top") && premiumLayout==PremiumHomeLayout.WEB_AURORA) {
@@ -4604,7 +4604,7 @@ private fun PremiumHomeShortcutTile(
             .border(if (focused) 2.dp else appearance.borderWidth.dp, themeElementBorderBrush(appearance, outline, accent), shape)
             .padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if(ivory&&shortcut.artwork.isNotBlank())AsyncImage(shortcut.artwork,shortcut.title,Modifier.width(58.dp).height(44.dp).clip(RoundedCornerShape(7.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+            if((ivory||layout==PremiumHomeLayout.MOSAIC_PRO)&&shortcut.artwork.isNotBlank())AsyncImage(shortcut.artwork,shortcut.title,Modifier.width(if(ivory)68.dp else 48.dp).height(if(ivory)48.dp else 40.dp).clip(RoundedCornerShape(7.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
             else Icon(shortcut.icon,null,tint=themeElementIconTint(appearance,foreground,accent),modifier=Modifier.size(if(ivory)28.dp else 32.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(shortcut.title, color = foreground, fontFamily = themeElementFontFamily(appearance),

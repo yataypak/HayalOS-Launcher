@@ -104,7 +104,17 @@ class HayPlayerReferenceGeometryInstrumentationTest {
             assertTrue("Signature EPG must be right of its grid",grid.right<=epg.left+2f)
             capture("content_adaptive","live","hayplayer_content_tv_separate_categories")
             capture("content_adaptive","movie","hayplayer_content_film_categories")
+            await("hayplayer_reference_vod_title")
+            await("hayplayer_context_film_controls")
+            await("hayplayer_reference_vod_timeline")
+            await("hayplayer_reference_vod_transport")
+            val timeline=screen.onNodeWithTag("hayplayer_reference_vod_timeline",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val transport=screen.onNodeWithTag("hayplayer_reference_vod_transport",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Content VOD timeline must be above the dedicated action strip",timeline.bottom<=transport.top+2f)
             capture("content_adaptive","episode","hayplayer_context_series_seasons")
+            await("hayplayer_context_series_controls")
+            await("hayplayer_reference_vod_timeline")
+            await("hayplayer_reference_vod_transport")
             capture("content_adaptive","radio","hayradio-full-station-stage")
         }finally{
             // Restore only this isolated instrumentation application's Player preferences.
