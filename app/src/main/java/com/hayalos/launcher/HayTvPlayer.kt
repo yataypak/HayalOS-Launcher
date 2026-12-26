@@ -778,7 +778,8 @@ private fun HayTvPlayerSession.PlayerContent(
     val focusManager = LocalFocusManager.current
     val isTelevisionDevice = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val scope = rememberCoroutineScope()
-    val player=rememberPlayerEngine()
+    val engine=rememberPlayerEngine()
+    val player=engine.player
     val playerLifecycleOwner = LocalLifecycleOwner.current
     PlayerAudioLifecycle(player)
 
@@ -1913,13 +1914,13 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             }
         }
-        httpDataSourceFactory.setUserAgent(
+        engine.httpDataSourceFactory.setUserAgent(
             source?.userAgent?.takeIf { it.isNotBlank() } ?: "HayalOS/4.4.0 (Android TV)"
         )
-        httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
+        engine.httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val timeoutMs = (source?.timeoutSeconds ?: 20).coerceIn(5, 60) * 1000
         val packaged = source?.let(TurkiyeCatalog::includes) == true
-        httpDataSourceFactory.setConnectTimeoutMs(if (packaged) 5000 else timeoutMs)
+        engine.httpDataSourceFactory.setConnectTimeoutMs(if (packaged) 5000 else timeoutMs)
             .setReadTimeoutMs(if (packaged) 10000 else timeoutMs)
         val lowerStream = stream.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
         val explicitStreamMime = when {
@@ -5869,8 +5870,9 @@ private fun HayTvPlayerSession.rememberPlayerFileActions():PlayerFileActions {
     }
     return PlayerFileActions({captionPermissionLauncher.launch(it)},{exportBackupFile.launch(it)},{importBackupFile.launch(it)},{choosePlaylistFile.launch(it)})
 }
+private data class PlayerEngine(val player:ExoPlayer,val httpDataSourceFactory:DefaultHttpDataSource.Factory)
 @Composable
-private fun HayTvPlayerSession.rememberPlayerEngine():ExoPlayer {
+private fun HayTvPlayerSession.rememberPlayerEngine():PlayerEngine {
     val httpDataSourceFactory = remember(context) {
         DefaultHttpDataSource.Factory()
             .setUserAgent("HayalOS/4.4.0 (Android TV)")
@@ -5901,7 +5903,7 @@ private fun HayTvPlayerSession.rememberPlayerEngine():ExoPlayer {
             .setHandleAudioBecomingNoisy(true)
             .build()
     }
-    return player
+    return PlayerEngine(player,httpDataSourceFactory)
 }
 private data class PlayerGuideSnapshot(val channelPrograms:List<IptvProgram>,val guideNow:Long,val currentProgram:IptvProgram?,
     val nextProgram:IptvProgram?,val guideDayStart:Long,val selectedDayPrograms:List<IptvProgram>,val fullGuideEntries:List<Pair<IptvEntry,List<IptvProgram>>>)
