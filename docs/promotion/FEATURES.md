@@ -14,7 +14,7 @@ Ayarlar Merkezi’nde Klasik, Cinema Glass, Canlı Merkez, Atlas, Prism, Signatu
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v78 (kaynak)
+### HayCast ve PWA v79 (kaynak)
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
@@ -46,7 +46,7 @@ Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kal
 
 [Tema galerisi](assets/themes/README.md)
 
-[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v78`, canlı dağıtım ve yeni ekran görüntüleri bekliyor)
+[Android TV testleri](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android-tests.yml) · [PWA v70 Chromium test galerisi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli önceki arşiv; güncel yerel PWA kaynağı `v79`, canlı dağıtım ve yeni ekran görüntüleri bekliyor)
 
 [Resmî APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases)
 

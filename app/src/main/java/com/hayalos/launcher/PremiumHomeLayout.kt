@@ -21,6 +21,16 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
     val scenic: Boolean get() = this in setOf(AURORA_TV, GOLD_VISTA)
     val showcase: Boolean get() = this in setOf(AURORA_GLASS, OBSIDIAN_CINEMA, SOLAR_LUXE)
     val sideNavigation: Boolean get() = this == NOVA_COMMAND || this == WEB_SIGNATURE
+    fun referenceShortcutOrder():List<String> = when(this){
+        WEB_AURORA -> listOf("apps","tv","cast","book","radio","settings")
+        AURORA_GLASS,OBSIDIAN_CINEMA,SOLAR_LUXE -> listOf("tv","book","cast","settings")
+        else -> listOf("tv","book")
+    }
+    fun doubleHeader():Boolean = showcase
+    fun scenicBanner():Boolean = this==WEB_AURORA||this==WEB_SIGNATURE
+    fun referencePosterAspectRatio():Float = if(scenicBanner())1.72f else .72f
+    fun continueBeforeDock():Boolean = this!=WEB_SIGNATURE && this!=WEB_AURORA
+
 
     companion object {
         fun forWindow(themeId: String, widthDp: Float, heightDp: Float): PremiumHomeLayout {

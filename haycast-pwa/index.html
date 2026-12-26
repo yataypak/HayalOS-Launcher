@@ -438,6 +438,14 @@ html:is([data-key-style="orbit"],[data-key-style="mosaic"],[data-key-style="fros
 #app [data-premium-layout=mosaic] .remote-topkeys button,#app [data-premium-layout=mosaic] .navrow button{min-height:42px;border-radius:12px;background:linear-gradient(135deg,#31546a,#122139);color:#fff;border:1px solid #7597ae}
 #app [data-premium-layout=frost] #touchpad{min-height:clamp(155px,29dvh,260px);border-radius:19px;background:radial-gradient(ellipse at 100% 100%,#fe954c75,transparent 66%),linear-gradient(130deg,#176277,#181c31);border:1px solid #fdd8b8;color:#fff;box-shadow:inset 0 0 29px #ffba8125}
 #app [data-premium-layout=frost] .rocker{border-radius:18px;border:1px solid #ffbc84}
+#app [data-premium-layout=frost] .controlstage[data-frost-mode]{grid-template-columns:minmax(34px,.52fr) minmax(0,2.8fr) minmax(34px,.52fr);align-items:stretch;gap:6px}
+#app [data-premium-layout=frost] .controlstage #touchpad{width:100%;height:100%;min-height:clamp(150px,27dvh,240px);grid-column:2;grid-row:1;align-self:stretch}
+#app [data-premium-layout=frost] .controlstage .rocker:first-child{grid-column:1;grid-row:1}
+#app [data-premium-layout=frost] .controlstage .channelRocker{grid-column:3;grid-row:1}
+#app [data-premium-layout=frost] .controlstage .dpad{grid-column:2;grid-row:1;align-self:center}
+#app [data-premium-layout=frost] .controlstage[data-frost-mode=pad] .dpad,#app [data-premium-layout=frost] .controlstage[data-frost-mode=keys] #touchpad{display:none!important}
+#app [data-premium-layout=frost] #frostPadMode{grid-column:1/-1;min-height:36px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--button);font-weight:700}
+
 #app [data-premium-layout] button:active{outline:2px solid var(--mint);outline-offset:-3px}
 #app [data-premium-layout] :is(.v8main,.v8numbers,.v8media,.v8input){scroll-margin-top:64px}
 
@@ -540,7 +548,7 @@ html[data-tv-scenic-theme="skin-ivory-lounge"]{--panel:#fff9f1;--button:#fff9f1;
 </nav>
 </div>
 <section class="v8group v8system"><div class="v8label">SİSTEM</div><div class="remote-topkeys"><button id="powerKey" class="v8power">⏻<small>GÜÇ</small></button><button data-action="device_home">⇥<small>CİHAZ</small></button><button data-action="mute">♪<small>SESSİZ</small></button><button data-action="quick_settings">⚙<small>AYAR</small></button></div></section>
-<section class="v8group v8main"><div class="v8label">ANA KUMANDA</div><section class="controlstage"><div class="rocker"><button data-action="vol_up">+</button><span class="v8rocklabel">SES</span><button data-action="vol_down">−</button></div><div class="dpad" aria-label="Yön kontrolü"><button data-action="up">▲</button><button data-action="left">◂</button><button class="ok" data-action="ok">OK</button><button data-action="right">▸</button><button data-action="down">▼</button></div><div class="rocker channelRocker"><button data-action="channel_next">+</button><span class="v8rocklabel">KANAL</span><button data-action="channel_prev">−</button></div></section><section class="navrow"><button data-action="back">↶ GERİ</button><button class="v8gold" data-action="home">⌂ ANA</button><button data-action="menu">☰ MENÜ</button><button data-action="recent">▣ SON</button><button data-action="search">⌕ ARA</button><button id="voiceKey">SESLE</button><button data-action="apps">▦ TÜMÜ</button><button data-action="favorite_toggle">☆ FAVORİ</button></section></section>
+<section class="v8group v8main"><div class="v8label">ANA KUMANDA</div><section class="controlstage"><div class="rocker"><button data-action="vol_up">+</button><span class="v8rocklabel">SES</span><button data-action="vol_down">−</button></div><div class="dpad" aria-label="Yön kontrolü"><button data-action="up">▲</button><button data-action="left">◂</button><button class="ok" data-action="ok">OK</button><button data-action="right">▸</button><button data-action="down">▼</button></div><div class="rocker channelRocker"><button data-action="channel_next">+</button><span class="v8rocklabel">KANAL</span><button data-action="channel_prev">−</button></div><button id="frostPadMode" type="button" hidden aria-pressed="false">Yön tuşlarına geç</button></section><section class="navrow"><button data-action="back">↶ GERİ</button><button class="v8gold" data-action="home">⌂ ANA</button><button data-action="menu">☰ MENÜ</button><button data-action="recent">▣ SON</button><button data-action="search">⌕ ARA</button><button id="voiceKey">SESLE</button><button data-action="apps">▦ TÜMÜ</button><button data-action="favorite_toggle">☆ FAVORİ</button></section></section>
 <div class="v8split"><section class="v8group v8numbers"><div class="v8label">TUŞ TAKIMI</div><section class="numbers" id="numbers" aria-label="Sayısal tuşlar"></section><section class="colorrow"><button class="red" data-action="color_red">KIRMIZI</button><button class="green" data-action="color_green">YEŞİL</button><button class="yellow" data-action="color_yellow">SARI</button><button class="blue" data-action="color_blue">MAVİ</button></section></section><section class="v8group v8apps"><div class="v8label">UYGULAMALAR</div><section class="shortcuts" id="shortcuts" aria-label="TV uygulamaları"></section><div class="v8label">HAYALOS</div><div class="v8row v8hay"><button data-action="open_haytv">HayPlayer</button><button data-action="open_hayapps">HayApps</button><button data-action="open_haygame">Oyun</button><button data-action="open_haybook">HayBook</button><button data-action="open_notifications">Bildirim</button><button data-action="settings">Ayarlar</button></div></section></div>
 <section class="v8group v8input"><button type="button" id="inputToggle" aria-expanded="false" aria-controls="inputFold">KLAVYE & TOUCHPAD　⌄</button><div id="inputFold" hidden inert><section class="inputdesk"><div class="touchpad" id="touchpad" role="group" aria-label="TV ekran dokunmatik alanı"><span>DOKUNMATİK ALAN</span><span id="v8Cursor" aria-hidden="true">⌖</span></div><div class="v8row" id="v8Mouse"><button id="v8LeftClick">SOL TIK</button><button id="v8DoubleClick">ÇİFT TIK</button><button id="v8RightClick">SAĞ TIK</button></div><div class="typing"><textarea id="text" rows="2" inputmode="none" maxlength="512" autocomplete="off" placeholder="TV'ye yaz..."></textarea><button id="pasteClipboard" type="button" title="Panodan yapıştır ve gönder">PANO</button><button id="sendtext">GÖNDER</button><button id="v8Expand" aria-label="Klavyeyi büyüt">⛶</button></div></section>
   <section class="keyboard" id="keyboard"><div class="keyrow" style="--n:10" id="row0"><button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key" data-key="0">0</button></div><div class="keyrow" style="--n:12" id="row1"></div><div class="keyrow" style="--n:11" id="row2"></div><div class="keyrow" style="--n:9" id="row3"></div><div class="keyrow" style="--n:10" id="row4"><button class="key special" data-key="⇧">⇧</button><button class="key special" data-key="?123">?123</button><button class="key special" data-key="SEMBOL">SEMBOL</button><button class="key special" data-key="TAB">TAB</button><button class="key space" data-key="BOŞLUK">BOŞLUK</button><button class="key special" data-key="⌫">⌫</button><button class="key special" data-key="GÖNDER">GÖNDER</button></div><div class="keyrow" id="row5"><button class="key" data-key="ESC">ESC</button><button class="key" data-key="CAPS">CAPS</button><button class="key" data-key="DEL">DEL</button><button class="key" data-key="LEFT">←</button><button class="key" data-key="RIGHT">→</button><button class="key" data-key="ENTER">↵</button></div></section></div></section>
@@ -584,7 +592,7 @@ function newClientId(){return Array.from(crypto.getRandomValues(new Uint8Array(1
 function readStored(key){try{return localStorage.getItem(key)||''}catch{return ''}}
 function writeStored(key,value){try{localStorage.setItem(key,value)}catch{}}
 function removeStored(key){try{localStorage.removeItem(key)}catch{}}
-const pwaVersion='78';
+const pwaVersion='79';
 const prefsKey='haycast_pwa_preferences_v2';
 const prefDefaults=Object.freeze({size:100,radius:8,gap:5,style:'3d',followTvStyle:true,theme:0,background:0,labels:true,motion:true,haptics:false,layout:'trq',padHeight:132,keyHeight:36,openInput:false,longPress:550,doubleTap:360,deadzone:55,repeat:420,reconnect:true,autoUpdate:true,physicalKeys:true});
 const prefRanges={size:[80,140],radius:[2,18],gap:[3,12],theme:[0,3],background:[0,3],padHeight:[90,280],keyHeight:[30,60],longPress:[350,1000],doubleTap:[200,500],deadzone:[20,80],repeat:[200,800]};
@@ -609,11 +617,26 @@ const remoteGroupOrder={
  classic:['.session','.v8system','.v8main','.v8split','.v8input','.v8media','#haybookRemote','.v8tools','.remote-feedback'],
  orbit:['.session','.v8main','.v8media','.v8system','.v8input','.v8split','.v8tools','#haybookRemote','.remote-feedback'],
  mosaic:['.session','.v8system','.v8main','.v8split','.v8media','.v8tools','.v8input','#haybookRemote','.remote-feedback'],
- frost:['.session','.v8input','.v8main','.v8media','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback'],
+ frost:['.session','.v8main','.v8media','.v8input','.v8split','.v8system','.v8tools','#haybookRemote','.remote-feedback'],
  'nova-command':['.session','.v8system','.v8main','.v8split','.v8media','.v8input','.v8tools','#haybookRemote','.remote-feedback'],
  'mosaic-pro':['.session','.v8main','.v8media','.v8split','.v8input','.v8system','#haybookRemote','.v8tools','.remote-feedback'],
  'ivory-lounge':['.session','.v8system','.v8main','.v8media','.v8split','.v8input','#haybookRemote','.v8tools','.remote-feedback']
 };
+function arrangeFrostPad(shell,name){
+ const stage=shell.querySelector('.controlstage'),desk=shell.querySelector('.inputdesk'),pad=$('touchpad'),toggle=$('frostPadMode'),keys=stage?.querySelector('.dpad');
+ if(!stage||!desk||!pad||!toggle||!keys)return;
+ if(name==='frost'){
+   if(pad.parentElement!==stage){keys.after(pad);stage.dataset.frostMode='pad'}
+   toggle.hidden=false;
+   const refresh=()=>{const direction=stage.dataset.frostMode==='keys';toggle.setAttribute('aria-pressed',String(direction));toggle.textContent=direction?'Dokunmatik alana geç':'Yön tuşlarına geç'};
+   toggle.onclick=()=>{stage.dataset.frostMode=stage.dataset.frostMode==='keys'?'pad':'keys';refresh()};
+   refresh();
+ }else{
+   if(pad.parentElement!==desk)desk.prepend(pad);
+   delete stage.dataset.frostMode;
+   toggle.hidden=true;
+ }
+}
 function arrangeRemote(style){
  const shell=document.querySelector('#app .remote-shell');if(!shell)return;
  const name=Object.prototype.hasOwnProperty.call(remoteGroupOrder,style)?style:'classic';
@@ -624,7 +647,8 @@ function arrangeRemote(style){
  if(children.some((node,index)=>shell.children[index]!==node)){children.forEach(node=>shell.append(node))}
  const split=shell.querySelector('.v8split'),numbers=split?.querySelector('.v8numbers'),apps=split?.querySelector('.v8apps');
  if(numbers&&apps){const first=name==='mosaic-pro'?apps:numbers;if(split.firstElementChild!==first)split.prepend(first)}
- if(focus&&shell.contains(focus)&&document.activeElement!==focus)focus.focus({preventScroll:true});
+ arrangeFrostPad(shell,name);
+ if(focus&&shell.contains(focus)&&document.activeElement!==focus&&focus.getClientRects().length)focus.focus({preventScroll:true});
  const brand=$('remoteThemeName');if(brand)brand.textContent=isApprovedStyle(name)?approvedStyles[name].toUpperCase():'';
 }
 function applyPrefs(){const doc=document.documentElement,css=doc.style,p={...pwaPrefs,style:effectiveRemoteStyle(pwaPrefs,tvThemeId)},scale=p.size/100;

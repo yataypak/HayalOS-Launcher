@@ -120,6 +120,8 @@ class SettingsScreenAuditTest {
         try {
             SettingsCenterStore.setViewMode(context, SettingsViewMode.ADVANCED)
             screen.setContent { SettingsPage(ui, emptyList()) {} }
+            screen.onNodeWithTag("settings-dashboard-grid").assertIsDisplayed()
+            screen.onNodeWithTag("settings-group-0").performClick()
             screen.onNodeWithTag("settings-tabs").performScrollToIndex(2)
             screen.onNodeWithTag("settings-category-19").performClick()
             screen.onNodeWithTag("settings-area-scopes").performScrollToIndex(3)

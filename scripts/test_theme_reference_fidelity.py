@@ -36,10 +36,21 @@ class ReferenceFidelity(unittest.TestCase):
         self.assertIn('pairingQr!=null',cast)
         self.assertIn('val atlasNavigation',player)
         self.assertIn('atlas_category_',player)
-        self.assertIn('if(atlasNavigation) Alignment.BottomEnd',player)
+        self.assertIn('atlasNavigation||contentFilm -> Alignment.BottomEnd',player)
+        self.assertIn('hayplayer_signature_video',player)
+        self.assertIn('hayplayer_signature_epg_column',player)
+        self.assertIn('hayplayer_content_tv_separate_categories',player)
+        self.assertIn('hayplayer_content_film_categories',player)
+        self.assertIn('signatureInfoWidth+6.dp',player)
         capture=Path("scripts/capture-app-screenshots.py").read_text()
         self.assertIn('guide_link("İzin merkezi")',capture)
         self.assertIn('ui.scroll_to("Yardım", tap=True, attempts=15)',capture)
+
+    def test_tv_settings_dashboard_is_real_category_grid(self):
+        settings=read("Pages.kt")
+        self.assertTrue('settings-dashboard-grid' in settings)
+        self.assertTrue('dashboard = true' in settings)
+        self.assertTrue('!initialAppearance && !showCategories' in settings)
 
     def test_screenshot_frame_quality_is_not_based_only_on_filename(self):
         t=Path("app/src/androidTest/java/com/hayalos/launcher/LauncherGalleryTest.kt").read_text()

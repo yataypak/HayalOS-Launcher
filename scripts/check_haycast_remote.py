@@ -91,3 +91,5 @@ assert 'X-HayCast-Preview-Interval' in server
 assert 'x-haycast-preview-interval' in server
 capture_service = Path("app/src/main/java/com/hayalos/launcher/service/HayalRemoteAccessibilityService.kt").read_text(encoding="utf-8")
 assert "HayCastPreviewPrefs.read(this@HayalRemoteAccessibilityService).quality" in capture_service
+
+assert 'id="frostPadMode"' in html and "function arrangeFrostPad" in html, "Frost requires a real primary pad and D-pad switch"

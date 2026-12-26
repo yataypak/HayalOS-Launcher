@@ -1,0 +1,116 @@
+package com.hayalos.launcher
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Actual Player UI, isolated local fixtures (no external streams or production history). */
+class HayPlayerReferenceGeometryInstrumentationTest {
+    @get:Rule val screen=createComposeRule()
+
+    @Test fun playerReferenceScreensUseDistinctRealPanelBounds() {
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val ctx=inst.targetContext
+        val prefs=ctx.getSharedPreferences("haytv_player",0)
+        val initialPrefs=prefs.all
+        val theme=Themes.first()
+        val styleKey=HayTvApprovedPlayerPolicy.preferenceKey(theme.id)
+        val state=mutableStateOf("atlas" to "live")
+        val folder=File(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: ctx.cacheDir.absolutePath,"player-reference").apply { mkdirs() }
+        val fixture=File(ctx.cacheDir,"reference-player-fixture.png")
+        BitmapFactory.decodeResource(ctx.resources,R.drawable.hayal_ref_aurora).let{ b ->
+            fixture.outputStream().use{ b.compress(Bitmap.CompressFormat.PNG,100,it) };b.recycle()
+        }
+        // A 30 second silent PCM stream for radio layout only, not a real station.
+        val audio=File(ctx.cacheDir,"reference-radio-fixture.wav")
+        val bytes=16000*2*30
+        val hdr=ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        hdr.put("RIFF".toByteArray()).putInt(36+bytes).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1.toShort()).putShort(1.toShort()).putInt(16000).putInt(32000).putShort(2.toShort()).putShort(16.toShort())
+            .put("data".toByteArray()).putInt(bytes)
+        audio.outputStream().use{it.write(hdr.array());it.write(ByteArray(bytes))}
+        val url=Uri.fromFile(fixture).toString()
+        val src=IptvSource("reference-geometry-fixture","Yerel test kaynağı","m3u",url)
+        val entries= listOf(
+            IptvEntry("ref-live-1","Test Kanalı 1",url,"Ulusal",sourceId=src.id,epgId="ref-live-1"),
+            IptvEntry("ref-live-2","Test Kanalı 2",url,"Belgesel",sourceId=src.id,epgId="ref-live-2"),
+            IptvEntry("ref-film","Test Film",url,"Macera",kind="movie",sourceId=src.id),
+            IptvEntry("ref-series","Test Dizi","","Dram",kind="series",seriesId="ref-series",sourceId=src.id),
+            IptvEntry("ref-ep-1","Test Dizi S01E01",url,"Sezon 1",kind="episode",seriesId="ref-series",sourceId=src.id,seasonNumber=1,episodeNumber=1),
+            IptvEntry("ref-ep-2","Test Dizi S01E02",url,"Sezon 1",kind="episode",seriesId="ref-series",sourceId=src.id,seasonNumber=1,episodeNumber=2),
+            IptvEntry("ref-radio","Sessiz test istasyonu",Uri.fromFile(audio).toString(),"Radyo",kind="radio",sourceId=src.id)
+        )
+        val now=System.currentTimeMillis()
+        val programs=listOf(IptvProgram("ref-live-1","Test programı",now-900000,now+900000,src.id),
+            IptvProgram("ref-live-1","Sonraki test programı",now+900000,now+1800000,src.id))
+        fun selected(kind:String)=entries.first{it.kind==kind}
+        prefs.edit().putString(styleKey,"atlas").putInt("controls_hide_seconds",0).apply()
+        try {
+            screen.setContent {
+                val (style,kind)=state.value
+                key(style,kind){
+                    CompositionLocalProvider(LocalTheme provides theme,LocalHues provides theme.hues){
+                        Box(Modifier.fillMaxSize()){
+                            HayTvPlayerPage(onBack={},initialEntry=selected(kind),initialCatalog=entries,initialSources=listOf(src),initialPrograms=programs)
+                        }
+                    }
+                }
+            }
+            fun await(tag:String){
+                screen.waitUntil(timeoutMillis=15000){screen.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+            }
+            fun capture(style:String,kind:String,tag:String){
+                screen.runOnIdle {prefs.edit().putString(styleKey,style).apply();state.value=style to kind}
+                await(tag)
+                screen.waitForIdle();inst.waitForIdleSync();SystemClock.sleep(600)
+                val bitmap=checkNotNull(inst.uiAutomation.takeScreenshot())
+                try{assertTrue(bitmap.width>bitmap.height)
+                    File(folder,"fixture-${style}-${kind}.png").outputStream().use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                }finally{bitmap.recycle()}
+            }
+            capture("atlas","live","hayplayer_context_atlas_rail")
+            capture("prism","live","hayplayer_context_prism_modes")
+            capture("signature","live","hayplayer_context_signature_grid")
+            await("hayplayer_signature_epg_column")
+            val grid=screen.onNodeWithTag("hayplayer_context_signature_grid",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val epg=screen.onNodeWithTag("hayplayer_context_tv_info",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Signature EPG must be right of its grid",grid.right<=epg.left+2f)
+            capture("content_adaptive","live","hayplayer_content_tv_separate_categories")
+            capture("content_adaptive","movie","hayplayer_content_film_categories")
+            capture("content_adaptive","episode","hayplayer_context_series_seasons")
+            capture("content_adaptive","radio","hayradio-full-station-stage")
+        }finally{
+            // Restore only this isolated instrumentation application's Player preferences.
+            screen.runOnIdle {
+                val e=prefs.edit().clear()
+                initialPrefs.forEach{(k,v)->when(v){
+                    is String->e.putString(k,v)
+                    is Int->e.putInt(k,v)
+                    is Long->e.putLong(k,v)
+                    is Float->e.putFloat(k,v)
+                    is Boolean->e.putBoolean(k,v)
+                    is Set<*>->e.putStringSet(k,v.filterIsInstance<String>().toSet())
+                }}
+                e.apply()
+            }
+            fixture.delete();audio.delete()
+        }
+    }
+}

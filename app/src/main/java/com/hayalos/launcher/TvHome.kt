@@ -2799,7 +2799,7 @@ private fun MosaicMediaPanels(
         }
         val premiumShortcuts = buildList {
             if (playerEnabled && sections.visible("channels") && TopNavButtonPrefs.visible(context, "tv")) {
-                add(PremiumHomeShortcut("tv", "Canlı TV", if (premiumLayout == PremiumHomeLayout.IVORY_LOUNGE) liveItems.firstOrNull()?.title ?: "HayPlayer" else "HayPlayer", Icons.Rounded.LiveTv, "haytv", Color(0xFF10935C)))
+                add(PremiumHomeShortcut("tv", if(premiumLayout==PremiumHomeLayout.WEB_AURORA)"HayPlayer" else "Canlı TV", if (premiumLayout == PremiumHomeLayout.IVORY_LOUNGE) liveItems.firstOrNull()?.title ?: "HayPlayer" else "HayPlayer", Icons.Rounded.LiveTv, "haytv", Color(0xFF10935C)))
             }
             if (HayalSections.enabled(context, "book") && TopNavButtonPrefs.visible(context, "haybook")) {
                 add(PremiumHomeShortcut("book", "HayBook", "Kitaplık", Icons.Rounded.MenuBook, "haybook", Color(0xFFBA6A26)))
@@ -2812,7 +2812,7 @@ private fun MosaicMediaPanels(
                 add(PremiumHomeShortcut("apps", "Uygulamalar", "Kurulu uygulamalar", Icons.Rounded.Apps, "apps", homeTheme.hues.a))
                 if (playerEnabled) add(PremiumHomeShortcut("radio", "HayRadio", "Radyo istasyonları", Icons.Rounded.Radio, "haytv", homeTheme.hues.c))
             }
-        }
+        }.sortedBy{premiumLayout.referenceShortcutOrder().indexOf(it.key).let{index->if(index<0)Int.MAX_VALUE else index}}
         val shortcutTile: @Composable (PremiumHomeShortcut, Modifier) -> Unit = { shortcut, tileModifier ->
             PremiumHomeShortcutTile(shortcut, homeTheme, premiumLayout, tileModifier,
                 onClick = {
@@ -2850,6 +2850,30 @@ private fun MosaicMediaPanels(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.Movie, null, tint = homeMuted(homeTheme), modifier = Modifier.size(25.dp))
                     Text("Vitrin için film veya dizi kaynağı ekleyin", color = homeMuted(homeTheme), fontSize = 11.sp)
+                }
+            }
+        }
+        val landscapeReferenceShelf:@Composable (String,List<MosaicMediaEntry>) -> Unit={ title, entries ->
+            val height=if(compact)82.dp else 116.dp
+            Column(Modifier.fillMaxWidth().testTag("premium-home-web-landscape-"+title),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(title,color=homeInk(homeTheme),fontSize=if(compact)13.sp else 17.sp,fontWeight=FontWeight.Bold)
+                if(entries.isEmpty())FocusBox(Modifier.fillMaxWidth().height(height),RoundedCornerShape(10.dp),onClick={ui.go("haytv")}){ focused ->
+                    Box(Modifier.fillMaxSize().background(hayalSurfaceBrush(homeTheme,focused)),contentAlignment=Alignment.Center){
+                        Text("HayPlayer kaynaklarını aç",color=homeInk(homeTheme),fontSize=12.sp)
+                    }
+                }else LazyRow(Modifier.fillMaxWidth().height(height).focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    itemsIndexed(entries.take(12),key={i,e->"${scenicPosterKey(e)}-$i"}){i,entry->
+                        val shape=RoundedCornerShape(9.dp)
+                        FocusBox(Modifier.width(height*premiumLayout.referencePosterAspectRatio()).fillMaxHeight(),shape,bareSurface=true,
+                            focusSection="web_shelf_$title",focusIndex=i,contentId=entry.id,onClick={openHomeMediaEntry(entry)},onLongClick={openHomeMediaEntry(entry)}){focused->
+                            Box(Modifier.fillMaxSize().clip(shape).background(hayalSurfaceBrush(homeTheme,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(homeTheme),shape)){
+                                val model=entry.artwork.takeIf{it.isNotBlank()}?:entry.artworkBitmap
+                                if(model!=null)AsyncImage(model,entry.title,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xAA000000)))))
+                                Text(entry.title,color=Color.White,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).padding(5.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2900,19 +2924,20 @@ private fun MosaicMediaPanels(
                     .testTag("premium-home-web-aurora-module-dock"), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     premiumShortcuts.forEach { shortcut -> shortcutTile(shortcut, Modifier.weight(1f).fillMaxHeight()) }
                 }
-                if (featuredItems.isNotEmpty()) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text("Öne Çıkanlar",color=homeInk(homeTheme),fontSize=15.sp,fontWeight=FontWeight.Bold)
-                    Box(Modifier.fillMaxWidth().height(if(compact) 95.dp else 145.dp)) { cinematicPosterStrip() }
-                }
-                scenicContinue()
+                landscapeReferenceShelf("Öne Çıkanlar",featuredItems)
+                landscapeReferenceShelf("Dizi Önerileri",seriesItems)
+                if(premiumLayout.continueBeforeDock())scenicContinue()
                 scenicApps()
+                if(!premiumLayout.continueBeforeDock())scenicContinue()
             }
             PremiumHomeLayout.WEB_SIGNATURE -> {
-                // Approved graphite/gold television: left navigation, wide hero and bottom app dock.
-                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 185.dp else 275.dp)*heroSize)
-                    .testTag("premium-home-web-signature-stage")) { heroContent() }
-                scenicContinue()
-                scenicApps()
+                // Website TV: scenic image is uninterrupted, not the common text-heavy hero card.
+                if (showHero && premiumLayout.scenicBanner()) Spacer(Modifier.fillMaxWidth().height((if (compact) 182.dp else 260.dp)*heroSize)
+                    .testTag("premium-home-web-signature-stage"))
+                landscapeReferenceShelf("Öne Çıkanlar",featuredItems)
+                if(premiumLayout.continueBeforeDock())scenicContinue()
+                if(premiumDock!=null)Box(Modifier.fillMaxWidth().testTag("premium-home-web-signature-dock")){premiumDock()}
+                if(!premiumLayout.continueBeforeDock())scenicContinue()
             }
             PremiumHomeLayout.AURORA_TV -> {
                 if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 174.dp else 246.dp) * heroSize)
@@ -4258,10 +4283,32 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (novaNavigation) Row(Modifier.fillMaxWidth().height((if (compact) 48.dp else 56.dp) * sections.sizeScale("top"))
                 .testTag("premium-home-nova-status"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                BrandMark(if (compact) 28.dp else 34.dp)
+                if(premiumLayout!=PremiumHomeLayout.WEB_SIGNATURE)BrandMark(if (compact) 28.dp else 34.dp)
                 Spacer(Modifier.weight(1f))
                 CompactStatusStrip(ui, compact = true, narrow = narrow, ultraCompact = ultraTiny)
-            } else if (sections.visible("top") && (premiumLayout.showcase || premiumLayout == PremiumHomeLayout.WEB_AURORA)) {
+            } else if(sections.visible("top") && premiumLayout==PremiumHomeLayout.WEB_AURORA) {
+                Row(Modifier.fillMaxWidth().height(48.dp*sections.sizeScale("top")).testTag("premium-home-web-aurora-header").focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    BrandMark(if(compact)22.dp else 29.dp)
+                    val webNav=listOf("home" to "Ana Sayfa","movies" to "Filmler","series" to "Diziler","apps" to "Uygulamalar","settings" to "Ayarlar")
+                    webNav.forEach{(nav,label)->
+                        if(nav !in setOf("movies","series") || (HayalSections.enabled(homeContext,"player")&&sections.visible(nav))){
+                            FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(10.dp),selected=nav=="home",bareSurface=true,
+                                focusKey="web_aurora_nav_$nav",onLongClick={editHome=true},onClick={
+                                    when(nav){
+                                        "home","movies","series" -> artTarget=nav to ((artTarget?.second?:0)+1)
+                                        "apps" -> ui.goApps("Tümü")
+                                        else -> ui.go("settings")
+                                    }
+                                }){focused->
+                                Box(Modifier.fillMaxSize().background(if(focused||nav=="home")hayalSurfaceBrush(theme,true) else Brush.horizontalGradient(listOf(Color.Transparent,Color.Transparent))),contentAlignment=Alignment.Center){
+                                    Text(label,color=homeInk(theme),fontSize=if(narrow)10.sp else 13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    CompactStatusStrip(ui,compact=true,narrow=true,ultraCompact=ultraTiny)
+                }
+            } else if (sections.visible("top") && premiumLayout.doubleHeader()) {
                 ScenicHomeStatus(ui, theme, compact, narrow, ultraTiny, sections.sizeScale("top"), onEdit = { editHome = true })
                 SignatureHomeHeader(ui,theme,compact,ultraTiny,onEdit={key -> topNavSelectedIcon=key; showTopMenuActions=true},onHomeEdit={editHome=true},includeStatus=false)
             } else if (sections.visible("top") && premiumLayout.scenic) {

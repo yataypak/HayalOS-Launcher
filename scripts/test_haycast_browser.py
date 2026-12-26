@@ -36,7 +36,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f"http://127.0.0.1:{server.server_port}/index.html?token=mock-token"
 try:
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
+        browser=p.chromium.launch(headless=True,args=["--no-sandbox"],executable_path=os.getenv("HAYCAST_CHROMIUM") or None)
         page=browser.new_page(viewport={"width":390,"height":844},service_workers="block")
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
@@ -87,6 +87,11 @@ try:
             assert sorted(order) == sorted(original_order) and order != original_order
             new_orders.append(tuple(order))
             assert sorted(page.locator(".remote-shell [data-action]").evaluate_all("(nodes) => nodes.map(n => n.dataset.action)")) == original_actions
+            if style == "frost":
+                assert page.locator(".controlstage #touchpad").is_visible(), "Frost must have a real primary touchpad"
+                assert page.locator(".dpad").is_hidden()
+                assert page.locator("#frostPadMode").is_visible()
+                page.locator("#frostPadMode").click()
             assert page.locator(".dpad [data-action=ok]").is_visible()
             before_commands = len(calls)
             with page.expect_response(lambda response: "/command" in response.url and response.request.method == "POST") as command_response:
@@ -94,6 +99,12 @@ try:
             assert command_response.value.ok
             page.wait_for_function("document.getElementById('remoteFeedback').textContent.includes('Komut TV')")
             assert any(path == "/command" and payload.get("action") == "ok" for path, payload in calls[before_commands:]), style
+            if style == "frost":
+                page.locator("#frostPadMode").click()
+                assert page.locator(".controlstage #touchpad").is_visible()
+                assert page.locator(".dpad").is_hidden()
+            else:
+                assert page.locator("#inputFold #touchpad").count()==1
             if style in ("nova-command", "mosaic-pro", "ivory-lounge"):
                 assert page.locator("#remoteThemeBrand").is_visible()
                 assert page.locator("#remoteThemeName").inner_text() == style.replace("-", " ").upper()
