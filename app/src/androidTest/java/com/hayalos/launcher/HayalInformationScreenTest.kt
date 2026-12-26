@@ -1,6 +1,7 @@
 package com.hayalos.launcher
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +33,24 @@ class HayalInformationScreenTest {
         screen.onNodeWithText(BuildConfig.VERSION_NAME, substring = true).assertExists()
         screen.onNodeWithText("Yüklü tema seçenekleri").assertExists()
         screen.onNodeWithText(Themes.size.toString(), substring = false).assertExists()
+    }
+
+    @Test fun diagnosticChooserRequiresConsentAndContainsOnlyMaskedDraft() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val oldConsent = HayalDiagnostics.shareConsent(context)
+        val raw = "Sürüm: 4.4.0-ci.101\nhttps://example.invalid/private?token=marker\npassword=private-marker"
+        try {
+            HayalDiagnostics.setShareConsent(context, false)
+            assertTrue(runCatching { HayalDiagnostics.createShareIntent(context, raw) }.isFailure)
+            HayalDiagnostics.setShareConsent(context, true)
+            val chooser = HayalDiagnostics.createShareIntent(context, raw)
+            @Suppress("DEPRECATION")
+            val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            assertEquals(Intent.ACTION_SEND, send?.action)
+            val text = send?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            assertTrue(text.contains("4.4.0-ci.101"))
+            assertTrue(!text.contains("private-marker") && !text.contains("example.invalid"))
+        } finally { HayalDiagnostics.setShareConsent(context, oldConsent) }
     }
 
     @Test fun contactShowsOfficialAddressesWithoutCallingNetwork() {
