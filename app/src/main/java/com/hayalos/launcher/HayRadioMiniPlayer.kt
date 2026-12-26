@@ -205,12 +205,12 @@ internal object HayRadioMini {
         val next=HayRadioMiniPolicy.step(index,delta,allowed.size)
         if(next>=0)select(allowed[next],true) else close()
     }
-    fun setVolume(value:Float){volume=value.coerceIn(0f,1f);muted=false;applyVolume();publish()}
-    fun adjust(delta:Float)=setVolume(volume+delta)
-    fun setCollapsed(value:Boolean){collapsed=value}
-    fun setAutoCollapse(value:Boolean){autoCollapse=value;ctx?.let{prefs(it).edit().putBoolean("auto_collapse",value).apply()}}
+    fun changeVolume(value:Float){volume=value.coerceIn(0f,1f);muted=false;applyVolume();publish()}
+    fun adjust(delta:Float)=changeVolume(volume+delta)
+    fun changeCollapsed(value:Boolean){collapsed=value}
+    fun changeAutoCollapse(value:Boolean){autoCollapse=value;ctx?.let{prefs(it).edit().putBoolean("auto_collapse",value).apply()}}
     fun toggleMute(){muted=!muted;applyVolume();publish()}
-    fun setNight(value:Boolean){night=value;ctx?.let{prefs(it).edit().putBoolean("night",value).apply()};applyVolume();publish()}
+    fun changeNightMode(value:Boolean){night=value;ctx?.let{prefs(it).edit().putBoolean("night",value).apply()};applyVolume();publish()}
     private fun applyVolume(){player?.volume=HayRadioMiniPolicy.effectiveVolume(volume,muted,night,gain)}
     fun move(value:String){placement=HayRadioMiniPolicy.position(value);ctx?.let{prefs(it).edit().putString("placement",placement).apply()}}
     fun applyThemePlacement(themeId:String){
@@ -287,7 +287,7 @@ internal object HayRadioMini {
     var restoreToggleFocus by remember{mutableStateOf(false)}
     fun toggleCollapsed(){
         restoreToggleFocus=true
-        HayRadioMini.setCollapsed(!HayRadioMini.collapsed)
+        HayRadioMini.changeCollapsed(!HayRadioMini.collapsed)
     }
     LaunchedEffect(collapsed,restoreToggleFocus){
         if(restoreToggleFocus){
@@ -349,7 +349,7 @@ internal object HayRadioMini {
         if(canAutoCollapse){
             delay(12_000L)
             if(HayRadioMiniPolicy.canAutoCollapse(HayRadioMini.autoCollapse,HayRadioMini.playing,
-                focused,settings,voice.enabled,HayRadioMini.collapsed))HayRadioMini.setCollapsed(true)
+                focused,settings,voice.enabled,HayRadioMini.collapsed))HayRadioMini.changeCollapsed(true)
         }
     }
     val micAction:()->Unit={settings=true;if(!voice.enabled)toggleVoice()}
@@ -459,11 +459,11 @@ internal object HayRadioMini {
             Row{listOf("top" to "Üst","bottom" to "Alt","left" to "Sol","right" to "Sağ").forEach{(key,label)->HayTvTextButton(onClick={HayRadioMini.move(key)},modifier=Modifier.weight(1f)){Text(if(HayRadioMini.placement==key)"✓ $label" else label)}}}
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){Text("Otomatik küçült");Text("12 sn odak dışında ve yayın oynarken",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-                Switch(checked=HayRadioMini.autoCollapse,onCheckedChange=HayRadioMini::setAutoCollapse,modifier=Modifier.hayTvFocusOutline())
+                Switch(checked=HayRadioMini.autoCollapse,onCheckedChange=HayRadioMini::changeAutoCollapse,modifier=Modifier.hayTvFocusOutline())
             }
             Text("Ses • %${(HayRadioMini.volume*100).toInt()}")
             Row{HayTvTextButton(onClick={HayRadioMini.adjust(-.05f)}){Text("Azalt")};HayTvTextButton(onClick={HayRadioMini.adjust(.05f)}){Text("Artır")}}
-            Row(verticalAlignment=Alignment.CenterVertically){Text("Gece modu",Modifier.weight(1f));Switch(checked=HayRadioMini.night,onCheckedChange=HayRadioMini::setNight,modifier=Modifier.hayTvFocusOutline())}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Gece modu",Modifier.weight(1f));Switch(checked=HayRadioMini.night,onCheckedChange=HayRadioMini::changeNightMode,modifier=Modifier.hayTvFocusOutline())}
             Row(verticalAlignment=Alignment.CenterVertically){
                 Text(if(showMeter&&measuredLevel<0f)"Ses ölçer • cihaz desteği aranıyor" else "Gerçek ses ölçer",Modifier.weight(1f),fontSize=12.sp)
                 Switch(checked=showMeter,onCheckedChange={enabled->
@@ -548,7 +548,7 @@ internal object HayRadioMini {
                 if(HayRadioMini.muted)"Sesi aç" else "Sessize al",ink,accent,selected=HayRadioMini.muted,
                 small=small,onClick=HayRadioMini::toggleMute)
             val output=HayRadioMiniPolicy.effectiveVolume(HayRadioMini.volume,HayRadioMini.muted,HayRadioMini.night,1f)
-            HayTvSlider(value=HayRadioMini.volume,onValueChange={HayRadioMini.setVolume(it)},modifier=Modifier.weight(1f).semantics{contentDescription="Radyo ses düzeyi"},
+            HayTvSlider(value=HayRadioMini.volume,onValueChange={HayRadioMini.changeVolume(it)},modifier=Modifier.weight(1f).semantics{contentDescription="Radyo ses düzeyi"},
                 colors=SliderDefaults.colors(thumbColor=accent,activeTrackColor=accent,inactiveTrackColor=ink.copy(alpha=.20f)))
             if(!small)Text("%${(output*100).toInt()}",color=ink,fontSize=11.sp)
         }

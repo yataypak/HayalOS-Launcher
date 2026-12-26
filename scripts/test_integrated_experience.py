@@ -16,6 +16,18 @@ class IntegratedExperienceTests(unittest.TestCase):
         preview=(D/"HayalInformationUi.kt").read_text()
         self.assertIn("confirmButton = { TextButton(enabled = reviewed",preview)
         self.assertIn("createShareIntent(context, report)",preview)
+    def test_promotion_uses_real_theme_catalog_and_official_links(self):
+        ui=(D/"HayalInformationUi.kt").read_text()
+        self.assertIn('Themes.forEach { item ->',ui)
+        self.assertIn('about-theme-',ui)
+        self.assertIn('HayalInformationContent.PROMOTION',ui)
+        self.assertIn('HayalInformationContent.PWA',ui)
+        self.assertIn('Doğrulanmış ekran galerisi',ui)
+        promo=Path("docs/promotion/index.html").read_text()
+        self.assertEqual(12,promo.count('<article class="theme">'))
+        self.assertEqual(8,promo.count('<article class="shot">'))
+        for path in re.findall(r'(?:src|data-src)="(assets/[^"]+)"',promo):
+            self.assertTrue((Path("docs/promotion")/path).is_file(),path)
     def test_legacy_remote_url_uses_one_canonical_pwa(self):
         remote=(D/"HayTvPhoneRemote.kt").read_text()
         self.assertIn('path == "/" || path == "/legacy"',remote)

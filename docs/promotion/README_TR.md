@@ -1,5 +1,33 @@
 # HayalOS Launcher tanıtım paketi
 
+## 12 tema • Görsel koleksiyon
+
+[![APK sürümleri](https://img.shields.io/badge/APK-S%C3%BCr%C3%BCmler-168264?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/releases) [![HayCast](https://img.shields.io/badge/HayCast-PWA-31568D?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/releases/tag/latest-pwa) [![Kılavuz](https://img.shields.io/badge/Kullan%C4%B1m-K%C4%B1lavuzu-A87A30?style=for-the-badge)](../HAYALOS-TAM-UYGULAMA-REHBERI.md) [![Destek](https://img.shields.io/badge/Destek-GitHub-485B72?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/issues)
+
+**Önizleme:** Yeni kaynak kodu ile yayımlanmış APK aynı sürüm olmayabilir. Görseller açıkça önceki emülatör veya onaylı tasarım konsepti olarak etiketlidir. Gerçek güncel çekimler yalnız doğrulanmış imzalı APK galerisinde yayımlanır.
+
+| Koleksiyon | Koleksiyon |
+| :---: | :---: |
+| **HayalOS**<br>![HayalOS Önceki emülatör](assets/themes/midnight.webp)<br>Önceki emülatör · Mat lacivert | **Doğa**<br>![Doğa Önceki emülatör](assets/themes/skin-nature.webp)<br>Önceki emülatör · Orman ve toprak |
+| **İslami**<br>![İslami Önceki emülatör](assets/themes/skin-islamic.webp)<br>Önceki emülatör · Zümrüt ve altın | **Uzay**<br>![Uzay Önceki emülatör](assets/themes/skin-space.webp)<br>Önceki emülatör · Gece mavisi |
+| **Aurora Glass**<br>![Aurora Glass Konsept](assets/designs/aurora-glass.webp)<br>Konsept · Mor ve turkuaz | **Obsidian Cinema**<br>![Obsidian Cinema Konsept](assets/designs/obsidian-cinema.webp)<br>Konsept · Siyah, amber ve bakır |
+| **Solar Luxe**<br>![Solar Luxe Konsept](assets/designs/solar-luxe.webp)<br>Konsept · Aydınlık mercan ve mavi | **Nova Command**<br>![Nova Command Konsept](assets/designs/nova-command.webp)<br>Konsept · Sol menü, sağ dock |
+| **Mosaic Pro**<br>![Mosaic Pro Konsept](assets/designs/mosaic-pro.webp)<br>Konsept · Zümrüt modüler kartlar | **Ivory Lounge**<br>![Ivory Lounge Konsept](assets/designs/ivory-lounge.webp)<br>Konsept · Fildişi ve bordo |
+| **Hayal Aurora TV**<br>![Hayal Aurora TV Yeni konsept](assets/designs/aurora-tv.webp)<br>Yeni konsept · Sinematik vitrin, üst radyo | **Hayal Gold Vista**<br>![Hayal Gold Vista Yeni konsept](assets/designs/gold-vista.webp)<br>Yeni konsept · Altın raflar, sağ radyo |
+
+## HayPlayer tasarımları
+
+| Atlas | Prism |
+| :---: | :---: |
+| ![Atlas konsepti](assets/designs/atlas.webp) | ![Prism konsepti](assets/designs/prism.webp) |
+| **Signature** | **Canlı TV** |
+| ![Signature konsepti](assets/designs/signature.webp) | ![Canlı TV konsepti](assets/designs/tv.webp) |
+| **Film** | **Dizi** |
+| ![Film konsepti](assets/designs/film.webp) | ![Dizi konsepti](assets/designs/series.webp) |
+
+*Bu görseller onaylı tasarım konseptleridir.* [Player düzenleri](../HAYPLAYER_ADAPTIVE_LAYOUTS.md) · [HayRadio mini](../HAYRADIO_MINI.md) · [Mobil uyumlu HTML tanıtımı](index.html)
+
+
 ![Kapak](assets/banners/kapak.png)
 
 HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve radyoyu bir araya getiren açık kaynaklı bir ana ekran uygulamasıdır. Kumandayla rafları düzenleyebilir, HayCast ile telefonunuzu kullanabilir ve HayBook’ta kendi kitaplarınızı okuyabilirsiniz.

@@ -19,15 +19,25 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 **[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [İletişim: info@hayalos.tech](mailto:info@hayalos.tech) · [Kaynak kod ve sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
 
+## Tasarım koleksiyonu
+
+[![12 tema • tanıtım](https://img.shields.io/badge/12_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
+
+| Hayal Aurora TV | Hayal Gold Vista |
+| :---: | :---: |
+| ![Hayal Aurora TV tasarım konsepti](docs/promotion/assets/designs/aurora-tv.webp) | ![Hayal Gold Vista tasarım konsepti](docs/promotion/assets/designs/gold-vista.webp) |
+
+*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [Tüm 12 temanın görsel tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
+
 ## Güncel özellikler
 
 [Kalan işler](docs/KALAN_ISLER.md) · [Görev takibi](docs/MASTER_TASK_CHECKLIST.md) · [Kumanda ekranları (v71 çekimleri)](docs/screenshots/pwa-v71/) · [Tasarım referansları](docs/design-references/)
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-| 12 tema | 9 kumanda görünümü | 3 ortak + 3 temaya özel Player görünümü | 419 ayar katalog satırı |
+| 12 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
 | --- | --- | --- | --- |
-| Nova Command, Mosaic Pro, Ivory Lounge | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass / Canlı Merkez | Denetim kapsamı |
+| Nova Command, Mosaic Pro, Ivory Lounge | Klasik ve premium PWA seçenekleri | Atlas / Prism / Signature / İçeriğe Özel ve önceki düzenler | Denetim kapsamı |
 
 ### 12 tema ve kişiselleştirme
 

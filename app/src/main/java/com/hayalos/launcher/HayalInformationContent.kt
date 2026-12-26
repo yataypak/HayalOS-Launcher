@@ -11,6 +11,8 @@ internal object HayalInformationContent {
     const val RELEASES = REPOSITORY + "/releases"
     const val ISSUES = REPOSITORY + "/issues"
     const val NEW_ISSUE = ISSUES + "/new"
+    const val PROMOTION = REPOSITORY + "/blob/main/docs/promotion/README_TR.md"
+    const val PWA = RELEASES + "/tag/latest-pwa"
     const val GUIDE = REPOSITORY + "/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md"
 
     data class GuideSection(val id: String, val category: String, val title: String, val steps: List<String>)
@@ -24,7 +26,7 @@ internal object HayalInformationContent {
             "Kontrol merkezi, kurulum, izinler, uygulamalar ve kişiselleştirme alanlarına hızlı bağlantılarını kullan."
         )),
         GuideSection("home", "Ana ekran", "Ana ekran, poster, raflar ve widget'lar", listOf(
-            "HayalOS'un temaları ortak özellikleri paylaşır; Nova Command, Mosaic Pro ve Ivory Lounge gibi düzenlerde kart, poster, yan alan ve gezinme yerleşimi farklı olabilir.",
+            "HayalOS'un temaları ortak özellikleri paylaşır; Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV ve Hayal Gold Vista gibi düzenlerde kart, poster, yan alan ve gezinme yerleşimi farklı olabilir.",
             "Ana ekran kartlarında OK/Enter ile aç, desteklenen kartlarda uzun basarak görünüm ve yönetim seçeneklerini kullan. Sağ/sol aynı rafta, yukarı/aşağı raflar arasında gezinir.",
             "Ana ekranın uygun öğelerinde uzun basarak renk, boyut, yazı, çerçeve ve simge ayarlarına ulaş. Seçili öğenin ayarları otomatik kaydedilir; sunulan Geri al düğmesiyle son değişiklikleri geri alabilirsin.",
             "Saat, hava durumu, namaz, takvim, zamanlayıcı, Kur’an, medya ve devam gibi mevcut widget'ları seç. İçerik erişimi uygulamanın paylaştığı veri, cihaz ve ağ desteğine bağlıdır.",
@@ -56,6 +58,9 @@ internal object HayalInformationContent {
         GuideSection("player", "HayPlayer", "HayPlayer kaynaklar, yayın ve oynatma", listOf(
             "Kaynak Merkezi'nden yalnızca kullanım hakkına sahip olduğun M3U, URL, Xtream, desteklenen portal veya dosya kaynağını ekle. Topluluk TV/radyo dizinleri lisans garantisi değildir; kişisel ekleme onayı yayın hakkının yerini tutmaz.",
             "Canlı TV, film, dizi ve radyo raflarından uygun içeriğe geç. Kumanda ve dokunmatik oynatıcı kontrolleriyle kanal, ses, altyazı, ekran oranı ve gerçek mevcut kalite seçeneklerini yönet.",
+            "Player görünümünden Atlas, Prism, Signature veya İçeriğe Özel seç. Canlı TV için EPG ve kanal listesi, film için içerik ve ilerleme, dizi için gerçek sezon/bölüm verilerine göre kontroller değişir.",
+            "HayRadio Mini desteklenen radyo istasyonlarını HayalOS içinde üst, alt, sol ve sağ konumlarda dinlemene izin verir. Gece ve uyku ayarı, bildirim alarmı, sesli komut ve izinli HayCast kontrolü cihaz desteğine bağlıdır.",
+            "Kaynak Merkezi dört sekmede kaynakları, hazır kaynakları, ekleme ve sağlık bilgilerini sunar. Sunucu erişim testi yayın kalitesini veya lisansı doğrulamaz. EPG hatırlatıcıları bildirim izni ve gerçek program bilgisine bağlıdır.",
             "Kalite, altyazı ve ses dilleri akışın gerçekten sunduğu seçeneklere bağlıdır. Fragmanlar ve gömülü YouTube içerikleri yayıncının izinlerine, ağa ve bölge koşullarına bağlıdır.",
             "Kayıt ve zaman kaydırma yalnız uygun akışlarda ve yeterli cihaz alanı/izinleriyle çalışır. Zamanlı kayıt; kaynağın oturum, protokol ve yayın özelliklerine bağlıdır. Kayıt, kopyalama ve paylaşım için ayrıca yetkin olmalıdır.",
             "Bir kanal başlamıyorsa kaynağın geçerli olduğundan, bağlantının gerçek bir medya akışı sunduğundan ve cihazın ağ/codec desteğinden emin ol. Parola veya erişim belirteci içeren kaynak adreslerini destek mesajına ekleme."

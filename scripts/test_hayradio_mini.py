@@ -1,10 +1,19 @@
 import pathlib
+import re
 import unittest
 import xml.etree.ElementTree as ET
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PKG=ROOT/"app/src/main/java/com/hayalos/launcher"
 class HayRadioMiniContracts(unittest.TestCase):
+    def test_delegated_radio_properties_do_not_share_jvm_setter_signatures(self):
+        mini=(PKG/"HayRadioMiniPlayer.kt").read_text()
+        controller=mini.split("internal object HayRadioMini",1)[1].split("@Composable",1)[0]
+        properties=re.findall(r"^\s+var (\w+) by mutable\w*StateOf\(",controller,re.M)
+        self.assertTrue({"volume","night","collapsed","autoCollapse"}.issubset(properties))
+        for prop in properties:
+            setter="set"+prop[0].upper()+prop[1:]
+            self.assertNotRegex(controller,r"fun\s+"+setter+r"\s*\(")
     def test_handoff_stops_full_player_before_start(self):
         player=(PKG/"HayTvPlayer.kt").read_text()
         fn=player.split("fun minimizeRadioTo",1)[1].split("fun exitPlayerPlayback",1)[0]
@@ -42,7 +51,7 @@ class HayRadioMiniContracts(unittest.TestCase):
         self.assertIn("HayRadioMiniLayout.HORIZONTAL_COMPACT",mini)
         self.assertIn("HayRadioMiniPolicy.canAutoCollapse",mini)
         self.assertIn("HayRadioMiniPolicy.statusLabel",mini)
-        self.assertIn("HayRadioMini.setVolume",mini)
+        self.assertIn("HayRadioMini.changeVolume",mini)
         self.assertIn("Radyo çubuğunu aç",mini)
         self.assertIn("Radyo çubuğunu küçült",mini)
         self.assertIn("Modifier.focusRequester(collapseFocus)",mini)

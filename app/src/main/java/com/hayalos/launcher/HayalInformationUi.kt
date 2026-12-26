@@ -42,7 +42,7 @@ internal fun launchHayalInfoLink(context: Context, address: String): Boolean {
     // Keep this entry point limited to the fixed public project destinations.
     val official = setOf(HayalInformationContent.WEBSITE, HayalInformationContent.REPOSITORY,
         HayalInformationContent.RELEASES, HayalInformationContent.ISSUES, HayalInformationContent.NEW_ISSUE,
-        HayalInformationContent.GUIDE, "mailto:" + HayalInformationContent.EMAIL,
+        HayalInformationContent.GUIDE, HayalInformationContent.PROMOTION, HayalInformationContent.PWA, "mailto:" + HayalInformationContent.EMAIL,
         "https://creativecommons.org/licenses/by/3.0/")
     if (address !in official) return false
     return runCatching {
@@ -186,10 +186,11 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
             if (ui != null) InfoActionStrip(listOf(
                 InfoAction("Kullanım kılavuzu") { ui.go("guide") },
                 InfoAction("Güncellemeler") { ui.go("update") },
-                InfoAction("İletişim") { ui.go("contact") }
+                InfoAction("İletişim") { ui.go("contact") },
+                InfoAction("Temaları keşfet") { section = "Temalar ve tanıtım" }
             ), "about-quick-links")
         }
-        InfoActionStrip(listOf("Genel bakış", "Cihaz ve bileşenler", "İletişim ve destek", "Lisans ve gizlilik")
+        InfoActionStrip(listOf("Genel bakış", "Temalar ve tanıtım", "Cihaz ve bileşenler", "İletişim ve destek", "Lisans ve gizlilik")
             .map { label -> InfoAction((if (section == label) "✓ " else "") + label) { section = label } }, "about-sections")
         when (section) {
             "Cihaz ve bileşenler" -> InformationCard("Cihaz ve isteğe bağlı bileşenler") {
@@ -208,6 +209,39 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
                 InfoText("Kurulu bileşen durumu işlevin her cihazda çalıştığını garanti etmez. Dil paketi, cihaz, izin ve dosya türü gereksinimleri ayrıca geçerlidir.", muted = true)
                 if (ui != null) InfoActionStrip(listOf(InfoAction("Modüller") { ui.go("modules") },
                     InfoAction("İzin merkezi") { ui.go("permissions") }, InfoAction("Performans") { ui.go("perf") }))
+            }
+            "Temalar ve tanıtım" -> {
+                InformationCard("Tema koleksiyonu • ${Themes.size}") {
+                    InfoText("Kurulu paketteki gerçek tema kimlikleri ve renkleri. Doğrulanmış APK görüntüleri kullanım kılavuzu galerisinde görünür.", muted = true)
+                    Themes.forEach { item ->
+                        val themeShape = premiumControlShape(theme, 10.dp)
+                        Row(Modifier.fillMaxWidth().clip(themeShape).background(item.panelFill)
+                            .border(1.dp, item.border1, themeShape).padding(10.dp).testTag("about-theme-${item.id}"),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, color = homeInk(item), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(item.tagline, color = homeMuted(item), fontSize = 11.sp)
+                            }
+                            listOf(item.hues.a, item.panelFill, item.border1).forEach { swatch ->
+                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(swatch)
+                                    .border(1.dp, item.border1, RoundedCornerShape(6.dp)))
+                            }
+                        }
+                    }
+                    if (ui != null) InfoActionStrip(listOf(
+                        InfoAction("Doğrulanmış ekran galerisi") { ui.go("guide") },
+                    ), "about-theme-guide")
+                }
+                InformationCard("HayPlayer ve HayRadio") {
+                    InfoText("Klasik, Cinema Glass, Canlı Merkez, Atlas, Prism, Signature ve İçeriğe Özel. TV, film ve dizi kontrolleri gerçek içerik bilgisine göre uyarlanır.")
+                    InfoText("HayRadio Mini, dört konum, gece modu, uyku zamanlayıcı ve desteklenen sesli komutları sunar. HayalOS dışında gizli oynatma yapmaz.")
+                    InfoActionStrip(listOf(
+                        InfoAction("Resmî tanıtım") { launchHayalInfoLink(context, HayalInformationContent.PROMOTION) },
+                        InfoAction("APK sürümleri") { launchHayalInfoLink(context, HayalInformationContent.RELEASES) },
+                        InfoAction("HayCast PWA") { launchHayalInfoLink(context, HayalInformationContent.PWA) },
+                        InfoAction("Destek") { launchHayalInfoLink(context, HayalInformationContent.ISSUES) }
+                    ), "about-promotion-links")
+                }
             }
             "İletişim ve destek" -> HayalSupportCards()
             "Lisans ve gizlilik" -> HayalLegalInformation()
