@@ -182,6 +182,20 @@ class LauncherGalleryTest {
                 screen.onNodeWithTag("html-native-"+Themes[index].id,useUnmergedTree=true).assertExists()
                 val expected=when(html){PremiumHomeLayout.ECLIPSE->"stage";PremiumHomeLayout.TERRA->"atelier";PremiumHomeLayout.GOLD_AURORA->"stage";else->"hero"}
                 screen.onNodeWithTag("html-home-"+expected,useUnmergedTree=true).assertExists()
+                val ordered=when(html){
+                    PremiumHomeLayout.ECLIPSE->listOf("stage","catalog","apps")
+                    PremiumHomeLayout.TERRA->listOf("atelier","apps")
+                    PremiumHomeLayout.GOLD_AURORA->listOf("stage","history","apps")
+                    PremiumHomeLayout.SKY->listOf("hero","apps","history","catalog","radio")
+                    PremiumHomeLayout.NEON->listOf("apps","hero","catalog","history","radio")
+                    PremiumHomeLayout.THEATER->listOf("hero","catalog","apps","radio")
+                    else->emptyList()
+                }
+                val rectangles=ordered.mapNotNull{tag->screen.onAllNodesWithTag("html-home-"+tag,useUnmergedTree=true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot}
+                assertTrue(rectangles.size>=2)
+                rectangles.zipWithNext().forEach{(before,after)->
+                    assertTrue("HTML reference regions are not allowed to overlap: ${Themes[index].id}",before.bottom<=after.top+1f)
+                }
             }
             if(page==1&&html.htmlReference)screen.onNodeWithTag("settings-reference-"+ReferenceSettingsLayout.forTheme(Themes[index].id,true).name.lowercase()).assertExists()
             if(page==1&&Themes[index].id=="skin-nova-command")screen.onNodeWithTag("settings-reference-nova").assertExists()
