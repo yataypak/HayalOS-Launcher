@@ -55,6 +55,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Close
@@ -110,6 +113,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -557,7 +561,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val compactLayout = configuration.screenWidthDp < 760 || configuration.screenHeightDp < 400
     val shortLayout = configuration.screenHeightDp < 420
     val htmlAppLayout=PremiumHomeLayout.forWindow(LocalTheme.current.id,configuration.screenWidthDp.toFloat(),configuration.screenHeightDp.toFloat())
-    val htmlAppColumns=when(htmlAppLayout){PremiumHomeLayout.ECLIPSE,PremiumHomeLayout.TERRA->4;PremiumHomeLayout.GOLD_AURORA,PremiumHomeLayout.SKY,PremiumHomeLayout.THEATER->5;PremiumHomeLayout.NEON->6;else->0}
+    val htmlAppColumns=if(htmlAppLayout==PremiumHomeLayout.TERRA)3 else if(htmlAppLayout.htmlReference)4 else 0
+    val htmlCardStyle=ThemeElementAppearancePrefs.get(LocalContext.current,LocalTheme.current.id,"html.cards")
+    val htmlAppTileHeight=(configuration.screenHeightDp*(if(htmlAppLayout==PremiumHomeLayout.TERRA)175f else 271f)/720f*(if(htmlCardStyle.width>2)1.15f else 1f)).dp.coerceAtLeast(90.dp)
     val layoutPrefs = LocalContext.current.getSharedPreferences("hayalos_app_center_layout", Context.MODE_PRIVATE)
     val iconSizes = listOf(36, 44, 52, 60)
     val gridSizes = listOf(100, 116, 132, 148)
@@ -566,8 +572,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab in AppTabs || initialTab.startsWith("Klasör:") || initialTab.startsWith("Grup:")) initialTab else "Tümü") }
     var appQuery by rememberSaveable { mutableStateOf("") }
     var showAppSearch by rememberSaveable { mutableStateOf(false) }
+    var htmlAppTools by rememberSaveable(htmlAppLayout.name){mutableStateOf(!htmlAppLayout.htmlReference)}
     var listMode by rememberSaveable { mutableStateOf(layoutPrefs.getBoolean("list_mode", false)) }
-    var showGroupShelf by rememberSaveable { mutableStateOf(layoutPrefs.getBoolean("groups_visible", !shortLayout)) }
+    var showGroupShelf by rememberSaveable { mutableStateOf(layoutPrefs.getBoolean("groups_visible", !shortLayout&&!htmlAppLayout.htmlReference)) }
     var groupPicker by rememberSaveable { mutableStateOf(false) }
     var groupEditor by rememberSaveable { mutableStateOf(false) }
     var editTab by rememberSaveable { mutableStateOf("") }
@@ -629,14 +636,20 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val query = appQuery.trim()
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
-    val shortcuts=listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
+    val appContext=LocalContext.current
+    val moduleShortcuts=if(htmlAppLayout.htmlReference&&tab=="Tümü")listOf(
+        Triple("HayPlayer",Icons.Rounded.LiveTv,"haytv"),Triple("HayBook",Icons.Rounded.MenuBook,"haybook"),Triple("HayCast",Icons.Rounded.Cast,"haycast")
+    ).filter{HayalSections.pageEnabled(appContext,it.third)}.map{it.first to it.second}else emptyList()
+    val shortcuts=(moduleShortcuts+listOf("Sistem ayarları" to Icons.Rounded.Settings,"Tema ayarları" to Icons.Rounded.Palette)).filter{(label,_)->tab in setOf("Tümü","Sistem")&&(query.isBlank()||label.contains(query,true))}
+    val appTileHeight=if(htmlAppColumns>0&&!listMode)htmlAppTileHeight else maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)
     val h = LocalTheme.current.hues
     // Kategori seçildiğinde kaydırma konumu kendi bölüm anahtarıyla hatırlanır ve geçerli öğe sayısına göre sınırlanır.
     val gridSection = "apps_grid_${tab}"
     val gridState = rememberHayalLazyGridState(gridSection, itemCount = shortcuts.size + list.size, itemIds = shortcuts.map { "sc_${it.first}" } + list.map { it.pkg })
     CompositionLocalProvider(LocalFocusSection provides gridSection) {
     Column(Modifier.fillMaxSize().padding(horizontal = if (compactLayout) 7.dp else 18.dp, vertical = 4.dp)) {
-        Row(
+        if(htmlAppLayout.htmlReference)HtmlModuleHeader(LocalTheme.current,"apps",Modifier.height((configuration.screenHeightDp*(79f/720f)).dp.coerceIn(40.dp,64.dp)),onBack,{htmlAppTools=!htmlAppTools})
+        if(htmlAppTools||!htmlAppLayout.htmlReference)Row(
             Modifier.fillMaxWidth().padding(horizontal = if (compactLayout) 2.dp else 10.dp, vertical = 3.dp)
                 .clip(RoundedCornerShape(if (compactLayout) 16.dp else 22.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current))
@@ -711,7 +724,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+        if(htmlAppTools||!htmlAppLayout.htmlReference)LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(categoryChoices, key = { it }) { choice ->
                 val shape = RoundedCornerShape(8.dp)
                 FocusBox(Modifier.height(if (compactLayout) 30.dp else 36.dp), shape,
@@ -726,7 +739,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 }
             }
         }
-        if (tab == "Tümü" && query.isBlank()) {
+        if (tab == "Tümü" && query.isBlank() && (!htmlAppLayout.htmlReference||htmlAppTools&&showGroupShelf)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(LocalTheme.current))
                 .border(1.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -759,8 +772,9 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                 GlassButton("Grubu düzenle", Icons.Rounded.Edit) { openGroupEditor(tab) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if(htmlAppTools||!htmlAppLayout.htmlReference)Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${if (tab == "Tümü") "Tüm uygulamalar" else tab.substringAfter(":")} (${list.size})", color = homeInk(LocalTheme.current), fontSize = if (compactLayout) 12.sp else 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            if(htmlAppLayout.htmlReference&&tab=="Tümü")GlassButton(if(showGroupShelf)"Grupları gizle" else "Grupları göster",Icons.Rounded.Dashboard){showGroupShelf=!showGroupShelf;layoutPrefs.edit().putBoolean("groups_visible",showGroupShelf).apply()}
             GlassButton(if (listMode) "Liste" else "Izgara", Icons.Rounded.Apps, selected = listMode) { listMode = !listMode; layoutPrefs.edit().putBoolean("list_mode", listMode).apply() }
         }
         if (list.isEmpty() && shortcuts.isEmpty()) {
@@ -819,16 +833,21 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         if (list.isNotEmpty() || shortcuts.isNotEmpty()) LazyVerticalGrid(
-            columns = if (listMode) GridCells.Fixed(1) else if(htmlAppColumns>0)GridCells.Fixed(htmlAppColumns) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+            columns = if (listMode) GridCells.Fixed(1) else if(htmlAppColumns>0)GridCells.Fixed(htmlAppColumns) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth().testTag("html-app-grid"), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->
                 item(key="hayal_settings_shortcut_"+i){
-                    FocusBox(Modifier.fillMaxWidth().height(maxOf(if(compactLayout)50.dp else 58.dp,appIconDp+12.dp)),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={if(label=="Sistem ayarları")ui.system(Settings.ACTION_SETTINGS) else ui.go("theme_settings")}){focused->
-                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(LocalTheme.current,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(LocalTheme.current,focused),RoundedCornerShape(10.dp)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    FocusBox(Modifier.fillMaxWidth().height(appTileHeight),RoundedCornerShape(10.dp),scaleOnFocus=false,onClick={when(label){
+                        "Sistem ayarları"->ui.system(Settings.ACTION_SETTINGS);"HayPlayer"->ui.go("haytv");"HayBook"->ui.go("haybook");"HayCast"->ui.go("haycast");else->ui.go("theme_settings")
+                    }}){focused->
+                        val card=Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(LocalTheme.current,focused)).border(if(focused)2.dp else 1.dp,hayalOutline(LocalTheme.current,focused),RoundedCornerShape(10.dp)).padding(8.dp)
+                        val content:@Composable ()->Unit={
                             Box(Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)).background(h.a.copy(alpha=.19f)),contentAlignment=Alignment.Center){Icon(icon,label,tint=homeInk(LocalTheme.current),modifier=Modifier.size(24.dp))}
-                            Text(label,color=homeInk(LocalTheme.current),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
+                            Text(label,color=homeInk(LocalTheme.current),fontSize=if(htmlAppColumns>0&&!listMode)16.sp else 12.sp,fontWeight=FontWeight.SemiBold,maxLines=2)
                         }
+                        if(htmlAppColumns>0&&!listMode)Column(card,horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterVertically)){content()}
+                        else Row(card,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){content()}
                     }
                 }
             }
@@ -846,7 +865,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                     else RoundedCornerShape(10.dp)
                 val appScale = if (appCustomized) themeElementSizeScale(appAppearance).then(themeElementMotion(appAppearance)) else Modifier
                 FocusBox(
-                    Modifier.fillMaxWidth().height(maxOf(if (compactLayout) 50.dp else 58.dp, appIconDp + 12.dp)).then(appScale),
+                    Modifier.fillMaxWidth().height(appTileHeight).then(if(htmlAppColumns>0&&htmlCardStyle.shadow>0)Modifier.shadow((htmlCardStyle.shadow*2).dp,appShape)else Modifier).then(appScale),
                     appShape,
                     focusSection = gridSection,
                     focusKey = "app_card",
@@ -865,7 +884,12 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
                             appShape
                         )
                     ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if(htmlAppColumns>0&&!listMode)Column(Modifier.fillMaxSize().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterVertically)){
+                            Image(app.icon,app.label,Modifier.size((appIconDp*1.25f)).clip(RoundedCornerShape(10.dp)))
+                            if(cfg.appShowLabels.value)Text(app.label,color=if(appCustomized)Color(appAppearance.foreground)else homeInk(LocalTheme.current),fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+                            if(cfg.appShowUsageCount.value)Text("${store.counts[app.pkg] ?: 0} kez açıldı",color=homeMuted(LocalTheme.current),fontSize=10.sp)
+                            if(cfg.appShowFavoriteMarks.value&&app.pkg in store.favorites)Icon(Icons.Rounded.Star,"Favori",tint=h.a,modifier=Modifier.size(14.dp))
+                        }else Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Image(app.icon, app.label, Modifier.size(appIconDp).clip(RoundedCornerShape(8.dp)))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 if (cfg.appShowLabels.value) Text(app.label, color = if (appCustomized) Color(appAppearance.foreground) else homeInk(LocalTheme.current),
@@ -2930,6 +2954,8 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = if (shortLandscape) 3.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (shortLandscape) 4.dp else 9.dp)
         ) {
+            if(referenceSettings in setOf(ReferenceSettingsLayout.HTML_LEFT,ReferenceSettingsLayout.HTML_RIGHT)&&categoriesOnly&&!fullSettingsCatalog)
+                HtmlModuleHeader(activeTheme,"settings",Modifier.height(49.dp),{goBack()})
             Row(
                 Modifier.fillMaxWidth().height(if(shortLandscape)42.dp else 46.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2942,14 +2968,20 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                         color = homeMuted(activeTheme), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FocusBox(Modifier.height(42.dp).width(54.dp), RoundedCornerShape(12.dp), onClick = { goBack() }) { focused ->
-                    Text("Geri", color = if (focused) homeFocus(activeTheme) else homeInk(activeTheme), fontSize = 12.sp)
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Geri", color = if (focused) homeFocus(activeTheme) else homeInk(activeTheme), fontSize = 12.sp)}
                 }
                 val (settingsSearchEditing, settingsKeyboardGate) = rememberTvKeyboardGate()
-                OutlinedTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
-                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).testTag("settings-search").then(settingsKeyboardGate),
-                    singleLine=true,placeholder={Text("Ayar ara",color=homeMuted(activeTheme),fontSize=11.sp)},
-                    textStyle=androidx.compose.ui.text.TextStyle(fontSize=11.sp),
-                    colors=OutlinedTextFieldDefaults.colors(focusedTextColor=homeInk(activeTheme),unfocusedTextColor=homeInk(activeTheme),focusedBorderColor=LocalTheme.current.hues.a,unfocusedBorderColor=hayalOutline(activeTheme)))
+                var settingsSearchFocused by remember { mutableStateOf(false) }
+                androidx.compose.foundation.text.BasicTextField(value=settingQuery,onValueChange={settingQuery=it},readOnly=!settingsSearchEditing,
+                    modifier=Modifier.width(if(compact)120.dp else 200.dp).height(40.dp).testTag("settings-search").onFocusChanged{settingsSearchFocused=it.hasFocus}.then(settingsKeyboardGate)
+                        .clip(RoundedCornerShape(9.dp)).background(hayalSurfaceBrush(activeTheme,settingsSearchFocused))
+                        .border(1.dp,hayalOutline(activeTheme,settingsSearchFocused),RoundedCornerShape(9.dp)).padding(horizontal=9.dp),
+                    singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=homeInk(activeTheme),fontSize=12.sp),
+                    cursorBrush=androidx.compose.ui.graphics.SolidColor(activeTheme.hues.a),
+                    decorationBox={inner->Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Icon(Icons.Rounded.Search,null,tint=homeMuted(activeTheme),modifier=Modifier.size(16.dp))
+                        Box(Modifier.weight(1f),contentAlignment=Alignment.CenterStart){if(settingQuery.isBlank())Text("Ayar ara",color=homeMuted(activeTheme),fontSize=12.sp);inner()}
+                    }})
                 if(settingQuery.isNotBlank())FocusBox(Modifier.minimumInteractiveComponentSize().size(34.dp),RoundedCornerShape(7.dp),onClick={settingQuery=""}){Icon(Icons.Rounded.Close,"Aramayı temizle",tint=homeInk(activeTheme),modifier=Modifier.size(16.dp))}
             }
 

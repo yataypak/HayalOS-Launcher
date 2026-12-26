@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -116,11 +118,12 @@ class LauncherGalleryTest {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val drawn = AtomicReference<Pair<Int, Int>?>(null)
         val captured = mutableSetOf<String>()
+        val nativeGeometry=org.json.JSONObject()
         screen.setContent {
             val frame = ui.cfg.theme.intValue to mode.intValue
             val theme = Themes[frame.first]
             SideEffect { ThemeAppearanceScope.activate(theme.id) }
-            CompositionLocalProvider(LocalTheme provides theme, LocalHues provides theme.hues) {
+            CompositionLocalProvider(LocalTheme provides theme, LocalHues provides theme.hues, LocalUiCtx provides ui) {
                 key(theme.id, frame.second) {
                 Box(Modifier.fillMaxSize().testTag("gallery-frame-${theme.id}-${frame.second}").drawWithContent {
                     drawContent()
@@ -135,6 +138,7 @@ class LauncherGalleryTest {
                         4 -> PhoneEditCenterPage({})
                         5 -> HayTvPlayerPage(onBack={},initialEntry=fixtureChannels.first(),initialCatalog=fixtureChannels,
                             initialSources=listOf(fixtureSource),initialPrograms=fixturePrograms)
+                        6 -> AppsPage(ui,ui.apps,"Tümü") {}
                     }
                 }
                 }
@@ -197,6 +201,19 @@ class LauncherGalleryTest {
                     assertTrue("HTML reference regions are not allowed to overlap: ${Themes[index].id}",before.bottom<=after.top+1f)
                 }
             }
+            if(page==0&&html.htmlReference&&html !in setOf(PremiumHomeLayout.GOLD_AURORA,PremiumHomeLayout.TERRA)){
+                val nav=screen.onNodeWithTag("html-home-header",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                listOf("Ana Sayfa","HayPlayer","HayBook","HayCast","Uygulamalar","Ayarlar").forEach{label->
+                    val key=screen.onNodeWithTag("html-nav-"+label,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                    assertTrue("Visible nav button $label: $key",key.width>0f&&key.left>=nav.left-1f&&key.right<=nav.right+1f)
+                }
+            }
+            if(page==5&&html==PremiumHomeLayout.THEATER){
+                val cat=screen.onNodeWithTag("hayplayer_html_theater_categories",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                val title=screen.onNodeWithTag("hayplayer_reference_video_title",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                val rail=screen.onNodeWithTag("hayplayer_context_html_theater_rail",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                assertTrue("Theater title must stay inside video column",title.left>=cat.right-1f&&title.right<=rail.left+1f)
+            }
             if(page==1&&html.htmlReference)screen.onNodeWithTag("settings-reference-"+ReferenceSettingsLayout.forTheme(Themes[index].id,true).name.lowercase()).assertExists()
             if(page==1&&Themes[index].id=="skin-nova-command")screen.onNodeWithTag("settings-reference-nova").assertExists()
             if(page==1&&Themes[index].id=="skin-mosaic-pro")screen.onNodeWithTag("settings-reference-mosaic").assertExists()
@@ -204,6 +221,20 @@ class LauncherGalleryTest {
             if(page==2&&Themes[index].id=="skin-mosaic-pro")screen.onNodeWithTag("haybook-mosaic-cover-grid").assertExists()
             val node=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
             node.assertExists().assertIsDisplayed()
+            if(html.htmlReference){
+                val root=node.fetchSemanticsNode().boundsInRoot
+                val boxes=org.json.JSONArray()
+                screen.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TestTag),useUnmergedTree=true)
+                    .fetchSemanticsNodes().forEach{item->
+                        val tag=item.config[SemanticsProperties.TestTag]
+                        val r=item.boundsInRoot
+                        if(r.width>0&&r.height>0)boxes.put(org.json.JSONObject()
+                            .put("tag",tag).put("x",(r.left-root.left)*1280/root.width)
+                            .put("y",(r.top-root.top)*720/root.height)
+                            .put("w",r.width*1280/root.width).put("h",r.height*720/root.height))
+                    }
+                nativeGeometry.put(name,boxes)
+            }
             // The draw callback alone cannot guarantee that SurfaceControl presented the frame.
             // Capture the Compose window itself for Home/Settings, rather than the potentially
             // stale device compositor used by the earlier gallery.
@@ -269,6 +300,7 @@ class LauncherGalleryTest {
                 capture(index,2,t.id+"-haybook")
                 capture(index,4,t.id+"-haycast")
                 capture(index,5,t.id+"-hayplayer")
+                if(PremiumHomeLayout.forWindow(t.id,960f,540f).htmlReference)capture(index,6,t.id+"-apps")
             }
             // Use the real mini-radio engine and isolated localhost audio fixture.
             IptvVault.save(context,savedSources.filterNot{it.id in setOf(radioSource.id,homeFixtureSource.id)}+homeFixtureSource+radioSource)
@@ -286,7 +318,17 @@ class LauncherGalleryTest {
             screen.runOnIdle{HayRadioMini.applyThemePlacement("skin-gold-vista");HayRadioMini.move("right")}
             capture(gold,0,"skin-gold-vista-radio-active")
             screen.onNodeWithTag("home-radio-side").assertExists()
-            assertTrue(captured.size == 5 * Themes.size + 4)
+            // The six actual HTML designs contain different radio bar positions.
+            // Check live (local silent WAV) controls and station title, not only their idle state.
+            Themes.forEachIndexed{index,t->
+                if(PremiumHomeLayout.forWindow(t.id,960f,540f).htmlReference){
+                    screen.runOnIdle{HayRadioMini.applyThemePlacement(t.id);if(t.id=="skin-gold-aurora")HayRadioMini.move("top")}
+                    capture(index,0,t.id+"-radio-active")
+                    assertTrue(screen.onAllNodesWithText("Örnek Radyo (sessiz test)",useUnmergedTree=true).fetchSemanticsNodes().any{it.boundsInRoot.width>0})
+                }
+            }
+            File(folder,"approved-native-geometry.json").writeText(nativeGeometry.toString(2)+"\n")
+            assertTrue(captured.size == 5 * Themes.size + 4 + 12)
         } finally {
             screen.runOnIdle { HayRadioMini.close();ThemeAppearanceScope.activate("midnight") }
             IptvHomeContentRepository.removeSource(context,homeFixtureSource.id)

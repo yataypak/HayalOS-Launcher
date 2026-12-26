@@ -2848,7 +2848,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val compactPortrait = maxHeight > maxWidth
         val uiScale = (minOf(maxWidth / 360.dp, maxHeight / 200.dp)).coerceIn(.55f, 1.15f)
         val wide = maxWidth >= 720.dp && !compactPortrait && maxWidth / maxHeight >= 1.35f
-        val horizontal = maxWidth * 0.02f
+        val horizontal = maxWidth * (if(PremiumHomeLayout.forWindow(LocalTheme.current.id,maxWidth.value,maxHeight.value).htmlReference)34f/1280f else 0.02f)
         val topBarHeight = (maxHeight * 0.035f).coerceIn(25.dp, 34.dp) * uiScale
         val channelStripHeight = (maxHeight * 0.105f).coerceIn(55.dp, 80.dp) * uiScale
         val channelCardWidth = if (wide) ((maxWidth - horizontal * 2 - 60.dp) / 10f).coerceIn(72.dp, 108.dp) else (maxWidth * .18f).coerceIn(64.dp, 104.dp)
@@ -2873,10 +2873,14 @@ private fun HayTvPlayerSession.PlayerContent(
         val contentTv=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_TV
         val contentFilm=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_FILM
         val contentSeries=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_SERIES
-        val referenceSingleHeader=contextWide&&(htmlRight||htmlTheater||contentKind==HayTvAdaptiveKind.TV&&referenceGeometry.mode in setOf(HayTvReferencePanelMode.ATLAS,HayTvReferencePanelMode.SIGNATURE_COLUMNS))
+        val approvedHtmlTheme=PremiumHomeLayout.forWindow(LocalTheme.current.id,maxWidth.value,maxHeight.value).htmlReference
+        val htmlPrism=contextWide&&approvedHtmlTheme&&contextLayout==HayTvAdaptiveLayout.PRISM
+        val referenceSingleHeader=contextWide&&(htmlRight||htmlTheater||htmlPrism||contentKind==HayTvAdaptiveKind.TV&&referenceGeometry.mode in setOf(HayTvReferencePanelMode.ATLAS,HayTvReferencePanelMode.SIGNATURE_COLUMNS))
         val referenceAtlas=referenceSingleHeader&&referenceGeometry.mode==HayTvReferencePanelMode.ATLAS
         val atlasRailWidth=(playerMaxWidth*referenceGeometry.listFraction).coerceIn(160.dp,340.dp)
-        val referenceHeaderHeight=if(referenceSingleHeader)(playerMaxHeight*.095f).coerceIn(43.dp,62.dp) else 118.dp
+        val referenceShellHeight=if(approvedHtmlTheme&&referenceSingleHeader)(playerMaxHeight*(79f/720f)).coerceIn(35.dp,70.dp)else 0.dp
+        val referenceModeHeight=if(approvedHtmlTheme&&referenceSingleHeader)(playerMaxHeight*(40f/720f)).coerceIn(30.dp,44.dp)else (playerMaxHeight*.095f).coerceIn(43.dp,62.dp)
+        val referenceHeaderHeight=if(referenceSingleHeader)referenceShellHeight+referenceModeHeight else 118.dp
         val referenceFooterHeight=(playerMaxHeight*.135f).coerceIn(58.dp,88.dp)
         val referenceWidth=(playerMaxWidth-horizontal*2-12.dp).coerceAtLeast(1.dp)
         val signatureListWidth=referenceWidth*referenceGeometry.listFraction
@@ -2924,6 +2928,8 @@ private fun HayTvPlayerSession.PlayerContent(
         ).clip(RoundedCornerShape(10.dp)).testTag("hayplayer_html_video")
         else if(referenceAtlas)Modifier.fillMaxSize().padding(start=horizontal+atlasRailWidth+6.dp,end=horizontal,top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp)
             .clip(RoundedCornerShape(10.dp)).testTag("hayplayer_atlas_video")
+        else if(htmlPrism)Modifier.fillMaxSize().padding(start=horizontal,end=horizontal,top=referenceHeaderHeight+5.dp,bottom=HayTvPrismGeometry.bottomReserve(playerMaxHeight.value,contentKind in setOf(HayTvAdaptiveKind.FILM,HayTvAdaptiveKind.SERIES)).dp)
+            .clip(RoundedCornerShape(10.dp)).testTag("hayplayer_html_video")
         else if (frameActive) Modifier.fillMaxSize().padding(
             start = horizontal + if (frameLayout == HayTvApprovedPlayerLayout.IVORY) frameSideWidth + 8.dp else 0.dp,
             end = horizontal + frameSideWidth + 8.dp,
@@ -3156,9 +3162,10 @@ private fun HayTvPlayerSession.PlayerContent(
             val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
             HayTvUiSection { // Player navigation and information
             if(referenceSingleHeader){
+                if(referenceShellHeight>0.dp)HtmlModuleHeader(LocalTheme.current,"haytv",Modifier.align(Alignment.TopCenter).height(referenceShellHeight),onBack)
                 ReferencePlayerHeader(
-                    Modifier.align(Alignment.TopCenter).testTag("hayplayer_layout_${contextLayout?.key}"),
-                    contextLayout?.label.orEmpty(),mediaMode,category,referenceHeaderHeight,
+                    Modifier.align(Alignment.TopCenter).padding(top=referenceShellHeight).testTag("hayplayer_layout_${contextLayout?.key}"),
+                    contextLayout?.label.orEmpty(),mediaMode,category,referenceModeHeight,
                     onMode={target->if(mediaMode!=target || target=="series"&&selectedSeries!=null)setMediaMode(target);browseChannelIndex=0;browseFocusSignal++},
                     onFavorites={target->setMediaMode(target);category=if(target=="live")"Favori TV" else "Favori Radyo";browseChannelIndex=0;browseFocusSignal++},
                     onSources={sourceCenterError="";sourceCenterVisible=true},
@@ -3166,8 +3173,10 @@ private fun HayTvPlayerSession.PlayerContent(
                     onSearch={searchDialog=true},onSettings={settingsDialog=true}
                 )
                 if(actualEntryName.isNotEmpty())ReferencePlayerVideoTitle(
-                    Modifier.align(Alignment.TopStart).padding(start=horizontal+(if(referenceAtlas)atlasRailWidth+15.dp else 8.dp),top=referenceHeaderHeight+12.dp),
-                    actualEntryName,guide.currentProgram?.title.orEmpty()
+                    Modifier.align(Alignment.TopStart).padding(start=horizontal+when{referenceAtlas->atlasRailWidth+15.dp;htmlTheater->theaterCategoryWidth+15.dp;else->8.dp},top=referenceHeaderHeight+12.dp)
+                        .widthIn(max=(referenceWidth-(if(referenceAtlas)atlasRailWidth else signatureListWidth)-(if(htmlTheater)theaterCategoryWidth else 0.dp)-28.dp).coerceAtLeast(100.dp))
+                        .testTag("hayplayer_reference_video_title"),
+                    actualEntryName,guide.currentProgram?.title.orEmpty(),contentKind.label
                 )
             }else Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .then(if (contextLayout != null) Modifier.testTag("hayplayer_layout_${contextLayout.key}") else Modifier)
@@ -3439,7 +3448,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         } else channelRailVertical(Modifier.weight(1f).fillMaxWidth())
                     }
                 }
-                if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM) {
+                if (contextRail == "bottom" && contextLayout == HayTvAdaptiveLayout.PRISM && !htmlPrism) {
                     Column(Modifier.align(Alignment.TopEnd).testTag("hayplayer_context_prism_modes").padding(top = cinemaPanelTop, end = horizontal)
                         .width((playerMaxWidth*.135f).coerceIn(120.dp,210.dp)).heightIn(max = prismModeHeight).then(panelShell).verticalScroll(rememberScrollState()).focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3457,7 +3466,8 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
                 val infoSide = when{
                     atlasNavigation||contentFilm -> Alignment.BottomEnd
-                    htmlRight||htmlTheater -> Alignment.BottomStart
+                    htmlTheater||htmlPrism -> Alignment.BottomEnd
+                    htmlRight -> Alignment.BottomStart
                     contentSeries -> Alignment.BottomStart
                     signatureColumns||contentTv||contextRail=="left" -> Alignment.TopEnd
                     else -> Alignment.TopStart
@@ -3471,7 +3481,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         .take(3).toList()
                 }
                 Column(Modifier.align(infoSide).testTag("hayplayer_context_${contentKind.name.lowercase()}_info")
-                    .padding(start = if (infoSide == Alignment.TopStart || infoSide==Alignment.BottomStart) horizontal+if(htmlTheater)theaterCategoryWidth+6.dp else 0.dp else 0.dp, end = if (infoSide == Alignment.TopEnd || infoSide==Alignment.BottomEnd) horizontal else 0.dp, top = if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd) 0.dp else cinemaPanelTop, bottom=if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd)cinemaPanelBottom else 0.dp)
+                    .padding(start = if (infoSide == Alignment.TopStart || infoSide==Alignment.BottomStart) horizontal+if(htmlTheater)theaterCategoryWidth+6.dp else 0.dp else 0.dp, end = if (infoSide == Alignment.TopEnd || infoSide==Alignment.BottomEnd) horizontal+if(htmlTheater)signatureListWidth+8.dp else 0.dp else 0.dp, top = if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd) 0.dp else cinemaPanelTop, bottom=if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd)cinemaPanelBottom else 0.dp)
                     .width(if(signatureColumns)signatureInfoWidth else (playerMaxWidth * referenceGeometry.infoFraction).coerceIn(150.dp, 320.dp)).heightIn(max = cinemaPanelHeight).then(panelShell)
                     .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     val compactGuide = contentKind==HayTvAdaptiveKind.TV && !signatureColumns
@@ -6156,10 +6166,10 @@ private fun ReferencePlayerHeader(modifier:Modifier,style:String,mode:String,cat
         HayPlayerKey(Icons.Rounded.Settings,"",32.dp,description="Player ayarları",onClick=onSettings)
     }
 }
-@Composable private fun ReferencePlayerVideoTitle(modifier:Modifier,title:String,program:String){
+@Composable private fun ReferencePlayerVideoTitle(modifier:Modifier,title:String,program:String,kindLabel:String){
     Column(modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha=.48f)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            Text("CANLI",color=playerAccent(),fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Text(kindLabel.uppercase(Locale.forLanguageTag("tr")),color=playerAccent(),fontSize=10.sp,fontWeight=FontWeight.Bold)
             Text(title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         if(program.isNotBlank())Text(program,color=Color.White,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)

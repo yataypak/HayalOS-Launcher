@@ -103,7 +103,7 @@ internal fun HayCastApprovedPanel(
     layout: HayCastApprovedLayout, compact: Boolean, localReady: Boolean, relayReady: Boolean,
     deviceCount: Int, pairingQr: ImageBitmap?, onPair: () -> Unit, onMirror: () -> Unit, onPwa: () -> Unit, onDevices: () -> Unit,
     deviceNames:List<String>,storage:List<HayCastStorageInfo>,onRecord:()->Unit,onUsb:()->Unit,onFiles:()->Unit,onTransfer:()->Unit,
-    onPhoto:()->Unit,onVideo:()->Unit,onMusic:()->Unit
+    onPhoto:()->Unit,onVideo:()->Unit,onMusic:()->Unit,onMedia:()->Unit
 ) {
     val p = layout.palette()
     val context=LocalContext.current
@@ -253,18 +253,51 @@ internal fun HayCastApprovedPanel(
             layout in setOf(HayCastApprovedLayout.ECLIPSE,HayCastApprovedLayout.TERRA,HayCastApprovedLayout.GOLD_AURORA,HayCastApprovedLayout.SKY,HayCastApprovedLayout.NEON,HayCastApprovedLayout.THEATER)->{
                 val left=layout in setOf(HayCastApprovedLayout.ECLIPSE,HayCastApprovedLayout.GOLD_AURORA,HayCastApprovedLayout.NEON)
                 val columns=if(layout in setOf(HayCastApprovedLayout.TERRA,HayCastApprovedLayout.SKY))2 else 3
+                val pairFraction=when(layout){HayCastApprovedLayout.NEON->.209f;HayCastApprovedLayout.THEATER->.251f;HayCastApprovedLayout.TERRA->.291f;else->.267f}
+                val stageHeight=(context.resources.configuration.screenHeightDp*(558f/720f)).dp.coerceIn(280.dp,510.dp)
+                val tileHeight=(stageHeight-7.dp*(6/columns-1))/(6/columns)
+                val refActions=listOf(
+                    HayCastConceptAction("pwa","Telefon kumandası","İzinli TV kontrolü",Icons.Rounded.PhoneAndroid,onPwa),
+                    HayCastConceptAction("mirror","Ekran yansıtma","Ekran paylaşımı",Icons.Rounded.Cast,onMirror),
+                    HayCastConceptAction("transfer","Dosya aktarımı","Cihazlar arası",Icons.Rounded.FolderOpen,onTransfer),
+                    HayCastConceptAction("keyboard","Klavye / fare","PWA giriş denetimi",Icons.Rounded.Keyboard,onPwa),
+                    HayCastConceptAction("media","Video ve müzik","Yerel medya aç",Icons.Rounded.PlayArrow,onMedia),
+                    HayCastConceptAction("devices","Bağlı cihazlar","$deviceCount eşleşmiş cihaz",Icons.Rounded.Link,onDevices)
+                )
                 Row(Modifier.fillMaxWidth().testTag("haycast-html-"+layout.name.lowercase()),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.Top){
                     val devicePanel:@Composable (Modifier)->Unit={m->
-                        Column(m,verticalArrangement=Arrangement.spacedBy(8.dp)){pairingCard(Modifier.fillMaxWidth());devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth())}
+                        Column(m.height(stageHeight).then(panel),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween){
+                            Text("HAYCAST • BAĞLANTI",color=p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                            Column(Modifier.fillMaxWidth().weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                if(pairingQr!=null)Image(pairingQr,"HayCast eşleştirme QR kodu",Modifier.size(112.dp).background(Color.White).padding(5.dp))
+                                else Icon(Icons.Rounded.PhoneAndroid,null,tint=p.accent,modifier=Modifier.size(58.dp))
+                                Text("Telefonu bağla",color=p.ink,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                                Text(status,color=p.muted,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            }
+                            FocusBox(Modifier.fillMaxWidth().height(37.dp),tileShape,onClick=onPair){
+                                Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Eşleştirme",color=p.ink,fontWeight=FontWeight.Bold,fontSize=12.sp)}
+                            }
+                            Text("QR veya PIN ile eşleştirin; TV'den izin verin.",color=p.muted,fontSize=10.sp)
+                        }
                     }
-                    if(left)devicePanel(Modifier.weight(.30f))
-                    Column(Modifier.weight(.70f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        hero(Modifier.fillMaxWidth())
-                        allActions(Modifier.fillMaxWidth(),columns,if(columns==2)58.dp else 76.dp,true)
-                        quick(Modifier.fillMaxWidth())
+                    if(left)devicePanel(Modifier.weight(pairFraction))
+                    Column(Modifier.weight(1f-pairFraction).testTag("haycast-reference-six-actions"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        refActions.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            row.forEach{action->FocusBox(Modifier.weight(1f).height(tileHeight).testTag("haycast-html-action-"+action.key),tileShape,scaleOnFocus=false,onClick=action.invoke){
+                                focused->Column(Modifier.fillMaxSize().background(if(focused)p.accent.copy(alpha=.28f)else p.key).padding(12.dp),verticalArrangement=Arrangement.SpaceBetween){
+                                    Icon(action.icon,null,tint=p.accent,modifier=Modifier.size(25.dp))
+                                    Text(action.title,color=p.ink,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    Text(action.description,color=p.muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                            }}
+                        }}
                     }
-                    if(!left)devicePanel(Modifier.weight(.30f))
+                    if(!left)devicePanel(Modifier.weight(pairFraction))
                 }
+                // Extra features are on the next scroll region, not over the reference's six-card grid.
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){devices(Modifier.weight(1f));disk(Modifier.weight(1f))}
+                allActions(Modifier.fillMaxWidth(),3,65.dp,true)
+                quick(Modifier.fillMaxWidth())
             }
             layout==HayCastApprovedLayout.NOVA||layout==HayCastApprovedLayout.WEB_SIGNATURE||layout==HayCastApprovedLayout.OBSIDIAN->{
                 Row(Modifier.fillMaxWidth().testTag("haycast-reference-command-layout"),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){

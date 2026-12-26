@@ -2634,7 +2634,7 @@ private fun MosaicMediaPanels(
                     .background(if (homeTheme.isArtReferenceTheme()) homeBackgroundBrush(homeTheme) else Brush.linearGradient(listOf(accent.copy(alpha = .30f), homePanel(homeTheme), tvThemeBackground(homeTheme.id).base)))
                     .border(if (homeTheme.id == "watercolor") 0.dp else if (focused) 2.dp else 1.dp, if (homeTheme.id == "watercolor") Color.Transparent else if (focused) homeFocus(homeTheme) else hayalOutline(homeTheme), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp)).artFrame(homeTheme, focused)) {
                     val heroArtwork=heroResolvedArtwork.ifBlank{if(heroArtworkFailed)"" else featured?.artwork.orEmpty()}
-                    if (heroArtwork.isNotBlank()) {
+                    if (heroArtwork.isNotBlank() && premiumLayout !in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON,PremiumHomeLayout.THEATER)) {
                         AsyncImage(model = heroArtwork, contentDescription = featured?.title.orEmpty(),
                             onError = { if(heroResolvedArtwork.isBlank())heroArtworkFailed=true },
                             modifier = if (homeTheme.isArtReferenceTheme()) Modifier.align(Alignment.CenterEnd).fillMaxWidth(.70f).fillMaxHeight() else Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -2651,15 +2651,16 @@ private fun MosaicMediaPanels(
                     if (featuredPreviewFocused && featuredTrailerId != null) {
                         SilentYouTubeTrailerPreview(featuredTrailerId!!, Modifier.fillMaxSize())
                     }
-                    if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE9080D16), Color(0x77080D16), Color.Transparent))))
-                    if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    if (premiumLayout==PremiumHomeLayout.SKY) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xDDE8F6FF),Color(0x48E8F6FF),Color.Transparent))))
+                    else if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE9080D16), Color(0x77080D16), Color.Transparent))))
+                    if (!homeTheme.isArtReferenceTheme()&&premiumLayout!=PremiumHomeLayout.SKY) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         listOf(Color.Transparent, Color(0x33080D16), Color(0x77080D16))
                     )))
-                    else ReferenceArtHero(homeTheme, heroArtwork.isNotBlank() || featuredTrailerId != null || featuredEpisodeStream != null, Modifier.fillMaxSize())
+                    else if(homeTheme.isArtReferenceTheme()) ReferenceArtHero(homeTheme, heroArtwork.isNotBlank() || featuredTrailerId != null || featuredEpisodeStream != null, Modifier.fillMaxSize())
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(if(homeTheme.isParchmentTheme()) .52f else if(homeTheme.isArtReferenceTheme()) .48f else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO) .79f else if(premiumLayout==PremiumHomeLayout.IVORY_LOUNGE) .68f else if(premiumLayout.showcase) .65f else if(premiumLayout==PremiumHomeLayout.NOVA_COMMAND) .68f else .72f).padding(start = if (homeTheme.isArtReferenceTheme()) 18.dp else 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
-                        Text(LauncherHomePolicy.heroTitle(featured?.title), color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
+                        Text(LauncherHomePolicy.heroTitle(featured?.title), color = if (homeTheme.isArtReferenceTheme()||premiumLayout==PremiumHomeLayout.SKY) homeInk(homeTheme) else Color.White,
                             fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO||premiumLayout==PremiumHomeLayout.IVORY_LOUNGE){if(compact)30.sp else 43.sp}
                             else if(premiumLayout.htmlReference){if(compact)28.sp else 38.sp}
                             else if(premiumLayout.showcase){if(compact)26.sp else 36.sp}
@@ -2672,7 +2673,7 @@ private fun MosaicMediaPanels(
                                 "series" -> "DİZİ  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
                                 else -> "Film ve dizi kaynaklarını HayPlayer’da keşfet"
                             },
-                            color = if (homeTheme.isArtReferenceTheme()) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = if(premiumLayout!=PremiumHomeLayout.CLASSIC)11.sp else 9.sp, fontWeight = FontWeight.Medium,
+                            color = if (homeTheme.isArtReferenceTheme()||premiumLayout==PremiumHomeLayout.SKY) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = if(premiumLayout!=PremiumHomeLayout.CLASSIC)11.sp else 9.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = if(homeTheme.isSignatureTheme()) Color.White else homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -2982,19 +2983,20 @@ private fun MosaicMediaPanels(
             }
         }
         val htmlCatalog: @Composable () -> Unit = {
-            var tab by remember(homeTheme.id) { mutableStateOf("Filmler") }
+            var tab by remember(homeTheme.id) { mutableStateOf(if(premiumLayout in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON))"Kanallar" else "Filmler") }
             val entries=when(tab){"Diziler"->seriesItems;"Kanallar"->liveItems;else->movieItems}
+            val htmlCardStyle=ThemeElementAppearancePrefs.get(context,homeTheme.id,"html.cards")
             Column(Modifier.fillMaxSize().testTag("html-catalog-content"),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Row(Modifier.fillMaxWidth().height(25.dp).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text(when(tab){"Kanallar"->"Canlı TV";"Diziler"->"Dizi önerileri";else->if(premiumLayout==PremiumHomeLayout.ECLIPSE)"Sizin için seçtiklerimiz" else "Film önerileri"},color=homeInk(homeTheme),fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f).align(Alignment.CenterVertically),maxLines=1,overflow=TextOverflow.Ellipsis)
                     listOf("Filmler","Diziler","Kanallar").forEach{label->
-                        FocusBox(Modifier.width(89.dp).fillMaxHeight(),RoundedCornerShape(6.dp),selected=tab==label,onClick={tab=label},onLongClick=onHomeEdit){focused->
+                        FocusBox(Modifier.width(65.dp).fillMaxHeight(),RoundedCornerShape(6.dp),selected=tab==label,onClick={tab=label},onLongClick=onHomeEdit){focused->
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
                                 Text(label,color=if(focused||tab==label)homeFocus(homeTheme)else homeInk(homeTheme),fontSize=11.sp,fontWeight=FontWeight.Bold)
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    FocusBox(Modifier.width(88.dp).fillMaxHeight(),RoundedCornerShape(6.dp),onClick={
+                    FocusBox(Modifier.width(65.dp).fillMaxHeight(),RoundedCornerShape(6.dp),onClick={
                         IptvHomeContentRepository.requestOpen(context,"__browse_mode__",when(tab){"Diziler"->"series";"Kanallar"->"live";else->"movie"});ui.go("haytv")
                     }){focused->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Tümü ›",color=if(focused)homeFocus(homeTheme)else homeMuted(homeTheme),fontSize=11.sp)}}
                 }
@@ -3002,11 +3004,17 @@ private fun MosaicMediaPanels(
                     Box(Modifier.fillMaxSize().background(hayalSurfaceBrush(homeTheme,focused)),contentAlignment=Alignment.Center){Text("HayPlayer kaynaklarını aç",color=homeInk(homeTheme),fontSize=11.sp)}
                 }else LazyRow(Modifier.fillMaxWidth().weight(1f).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     itemsIndexed(entries.take(20),key={i,e->"${scenicPosterKey(e)}-$i"}){i,entry->
-                        FocusBox(Modifier.width(if(premiumLayout==PremiumHomeLayout.THEATER)104.dp else 117.dp).fillMaxHeight(),homeTheme.shape(),onClick={openHomeMediaEntry(entry)},onLongClick={openHomeMediaEntry(entry)}){focused->
+                        FocusBox(Modifier.width((if(premiumLayout==PremiumHomeLayout.THEATER)104.dp else 117.dp)*(if(htmlCardStyle.width>2)1.20f else 1f)).fillMaxHeight().then(if(htmlCardStyle.shadow>0)Modifier.shadow((htmlCardStyle.shadow*2).dp,homeTheme.shape())else Modifier),homeTheme.shape(),onClick={openHomeMediaEntry(entry)},onLongClick={openHomeMediaEntry(entry)}){focused->
                             Box(Modifier.fillMaxSize().clip(homeTheme.shape()).background(hayalSurfaceBrush(homeTheme,focused))){
                                 val model=entry.artwork.takeIf{it.isNotBlank()}?:entry.artworkBitmap
-                                if(model!=null)AsyncImage(model,entry.title,Modifier.fillMaxSize(),contentScale=if(tab=="Kanallar")androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
-                                Text(entry.title,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC101721)).padding(3.dp))
+                                if(tab=="Kanallar")Column(Modifier.fillMaxSize().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                    if(model!=null)AsyncImage(model,entry.title,Modifier.width(36.dp).height(22.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                                    else Icon(Icons.Rounded.LiveTv,null,tint=homeFocus(homeTheme),modifier=Modifier.size(21.dp))
+                                    Text(entry.title,color=homeInk(homeTheme),fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }else{
+                                    if(model!=null)AsyncImage(model,entry.title,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                    Text(entry.title,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC101721)).padding(3.dp))
+                                }
                             }
                         }
                     }
@@ -4443,7 +4451,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                 CompactStatusStrip(ui, compact = true, narrow = narrow, ultraCompact = ultraTiny)
             } else if(sections.visible("top") && premiumLayout.htmlReference && premiumLayout!=PremiumHomeLayout.GOLD_AURORA) {
                 Row(Modifier.fillMaxWidth().height((if(compact)44.dp else 60.dp)*sections.sizeScale("top")).testTag("html-home-header").focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Box(Modifier.width(if(compact)85.dp else 124.dp)){BrandMark(if(compact)20.dp else 27.dp)}
+                    Row(Modifier.width(if(compact)84.dp else 118.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        HLogo(if(compact)23.dp else 29.dp)
+                        Column(Modifier.weight(1f)){
+                            Text("HAYALOS",color=homeInk(theme),fontSize=if(compact)11.sp else 14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(theme.title,color=homeMuted(theme),fontSize=7.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
                     HtmlThemeNavigation(ui,theme,Modifier.weight(1f).fillMaxHeight(),false,{editHome=true})
                     CompactStatusStrip(ui,compact=true,narrow=true,ultraCompact=ultraTiny)
                 }

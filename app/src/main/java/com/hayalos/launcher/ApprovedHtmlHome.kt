@@ -26,13 +26,13 @@ import androidx.compose.ui.unit.dp
 
 /** Reference dimensions from the approved 1280 x 720 HTML files. All content is native.
  * The available canvas is scaled as a unit; no fixed physical pixel assumptions. */
-internal data class HtmlHomeMetrics(val rows: List<Int>, val gap: Int, val mainColumns: List<Int>)
+internal data class HtmlHomeMetrics(val rows: List<Int>, val gap: Int, val mainColumns: List<Int>, val finalGapExtra:Int=0)
 internal fun PremiumHomeLayout.htmlMetrics(): HtmlHomeMetrics = when(this) {
-    PremiumHomeLayout.ECLIPSE -> HtmlHomeMetrics(listOf(354, 190, 56), 10, listOf(800,340))
-    PremiumHomeLayout.TERRA -> HtmlHomeMetrics(listOf(308, 236, 56), 10, listOf(365,719))
-    PremiumHomeLayout.GOLD_AURORA -> HtmlHomeMetrics(listOf(206, 108, 88), 12, listOf(552,648))
-    PremiumHomeLayout.SKY -> HtmlHomeMetrics(listOf(190,111,128,127,36), 8, listOf(1212))
-    PremiumHomeLayout.NEON -> HtmlHomeMetrics(listOf(111,188,128,128,39), 7, listOf(1212))
+    PremiumHomeLayout.ECLIPSE -> HtmlHomeMetrics(listOf(354, 188, 56), 16, listOf(839,357))
+    PremiumHomeLayout.TERRA -> HtmlHomeMetrics(listOf(556, 56), 14, listOf(365,753))
+    PremiumHomeLayout.GOLD_AURORA -> HtmlHomeMetrics(listOf(248, 118, 99), 16, listOf(552,651))
+    PremiumHomeLayout.SKY -> HtmlHomeMetrics(listOf(190,111,130,103,36), 8, listOf(1212),22)
+    PremiumHomeLayout.NEON -> HtmlHomeMetrics(listOf(111,188,102,117,39), 7, listOf(1212),37)
     PremiumHomeLayout.THEATER -> HtmlHomeMetrics(listOf(254,188,118,38), 9, listOf(1212))
     else -> error("HTML layout required")
 }
@@ -46,63 +46,66 @@ internal fun ApprovedHtmlHome(
     showHero:Boolean,showHistory:Boolean,showApps:Boolean,showRadio:Boolean,showMedia:Boolean
 ){
     val m=layout.htmlMetrics()
-    val unit=(viewport.value/(m.rows.sum()+m.gap*(m.rows.size-1)).coerceAtLeast(1)).coerceAtLeast(.01f)
+    val unit=(viewport.value/(m.rows.sum()+m.gap*(m.rows.size-1)+m.finalGapExtra).coerceAtLeast(1)).coerceAtLeast(.01f)
     val gap=(m.gap*unit).dp
     @Composable fun Slot(px:Int,name:String,enabled:Boolean=true,content:@Composable ()->Unit){
-        if(enabled)Box(Modifier.fillMaxWidth().height((px*unit).dp).testTag("html-home-"+name)){content()}
+        if(enabled)Box(Modifier.fillMaxWidth().height(((px+if(name=="radio")m.finalGapExtra else 0)*unit).dp),
+            contentAlignment=Alignment.BottomCenter){
+            Box(Modifier.fillMaxWidth().height((px*unit).dp).testTag("html-home-"+name)){content()}
+        }
     }
     Column(Modifier.fillMaxWidth().testTag("html-native-"+layout.themeId),verticalArrangement=Arrangement.spacedBy(gap)){
         when(layout){
             PremiumHomeLayout.ECLIPSE -> {
                 Slot(354,"stage",showHero||showHistory||showRadio){
                     Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap)){
-                        if(showHero)Box(Modifier.weight(800f).fillMaxHeight()){hero()}
-                        if(showHistory||showRadio)Column(Modifier.weight(340f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
+                        if(showHero)Box(Modifier.weight(839f).fillMaxHeight()){hero()}
+                        if(showHistory||showRadio)Column(Modifier.weight(357f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
                             if(showHistory)Box(Modifier.weight(2f).fillMaxWidth()){history()}
                             if(showRadio)Box(Modifier.weight(1f).fillMaxWidth()){radio()}
                         }
                     }
                 }
-                Slot(190,"catalog",showMedia){catalog()}
+                Slot(188,"catalog",showMedia){catalog()}
                 Slot(56,"apps",showApps){apps()}
             }
             PremiumHomeLayout.TERRA -> {
-                Slot(554,"atelier",showHero||showHistory||showRadio||showMedia){
+                Slot(556,"atelier",showHero||showHistory||showRadio||showMedia){
                     Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap)){
                         if(showHistory||showRadio)Column(Modifier.weight(365f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
                             if(showHistory)Box(Modifier.weight(3f).fillMaxWidth()){history()}
                             if(showRadio)Box(Modifier.weight(2f).fillMaxWidth()){radio()}
                         }
-                        if(showHero||showMedia)Column(Modifier.weight(719f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
+                        if(showHero||showMedia)Column(Modifier.weight(753f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(gap)){
                             if(showHero)Box(Modifier.weight(308f).fillMaxWidth()){hero()}
-                            if(showMedia)Box(Modifier.weight(236f).fillMaxWidth()){catalog()}
+                            if(showMedia)Box(Modifier.weight(234f).fillMaxWidth()){catalog()}
                         }
                     }
                 }
                 Slot(56,"apps",showApps){apps()}
             }
             PremiumHomeLayout.GOLD_AURORA -> {
-                Slot(206,"stage",showHero||showMedia){
+                Slot(248,"stage",showHero||showMedia){
                     Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap)){
                         if(showHero)Box(Modifier.weight(552f).fillMaxHeight()){hero()}
-                        if(showMedia)Box(Modifier.weight(648f).fillMaxHeight()){posters()}
+                        if(showMedia)Box(Modifier.weight(651f).fillMaxHeight(.70f).align(Alignment.CenterVertically)){posters()}
                     }
                 }
-                Slot(108,"history",showHistory){history()}
-                Slot(88,"apps",showApps){apps()}
+                Slot(118,"history",showHistory){history()}
+                Slot(99,"apps",showApps){apps()}
             }
             PremiumHomeLayout.SKY -> {
                 Slot(190,"hero",showHero){hero()}
                 Slot(111,"apps",showApps){apps()}
-                Slot(128,"history",showHistory){Box(Modifier.fillMaxWidth().height((121*unit).dp)){history()}}
-                Slot(127,"catalog",showMedia){catalog()}
+                Slot(130,"history",showHistory){history()}
+                Slot(103,"catalog",showMedia){catalog()}
                 Slot(36,"radio",showRadio){radio()}
             }
             PremiumHomeLayout.NEON -> {
                 Slot(111,"apps",showApps){apps()}
                 Slot(188,"hero",showHero){hero()}
-                Slot(128,"catalog",showMedia){catalog()}
-                Slot(128,"history",showHistory){Box(Modifier.fillMaxWidth().height((108*unit).dp)){history()}}
+                Slot(102,"catalog",showMedia){catalog()}
+                Slot(117,"history",showHistory){history()}
                 Slot(39,"radio",showRadio){radio()}
             }
             PremiumHomeLayout.THEATER -> {
@@ -163,17 +166,16 @@ internal fun HtmlHomeRadio(ui:UiCtx,theme:AppTheme,onExpand:()->Unit){
 
 /** Dedicated reference navigator: icons are stacked on Terra and horizontal on TV themes. */
 @Composable
-internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,vertical:Boolean,onEdit:()->Unit){
+internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,vertical:Boolean,onEdit:()->Unit,activeRoute:String="home"){
     val context=LocalContext.current
     data class Item(val route:String,val name:String,val icon:androidx.compose.ui.graphics.vector.ImageVector,val panel:String?=null)
     val actions=listOf(Item("home","Ana Sayfa",Icons.Rounded.Home),
-        Item("haytv","Canlı TV",Icons.Rounded.LiveTv,"live"),
-        Item("haytv","Filmler",Icons.Rounded.Movie,"movie"),Item("haytv","Diziler",Icons.Rounded.VideoLibrary,"series"),
-        Item("apps","Uygulamalar",Icons.Rounded.Apps),Item("haybook","HayBook",Icons.Rounded.MenuBook),
-        Item("haycast","HayCast",Icons.Rounded.Cast),Item("settings","Ayarlar",Icons.Rounded.Settings))
+        Item("haytv","HayPlayer",Icons.Rounded.LiveTv),
+        Item("haybook","HayBook",Icons.Rounded.MenuBook),Item("haycast","HayCast",Icons.Rounded.Cast),
+        Item("apps","Uygulamalar",Icons.Rounded.Apps),Item("settings","Ayarlar",Icons.Rounded.Settings))
         .filter{HayalSections.pageEnabled(context,it.route)}
-    val key:@Composable (Item,Modifier)->Unit={item,m->
-        FocusBox(m,theme.shape(),selected=item.route=="home",focusKey="html_nav_"+item.name,onLongClick=onEdit,onClick={
+    val key:@Composable (Item,Modifier,Boolean)->Unit={item,m,tight->
+        FocusBox(m.testTag("html-nav-"+item.name),theme.shape(),selected=item.route==activeRoute,scaleOnFocus=false,focusKey="html_nav_"+item.name,onLongClick=onEdit,onClick={
             if(item.panel!=null){
                 IptvHomeContentRepository.requestOpen(context,"__browse_mode__",item.panel);ui.go("haytv")
             }else if(item.route=="apps")ui.goApps("Tümü")else ui.go(item.route)
@@ -181,15 +183,49 @@ internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,verti
             if(vertical)Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Icon(item.icon,item.name,tint=if(focused)homeFocus(theme)else homeInk(theme),modifier=Modifier.size(19.dp))
                 Text(item.name,color=homeInk(theme),fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }else Row(Modifier.fillMaxSize().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)){
+            }else if(tight)Column(Modifier.fillMaxSize().padding(horizontal=2.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                Icon(item.icon,item.name,tint=if(focused)homeFocus(theme)else homeInk(theme),modifier=Modifier.size(14.dp))
+                Text(item.name,color=homeInk(theme),fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }else Row(Modifier.fillMaxSize().padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterHorizontally)){
                 Icon(item.icon,null,tint=if(focused)homeFocus(theme)else homeInk(theme),modifier=Modifier.size(14.dp))
                 Text(item.name,color=homeInk(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
     }
     if(vertical)Column(modifier.clip(theme.shape()).background(hayalSurfaceBrush(theme)).padding(3.dp).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        actions.forEach{key(it,Modifier.fillMaxWidth().height(42.dp))}
-    }else Row(modifier.horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
-        actions.forEach{key(it,Modifier.width(if(it.name.length>9)93.dp else 75.dp).height(32.dp))}
+        actions.forEach{key(it,Modifier.fillMaxWidth().height(42.dp),false)}
+    }else BoxWithConstraints(modifier.focusGroup()){
+        val gap=3.dp
+        val minKey=38.dp
+        val required=if(actions.isEmpty())0.dp else minKey*actions.size+gap*(actions.size-1)
+        val tight=maxWidth < 78.dp*actions.size
+        if(maxWidth>=required)Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
+            actions.forEach{key(it,Modifier.weight(1f).height(32.dp),tight)}
+        }else Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
+            actions.forEach{key(it,Modifier.width(46.dp).height(32.dp),true)}
+        }
+    }
+}
+
+
+/** Reusable top navigation for all six approved modules. Content uses actual routes.
+ * A standalone playback preview without UiCtx only exposes its real Back action. */
+@Composable internal fun HtmlModuleHeader(theme:AppTheme,activeRoute:String,modifier:Modifier=Modifier,onBack:()->Unit,onTools:(()->Unit)?=null){
+    val ui=LocalUiCtx.current
+    val now=rememberNow(30_000L)
+    val clock=java.text.SimpleDateFormat("HH:mm",java.util.Locale.forLanguageTag("tr-TR")).format(java.util.Date(now))
+    Row(modifier.fillMaxWidth().testTag("html-module-header").background(hayalSurfaceBrush(theme)).padding(horizontal=8.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        HLogo(28.dp)
+        Column(Modifier.width(100.dp)){
+            Text("HAYALOS",color=homeInk(theme),fontSize=15.sp,fontWeight=FontWeight.Black,maxLines=1)
+            Text(theme.title,color=homeMuted(theme),fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        if(ui!=null)HtmlThemeNavigation(ui,theme,Modifier.weight(1f).fillMaxHeight(),false,{ui.go("settings")},activeRoute)
+        else{
+            Spacer(Modifier.weight(1f))
+            FocusBox(Modifier.width(88.dp).height(30.dp),theme.shape(),onClick=onBack){focused->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Ana ekran",color=if(focused)homeFocus(theme)else homeInk(theme),fontSize=12.sp)}}
+        }
+        if(onTools!=null)FocusBox(Modifier.size(31.dp),theme.shape(),onClick=onTools){focused->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Tune,"Arama ve araçlar",tint=if(focused)homeFocus(theme)else homeInk(theme),modifier=Modifier.size(17.dp))}}
+        Text(clock,color=homeInk(theme),fontSize=17.sp,fontWeight=FontWeight.Bold)
     }
 }

@@ -7,9 +7,10 @@ import androidx.compose.ui.graphics.Color
 internal enum class HayBookLayout {
     LEGACY, NATURE, ISLAMIC, SPACE, AURORA_GLASS, OBSIDIAN, SOLAR, NOVA, MOSAIC, IVORY, AURORA_TV, GOLD_VISTA, WEB_AURORA, WEB_SIGNATURE, ECLIPSE, TERRA, GOLD_AURORA, SKY, NEON, THEATER;
 
-    val topCategories: Boolean get() = this in setOf(NATURE, SPACE, AURORA_GLASS, SOLAR, MOSAIC, AURORA_TV, WEB_AURORA, SKY, GOLD_AURORA)
+    val htmlReference:Boolean get()=this in setOf(ECLIPSE,TERRA,GOLD_AURORA,SKY,NEON,THEATER)
+    val topCategories: Boolean get() = this in setOf(NATURE, SPACE, AURORA_GLASS, SOLAR, MOSAIC, AURORA_TV, WEB_AURORA)
     val readingSidebar: Boolean get() = this in setOf(ISLAMIC, OBSIDIAN, IVORY, GOLD_VISTA, WEB_SIGNATURE, THEATER)
-    fun initialDrawer(wide: Boolean): Boolean = wide && (this == LEGACY || this == NOVA || this == ECLIPSE || this == TERRA || this == NEON)
+    fun initialDrawer(wide: Boolean): Boolean = wide && (this == LEGACY || this == NOVA)
     val posterShelf: Boolean get() = this in setOf(MOSAIC, IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR, ECLIPSE, TERRA, GOLD_AURORA, SKY, NEON, THEATER)
     fun gridColumns(wide: Boolean): Int = if (!wide) 2 else when (this) {
         IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, TERRA -> 4

@@ -223,9 +223,9 @@ internal data class ReferenceShelfBook(
 }
 
 /** Mosaic's reference is a full cover wall, not generic shelf cards. */
-@Composable internal fun MosaicReferenceBookGrid(books:List<ReferenceShelfBook>,wide:Boolean,viewport:Dp,firstFocus:FocusRequester?){
+@Composable internal fun MosaicReferenceBookGrid(books:List<ReferenceShelfBook>,wide:Boolean,viewport:Dp,firstFocus:FocusRequester?,wideColumns:Int=5){
     val palette=LocalHayBookPalette.current
-    val columns=if(wide)5 else 2
+    val columns=if(wide)wideColumns else 2
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("haybook-mosaic-cover-grid")){
         val cardWidth=(maxWidth-7.dp*(columns-1))/columns
         val cardHeight=minOf(cardWidth*1.46f,(viewport-16.dp)/2).coerceAtLeast(105.dp)

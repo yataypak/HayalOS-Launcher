@@ -30,8 +30,8 @@ internal enum class ReferenceSettingsLayout { NOVA, MOSAIC, IVORY, HTML_LEFT, HT
             "skin-nova-command","skin-web-signature-studio"->NOVA
             "skin-mosaic-pro"->MOSAIC
             "skin-ivory-lounge","skin-solar-luxe"->IVORY
-            "skin-eclipse-orbit","skin-neon-circuit","skin-gold-aurora"->HTML_LEFT
-            "skin-terra-atelier","skin-sky-cloud","skin-grand-theater"->HTML_RIGHT
+            "skin-eclipse-orbit","skin-neon-circuit","skin-gold-aurora","skin-grand-theater"->HTML_LEFT
+            "skin-terra-atelier","skin-sky-cloud"->HTML_RIGHT
             else->CATALOG
         }
     }
@@ -76,15 +76,29 @@ private data class ReferenceSettingAction(val label:String,val detail:String,val
     Column(modifier.fillMaxWidth().testTag("settings-reference-"+kind.name.lowercase()),verticalArrangement=Arrangement.spacedBy(6.dp)){
         when(kind){
             ReferenceSettingsLayout.HTML_LEFT,ReferenceSettingsLayout.HTML_RIGHT->Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                val nav:@Composable (Modifier)->Unit={m->Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    listOfNotNull(ReferenceSettingAction("Genel","Genel Ayarlar",Icons.Rounded.Settings){onGroup(6)},network,display,apps,account,accessories,ReferenceSettingAction("HayPlayer","Oynatıcı",Icons.Rounded.PlayArrow){onGroup(1)},ReferenceSettingAction("HayCast","Bağlantılar",Icons.Rounded.Cast){onGroup(7)},all).forEachIndexed{i,a->ReferenceSettingTile(a,theme,Modifier.fillMaxWidth().height(40.dp),false,i==0)}
+                val navWeight=if(theme.id=="skin-terra-atelier").264f else .235f
+                val shell=Modifier.background(hayalSurfaceBrush(theme),theme.shape()).border(1.dp,hayalOutline(theme),theme.shape()).padding(10.dp)
+                val nav:@Composable (Modifier)->Unit={m->Column(m.fillMaxHeight().then(shell).testTag("html-settings-menu").verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                    Text("AYARLAR MERKEZİ",color=homeMuted(theme),fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    listOf(ReferenceSettingAction("Görünüm","Tema ayarları",Icons.Rounded.Tune){onGroup(0)},
+                        ReferenceSettingAction("Ana ekran","Ana ekran bileşenleri",Icons.Rounded.Home){onGroup(0)},
+                        ReferenceSettingAction("HayPlayer","Oynatıcı",Icons.Rounded.PlayArrow){onGroup(1)},
+                        ReferenceSettingAction("HayCast","Bağlantılar",Icons.Rounded.Cast){onGroup(7)},
+                        ReferenceSettingAction("Ses ve ekran","Kumanda ve medya",Icons.Rounded.VolumeUp){onGroup(3)},
+                        system,all).forEachIndexed{i,a->ReferenceSettingTile(a,theme,Modifier.fillMaxWidth().height(39.dp),false,i==0)}
                 }}
-                if(kind==ReferenceSettingsLayout.HTML_LEFT)nav(Modifier.weight(.25f))
-                Column(Modifier.weight(.75f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text("Genel Ayarlar",color=homeInk(theme),fontSize=21.sp,fontWeight=FontWeight.Bold)
-                    listOfNotNull(language,date,dream,home,power,update,permissions,security,storage,system).forEach{ReferenceSettingTile(it,theme,Modifier.fillMaxWidth().height(45.dp),false)}
+                if(kind==ReferenceSettingsLayout.HTML_LEFT)nav(Modifier.weight(navWeight))
+                Column(Modifier.weight(1f-navWeight).fillMaxHeight().then(shell).testTag("html-settings-view").verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                    val look=ThemeElementAppearancePrefs.get(ctx,theme.id,"html.cards")
+                    Text("Görünüm",color=homeInk(theme),fontSize=24.sp,fontWeight=FontWeight.Bold)
+                    Text("Tema ayarları • "+theme.title,color=homeMuted(theme),fontSize=13.sp)
+                    ReferenceAppearanceToggle("3B animasyonlar","Arka plan ve ekran geçişleri",ui.cfg.anim.value,theme){ui.cfg.flip("anim",ui.cfg.anim)}
+                    ReferenceAppearanceToggle("Derinlik ve gölgeler","Ana ekran içerik ve uygulama kartları",look.shadow>0,theme){ThemeElementAppearancePrefs.set(ctx,theme.id,"html.cards",look.copy(shadow=if(look.shadow>0)0 else 2),explicitProperties=setOf("shadow"))}
+                    ReferenceAppearanceToggle("Büyük kartlar","İçerik ve uygulama kartlarının boyutu",look.width>2,theme){ThemeElementAppearancePrefs.set(ctx,theme.id,"html.cards",look.copy(width=if(look.width>2)2 else 3),explicitProperties=setOf("width"))}
+                    ReferenceSettingTile(ReferenceSettingAction("Ayrıntılı görünüm ayarları","Renk, ikon, raf, dock ve tüm tema tercihleri",Icons.Rounded.Palette){onGroup(0)},theme,Modifier.fillMaxWidth().height(45.dp),true)
+                    listOfNotNull(language,date,dream,home,power,update,permissions,security,storage).forEach{ReferenceSettingTile(it,theme,Modifier.fillMaxWidth().height(45.dp),false)}
                 }
-                if(kind==ReferenceSettingsLayout.HTML_RIGHT)nav(Modifier.weight(.25f))
+                if(kind==ReferenceSettingsLayout.HTML_RIGHT)nav(Modifier.weight(navWeight))
             }
             ReferenceSettingsLayout.NOVA->Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Column(Modifier.weight(.33f).fillMaxHeight().background(hayalSurfaceBrush(theme),RoundedCornerShape(10.dp))
@@ -136,6 +150,16 @@ private data class ReferenceSettingAction(val label:String,val detail:String,val
                 if(details)Text(item.detail,color=homeMuted(theme),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
             if(!details)Icon(Icons.Rounded.ChevronRight,null,tint=homeMuted(theme),modifier=Modifier.size(15.dp))
+        }
+    }
+}
+
+
+@Composable private fun ReferenceAppearanceToggle(label:String,detail:String,value:Boolean,theme:AppTheme,onToggle:()->Unit){
+    FocusBox(Modifier.fillMaxWidth().height(46.dp).testTag("html-setting-"+label),theme.shape(),bareSurface=true,scaleOnFocus=false,onClick=onToggle){focused->
+        Row(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme,focused),theme.shape()).border(1.dp,hayalOutline(theme,focused),theme.shape()).padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f)){Text(label,color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=13.sp);Text(detail,color=homeMuted(theme),fontSize=10.sp)}
+            androidx.compose.material3.Switch(checked=value,onCheckedChange=null)
         }
     }
 }
