@@ -54,5 +54,5 @@ class ReferenceFidelity(unittest.TestCase):
 
     def test_screenshot_frame_quality_is_not_based_only_on_filename(self):
         t=Path("app/src/androidTest/java/com/hayalos/launcher/LauncherGalleryTest.kt").read_text()
-        self.assertIn("gallery-frame-",t);self.assertIn("waitForIdleSync()",t);self.assertIn("samples.size > 8",t)
+        self.assertIn("gallery-frame-",t);self.assertIn("waitForIdleSync()",t);self.assertIn("edges>=65",t);self.assertIn("regions.size>=8",t)
 if __name__=="__main__": unittest.main()

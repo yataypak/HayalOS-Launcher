@@ -2531,7 +2531,13 @@ private fun MosaicMediaPanels(
     LaunchedEffect(artTarget) {
         val target = artTarget?.first ?: return@LaunchedEffect
         if (target == "home") contentScroll.animateScrollTo(0)
-        else if (sections.visible(target)) artAnchors[target]?.bringIntoView()
+        else if (sections.homeShelfVisible(target)) artAnchors[target]?.bringIntoView()
+        else when (target) {
+            "movies" -> { IptvHomeContentRepository.requestOpen(context,"__browse_mode__","movie"); ui.go("haytv") }
+            "series" -> { IptvHomeContentRepository.requestOpen(context,"__browse_mode__","series"); ui.go("haytv") }
+            "radio" -> { IptvHomeContentRepository.requestOpen(context,"hayalos-builtin-radio-tr","__browse_radio__"); ui.go("haytv") }
+            "channels" -> ui.go("haytv")
+        }
     }
     Column(
         modifier.fillMaxSize().clipToBounds().verticalScroll(contentScroll)
@@ -2893,6 +2899,31 @@ private fun MosaicMediaPanels(
                 premiumDock()
             }
         }
+        val referenceQuickLinks: @Composable () -> Unit = {
+            if (playerEnabled) Row(Modifier.fillMaxWidth().height(if(compact) 34.dp else 46.dp)
+                .testTag("premium-home-reference-quick-links").focusGroup(), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                val shortcuts = listOf(Triple("Filmler",Icons.Rounded.Movie,"movies"),Triple("Diziler",Icons.Rounded.VideoLibrary,"series"),
+                    Triple("TV Kanalları",Icons.Rounded.LiveTv,"channels"),Triple("Radyolar",Icons.Rounded.Radio,"radio"))
+                shortcuts.forEach { (label,icon,target) ->
+                    FocusBox(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(if(homeTheme.light) 8.dp else 12.dp),
+                        bareSurface=true,onLongClick=onHomeEdit,onClick={
+                            when(target){
+                                "movies" -> { IptvHomeContentRepository.requestOpen(context,"__browse_mode__","movie"); ui.go("haytv") }
+                                "series" -> { IptvHomeContentRepository.requestOpen(context,"__browse_mode__","series"); ui.go("haytv") }
+                                "radio" -> { IptvHomeContentRepository.requestOpen(context,"hayalos-builtin-radio-tr","__browse_radio__");ui.go("haytv") }
+                                else -> ui.go("haytv")
+                            }
+                        }) { focused ->
+                        Row(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp)).background(hayalSurfaceBrush(homeTheme,focused))
+                            .border(if(focused) 2.dp else 1.dp,hayalOutline(homeTheme,focused),RoundedCornerShape(9.dp)),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)){
+                            Icon(icon,null,tint=homeFocus(homeTheme),modifier=Modifier.size(17.dp))
+                            Text(label,color=homeInk(homeTheme),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
         when (premiumLayout) {
             PremiumHomeLayout.AURORA_GLASS, PremiumHomeLayout.OBSIDIAN_CINEMA, PremiumHomeLayout.SOLAR_LUXE -> {
                 val hasSide = premiumShortcuts.isNotEmpty()
@@ -2914,7 +2945,10 @@ private fun MosaicMediaPanels(
                     if (showContinue) Row(Modifier.weight(1.25f).fillMaxHeight()) { continueContent() }
                     if (featuredItems.isNotEmpty()) Box(Modifier.weight(1f).fillMaxHeight()) { cinematicPosterStrip() }
                 }
-                scenicApps()
+                Row(Modifier.fillMaxWidth().testTag("premium-home-showcase-footer"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    Box(Modifier.weight(1.5f)){referenceQuickLinks()}
+                    if(premiumDock!=null) Box(Modifier.weight(1f)){premiumDock()}
+                }
             }
             PremiumHomeLayout.WEB_AURORA -> {
                 // Approved website TV: full-width scenic backdrop, icon-led module dock, then media shelves.
@@ -2951,9 +2985,9 @@ private fun MosaicMediaPanels(
             PremiumHomeLayout.GOLD_VISTA -> Unit // Primary shelves and apps come first; featured and continue remain below.
             PremiumHomeLayout.NOVA_COMMAND -> {
                 // A cinematic stage spans the central content column. Continue is a separate filmstrip.
-                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 204.dp else 300.dp) * heroSize)
+                if (showHero) Row(Modifier.fillMaxWidth().height((if (compact) 184.dp else 300.dp) * heroSize)
                     .testTag("premium-home-nova-hero")) { heroContent() }
-                if (featuredItems.isNotEmpty()) Column(Modifier.fillMaxWidth().testTag("premium-home-nova-recommendations"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                if (playerEnabled) Column(Modifier.fillMaxWidth().testTag("premium-home-nova-recommendations"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text("Sizin İçin Seçtiklerimiz",color=homeInk(homeTheme),fontSize=15.sp,fontWeight=FontWeight.Bold)
                     Box(Modifier.fillMaxWidth().height(if(compact) 85.dp else 124.dp)) { cinematicPosterStrip() }
                 }
@@ -2963,7 +2997,7 @@ private fun MosaicMediaPanels(
             PremiumHomeLayout.MOSAIC_PRO -> {
                 // Bento: hero in the left tile, real module shortcuts and watch progress on the right.
                 val hasSide = premiumShortcuts.isNotEmpty() || showContinue
-                if (showHero || hasSide) Row(Modifier.fillMaxWidth().height((if (compact) 220.dp else 312.dp) * mediaRowSize)
+                if (showHero || hasSide) Row(Modifier.fillMaxWidth().height((if (compact) 265.dp else 312.dp) * mediaRowSize)
                     .testTag("premium-home-mosaic-bento"), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (showHero) Row(Modifier.weight(if (hasSide) 1.22f else 1f).fillMaxHeight()) { heroContent() }
                     if (hasSide) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2984,7 +3018,7 @@ private fun MosaicMediaPanels(
                 val hasLeft = showContinue || premiumShortcuts.isNotEmpty()
                 val hasRight = showHero || premiumDock != null
                 val stageHeight = maxOf(
-                    if (showHero) (if (compact) 193.dp else 282.dp) * heroSize + premiumDockHeight else premiumDockHeight,
+                    if (showHero) (if (compact) 193.dp else 282.dp) * heroSize + premiumDockHeight + 40.dp else premiumDockHeight + 40.dp,
                     if (hasLeft) (if (compact) 180.dp else 260.dp) * continueSize else 0.dp
                 ).coerceAtLeast(80.dp)
                 if (hasLeft || hasRight) Row(Modifier.fillMaxWidth().height(stageHeight)
@@ -2998,6 +3032,7 @@ private fun MosaicMediaPanels(
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (showHero) Row(Modifier.weight(1f).fillMaxWidth()) { heroContent() }
                         if (premiumDock != null) Box(Modifier.fillMaxWidth().testTag("premium-home-ivory-apps")) { premiumDock() }
+                        referenceQuickLinks()
                     }
                 }
             }
@@ -3058,7 +3093,7 @@ private fun MosaicMediaPanels(
         }
 
         // Gold Vista's app dock sits immediately after the primary TV shelf; the saved shelf order is not rewritten.
-        sections.shelfOrder().forEach { shelfKey ->
+        sections.shelfOrder().filter { sections.homeShelfVisible(it) }.forEach { shelfKey ->
             androidx.compose.runtime.key(shelfKey) {
                 Column(Modifier.then(if (sections.visible(shelfKey)) Modifier.bringIntoViewRequester(artAnchors.getValue(shelfKey)) else Modifier)) {
                 when (shelfKey) {
@@ -4262,8 +4297,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         val compact = maxHeight < 760.dp || narrow
         // A home radio dock participates in layout: the header and app dock remain
         // usable, and the media shelves receive their real remaining width.
-        val idleRadio = showRadio && sections.visible("radio") && premiumLayout.scenic && HayRadioMini.entry == null
-        val radioVisible = showRadio && (HayRadioMini.entry != null || idleRadio)
+        val idleRadio = showRadio && sections.visible("radio_bar") && premiumLayout.scenic && HayRadioMini.entry == null
+        val radioVisible = showRadio && sections.visible("radio_bar") && (HayRadioMini.entry != null || idleRadio)
         val radioPlacement = if (idleRadio) HayRadioMiniPolicy.preferredPosition(null, theme.id) else HayRadioMini.placement
         val wantsRadioSide = radioPlacement in setOf("left", "right")
         val radioSide = radioVisible && wantsRadioSide && canvasWidth >= 700.dp && maxHeight >= 390.dp
@@ -4291,7 +4326,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                     BrandMark(if(compact)22.dp else 29.dp)
                     val webNav=listOf("home" to "Ana Sayfa","movies" to "Filmler","series" to "Diziler","apps" to "Uygulamalar","settings" to "Ayarlar")
                     webNav.forEach{(nav,label)->
-                        if(nav !in setOf("movies","series") || (HayalSections.enabled(homeContext,"player")&&sections.visible(nav))){
+                        if(nav !in setOf("movies","series") || HayalSections.enabled(homeContext,"player")){
                             FocusBox(Modifier.weight(1f).height(34.dp),RoundedCornerShape(10.dp),selected=nav=="home",bareSurface=true,
                                 focusKey="web_aurora_nav_$nav",onLongClick={editHome=true},onClick={
                                     when(nav){
@@ -4720,10 +4755,10 @@ private fun ScenicHomeNavigation(ui: UiCtx, theme: AppTheme, sections: UnifiedHo
     val player = HayalSections.enabled(context, "player")
     val destinations = listOf(
         Destination("home", "Ana Sayfa", Icons.Rounded.Home, TopNavButtonPrefs.visible(context, "home")) { onShelf("home") },
-        Destination("movies", "Filmler", Icons.Rounded.Movie, player && sections.visible("movies")) { onShelf("movies") },
-        Destination("series", "Diziler", Icons.Rounded.VideoLibrary, player && sections.visible("series")) { onShelf("series") },
+        Destination("movies", "Filmler", Icons.Rounded.Movie, player) { onShelf("movies") },
+        Destination("series", "Diziler", Icons.Rounded.VideoLibrary, player) { onShelf("series") },
         Destination("tv", "Canlı TV", Icons.Rounded.LiveTv, player && TopNavButtonPrefs.visible(context,"tv")) { ui.go("haytv") },
-        Destination("radio", "Radyo", Icons.Rounded.Radio, player && sections.visible("radio")) { onShelf("radio") },
+        Destination("radio", "Radyo", Icons.Rounded.Radio, player) { onShelf("radio") },
         Destination("haybook", "HayBook", Icons.Rounded.MenuBook, HayalSections.enabled(context,"book") && TopNavButtonPrefs.visible(context,"haybook")) { ui.go("haybook") },
         Destination("haycast", "HayCast", Icons.Rounded.Tv, HayalSections.enabled(context,"cast") && TopNavButtonPrefs.visible(context,"haycast")) { ui.go("haycast") },
         Destination("apps", "Uygulamalar", Icons.Rounded.Apps, TopNavButtonPrefs.visible(context, "apps")) { ui.goApps("Tümü") },

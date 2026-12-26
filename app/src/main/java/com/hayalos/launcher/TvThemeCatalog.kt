@@ -331,8 +331,15 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     }
     fun visible(key: String): Boolean {
         revision.intValue
-        return prefs.getBoolean("$themeId.$key", if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets")
+        val layout = PremiumHomeLayout.forWindow(themeId, 960f, 540f)
+        val fallback = if (key in shelfKeys && layout != PremiumHomeLayout.CLASSIC)
+            layout.referenceShelfDefault(key)
+        else if (key=="catalog_permission" && layout!=PremiumHomeLayout.CLASSIC) false
+        else if (key=="radio_bar") prefs.getBoolean("$themeId.radio", true)
+        else if (themeId == "gold-parchment" && key == "widgets") true else key != "widgets"
+        return prefs.getBoolean("$themeId.$key", fallback)
     }
+    fun homeShelfVisible(key: String): Boolean = visible(key)
     fun set(key: String, visible: Boolean) {
         prefs.edit().putBoolean("$themeId.$key", visible).apply()
         revision.intValue++

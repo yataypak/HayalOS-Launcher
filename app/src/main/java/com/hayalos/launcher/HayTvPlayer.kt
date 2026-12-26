@@ -1448,7 +1448,10 @@ private fun HayTvPlayerSession.PlayerContent(
     LaunchedEffect(mediaMode, selectedRadioSource, radioReloadSignal) {
         if (mediaMode == "radio") {
             val radioSource = sources.firstOrNull { it.type == "radio-browser" } ?: HAYALOS_BUILTIN_IPTV_SOURCES.last()
-            if (selectedRadioSource != null && selectedRadioSource != radioSource.id) return@LaunchedEffect
+            // Opening a station from an imported source must never trigger the unrelated
+            // built-in directory's consent screen or replace the currently selected station.
+            if (!HayTvRadioDirectoryPolicy.shouldLoad(selectedRadioSource, radioSource.id,
+                    channels.any { hayIsRadioEntry(it) }, pendingHomeOpen?.first == radioSource.id)) return@LaunchedEffect
             if(!HayTvSourceConsent.builtInAllowed(context,radioSource)){sourceError="Radyo dizinini kişisel kaynak olarak kullanmak için önce yayın hakkını kontrol edip onay ver.";sourceCenterVisible=true;return@LaunchedEffect}
             if (channels.any { it.sourceId == radioSource.id } && pendingHomeOpen?.first != radioSource.id) return@LaunchedEffect
             val generation=manualSelectionGeneration
@@ -1879,7 +1882,8 @@ private fun HayTvPlayerSession.PlayerContent(
         val allSources = (HAYALOS_BUILTIN_IPTV_SOURCES + HAYALOS_OPEN_FILMS + savedSources).distinctBy { it.id }
         val loadableSources = allSources.filter { it.type != "radio-browser" && (it.id !in HAYALOS_BUILTIN_IPTV_SOURCES.map{b->b.id} || HayTvSourceConsent.builtInAllowed(context,it)) }
         sources = allSources
-        val requestedSourceId = pendingHomeOpen?.first
+        val requestedBrowseMode = pendingHomeOpen?.takeIf { it.first=="__browse_mode__" }?.second?.takeIf { it in setOf("movie","series") }
+        val requestedSourceId = pendingHomeOpen?.first?.takeUnless{it=="__browse_mode__"}
         val lastKey = prefs.getString("last_successful_entry", null) ?: recentEntryKeys.firstOrNull()
         val preferredSource = loadableSources.firstOrNull { it.id == requestedSourceId }
             ?: loadableSources.firstOrNull { it.id == lastKey?.substringBefore("|") }
@@ -1931,7 +1935,7 @@ private fun HayTvPlayerSession.PlayerContent(
                             allEntries = allEntries + entries
                             launch(Dispatchers.IO) { IptvHomeContentRepository.save(context, source, entries) }
                         }
-                        if (!initialOpened && manualSelectionGeneration == initialGeneration &&
+                        if (requestedBrowseMode == null && !initialOpened && manualSelectionGeneration == initialGeneration &&
                             (source.id == preferredSource?.id || preferredSource == null || startupRemaining == 0)) {
                             val requested = pendingHomeOpen?.takeIf { it.first == source.id }?.second
                             val lastId = lastKey?.takeIf { it.substringBefore("|") == source.id }?.substringAfter("|")
@@ -1957,14 +1961,23 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
             }
             results.close()
-            if (!initialOpened && manualSelectionGeneration == initialGeneration && allEntries.isNotEmpty()) {
+            if (requestedBrowseMode != null && manualSelectionGeneration == initialGeneration) {
+                setMediaMode(requestedBrowseMode)
+                playbackRequested=false
+                adaptiveTray="channels"
+                if(channels.isEmpty()) { sourceCenterVisible=true }
+            } else if (!initialOpened && manualSelectionGeneration == initialGeneration && allEntries.isNotEmpty()) {
                 val fallback = allEntries.firstOrNull { it.kind == "live" && !hayIsRadioEntry(it) } ?: allEntries.first()
                 openEntry(fallback)
             }
             if (failures.isNotEmpty()) sourceError = failures.joinToString("\n")
             loading = false
         } else {
-            if (pendingHomeOpen != null) {
+            if (requestedBrowseMode != null) {
+                mediaMode=requestedBrowseMode
+                playbackRequested=false
+                sourceCenterVisible=true
+            } else if (pendingHomeOpen != null) {
                 sourceError = "İstenen içerik için kayıtlı kaynak bulunamadı. Önce kaynağı ekleyin."
             }
             if (effectiveStreamUrl.isBlank() && allEntries.isEmpty() && !prefs.getBoolean("source_center_welcome_shown", false)) {
@@ -3201,23 +3214,11 @@ private fun HayTvPlayerSession.PlayerContent(
         // session and render a theme-aware station stage with an explicit mini-player action.
         if (contentKind == HayTvAdaptiveKind.RADIO && currentChannel != null && !radioScreenOff &&
             !playerModalOpen && !toolsDrawer && !libraryDialog && !sourceCenterVisible && adaptiveTray == "none") {
-            val radioTheme=LocalTheme.current
-            val stageWidth=if (controlsVisible && contextWide) .40f else .66f
-            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(radioTheme.hues.a.copy(alpha=.22f),radioTheme.hues.b,Color.Black)))){
-                Column(Modifier.align(Alignment.Center).fillMaxWidth(stageWidth).widthIn(max=520.dp)
-                    .clip(premiumControlShape(radioTheme,16.dp)).background(hayalSurfaceBrush(radioTheme,video=true))
-                    .border(1.dp,radioTheme.hues.a.copy(alpha=.66f),premiumControlShape(radioTheme,16.dp))
-                    .padding(if(compactPortrait) 14.dp else 18.dp).testTag("hayradio-full-station-stage"),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
-                    if(logo.isNotBlank()) AsyncImage(model=logo,contentDescription="Radyo istasyonu logosu",modifier=Modifier.size((playerMaxHeight*.16f).coerceIn(36.dp,92.dp)),contentScale=ContentScale.Fit)
-                    else Icon(Icons.Rounded.Radio,null,tint=radioTheme.hues.a,modifier=Modifier.size((playerMaxHeight*.16f).coerceIn(36.dp,92.dp)))
-                    Text(currentChannel?.name.orEmpty(),color=Color.White,fontSize=if(compactPortrait) 18.sp else 25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
-                    Text(if(isPlaying) "● CANLI • RADYO" else if(playbackRequested) "RADYO • BAĞLANIYOR / BEKLİYOR" else "RADYO • DURAKLATILDI",
-                        color=radioTheme.hues.a,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-                    if(controlsVisible) HayPlayerKey(Icons.Rounded.PictureInPictureAlt,"Ana ekranda dinle",34.dp, Modifier.fillMaxWidth(),focusIdentity="radio_full_minimize") { enterMiniPlayer() }
-                }
-            }
+            HayTvRadioStationStage(
+                currentChannel?.name.orEmpty(),currentChannel?.let(::hayChannelLogoUrl).orEmpty(),
+                isPlaying,playbackRequested,controlsVisible,contextWide,compactPortrait,playerMaxHeight,
+                onMinimize={enterMiniPlayer()}
+            )
         }
         if((recordingActive||recordScheduledAt>0L)&&!playerModalOpen&&!toolsDrawer&&!libraryDialog&&!epgDialog){
             Row(Modifier.align(Alignment.TopEnd).padding(end=8.dp,top=if(controlsVisible)topBarHeight+8.dp else 8.dp).zIndex(8f).clip(RoundedCornerShape(8.dp)).background(Color(0xE61A1111)).border(1.dp,Color(0xFFB65C4F),RoundedCornerShape(8.dp)).padding(4.dp),
@@ -3253,6 +3254,8 @@ private fun HayTvPlayerSession.PlayerContent(
             }
         }
         if (startupRemaining > 0 && controlsVisible) Text("Kaynaklar yükleniyor: $startupRemaining", color = HayTextMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight * 1.8f))
+        }
+        HayTvUiSection {
         if (controlsVisible && !epgDialog && !toolsDrawer && !libraryDialog && !playerModalOpen) {
             val modeLabel = when {
                 category == "Favori TV" -> "Favori TV"
@@ -3311,6 +3314,7 @@ private fun HayTvPlayerSession.PlayerContent(
             } else (currentChannel?.name ?: "HayPlayer") + " · " + modeLabel
             val infoSubtitle = if (mediaMode == "live") "Şimdi: " + (currentProgram?.title ?: "Program bilgisi yok") + " • Sonra: " + (nextProgram?.title ?: "Program bilgisi yok") else "Seçili içerik"
             val infoLogo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
+            HayTvUiSection { // Player navigation and information
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .then(if (contextLayout != null) Modifier.testTag("hayplayer_layout_${contextLayout.key}") else Modifier)
                 .padding(horizontal = horizontal, vertical = 10.dp),
@@ -3374,6 +3378,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     .clip(RoundedCornerShape(5.dp)).background(Color(0x99101C2A)).padding(horizontal = 6.dp, vertical = 2.dp))
             // Exactly one list owns the shared rail state and durable focus keys.
             // Classic and expanded chooser remain horizontal; the wide Cinema overlay uses a vertical list.
+            }
             val vodPosterRail = contextWide && contextRail == "bottom" && contentKind == HayTvAdaptiveKind.FILM
             val slimHeight = if (vodPosterRail) 74.dp else if (wide) 39.dp else 36.dp
             val slimCardWidth = if (vodPosterRail) 78.dp else if (wide) 72.dp else 62.dp
@@ -3479,6 +3484,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 }
             }
+            HayTvUiSection { // Player catalog and guide
             if (contextWide) {
                 val shape = RoundedCornerShape(14.dp)
                 val panelWidth = cinemaPanelWidth
@@ -3805,6 +3811,8 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                 }
             }
+            }
+            HayTvUiSection { // Player transport
             if (ivoryPanel) {
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .padding(start = horizontal + frameSideWidth + 8.dp, end = horizontal + frameSideWidth + 8.dp, bottom = 16.dp)
@@ -4018,6 +4026,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         else channelRail(false)
                     }
                 }
+            }
             }
         }
 
@@ -5781,6 +5790,30 @@ private fun HayTvPlayerSession.PlayerContent(
         )
         }
 
+    }
+}
+
+@Composable
+private fun HayTvRadioStationStage(
+    title:String,logo:String,playing:Boolean,requested:Boolean,controls:Boolean,contextWide:Boolean,
+    compactPortrait:Boolean,playerMaxHeight:androidx.compose.ui.unit.Dp,onMinimize:()->Unit
+) {
+    val radioTheme=LocalTheme.current
+    val stageWidth=if(controls && contextWide) .40f else .66f
+    val logoSize=(playerMaxHeight*.16f).coerceIn(36.dp,92.dp)
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(radioTheme.hues.a.copy(alpha=.22f),radioTheme.hues.b,Color.Black)))) {
+        Column(Modifier.align(Alignment.Center).fillMaxWidth(stageWidth).widthIn(max=520.dp)
+            .clip(premiumControlShape(radioTheme,16.dp)).background(hayalSurfaceBrush(radioTheme,video=true))
+            .border(1.dp,radioTheme.hues.a.copy(alpha=.66f),premiumControlShape(radioTheme,16.dp))
+            .padding(if(compactPortrait)14.dp else 18.dp).testTag("hayradio-full-station-stage"),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+            if(logo.isNotBlank()) AsyncImage(model=logo,contentDescription="Radyo istasyonu logosu",modifier=Modifier.size(logoSize),contentScale=ContentScale.Fit)
+            else Icon(Icons.Rounded.Radio,null,tint=radioTheme.hues.a,modifier=Modifier.size(logoSize))
+            Text(title,color=Color.White,fontSize=if(compactPortrait)18.sp else 25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+            Text(if(playing)"● CANLI • RADYO" else if(requested)"RADYO • BAĞLANIYOR / BEKLİYOR" else "RADYO • DURAKLATILDI",
+                color=radioTheme.hues.a,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+            if(controls)HayPlayerKey(Icons.Rounded.PictureInPictureAlt,"Ana ekranda dinle",34.dp,Modifier.fillMaxWidth(),focusIdentity="radio_full_minimize",onClick=onMinimize)
+        }
     }
 }
 

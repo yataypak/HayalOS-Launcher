@@ -233,7 +233,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("recordSeason", player)
         self.assertIn("posterFailed", home)
         self.assertIn('val defaultShelfOrder = listOf("movies", "series", "channels", "radio",', source("TvThemeCatalog.kt"))
-        self.assertIn('sections.shelfOrder().forEach { shelfKey ->', home)
+        self.assertIn('sections.shelfOrder().filter { sections.homeShelfVisible(it) }.forEach { shelfKey ->', home)
         self.assertIn('sections.moveShelf(key, next - from)', source("HayalSettingsCatalog.kt"))
         self.assertIn('sections.setShelfOrder(before)', source("HayalSettingsCatalog.kt"))
         for label in ("Film İzle", "Dizi İzle", "TV İzle", "Radyo Dinle"):

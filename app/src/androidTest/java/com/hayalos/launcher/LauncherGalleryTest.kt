@@ -1,6 +1,10 @@
 package com.hayalos.launcher
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,7 +36,26 @@ class LauncherGalleryTest {
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
         val folder = File(output ?: context.cacheDir.absolutePath, "gallery").apply { mkdirs() }
         val prefs = context.getSharedPreferences("gallery_test", 0)
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(), {}, {}, {}, {}, {}, {}, {})
+        // Populate the real user-card workflow only in the isolated instrumentation process.
+        // Every title is visibly identified as a gallery fixture; production data is not seeded.
+        val originalCards = CustomHomeShelfPreferences.load(context)
+        val originalArtwork = listOf(R.drawable.hayal_ref_aurora,R.drawable.hayal_ref_gold).mapIndexed { i,res ->
+            File(context.cacheDir,"gallery-fixture-art-$i.png").also { f ->
+                BitmapFactory.decodeResource(context.resources,res).let { bitmap ->
+                    try { f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) } }
+                    finally { bitmap.recycle() }
+                }
+            }
+        }
+        val galleryCards = (0..9).map { i ->
+            val uri = Uri.fromFile(originalArtwork[i%originalArtwork.size]).toString()
+            CustomHomeShelfCard("gallery-fixture-$i", "Örnek " + (if(i%2==0)"Film " else "Dizi ") + (i+1),
+                if(i%2==0)"movie" else "series",uri,uri,"Yalnızca görsel test")
+        }
+        CustomHomeShelfPreferences.save(context,galleryCards)
+        val live=Live()
+        val dockRepository=HayalSettingsRepository(context)
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context), live, loadApps(context), {}, {}, {}, {}, {}, {}, {})
         val mode = mutableIntStateOf(0)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val drawn = AtomicReference<Pair<Int, Int>?>(null)
@@ -59,9 +83,16 @@ class LauncherGalleryTest {
             }
         }
         fun capture(index: Int, page: Int, name: String) {
-            screen.runOnIdle { ui.cfg.theme.intValue = index; mode.intValue = page }
+            val dock = runBlocking { dockRepository.dockOrientation(Themes[index].id).first() }
+            screen.runOnIdle { live.dockOrientation=dock;ui.cfg.theme.intValue = index; mode.intValue = page }
             screen.waitUntil(timeoutMillis = 10_000) { drawn.get() == (index to page) }
             screen.waitForIdle()
+            // A load-complete frame, not the immediate empty first composition.
+            if (page==0 && Themes[index].id in setOf("skin-web-aurora-experience","skin-web-signature-studio","skin-aurora-tv","skin-nova-command")) {
+                screen.waitUntil(timeoutMillis=15_000) {
+                    screen.onAllNodesWithText("Örnek ",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
             val node=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
             node.assertExists().assertIsDisplayed()
             // The draw callback alone cannot guarantee that SurfaceControl presented the frame.
@@ -69,17 +100,38 @@ class LauncherGalleryTest {
             // stale device compositor used by the earlier gallery.
             fun varied(bitmap:Bitmap):Boolean {
                 if(bitmap.width<=bitmap.height)return false
-                val samples=buildSet {
-                    for(y in 1..9)for(x in 1..15)add(bitmap.getPixel(bitmap.width*x/16,bitmap.height*y/10))
+                // Small text/icons can lie between sparse sample points; use a dense
+                // contrast map plus quantized colors. A blank/flat or smooth gradient
+                // fails even if a clock or one corner changes.
+                val w=160
+                val h=90
+                val scaled=Bitmap.createScaledBitmap(bitmap,w,h,true)
+                val pixels=IntArray(w*h)
+                try { scaled.getPixels(pixels,0,w,0,0,w,h) }
+                finally { if(scaled!==bitmap)scaled.recycle() }
+                val palette=HashSet<Int>()
+                val regions=HashSet<Int>()
+                var edges=0
+                fun contrast(a:Int,b:Int):Int =
+                    kotlin.math.abs((a shr 16 and 255)-(b shr 16 and 255))+
+                    kotlin.math.abs((a shr 8 and 255)-(b shr 8 and 255))+
+                    kotlin.math.abs((a and 255)-(b and 255))
+                for(y in 1 until h)for(x in 1 until w){
+                    val i=y*w+x
+                    val p=pixels[i]
+                    palette.add((p shr 20 and 15)*256+(p shr 12 and 15)*16+(p shr 4 and 15))
+                    if(contrast(p,pixels[i-1])>54 || contrast(p,pixels[i-w])>54){
+                        edges++;regions.add((y/15)*10+x/16)
+                    }
                 }
-                return samples.size > 8
+                return palette.size>=8 && edges>=65 && regions.size>=8
             }
             val diagnostics=File(folder,"failed").apply{mkdirs()}
             var result:Bitmap?=null
             for(attempt in 0..4){
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                 SystemClock.sleep(350L+attempt*250L)
-                val bitmap=if(page<=1)runCatching{node.captureToImage().asAndroidBitmap()}.getOrNull() else automation.takeScreenshot()
+                val bitmap=runCatching{node.captureToImage().asAndroidBitmap()}.getOrNull() ?: automation.takeScreenshot()
                 if(bitmap!=null){
                     if(varied(bitmap)){result=bitmap;break}
                     File(diagnostics,"$name-$attempt.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
@@ -88,7 +140,7 @@ class LauncherGalleryTest {
             }
             // If the node path is unavailable, the real full-window capture is another valid
             // observation. It must still pass the same blank-frame criteria.
-            if(result==null&&page<=1){
+            if(result==null){
                 val fallback=automation.takeScreenshot()
                 if(fallback!=null && varied(fallback))result=fallback
                 else fallback?.let{ b -> File(diagnostics,"$name-full.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)};b.recycle() }
@@ -113,6 +165,10 @@ class LauncherGalleryTest {
                 capture(index,4,id+"-haycast")
             }
             assertTrue(captured.size == 2 * Themes.size + 2 + detailedThemes.size*2)
-        } finally { screen.runOnIdle { ThemeAppearanceScope.activate("midnight") } }
+        } finally {
+            screen.runOnIdle { ThemeAppearanceScope.activate("midnight") }
+            CustomHomeShelfPreferences.save(context,originalCards)
+            originalArtwork.forEach { it.delete() }
+        }
     }
 }

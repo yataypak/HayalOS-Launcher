@@ -32,6 +32,16 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
     fun continueBeforeDock():Boolean = this!=WEB_SIGNATURE && this!=WEB_AURORA
 
 
+    /** Home rail defaults follow the actual reference; optional extra rails stay editable. */
+    fun referenceShelfDefault(key: String): Boolean = when (this) {
+        CLASSIC -> key != "widgets"
+        GOLD_VISTA -> key in setOf("movies", "series", "channels")
+        else -> false
+    }
+
+    val referenceQuickLinks: Boolean get() = showcase || this == MOSAIC_PRO || this == IVORY_LOUNGE
+    val defaultVerticalDock: Boolean get() = this == NOVA_COMMAND
+
     companion object {
         fun forWindow(themeId: String, widthDp: Float, heightDp: Float): PremiumHomeLayout {
             if (!widthDp.isFinite() || !heightDp.isFinite() || heightDp <= 0f ||

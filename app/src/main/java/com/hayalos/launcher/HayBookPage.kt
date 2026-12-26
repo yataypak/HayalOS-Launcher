@@ -698,17 +698,18 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     if(!bookLayout.topCategories) Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_premium_categories")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         listOf(3,7,11,6,4,5).forEach { index -> BookKey(bookTabs[index],bookIcons[index],Modifier.width(if(wide)112.dp else 100.dp),contentId="premium_category_$index"){if(index==6)examOpen=true else {tab=index;popularShelf=false}} }
                     }
-                    // Poster-oriented designs start with discoverable real books, not three empty history shelves.
-                    if(bookLayout.posterShelf) {
+                    // Empty personal history cannot displace the actual library on the first screen.
+                    val recommendationsFirst = bookLayout.posterShelf || history.isEmpty()
+                    if(recommendationsFirst) {
                         val visibleCount=bookLayout.gridColumns(wide)
                         ReferenceLibraryShelf("Sizin İçin Önerilenler",Icons.Rounded.AutoStories,recommended.take(visibleCount).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas,firstFocus=referenceFirst){tab=3}
                         val selection=fillRow(popularBooks,visibleCount,catalog.filter{it.category!="Çocuk ve masal"}.map{onlineTile(it)})
                         ReferenceLibraryShelf(if(popularBooks.isEmpty()) "Kütüphaneden Seçkiler" else "En Çok Okunan ve Seçkiler",Icons.Rounded.BarChart,selection,1,normalHeight,wide,referenceAtlas){popularShelf=popularBooks.isNotEmpty();tab=if(popularBooks.isNotEmpty())1 else 3}
                     }
-                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=if(bookLayout.posterShelf)null else referenceFirst){popularShelf=false;tab=1}
-                    if(!bookLayout.posterShelf)ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,"Okuduğun kitaplardan sıralama oluşur."){popularShelf=true;tab=1}
+                    ReferenceLibraryShelf("Okumaya Devam Et",Icons.Rounded.MenuBook,hero,0,heroHeight,wide,referenceAtlas,"Bir kitap açınca burada görünür.",firstFocus=if(recommendationsFirst)null else referenceFirst){popularShelf=false;tab=1}
+                    if(!recommendationsFirst)ReferenceLibraryShelf("En Çok Okunan",Icons.Rounded.BarChart,popularBooks,1,normalHeight,wide,referenceAtlas,"Okuduğun kitaplardan sıralama oluşur."){popularShelf=true;tab=1}
                     ReferenceLibraryShelf("Favori Kitaplar",Icons.Rounded.FavoriteBorder,favBooks,2,normalHeight,wide,referenceAtlas,"Beğendiğin kitapları favorilerine ekle."){popularShelf=false;tab=4}
-                    if(!bookLayout.posterShelf)ReferenceLibraryShelf("Sana Önerilenler",Icons.Rounded.AutoStories,recommended.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){tab=3}
+                    if(!recommendationsFirst)ReferenceLibraryShelf("Sana Önerilenler",Icons.Rounded.AutoStories,recommended.take(6).map{onlineTile(it)},5,normalHeight,wide,referenceAtlas){tab=3}
                     ReferenceLibraryShelf("Çocuk ve Masal",Icons.Rounded.AutoStories,children,3,normalHeight,wide,referenceAtlas){tab=7}
                     ReferenceLibraryShelf("Dinî ve Tarihî Eserler",Icons.Rounded.AccountBalance,religious,4,normalHeight,wide,referenceAtlas){tab=11}
                     val turkish=HayBookLibrary.turkishStoryTitles.map{title->ReferenceShelfBook(title,"Ömer Seyfettin",null,"Türkçe • İndir"){downloadTurkish(title)}}
