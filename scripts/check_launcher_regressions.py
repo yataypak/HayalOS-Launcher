@@ -756,7 +756,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_epg_recording_selection_is_channel_scoped(self):
         player = source("HayTvPlayer.kt")
-        self.assertIn("recordPlanProgram?.takeIf{it in channelPrograms&&it.endMillis>now}", player)
+        self.assertIn("recordPlanProgram?.takeIf{it in guide.channelPrograms&&it.endMillis>now}", player)
         self.assertIn('recordPlanDialog=false;recordPlanError="";scheduleRights=false;recordPlanProgram=null', player)
         self.assertIn('LaunchedEffect(entryPlaybackKey) {\n        if(recordPlanDialog){recordPlanDialog=false;recordPlanError=""}\n        recordTargetMode="Cihaz";recordTargetUri="";recordTargetError=""\n        scheduleRights=false\n        recordPlanProgram=null', player)
 
