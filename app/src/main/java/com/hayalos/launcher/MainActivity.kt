@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun isSettingsSubpage(page: String): Boolean = page in setOf(
-    "keytest", "guide", "about", "contact", "update", "wallpaper", "icons","theme_settings",
+    "keytest", "guide", "about", "contact", "update", "wallpaper", "ambient_gallery", "icons","theme_settings",
     "advanced", "advanced_remote", "advanced_security", "setup",
     "modules", "phone_edit", "quran", "prayer_settings", "studio", "notif", "theme_install"
 )
@@ -1375,13 +1375,14 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "nowplaying" -> NowPlayingPage(ui) { page = "home" }
                 "permissions" -> PermissionCenterPage(ui, onBack = { page = permissionReturnPage })
                 "setup" -> HayalSetupPage(ui, onFinish = { page = setupReturnPage }, onExit = { page = setupReturnPage })
+                "ambient_gallery" -> AmbientGallerySettingsPage(ui) { page = settingsSubpageReturnPage }
                 "theme_install", "wallpaper", "icons", "studio" -> PersonalizationCenter(ui, apps, page) { page = settingsSubpageReturnPage }
                 "quran" -> QuranPage(ui) { page = settingsSubpageReturnPage }
                 "prayer_settings" -> PrayerSettingsPage { page = settingsSubpageReturnPage }
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "guide" -> HayalGuidePage(ui) { page = "settings" }
                 "about" -> HayalAboutPage { page = "settings" }
-                "contact" -> HayalAboutPage { page = settingsSubpageReturnPage }
+                "contact" -> HayalContactPage { page = settingsSubpageReturnPage }
                 "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)

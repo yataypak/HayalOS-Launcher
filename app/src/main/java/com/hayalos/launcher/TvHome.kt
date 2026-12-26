@@ -996,7 +996,7 @@ private fun HayCastHomeQrButton(
         onLongClick = onLongClick,
         onClick = {
             runCatching {
-                HayTvPhoneRemote.configureTransferStore(context.cacheDir)
+                HayTvPhoneRemote.configureTransferStore(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir)
                 connectionUrl = HayTvPhoneRemote.currentConnectionUrl().ifBlank {
                     HayTvPhoneRemote.start(context).first
                 }

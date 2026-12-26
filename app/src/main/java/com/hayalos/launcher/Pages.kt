@@ -970,11 +970,15 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     val ctx=LocalContext.current
     val theme=LocalTheme.current
     val store=ui.store
+    val advanced = AdvancedPrefs.get(ctx)
+    val managementAllowed = RecentAppPolicy.canManage(advanced.profile == HayalProfile.MAIN, store.guestMode)
+    fun managementNow() = RecentAppPolicy.canManage(advanced.profile == HayalProfile.MAIN, store.guestMode)
     val scope=rememberCoroutineScope()
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
     var revision by remember { mutableIntStateOf(0) }
     var hidden by remember { mutableStateOf(setOf<String>()) }
     var stoppedPackages by remember { mutableStateOf<Set<String>?>(null) }
+    var stoppedFlags by remember { mutableStateOf<Map<String,Boolean>>(emptyMap()) }
     var disabledApps by remember { mutableStateOf<List<TvApp>>(emptyList()) }
     val managedApps=(ui.apps+disabledApps).distinctBy{it.pkg}
     val packageKeys=managedApps.map{it.pkg}.distinct().sorted()
@@ -989,9 +993,16 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var packageBusy by remember { mutableStateOf(false) }
     var packageStatus by remember { mutableStateOf("") }
     var bridgeHelp by remember { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(RecentAppPolicy.Sort.LAST_USED.name) }
+    var toolsExpanded by rememberSaveable { mutableStateOf(false) }
+    var operationBusy by remember { mutableStateOf(false) }
+    var lastOperation by remember { mutableStateOf("") }
+    var pendingManualTarget by remember { mutableStateOf<Pair<String,String>?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit){onDispose{preparedPackage?.folder?.deleteRecursively()}}
     val packagePicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null&&!store.guestMode&&!packageBusy){
+        if(uri!=null&&managementNow()&&!packageBusy){
             preparedPackage?.folder?.deleteRecursively();preparedPackage=null
             packageBusy=true;packageStatus="Paket okunuyor ve imzası doğrulanıyor…"
             scope.launch{
@@ -1004,20 +1015,20 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     }
     val apkExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")){uri->
         val target=exportTarget;exportTarget=null
-        if(uri!=null&&target!=null){exporting=true;scope.launch{
+        if(uri!=null&&target!=null&&managementNow()){exporting=true;scope.launch{
             val result=runCatching{HayalAppTools.export(ctx,target.first,uri,false)}
             exporting=false;Toast.makeText(ctx,if(result.isSuccess)"APK dışa aktarıldı." else "APK dışa aktarılamadı.",Toast.LENGTH_LONG).show()
         }}
     }
     val splitsExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
         val target=exportTarget;exportTarget=null
-        if(uri!=null&&target!=null){exporting=true;scope.launch{
+        if(uri!=null&&target!=null&&managementNow()){exporting=true;scope.launch{
             val result=runCatching{HayalAppTools.export(ctx,target.first,uri,true)}
             exporting=false;Toast.makeText(ctx,if(result.isSuccess)"İmzalı APK parçaları ZIP olarak dışa aktarıldı." else "Paket dışa aktarılamadı.",Toast.LENGTH_LONG).show()
         }}
     }
-    LaunchedEffect(revision,store.guestMode){
-        disabledApps=if(store.guestMode)emptyList() else withContext(Dispatchers.IO){HayalAppTools.disabledLauncherApps(ctx)}
+    LaunchedEffect(revision,managementAllowed){
+        disabledApps=if(!managementAllowed)emptyList() else withContext(Dispatchers.IO){HayalAppTools.disabledLauncherApps(ctx)}
     }
     var grid by rememberSaveable { mutableStateOf(true) }
     var multiSelect by remember { mutableStateOf(false) }
@@ -1031,8 +1042,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         lifecycle.lifecycle.addObserver(observer)
         onDispose{lifecycle.lifecycle.removeObserver(observer)}
     }
-    LaunchedEffect(revision,store.guestMode){
-        if(store.guestMode){usage=emptyMap();usageDuration=emptyMap();access=false}
+    LaunchedEffect(revision,managementAllowed){
+        if(!managementAllowed){usage=emptyMap();usageDuration=emptyMap();access=false}
         else {
             val result=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
                 runCatching{
@@ -1056,12 +1067,20 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     var freezeTarget by remember { mutableStateOf<Pair<TvApp,Boolean>?>(null) }
     var appStates by remember { mutableStateOf<Map<String,Boolean>>(emptyMap()) }
     var notifActivePackages by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var activeTab by rememberSaveable { mutableStateOf("running") } // "running" or "recent"
+    var activeTab by rememberSaveable { mutableStateOf("running") }
     var closeAllDialog by remember { mutableStateOf(false) }
+    var batchSnapshot by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(managementAllowed) {
+        if (!managementAllowed) {
+            closeTarget=null;toolsTarget=null;restartTarget=null;freezeTarget=null;closeAllDialog=false
+            multiSelect=false;selectedPackages=emptySet();batchSnapshot=emptyList();exportTarget=null;bridgeHelp=false
+            pendingManualTarget=null;lastOperation="";preparedPackage?.folder?.deleteRecursively();preparedPackage=null
+        }
+    }
 
-    LaunchedEffect(revision, store.guestMode, packageKeys) {
-        if (store.guestMode) {
-            stoppedPackages = emptySet()
+    LaunchedEffect(revision, managementAllowed, packageKeys) {
+        if (!managementAllowed) {
+            stoppedPackages = emptySet(); stoppedFlags = emptyMap()
             protectedPackages = emptySet()
             runningPackages = emptySet();privilegedPids=null;appStates=emptyMap()
             notifActivePackages = emptySet()
@@ -1076,15 +1095,16 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             privilegedPids=privileged
             bridgeStats=withContext(Dispatchers.IO){readStats(ctx)}
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val stopped = packageKeys.filterTo(mutableSetOf()) { pkg ->
-                    runCatching { ctx.packageManager.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0 }.getOrDefault(true)
-                }
+                val packages = packageKeys.mapNotNull { pkg -> runCatching {
+                    val info = ctx.packageManager.getApplicationInfo(pkg, 0)
+                    pkg to ((info.flags and android.content.pm.ApplicationInfo.FLAG_STOPPED != 0) to info.enabled)
+                }.getOrNull() }.toMap()
                 val running = privileged?.keys?.toMutableSet() ?: mutableSetOf<String>()
                 if(privileged==null)runCatching {
                     val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                     am?.runningAppProcesses?.forEach { p ->
                         p.pkgList?.forEach { running.add(it) }
-                        running.add(p.processName.substringBefore(':'))
+                        // Process name alone is not package ownership evidence.
                     }
                 }
                 val notifPkgs = if (com.hayalos.launcher.service.HayalNotificationListener.connected) {
@@ -1092,17 +1112,18 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                         .map { it.packageName }
                         .filterTo(mutableSetOf()) { it.isNotBlank() && it != ctx.packageName }
                 } else emptySet()
-                Triple(stopped, running, notifPkgs)
+                Triple(packages, running, notifPkgs)
             }
-            stoppedPackages = res.first
+            stoppedFlags = res.first.mapValues { it.value.first }
+            stoppedPackages = stoppedFlags.filterValues { it }.keys
             runningPackages = res.second
             notifActivePackages = res.third
-            appStates=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){packageKeys.mapNotNull{pkg->runCatching{pkg to ctx.packageManager.getApplicationInfo(pkg,0).enabled}.getOrNull()}.toMap()}
+            appStates = res.first.mapValues { it.value.second }
             kotlinx.coroutines.delay(if(privileged!=null)3500 else 1800)
         }
     }
 
-    val allCandidateApps = if (store.guestMode || stoppedPackages == null) emptyList() else managedApps.filter {
+    val allCandidateApps = if (!managementAllowed || stoppedPackages == null) emptyList() else managedApps.filter {
         it.pkg != ctx.packageName && it.pkg !in hidden
     }
     val evidenceMap = allCandidateApps.associate { app ->
@@ -1110,34 +1131,52 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             isProtected = app.pkg in protectedPackages || app.pkg == ctx.packageName,
             inRunningProcesses = app.pkg in runningPackages,
             hasActiveNotificationOrMedia = app.pkg in notifActivePackages,
-            isFlagStopped = app.pkg in stoppedPackages.orEmpty()
+            isFlagStopped = stoppedFlags[app.pkg], isEnabled = appStates[app.pkg]
         )
     }
 
-    // Yalnızca durdurulmamış ve gerçek süreç veya aktif bildirim/medya kanıtı olan uygulamalar "Çalışan" sayılır.
+    // Only real process evidence, never notifications, belongs in the process list.
+    fun lastUsed(pkg: String) = maxOf(store.last[pkg] ?: 0L, usage[pkg] ?: 0L)
     val runningApps = allCandidateApps.filter {
-        it.pkg !in stoppedPackages.orEmpty() && (
-            evidenceMap[it.pkg] == AppRuntimeEvidence.PROCESS_ACTIVE ||
-                evidenceMap[it.pkg] == AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
-            )
-    }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
-
-    val unconfirmedCount = allCandidateApps.count { evidenceMap[it.pkg] == AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED }
-
-    val recentApps = allCandidateApps.filter { app ->
-        maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L) > 0L || app.pkg in notifActivePackages
-    }.sortedByDescending { maxOf(store.last[it.pkg] ?: 0L, usage[it.pkg] ?: 0L) }
-
-    val displayList = when(activeTab){"running"->runningApps;"stopped"->allCandidateApps.filter{it.pkg in stoppedPackages.orEmpty()||appStates[it.pkg]==false};"all"->allCandidateApps;else->recentApps}
-
-    LaunchedEffect(displayList) {
-        val visibleSet = displayList.map { it.pkg }.toSet()
-        selectedPackages = selectedPackages.intersect(visibleSet)
+        it.pkg !in stoppedPackages.orEmpty() && evidenceMap[it.pkg] == AppRuntimeEvidence.PROCESS_ACTIVE
+    }.sortedByDescending { lastUsed(it.pkg) }
+    val notificationApps = allCandidateApps.filter { it.pkg in notifActivePackages && evidenceMap[it.pkg] != AppRuntimeEvidence.STOPPED && evidenceMap[it.pkg] != AppRuntimeEvidence.DISABLED }
+    val stoppedApps = allCandidateApps.filter { it.pkg in stoppedPackages.orEmpty() || appStates[it.pkg] == false }
+    val unknownApps = allCandidateApps.filter { evidenceMap[it.pkg] in setOf(AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED, AppRuntimeEvidence.UNKNOWN) }
+    val recentApps = allCandidateApps.filter { lastUsed(it.pkg) > 0L }.sortedByDescending { lastUsed(it.pkg) }
+    val tabApps = when (activeTab) {
+        "running" -> runningApps
+        "notification" -> notificationApps
+        "stopped" -> stoppedApps
+        "unknown" -> unknownApps
+        "all" -> allCandidateApps
+        else -> recentApps
+    }
+    val filteredApps = tabApps.filter { RecentAppPolicy.matches(it.label, it.pkg, query) }
+    val displayList = when (sort) {
+        RecentAppPolicy.Sort.NAME.name -> filteredApps.sortedBy { it.label.lowercase(TrLocale) }
+        RecentAppPolicy.Sort.USAGE.name -> filteredApps.sortedWith(compareByDescending<TvApp> { usageDuration[it.pkg] ?: 0L }.thenBy { it.label.lowercase(TrLocale) })
+        else -> filteredApps.sortedWith(compareByDescending<TvApp> { lastUsed(it.pkg) }.thenBy { it.label.lowercase(TrLocale) })
+    }
+    val visibleProcessIds = runningApps.filter { RecentAppPolicy.matches(it.label, it.pkg, query) }.map { it.pkg }
+    val eligibleBatch = RecentAppPolicy.batchTargets(visibleProcessIds, evidenceMap)
+    val unconfirmedCount = unknownApps.size
+    LaunchedEffect(displayList, evidenceMap) {
+        selectedPackages = selectedPackages.intersect(displayList.map { it.pkg }.toSet()).intersect(eligibleBatch.toSet())
+    }
+    LaunchedEffect(stoppedFlags, pendingManualTarget) {
+        pendingManualTarget?.let { (pkg, label) ->
+            if (stoppedFlags[pkg] == true) {
+                lastOperation = "$label • Android durdurulduğunu doğruladı."
+                pendingManualTarget = null
+            }
+        }
     }
 
     val date = remember { SimpleDateFormat("dd MMM • HH:mm", TrLocale) }
 
     fun openPermissionSettings(accessibility: Boolean) {
+        if (!managementNow()) return
         val action = if (accessibility) Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_USAGE_ACCESS_SETTINGS
         val help = if (accessibility) "Android Ayarları > Erişilebilirlik > HayalOS hizmetini etkinleştir." else "Android Ayarları > Uygulamalar > Özel uygulama erişimi > Kullanım erişimi > HayalOS."
         val opened = openSystemSettingsSafe(
@@ -1150,6 +1189,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
     }
 
     fun systemRecents() {
+        if (!managementNow()) return
         if (com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected) {
             ctx.sendBroadcast(Intent(com.hayalos.launcher.service.HayalRemoteAccessibilityService.ACTION_OPEN_RECENTS).setPackage(ctx.packageName))
         } else {
@@ -1158,64 +1198,90 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
         }
     }
 
-    fun openAppInfo(pkg: String) {
+    fun openAppInfo(pkg: String): Boolean {
+        if (!managementNow()) return false
         val opened = safeStartIntentCandidates(
             ctx,
             listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg")))
         )
         if (!opened) Toast.makeText(ctx, "Uygulama ayarları açılamadı.", Toast.LENGTH_SHORT).show()
+        return opened
     }
 
+    fun mayStop(app: TvApp): Boolean = managementNow() && !operationBusy &&
+        RecentAppPolicy.canStopSingle(evidenceMap[app.pkg] ?: AppRuntimeEvidence.UNKNOWN) &&
+        !isProtectedSystemApp(ctx,app.pkg)
+
     fun appDetails(app: TvApp) {
-        if (app.pkg in protectedPackages || app.pkg == ctx.packageName) {
-            Toast.makeText(ctx, "Bu korumalı sistem uygulaması yanlışlıkla durdurulamaz.", Toast.LENGTH_LONG).show()
+        if (!mayStop(app)) {
+            lastOperation = "Uygulama korumalı, devre dışı, durdurulmuş veya durumu doğrulanamıyor."
             return
         }
-        fun fallback() {
-            val a11yReady = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
-            if (!a11yReady || !com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStop(app.pkg)) {
-                Toast.makeText(ctx, "Shizuku/Erişilebilirlik otomatik kapatma yapamadı. Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
-                openAppInfo(app.pkg)
-            }
-        }
         if (HayalShizukuAccess.permissionGranted()) {
+            operationBusy = true
+            lastOperation = "${app.label} • Durdurma doğrulanıyor…"
             scope.launch {
-                val stopped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    HayalShizukuAccess.forceStop(ctx, app.pkg)
-                }
-                if (stopped) {
-                    Toast.makeText(ctx, "Uygulama Shizuku ile durduruldu ve doğrulandı.", Toast.LENGTH_LONG).show()
-                    revision++
-                } else fallback()
+                try {
+                    val stopped = withContext(Dispatchers.IO) { HayalShizukuAccess.forceStop(ctx, app.pkg) }
+                    lastOperation = if (stopped) "${app.label} • Shizuku ile durduruldu ve doğrulandı."
+                        else "${app.label} • Durdurma doğrulanamadı; Android uygulama bilgilerini elle açabilirsin."
+                } finally { operationBusy = false; revision++ }
             }
-        } else {
-            fallback()
+        } else if (openAppInfo(app.pkg)) {
+            pendingManualTarget = app.pkg to app.label
+            lastOperation = "${app.label} • Android ayarları açıldı. Zorla durdur ve onayla; sonuç dönünce kontrol edilir."
         }
     }
 
     CompositionLocalProvider(LocalFocusSection provides "recent") {
         Column(Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageHeader("Arka Plan ve Uygulama Yönetimi", if (store.guestMode) "Misafir oturumu" else "${runningApps.size} doğrulanmış çalışan • ${recentApps.size} son kullanılan", onBack)
+            PageHeader("Açık pencereler ve uygulamalar", if (!managementAllowed) "Kişisel geçmiş ve yönetim korumalı" else "${runningApps.size} süreç görüldü • ${recentApps.size} son kullanım", onBack)
 
-            // Tabs row: Running vs Recent
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Arka Planda Çalışanlar (${runningApps.size})", Icons.Rounded.Dashboard, Modifier.weight(1f), selected = activeTab == "running") { activeTab = "running" }
-                GlassButton("Son Kullanılanlar (${recentApps.size})", Icons.Rounded.Apps, Modifier.weight(1f), selected = activeTab == "recent") { activeTab = "recent" }
-                GlassButton("Durdurulan", Icons.Rounded.Stop, Modifier.weight(1f), selected=activeTab=="stopped"){activeTab="stopped"}
-                GlassButton("Tümü", Icons.Rounded.Apps, Modifier.weight(1f), selected=activeTab=="all"){activeTab="all"}
-            }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassButton("Sistem pencereleri", Icons.Rounded.Dashboard, Modifier.weight(1.2f)) { systemRecents() }
-                if (!store.guestMode) {
-                    GlassButton(if (grid) "Liste" else "Izgara", Icons.Rounded.Apps, Modifier.weight(0.8f)) { grid = !grid }
-                    GlassButton(if(selectedPackages.isEmpty())"Tümünü Kapat" else "Seçilenleri Kapat (${selectedPackages.size})", Icons.Rounded.Close, Modifier.weight(1.2f)) { closeAllDialog = true }
-                    GlassButton(if(multiSelect)"Seçimi bitir" else "Çoklu seç",Icons.Rounded.Check,Modifier.weight(1f)){multiSelect=!multiSelect;if(!multiSelect)selectedPackages=emptySet()}
-                    GlassButton("Yenile", Icons.Rounded.Refresh, Modifier.weight(0.8f)) { hidden = emptySet(); revision++ }
+            if (managementAllowed) {
+                val tabs = listOf(
+                    Triple("running", "Süreçler (${runningApps.size})", Icons.Rounded.Dashboard),
+                    Triple("recent", "Son kullanım (${recentApps.size})", Icons.Rounded.Apps),
+                    Triple("notification", "Bildirim (${notificationApps.size})", Icons.Rounded.Notifications),
+                    Triple("stopped", "Durdurulan (${stoppedApps.size})", Icons.Rounded.Stop),
+                    Triple("unknown", "Belirsiz (${unknownApps.size})", Icons.Rounded.Info),
+                    Triple("all", "Tümü (${allCandidateApps.size})", Icons.Rounded.Apps)
+                )
+                LazyRow(Modifier.fillMaxWidth().focusGroup().testTag("recent-tabs"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(tabs, key = { it.first }) { (id, label, icon) ->
+                        GlassButton(label, icon, Modifier.heightIn(min=44.dp), selected = activeTab == id, focusKey = "tab_$id", enabled = !operationBusy) { activeTab = id }
+                    }
+                }
+                LazyRow(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { GlassButton("Sistem pencereleri", Icons.Rounded.Dashboard, enabled = !operationBusy) { systemRecents() } }
+                    item { GlassButton("Ara", Icons.Rounded.Search, selected = searchOpen, enabled = !operationBusy) { searchOpen = !searchOpen;if(searchOpen)toolsExpanded=false else query="" } }
+                    item { GlassButton("Sırala • "+(RecentAppPolicy.Sort.entries.firstOrNull { it.name==sort }?:RecentAppPolicy.Sort.LAST_USED).label, Icons.Rounded.SwapVert, enabled = !operationBusy) {
+                        val index=RecentAppPolicy.Sort.entries.indexOfFirst { it.name==sort }.coerceAtLeast(0)
+                        sort=RecentAppPolicy.Sort.entries[(index+1)%RecentAppPolicy.Sort.entries.size].name
+                    } }
+                    item { GlassButton(if (grid) "Liste" else "Izgara", Icons.Rounded.Apps, enabled = !operationBusy) { grid = !grid } }
+                    item { GlassButton(if(multiSelect)"Seçimi bitir" else "Çoklu seç",Icons.Rounded.Check,selected=multiSelect,enabled=!operationBusy&&eligibleBatch.isNotEmpty()) { multiSelect=!multiSelect;if(!multiSelect)selectedPackages=emptySet() } }
+                    item { GlassButton(if(selectedPackages.isEmpty())"Süreçleri durdur (${eligibleBatch.size})" else "Seçileni durdur (${selectedPackages.size})", Icons.Rounded.Stop,
+                        enabled = eligibleBatch.isNotEmpty()&&!operationBusy) {
+                        batchSnapshot = RecentAppPolicy.batchTargets(visibleProcessIds,evidenceMap,selectedPackages)
+                        closeAllDialog = true
+                    } }
+                    item { GlassButton("Yenile", Icons.Rounded.Refresh, enabled = !operationBusy) { hidden=emptySet();revision++ } }
+                    item { GlassButton("Araçlar", Icons.Rounded.Settings, selected = toolsExpanded, enabled = !operationBusy) { toolsExpanded=!toolsExpanded;if(toolsExpanded)searchOpen=false } }
+                }
+                if (searchOpen) {
+                    val (editing,gate) = rememberTvKeyboardGate()
+                    OutlinedTextField(query,{ query=it.take(100) },readOnly=!editing,singleLine=true,modifier=Modifier.fillMaxWidth().then(gate).testTag("recent-search"),
+                        leadingIcon={Icon(Icons.Rounded.Search,null)},placeholder={Text("Uygulama adı veya paket adı")})
+                    TvTextEditActions(query,onValueChange={ query=it.take(100) })
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(hayalSurfaceBrush(theme))
+                    .border(1.dp,hayalOutline(theme),RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text("${if(privilegedPids!=null)"Shizuku UID doğrulamalı süreç görünümü" else "Sınırlı Android süreç görünümü"} • ${if(access)"Kullanım erişimi açık" else "Kullanım erişimi kapalı"}",color=homeInk(theme),fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                    Text("RAM %"+bridgeStats.ramPct+" • "+bridgeStats.ramText+" | "+bridgeStats.storageText+" | "+bridgeStats.net,color=homeMuted(theme),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(lastOperation.isNotBlank()) Text(lastOperation,color=homeInk(theme),fontSize=11.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                 }
             }
-
-            if(!store.guestMode){
+            if (managementAllowed && toolsExpanded) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     GlassButton(if(bridgeReady)"Sistem köprüsü bağlı" else "Shizuku yetkilendir",Icons.Rounded.Security,Modifier.weight(1f)){
                         if(!bridgeReady){
@@ -1241,54 +1307,48 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     GlassButton("Yetkilendirme rehberi",Icons.Rounded.Info,Modifier.weight(1f)){bridgeHelp=true}
                 }
                 if(packageStatus.isNotBlank())Text(packageStatus,color=homeMuted(theme),fontSize=11.sp)
-                Text("RAM %"+bridgeStats.ramPct+" • "+bridgeStats.ramText+"   |   Depolama: "+bridgeStats.storageText+"   |   "+bridgeStats.net,color=homeMuted(theme),fontSize=11.sp)
-                Text(if(privilegedPids!=null)"Süreçler: yetkili PID görünümü (önbellekteki süreçler de dahil)." else "Süreçler: Android'in sınırlı görünümü. Daha geniş erişim için Shizuku gerekir.",color=homeMuted(theme),fontSize=10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassButton("Kullanım erişimi", Icons.Rounded.Info, Modifier.weight(1f)) { openPermissionSettings(false) }
+                    GlassButton("Pencere erişimi", Icons.Rounded.Security, Modifier.weight(1f)) { openPermissionSettings(true) }
+                }
+                Text("Yalnız izinli Shizuku ile otomatik toplu durdurma. Sistem pencereleri Android'e aittir; süreç ve bildirim listeleri açık pencere kanıtı değildir.",color=homeMuted(theme),fontSize=10.sp)
             }
-            Text(
-                buildString {
-                    append("Android 8+ ve 14+ üçüncü taraf süreç görünürlüğünü ve toplu kapatmayı kısıtlar. ")
-                    append("Arka Plan sekmesi yalnızca doğrulanmış süreç veya aktif bildirim/medya oturumlarını listeler. ")
-                    if (unconfirmedCount > 0 && !store.guestMode) {
-                        append("($unconfirmedCount durdurulmamış uygulama sistem tarafından doğrulanamıyor.)")
-                    }
-                    if (!access && !store.guestMode) {
-                        append(" Kullanım erişimi kapalı olduğu için son kullanım sırası eksiktir.")
-                    }
-                },
-                color = homeMuted(theme), fontSize = 11.sp
-            )
+            if (managementAllowed) Text("Bir uygulamayı son kullanılanlarda görmek çalıştığı anlamına gelmez. $unconfirmedCount belirsiz kayıt • ${displayList.size} görünür sonuç.",color=homeMuted(theme),fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
 
             if (displayList.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             when {
-                                store.guestMode -> "Misafir oturumunda kişisel geçmiş gizlidir."
+                                !managementAllowed -> "Çocuk ve misafir profilinde geçmiş ve yönetim gizlidir. Ana kullanıcıya geçerek açabilirsin."
                                 stoppedPackages == null -> "Uygulama durumları kontrol ediliyor…"
-                                activeTab == "running" -> "Doğrulanmış aktif süreç veya bildirim/medya oturumu bulunamadı."
+                                query.isNotBlank() -> "Aramana uygun uygulama bulunamadı."
+                                activeTab == "running" -> "Görülebilen süreç bulunamadı. Bu, diğer uygulamaların kapalı olduğunun kanıtı değildir."
                                 else -> "Bu kategoride gösterilecek uygulama yok."
                             },
                             color = homeMuted(theme)
                         )
-                        if (!store.guestMode && stoppedPackages != null && activeTab == "running" && recentApps.isNotEmpty()) {
+                        if (managementAllowed && stoppedPackages != null && activeTab == "running" && recentApps.isNotEmpty()) {
                             GlassButton("Son Kullanılanları Göster (${recentApps.size})", Icons.Rounded.Apps) { activeTab = "recent" }
                         }
                     }
                 }
             } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val columns = if (!grid) 1 else if (maxWidth >= 850.dp) 4 else if (maxWidth >= 540.dp) 3 else 2
+                val columns = if (!grid || maxWidth < 420.dp) 1 else if (maxWidth >= 900.dp) 4 else if (maxWidth >= 620.dp) 3 else 2
                 val recentGridState = rememberHayalLazyGridState("recent_grid_${grid}_$activeTab", displayList.size, displayList.map { it.pkg })
                 LazyVerticalGrid(GridCells.Fixed(columns), state = recentGridState, modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
                     items(displayList.size, key = { displayList[it].pkg }) { idx ->
                         val app = displayList[idx]
-                        val evidence = evidenceMap[app.pkg] ?: AppRuntimeEvidence.STOPPED
+                        val evidence = evidenceMap[app.pkg] ?: AppRuntimeEvidence.UNKNOWN
                         val isProtected = evidence == AppRuntimeEvidence.PROTECTED
-                        val isConfirmedActive = evidence == AppRuntimeEvidence.PROCESS_ACTIVE || evidence == AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
+                        val isConfirmedActive = evidence == AppRuntimeEvidence.PROCESS_ACTIVE
+                        val stopAvailable = RecentAppPolicy.canStopSingle(evidence) && !operationBusy
                         val lastTs = maxOf(store.last[app.pkg] ?: 0L, usage[app.pkg] ?: 0L)
                         val durationMs = usageDuration[app.pkg] ?: 0L
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(hayalSurfaceBrush(theme)).border(1.dp, hayalOutline(theme), RoundedCornerShape(12.dp)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onClick = {
-                                if(multiSelect){if(!isProtected)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg}else ui.open(app)
+                            FocusBox(Modifier.fillMaxWidth().height(if (grid) 86.dp else 62.dp), RoundedCornerShape(8.dp), bareSurface = true, scaleOnFocus = false, focusKey = "recent_app", contentId = app.pkg, focusIndex = idx, onLongClick = { if(managementNow()&&!operationBusy) toolsTarget=app }, onClick = {
+                                if(!managementNow()||operationBusy)return@FocusBox
+                                if(multiSelect){if(isConfirmedActive)selectedPackages=if(app.pkg in selectedPackages)selectedPackages-app.pkg else selectedPackages+app.pkg}else if(appStates[app.pkg]!=false)ui.open(app)
                             }) {
                                 Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Image(app.icon, app.label, Modifier.size(44.dp))
@@ -1312,10 +1372,10 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx) { ui.open(app) }
-                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx) { toolsTarget=app }
-                                if (!isProtected) GlassButton("Kapat", Icons.Rounded.Close, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { closeTarget = app }
-                                if(!isProtected&&bridgeReady&&appStates[app.pkg]!=null)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
+                                GlassButton("Aç", Icons.Rounded.PlayArrow, Modifier.weight(1f), focusKey = "recent_open", contentId = "${app.pkg}_open", focusIndex = idx, enabled=appStates[app.pkg]!=false&&!operationBusy) { if(managementNow())ui.open(app) }
+                                GlassButton("Bilgi", Icons.Rounded.Info, Modifier.weight(0.9f), focusKey = "recent_info", contentId = "${app.pkg}_info", focusIndex = idx, enabled=!operationBusy) { if(managementNow())toolsTarget=app }
+                                if (stopAvailable) GlassButton(if(bridgeReady)"Durdur" else "Durdurma ayarı", Icons.Rounded.Stop, Modifier.weight(1f), focusKey = "recent_close", contentId = "${app.pkg}_close", focusIndex = idx) { if(managementNow())closeTarget = app }
+                                if(!isProtected&&bridgeReady&&appStates[app.pkg]!=null&&!operationBusy)GlassButton(if(appStates[app.pkg]==false)"Etkinleştir" else "Dondur",Icons.Rounded.Settings,Modifier.weight(1f)){freezeTarget=app to (appStates[app.pkg]==false)}
                             }
                         }
                     }
@@ -1327,14 +1387,14 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { closeTarget = null },
                 title = { Text(app.label) },
-                text = { Text("Bu uygulama zorla durdurulsun mu? Kaydedilmemiş veriler kaybolabilir. Erişilebilirlik kapalıysa veya otomatik kapatma desteklenmiyorsa Android Uygulama Bilgileri > Zorla Durdur ekranı açılır.") },
+                text = { Text(if(bridgeReady)"Zorla durdurma kaydedilmemiş verileri kaybettirebilir. Shizuku ile işlem yapılıp Android durumu doğrulanacak." else "Otomatik durdurma yetkisi yok. Android Uygulama Bilgileri açılır; Zorla Durdur tuşunu ve sistem onayını sen kullanırsın.") },
                 confirmButton = {
                     TextButton(onClick = {
                         val target = app
                         closeTarget = null
                         appDetails(target)
                         revision++
-                    }) { Text("Zorla durdur") }
+                    }) { Text(if(bridgeReady)"Onayla ve durdur" else "Android ayarını aç") }
                 },
                 dismissButton = {
                     Row {
@@ -1344,7 +1404,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             )
         }
-        if(bridgeHelp)AlertDialog(onDismissRequest={bridgeHelp=false},title={Text("Sistem köprüsü • yetkilendirme")},text={
+        if(bridgeHelp && managementAllowed)AlertDialog(onDismissRequest={bridgeHelp=false},title={Text("Sistem köprüsü • yetkilendirme")},text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(HayalBridgeGuide.deviceInstructions())
                 Text("1. Shizuku uygulamasını güvenilir kaynaktan kur. 2. Cihazında desteklenen yöntemle servisi başlat. 3. HayalOS için kullanıcı iznini ver. 4. Harici tuşları yalnızca kullanacaksan aç.")
@@ -1353,13 +1413,14 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 TextButton(onClick={if(!HayalShizukuAccess.requestPermission()){if(!launchPkg(ctx,"moe.shizuku.privileged.api"))Toast.makeText(ctx,"Önce Shizuku kur ve servisi başlat.",Toast.LENGTH_LONG).show()};revision++}){Text("Shizuku aç / izin ver")}
             }
         },confirmButton={TextButton(onClick={bridgeHelp=false}){Text("Tamam")}})
-        preparedPackage?.let{pkg->
+        preparedPackage?.takeIf { managementAllowed }?.let{pkg->
             AlertDialog(onDismissRequest={preparedPackage=null;pkg.folder.deleteRecursively()},title={Text("Paket kurulumu")},text={
                 Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(pkg.label);Text(pkg.packageName);Text("Sürüm: "+pkg.version+" • "+pkg.apks.size+" APK")
                     Text("İmzalar doğrulandı. Android paket, sürüm ve cihaz uyumluluğunu ayrıca denetleyecek. Yalnız güvendiğin kaynaktan gelen uygulamayı kur.")
                 }
             },confirmButton={TextButton(onClick={
+                if(!managementNow())return@TextButton
                 preparedPackage=null;packageBusy=true;packageStatus="Android kurulum onayı hazırlanıyor…"
                 scope.launch{
                     try{HayalPackageInstall.install(ctx,pkg);packageStatus="Paket Android yükleyicisine gönderildi; sonuç sistem onayına bağlı."}
@@ -1369,7 +1430,8 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             }){Text("Kurulumu başlat")}},dismissButton={TextButton(onClick={preparedPackage=null;pkg.folder.deleteRecursively()}){Text("Vazgeç")}})
         }
-        toolsTarget?.let{app->
+        toolsTarget?.takeIf { managementAllowed }?.let{app->
+            HayalDialogFocusGuard("recent_tools_"+app.pkg)
             val packageInfo=remember(app.pkg,revision){runCatching{ctx.packageManager.getPackageInfo(app.pkg,0)}.getOrNull()}
             val files=remember(app.pkg,revision){runCatching{HayalAppTools.apkFiles(ctx,app.pkg)}.getOrDefault(emptyList())}
             AlertDialog(onDismissRequest={toolsTarget=null},title={Text(app.label)},text={
@@ -1379,7 +1441,7 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                     Text("APK boyutu: "+android.text.format.Formatter.formatFileSize(ctx,files.sumOf{it.length()}))
                     Text("Uygulama bilgileri ekranından izinleri, önbelleği ve depolamayı Android'in izin verdiği ölçüde yönetebilirsin.",fontSize=12.sp)
                     TextButton(onClick={toolsTarget=null;openAppInfo(app.pkg)}){Text("İzinler / depolama / önbellek")}
-                    if(bridgeReady&&app.pkg !in protectedPackages&&!app.system&&appStates[app.pkg]==true)TextButton(onClick={toolsTarget=null;restartTarget=app}){Text("Uygulamayı yeniden başlat")}
+                    if(bridgeReady&&RecentAppPolicy.canStopSingle(evidenceMap[app.pkg]?:AppRuntimeEvidence.UNKNOWN)&&!operationBusy)TextButton(onClick={toolsTarget=null;restartTarget=app}){Text("Uygulamayı yeniden başlat")}
                     TextButton(enabled=files.isNotEmpty()&&!exporting,onClick={
                         val split=files.size>1;exportTarget=app.pkg to split;toolsTarget=null
                         runCatching{if(split)splitsExport.launch(app.pkg+".zip")else apkExport.launch(app.pkg+".apk")}.onFailure{exportTarget=null;Toast.makeText(ctx,"Dosya seçici açılamadı.",Toast.LENGTH_SHORT).show()}
@@ -1391,88 +1453,59 @@ fun RecentAppsPage(ui: UiCtx, onBack: () -> Unit) {
                 }
             },confirmButton={TextButton(onClick={toolsTarget=null}){Text("Kapat")}})
         }
-        restartTarget?.let{app->
+        restartTarget?.takeIf { managementAllowed }?.let{app->
             AlertDialog(onDismissRequest={restartTarget=null},title={Text("Yeniden başlat")},text={Text(app.label+" önce zorla durdurulacak, ardından yeniden açılacak. Kaydedilmemiş veriler kaybolabilir.")},
-                confirmButton={TextButton(onClick={restartTarget=null;scope.launch{
-                    val stopped=withContext(Dispatchers.IO){HayalShizukuAccess.forceStop(ctx,app.pkg)}
-                    if(stopped){if(!launchPkg(ctx,app.pkg))Toast.makeText(ctx,"Durduruldu ancak uygulama yeniden açılamadı.",Toast.LENGTH_LONG).show()}
-                    else Toast.makeText(ctx,"Durdurma doğrulanmadı; yeniden başlatılmadı.",Toast.LENGTH_LONG).show()
-                    revision++
+                confirmButton={TextButton(onClick={restartTarget=null;if(!mayStop(app)||!HayalShizukuAccess.permissionGranted())return@TextButton;operationBusy=true;scope.launch{
+                    try {
+                        val stopped=withContext(Dispatchers.IO){HayalShizukuAccess.forceStop(ctx,app.pkg)}
+                        if(stopped && managementNow()){if(!launchPkg(ctx,app.pkg))Toast.makeText(ctx,"Durduruldu ancak uygulama yeniden açılamadı.",Toast.LENGTH_LONG).show()}
+                        else Toast.makeText(ctx,"Durdurma doğrulanmadı veya profil değişti; yeniden başlatılmadı.",Toast.LENGTH_LONG).show()
+                    } finally {operationBusy=false;revision++}
                 }}){Text("Yeniden başlat")}},dismissButton={TextButton(onClick={restartTarget=null}){Text("Vazgeç")}})
         }
-        freezeTarget?.let{(app,enable)->
-            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+(if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir."))},confirmButton={TextButton(onClick={freezeTarget=null;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
+        freezeTarget?.takeIf { managementAllowed }?.let{(app,enable)->
+            AlertDialog(onDismissRequest={freezeTarget=null},title={Text(if(enable)"Uygulamayı etkinleştir" else "Uygulamayı dondur")},text={Text(app.label+" • "+(if(enable)"Uygulama tekrar açılabilir." else "Uygulama devre dışı kalır; veri silinmez. Tümü sekmesinden tekrar etkinleştirilebilir."))},confirmButton={TextButton(onClick={freezeTarget=null;if(!managementNow()||operationBusy||isProtectedSystemApp(ctx,app.pkg)||!HayalShizukuAccess.permissionGranted())return@TextButton;operationBusy=true;scope.launch{val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.setPackageEnabled(ctx,app.pkg,enable)};Toast.makeText(ctx,if(ok)"İşlem doğrulandı." else "İşlem başarısız veya sistem tarafından engellendi.",Toast.LENGTH_LONG).show();operationBusy=false;revision++}}){Text("Onayla")}},dismissButton={TextButton(onClick={freezeTarget=null}){Text("Vazgeç")}})
         }
-        if (closeAllDialog) {
-            val closable = (if(selectedPackages.isEmpty())runningApps else allCandidateApps.filter{it.pkg in selectedPackages}).filter { app ->
-                app.pkg !in protectedPackages && app.pkg != ctx.packageName && app.pkg != "moe.shizuku.privileged.api" &&
-                    runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 }.getOrDefault(false)
-            }
-            val a11yConnected = com.hayalos.launcher.service.HayalRemoteAccessibilityService.connected
+        if (closeAllDialog && managementAllowed) {
+            val ids = RecentAppPolicy.batchTargets(batchSnapshot,evidenceMap)
+            val closable = ids.mapNotNull { pkg -> allCandidateApps.firstOrNull { it.pkg==pkg } }
             val shizukuReady = HayalShizukuAccess.permissionGranted()
             HayalDialogFocusGuard("close_all_dialog")
             AlertDialog(
-                onDismissRequest = { closeAllDialog = false },
-                title = { Text("Arka Plan Uygulamalarını Kapat") },
+                onDismissRequest = { closeAllDialog=false;batchSnapshot=emptyList() },
+                title = { Text("Doğrulanmış süreçleri durdur") },
                 text = {
-                    Text(
-                        when {
-                            closable.isEmpty() -> "Kapatılabilecek doğrulanmış arka plan uygulaması yok. Android 8+ süreç görünürlüğünü kısıtladığı için diğer uygulamaları Son Kullanılanlar veya Sistem Pencereleri ekranından kontrol edebilirsin."
-                            !a11yConnected && !shizukuReady -> "Shizuku izni ve Erişilebilirlik yok; otomatik toplu kapatma yapılamaz. Yalnızca ilk uygulamanın (${closable.first().label}) Android Zorla Durdur ekranı açılabilir."
-                            shizukuReady -> "${closable.size} kullanıcı uygulaması Shizuku ile sırayla durdurulup sistem durumuyla doğrulanacak. Korumalı/sistem uygulamaları dahil edilmez."
-                            else -> "${closable.size} kullanıcı uygulaması Android Uygulama Bilgileri üzerinden sırayla denenecek; her işlem FLAG_STOPPED ile doğrulanır. Üretici/Android desteği yoksa sıradaki uygulama başarısız olabilir."
-                        }
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        closeAllDialog = false
-                        when {
-                            closable.isEmpty() -> {
-                                Toast.makeText(ctx, "Kapatılabilecek doğrulanmış uygulama bulunamadı.", Toast.LENGTH_SHORT).show()
-                            }
-                            !a11yConnected && !shizukuReady -> {
-                                Toast.makeText(ctx, "Toplu kapatma yetkisi yok. Yalnızca ilk uygulama için Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
-                                openAppInfo(closable.first().pkg)
-                            }
-                            shizukuReady -> {
-                                val targets = closable.toList()
-                                scope.launch {
-                                    val results=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){HayalShizukuAccess.forceStopBatch(ctx,targets.map{it.pkg})}
-                                    val stopped=results.values.count{it}
-                                    Toast.makeText(ctx,"$stopped/${targets.size} uygulama durdurulup doğrulandı. ${targets.size-stopped} başarısız/korumalı.",Toast.LENGTH_LONG).show()
-                                    selectedPackages=emptySet()
-                                    revision++
-                                }
-                            }
-                            else -> {
-                                val queued = com.hayalos.launcher.service.HayalRemoteAccessibilityService.requestForceStopBatch(closable.map { it.pkg })
-                                if (queued > 0) Toast.makeText(ctx, "$queued/${closable.size} uygulama doğrulamalı sıraya alındı." + if (queued < closable.size) " ${closable.size - queued} korumalı/uygun olmayan hedef atlandı." else "", Toast.LENGTH_LONG).show()
-                                else {
-                                    Toast.makeText(ctx, "Kuyruk başlatılamadı. ${closable.first().label} için Android Uygulama Bilgileri açılıyor.", Toast.LENGTH_LONG).show()
-                                    openAppInfo(closable.first().pkg)
-                                }
-                            }
-                        }
-                        revision++
-                    }) {
-                        Text(
-                            when {
-                                closable.isEmpty() -> "Tamam"
-                                !a11yConnected && !shizukuReady -> "İlkini Aç"
-                                else -> "Sırayla Kapat"
-                            }
-                        )
+                    Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text(when {
+                            closable.isEmpty() -> "Durdurulabilecek süreç kalmadı."
+                            shizukuReady -> "${closable.size} uygulama için zorla durdurma onayı. Kaydedilmemiş veriler kaybolabilir; korumalı hedefler işlem sırasında tekrar denetlenir."
+                            else -> "Otomatik toplu durdurma yalnız yetkili Shizuku ile yapılır. İstersen ilk hedefin Android ayarını açıp sistemden elle durdur."
+                        })
+                        closable.forEach { Text("• "+it.label,fontSize=12.sp) }
                     }
                 },
-                dismissButton = {
-                    Row {
-                        if (!a11yConnected && !shizukuReady && closable.isNotEmpty()) {
-                            TextButton(onClick = { closeAllDialog = false; openPermissionSettings(true) }) { Text("Erişilebilirlik") }
+                confirmButton = { TextButton(enabled=closable.isNotEmpty()&&!operationBusy,onClick={
+                    closeAllDialog=false;batchSnapshot=emptyList()
+                    if(!managementNow())return@TextButton
+                    val targets=closable.filter { !isProtectedSystemApp(ctx,it.pkg) && evidenceMap[it.pkg]==AppRuntimeEvidence.PROCESS_ACTIVE }
+                    if(targets.isEmpty()){lastOperation="Durdurulabilecek süreç kalmadı.";return@TextButton}
+                    if(shizukuReady&&HayalShizukuAccess.permissionGranted()) {
+                        operationBusy=true
+                        lastOperation="${targets.size} uygulama için durum doğrulanıyor…"
+                        scope.launch {
+                            try {
+                                val results=withContext(Dispatchers.IO){HayalShizukuAccess.forceStopBatch(ctx,targets.map{it.pkg})}
+                                val stopped=results.values.count{it}
+                                lastOperation="$stopped/${targets.size} durduruldu ve doğrulandı • ${targets.size-stopped} doğrulanmadı."
+                                selectedPackages=emptySet()
+                            } finally {operationBusy=false;revision++}
                         }
-                        TextButton(onClick = { closeAllDialog = false }) { Text("Vazgeç") }
+                    } else {
+                        val first=targets.first()
+                        if(openAppInfo(first.pkg)){pendingManualTarget=first.pkg to first.label;lastOperation="${first.label} • Android ayarını açtın; elle durdur. Toplu işlem yapılmadı."}
                     }
-                }
+                }) { Text(if(shizukuReady)"Onayla ve sırayla durdur" else "İlkini Android'de aç") } },
+                dismissButton = { TextButton(onClick={closeAllDialog=false;batchSnapshot=emptyList()}) { Text("Vazgeç") } }
             )
         }
     }
@@ -1766,7 +1799,7 @@ fun ControlCenterPage(ui: UiCtx, onBack: () -> Unit) {
         val tiles = listOf<Triple<String, String, Pair<androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>>(
             Triple("Uygulama yönetimi", "Android uygulamaları", Icons.Rounded.Apps to { ui.system(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS) }),
             Triple("Depolama", s.storageText, Icons.Rounded.Storage to { ui.system(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }),
-            Triple("Ekran koruyucu", "Sistem ayarı", Icons.Rounded.Dashboard to { ui.system("android.settings.DREAM_SETTINGS") }),
+            Triple("Hayal Galeri", "Tablo ve ekran koruyucu", Icons.Rounded.Dashboard to { ui.go("ambient_gallery") }),
             Triple("Açık uygulamalar", "Son kullanılanları yönet", Icons.Rounded.Apps to { ui.go("recent") }),
             Triple("Rahatsız Etmeyin", "Bildirim sessizliği ayarları", Icons.Rounded.Notifications to { ui.system(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }),
             Triple("RAM ve performans", s.ramText, Icons.Rounded.Storage to { ui.go("perf") }),
@@ -2793,26 +2826,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             SRow("Veri kullanımı", "Desteklenen cihazlarda mobil ağ ve veri kullanım ayrıntılarını görüntüler", "Veri kullanımı") {
                 ui.system(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Settings.ACTION_DATA_USAGE_SETTINGS else Settings.ACTION_WIRELESS_SETTINGS)
             },
+            SRow("Hayal Galeri ve Uyku", "Özgün sanat, fotoğraf, ekran koruyucu ve OLED seçenekleri", "Aç") { ui.go("ambient_gallery") },
             SRow("Ekran koruyucu ayarları", "Android TV'nin uyku ve ekran koruyucu seçeneklerini açar", "Aç") { ui.system(Settings.ACTION_DREAM_SETTINGS) },
-            SRow(
-                "Çökme ve tanılama raporu",
-                if (HayalDiagnostics.hasCrashReport(ctx)) "Son uygulama kapanmalarının nedeni ve hata kaydını paylaş. Rapor yalnızca sen dokunduğunda paylaşılır." else "Henüz kayıtlı çökme raporu yok. Canlı TV kapanırsa HayalOS'u yeniden açıp bu raporu paylaş.",
-                if (HayalDiagnostics.hasCrashReport(ctx)) "Raporu paylaş" else "Kayıt yok"
-            ) {
-                if (HayalDiagnostics.hasCrashReport(ctx)) {
-                    runCatching {
-                        HayalDiagnostics.setShareConsent(ctx, true)
-                        ctx.startActivity(HayalDiagnostics.createShareIntent(ctx))
-                    }.onFailure {
-                        Toast.makeText(ctx, "Tanılama raporu paylaşılamadı: ${it.message.orEmpty()}", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    Toast.makeText(ctx, "Önce uygulamayı yeniden aç; kapanma kaydı burada oluşacak.", Toast.LENGTH_LONG).show()
-                }
-            },
+            SRow("Çökme ve tanılama raporu", "Cihazdaki yerel kayıt ve sistem özetini maskelenmiş önizlemede incele. Paylaşım yalnız açık onayla yapılır.", "İncele") { ui.go("contact") },
             SRow("İlk kurulum sihirbazı", "10 adımlı animasyonlu kurulum, donanım tanıma, izinler ve bileşen yöneticisini yeniden aç", "Başlat") { ui.go("setup") },
             SRow("İzinler ve sistem erişimleri", "Tüm Android izinlerini, destek durumlarını ve gizlilik açıklamalarını denetle", "Yönet") { ui.go("permissions") },
-            SRow("Performance Lab ve sistem durumu", "RAM, açılış süresi, performans profili ve cihaz tanılama", "Aç") { ui.go("perf") },
+            SRow("Sistem sağlık merkezi • Performance Lab", "Cihaz hazırlığı, HayCast bağlantı ve izin durumları, RAM ve gerçek performans ölçümü", "Aç") { ui.go("perf") },
             SRow("HayalOS kullanım kılavuzu", "Tüm özellikler, ayarlar ve kumanda kullanımı adım adım", "Aç") { ui.go("guide") },
             SRow("Hakkımızda, iletişim ve geri bildirim", deviceName() + " • Android " + Build.VERSION.RELEASE + " • Sürüm, hata bildirimi ve bağlantılar", "Aç") { ui.go("about") },
             SRow("Görünüm ve launcher ayarlarını sıfırla", "Tema, widget görünümü, Dock görünümü, raf, üst menü, odak ve ayar ekranı tercihlerini varsayılana döndürür. Favoriler, uygulama sırası, kişisel kaynaklar ve PIN korunur.", "Sıfırla") { showSettingsResetConfirm = true }
@@ -3484,7 +3503,7 @@ private fun GuideScreenshotCard(
         }.getOrNull()
     }
     var zoomed by remember(assetName) { mutableStateOf(false) }
-    Panel(modifier, title) {
+    InformationCard(title, modifier) {
         if (screenshot != null) {
             FocusBox(Modifier.fillMaxWidth().height(imageHeight), RoundedCornerShape(10.dp), onClick = { zoomed = true }) { focused ->
                 Image(
@@ -3498,20 +3517,20 @@ private fun GuideScreenshotCard(
                 )
             }
         } else {
-            Text("Ekran görüntüsü henüz yüklenemedi.", color = Ink.muted, fontSize = 10.sp)
+            Text("Ekran görüntüsü henüz yüklenemedi.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
         }
-        Text("$caption • Büyütmek için OK veya dokunun.", color = Ink.muted, fontSize = 10.sp)
+        Text("$caption • Büyütmek için OK veya dokunun.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
     }
     if (zoomed && screenshot != null) {
         Dialog(onDismissRequest = { zoomed = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             HayalDialogFocusGuard("guide_zoom_$assetName")
             Column(
                 Modifier.fillMaxSize(.96f).clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF50B1421)).border(1.dp, LocalTheme.current.hues.a, RoundedCornerShape(16.dp)).padding(14.dp),
+                    .background(homePanel(LocalTheme.current)).border(1.dp, LocalTheme.current.hues.a, RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(title, color = homeInk(LocalTheme.current), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     GlassButton("Kapat", Icons.Rounded.Close) { zoomed = false }
                 }
                 Image(
@@ -3520,7 +3539,7 @@ private fun GuideScreenshotCard(
                     modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black),
                     contentScale = ContentScale.Fit
                 )
-                Text(caption, color = Ink.muted, fontSize = 11.sp)
+                Text(caption, color = homeMuted(LocalTheme.current), fontSize = 11.sp)
             }
         }
     }
@@ -3529,388 +3548,121 @@ private fun GuideScreenshotCard(
 @Composable
 fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
-    val sections = listOf(
-        "İlk kurulum ve gezinme" to listOf(
-            "HayalOS Launcher • https://hayalos.tech • info@hayalos.tech",
-            "Dikey ekranda Ayarlar bölümünden bir kategori seç. Geri ile kategori listesine dön. Arama sırasında Geri önce sorguyu temizler.",
-            "HayCast kumandasında üstteki cihaz adına dokunarak TV değiştir. Üstteki çıkış düğmesi yerel oturumu kapatır. TV üzerindeki yetkiyi kaldırmak için eşleştirilmiş cihazları kullan.",
-            "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
-            "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
-            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Ana ekranda Menü tuşu uygulamaları açar.",
-            "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
-            "Ayarlar kategorilere ayrılmıştır. Satır sayısı cihazına ve etkin özelliklere göre değişir. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
-        ),
-        "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
-            "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
-            "Afişin sağ ve sol kenarındaki oklar aynı geçişi yapar. Alt bölümdeki küçük göstergeler seçili afişin sırasını belirtir.",
-            "Ana ekran raflarında Sol/Sağ ile aynı rafın kartları arasında, Yukarı/Aşağı ile raflar ve üst menü arasında gezin. Odak çerçevesi hangi kartın seçili olduğunu gösterir.",
-            "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve 14 kategorili görsel özelleştiriciyi aç.",
-            "Üst gezinme alanındaki Ana, HayPlayer, HayBook, HayCast ve Ara kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
-        ),
-        "HayBook kitaplık, okuma ve sınavlar" to listOf(
-            "Üst menüdeki HayBook sekmesinden kişisel e-kitap kitaplığına, okuma geçmişine, sesli okumaya ve çeviri/sözlük araçlarına ulaş.",
-            "İsteğe bağlı ses tanıma, PDF, çeviri ve OCR bileşenleri Ayarlar üzerinden kurulabilir."
-        ),
-        "HayCast PWA telefon kumandası" to listOf(
-            "HayCast ile telefon tarayıcısından QR kodu okutarak tam ekran dokunmatik kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.",
-            "Yerel ağ HTTP bağlantısının yanında HTTPS rölesi üzerinden uzaktan bağlantı ve TV ekran görüntüsü denetimi desteklenir."
-        ),
-        "Ayarlar kategorileri ve kullanım" to listOf(
-            "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
-            "Görünüm: tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği ve animasyon tercihlerini değiştir.",
-            "Ana ekran: saat, tarih ve ana ekran görünümüne ait seçenekleri yönet.",
-            "Widget'ler: Ana ekrandaki widget kartları, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
-            "Uygulamalar: Uygulama Merkezi'ne, kategori filtrelerine ve uygulama yönetimine geç.",
-            "Dock: yatay/dikey yön, 1–3 satır, simge boyutu, etiket ve arka plan görünümünü ayarla.",
-            "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Çalışma, Aile, Haber ve finans, Spor, Müzik, Seyahat, Odak, Okuma, Sunum veya Varsayılan düzenlerinden birini uygula.",
-            "Profiller ve güvenlik: Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği ayarlarını yönet.",
-            "Kumanda: kumanda profili, özel tuş eşleme ve tuş test ekranını kullan.",
-            "Ses ve medya: desteklenen ses profillerini, açılış sesini ve HayPlayer oynatma tercihlerini yönet.",
-            "Bildirimler ve İzinler: HayalOS bildirimlerini incele; Android bildirim, konum, medya, kesin alarm ve erişim ayarlarına yönlendir.",
-            "Aksesuarlar: Bluetooth cihazları, fiziksel klavye düzeni, USB depolama, HDMI girişleri ve altyazı ayarlarını aç.",
-            "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
-            "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar, şifreli Drive/SAF yedeği al veya geri yükle.",
-            "Sistem: varsayılan HOME, modüler özellikler, kurulum sihirbazı, Performance Lab ve kullanım kılavuzuna ulaş.",
-            "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
-        ),
-        "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümündeki Tema galerisi üzerinden temaları önizleyip seçebilirsin.",
-            "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
-            "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
-            "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Bütün temalarda ana ekran yerleşimi, raflar ve Dock ortaktır.",
-            "Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni kişiselleştirilebilir."
-        ),
-        "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
-            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Cihaz Oyunları ve Sistem gibi sekmeleri kullan.",
-            "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
-            "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
-            "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
-            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
-        ),
-        "Widget ve ana ekran kartları" to listOf(
-            "Ana ekrandaki widget kartına dokun veya kumandada basılı tut; açılan pencereden görünüm, ölçü ve içerik ayarlarını düzenle.",
-            "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
-            "Kart üzerinde uzun basarak sunulan düzenleme seçeneklerini aç. Desteklenen kartlarda boyut, görünüm ve yerleşim ayarlarını kullan; sürükleme davranışı kart ve cihaz arayüzüne göre değişebilir.",
-            "Bir kartın gösterdiği içerik ilgili uygulamanın paylaştığı veriye, internet bağlantısına ve Android izinlerine bağlı olabilir."
-        ),
-        "Haber, spor ve bilgi akışları" to listOf(
-            "Haber ve spor kartlarını ana ekranda kullan; genişletilmiş akış görünümünde mevcut haber ve karşılaşma listelerini incele.",
-            "Desteklenen haber ve spor kayıtlarında kaynak tarafından sağlanan küçük resimler gösterilir. Görsel yoksa kart metin veya yer tutucu ile görüntülenebilir.",
-            "Döviz ve diğer çevrimiçi bilgi kartları güncel veriyi internet üzerinden alır. Bağlantı yoksa son veri görünmeyebilir veya yenilenmeyebilir."
-        ),
-        "Namaz vakitleri, ezan ve Kur'an" to listOf(
-            "Namaz ayarlarından şehrini seç. Widget'ın desteklediği günlük, haftalık veya aylık görünüm seçeneklerini kullan.",
-            "Ezan için müezzin sesini seçip test et. Zamanında bildirim ve ses için bildirim ve kesin alarm izinlerini Android ayarlarından da etkinleştir.",
-            "Cihaz yeniden başladığında veya saat ve saat dilimi değiştiğinde namaz bildirimleri yeniden planlanır; yine de cihazın pil ve arka plan kısıtlamaları çalışmayı etkileyebilir.",
-            "Kur'an bölümünden sûre seç; Arapça metin ve Türkçe meal görünümünü kullan. Desteklenen widget görünümünde ayetler sırayla kayabilir; sesli okuma için internet ve ses akışı gerekebilir."
-        ),
-        "Kumanda, tuş eşleme ve kısayollar" to listOf(
-            "Ayarlar → Kumanda bölümünden cihazına uygun kumanda profilini seç veya özel tuş eşlemesi oluştur.",
-            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa, uzun, çift ve üç kez basma için ayrı eylemler belirle. Üçlü basış, tek ve çift basışla çakışmaması için kısa bir algılama aralığı kullanır.",
-            "OK/Enter ile seç, BACK ile geri dön. Tuş kodları ve renkli tuşların davranışı TV üreticisine ve kumanda modeline göre değişebilir."
-        ),
-        "Çocuk ve misafir profilleri, PIN ve gizlilik" to listOf(
-            "Profil bölümünden ana kullanıcı, Çocuk veya Misafir kullanımına geçiş yap.",
-            "Çocuk profilinde izin verilen uygulamaları belirle; izin listesinde olmayan uygulamalar çocuk görünümünde gösterilmez.",
-            "PIN korumasını etkinleştir. Art arda hatalı PIN denemelerinde güvenlik için geçici bekleme uygulanabilir.",
-            "Misafir profilinde kişisel medya geçmişi yüklenmez ve misafir oturumu medya geçmişini kalıcı olarak kaydetmez. Profil değiştirirken kişisel içeriklerin gizliliği için oturumu kapat."
-        ),
-        "Ses profilleri" to listOf(
-            "Ses profillerinden Standart, Sinema, Gece, Diyalog veya Müzik seçeneklerini cihazının desteklediği biçimde kullan.",
-            "Açılış sesi seçeneği kısa açılış efektini kontrol eder. Ses ve medya davranışı TV üreticisinin ses altyapısına bağlı olabilir."
-        ),
-        "Performans ve sistem araçları" to listOf(
-            "Performance Lab ekranında RAM, uygulama belleği ve açılış süresi gibi mevcut tanılama bilgilerini incele.",
-            "Normal veya Performans Tasarrufu profilini cihazının hız ve kaynak ihtiyacına göre seç. Ölçümler cihazın Android sürümüne göre değişebilir.",
-            "İzin ve Erişim Merkezi'nden bildirim, konum, medya, dosya ve kesin alarm izinlerinin durumunu kontrol et.",
-            "HDMI girişleri, güvenli ADB ve gelişmiş kumanda araçları yalnızca cihazın ve Android sürümünün desteklediği yeteneklerle çalışır."
-        ),
-        "Yedekleme ve geri yükleme" to listOf(
-            "Ayarlar → Yedekleme bölümünden desteklenen tercihlerini JSON dosyasına aktar veya doğrulanmış bir yedeği geri yükle.",
-            "Yedek; tema ve widget yerleşimleri, desteklenen kişiselleştirme ve uygulama tercihlerini içerebilir. Güvenlik nedeniyle ebeveyn PIN özeti yedeğe eklenmez.",
-            "Özel simgeler ve duvar kâğıtları gibi bazı dosya izinleri başka cihaza geçişte yeniden istenebilir. Geri yükleme sonrasında uygulamayı yeniden başlatman gerekebilir."
-        ),
-        "Güncelleme Merkezi ve sürüm notları" to listOf(
-            "Ayarlar → Güncellemeler bölümünden cihazın sürüm kanalına uygun imzalı HayalOS yayınlarını kontrol et.",
-            "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
-            "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
-            "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
-        ),
-        "Canlı TV oynatıcısı ve kumanda kullanımı" to listOf(
-            "Kanalı veya filmi seçerek oynatıcıyı aç. Mobilde video alanına dokunmak, TV'de OK/Enter veya yön tuşları oynatıcı panelini açıp kapatır.",
-            "Panel açıkken Canlı TV, Filmler, Diziler ve Bölümler arasında geçiş yapabilir; yatay kanal şeridinden başka bir yayın seçebilirsin.",
-            "Mobilde video üzerinde sola/sağa kaydırma kanal veya listedeki içerik arasında geçiş yapar. Panel açıkken yatay kanal listesiyle de seçim yapılabilir.",
-            "Ses artırma/azaltma, sessize alma, altyazı ve ses dili seçimleri oynatıcı panelindedir. Kalite seçenekleri yalnızca yayın ayrı görüntü izleri sunuyorsa kullanılabilir.",
-            "YouTube watch, youtu.be, live, shorts ve embed video adresleri YouTube'un gömülü oynatıcısında açılır. Bu oynatma YouTube'un kendi IFrame API'sine, internet erişimine, bölge ve içerik izinlerine bağlıdır.",
-            "Uzantısız Worker adreslerinde sunucu HLS veya DASH manifesti döndürürse akış türü MIME başlığı ve içerik başlangıcından algılanır. Worker HTML hata sayfası döndürürse liste biçimi hatası gösterilir.",
-            "Oynatma başlamazsa önce aynı bağlantının cihazın tarayıcısında açılıp açılmadığını, kaynak User-Agent/Referer gerektirip gerektirmediğini ve URL'nin gerçek yayın adresi olup olmadığını kontrol et. YouTube sayfa URL'si doğrudan HLS akış URL'si değildir.",
-            "Mevcut IPTV oynatıcı canlı yayın, VOD ve bölüm izlemeye odaklıdır; kendi DVR kayıt motoru, zaman kaydırmalı TV kaydı veya yayın sağlayıcısı sunmaz."
-        ),
-        "Sorun giderme ve geri bildirim" to listOf(
-            "Bir widget boşsa internet bağlantısını, ilgili widget'ın etkin olduğunu ve gereken Android izinlerini kontrol et.",
-            "Namaz bildirimi gelmiyorsa şehir, bildirim izni, kesin alarm izni ve cihazın pil tasarrufu kısıtlamalarını kontrol et.",
-            "Görseller yüklenmiyorsa internet bağlantısını kontrol et; içerik kaynağında görsel bulunmayan kayıtlar metin olarak gösterilebilir.",
-            "Sorun devam ederse İletişim ve Geri Bildirim bölümünden cihaz modelini, Android sürümünü, izlediğin adımları ve hata ekranını ilet."
-        )
-    )
+    val theme = LocalTheme.current
     var guideQuery by rememberSaveable { mutableStateOf("") }
     var guideCategory by rememberSaveable { mutableStateOf("Tümü") }
-    val guideCategories = listOf("Tümü", "Başlangıç", "Ana ekran", "Ayarlar", "Kumanda", "Medya", "İzinler", "Sorun giderme")
-    val filteredSections = remember(guideQuery, guideCategory) {
-        val q = guideQuery.trim()
-        sections.filter { (title, items) ->
-            val catOk = when (guideCategory) {
-                "Tümü" -> true
-                "Başlangıç" -> title.contains("kurulum", true)
-                "Ana ekran" -> title.contains("ana ekran", true) || title.contains("Tema", true) || title.contains("Widget", true)
-                "Ayarlar" -> title.contains("Ayarlar", true) || title.contains("Yedekleme", true) || title.contains("Güncelleme", true)
-                "Kumanda" -> title.contains("Kumanda", true)
-                "Medya" -> title.contains("TV", true) || title.contains("Ses", true) || title.contains("Haber", true) || title.contains("Namaz", true)
-                "İzinler" -> title.contains("Çocuk", true) || title.contains("Performans", true) || title.contains("kurulum", true)
-                "Sorun giderme" -> title.contains("Sorun", true)
-                else -> true
-            }
-            val qOk = q.isEmpty() || title.contains(q, true) || items.any { it.contains(q, true) }
-            catOk && qOk
-        }
+    val filtered = remember(guideQuery, guideCategory) {
+        HayalInformationContent.filter(guideQuery, guideCategory)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Çevrimdışı arama, resimli anlatım ve doğrudan ayar bağlantıları", onBack)
-        Panel(Modifier.fillMaxWidth(), "Rehberde ara ve hızlı git") {
-            val (guideSearchEditing, guideKeyboardGate) = rememberTvKeyboardGate()
-            OutlinedTextField(
-                value = guideQuery,
-                onValueChange = { guideQuery = it },
-                readOnly = !guideSearchEditing,
-                modifier = Modifier.fillMaxWidth().then(guideKeyboardGate),
-                singleLine = true,
-                placeholder = { Text("Konu, tuş, izin veya ayar ara (çevrimdışı çalışır)…", color = Ink.muted, fontSize = 11.sp) }
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(guideCategories.size) { i ->
-                    val cat = guideCategories[i]
-                    val selected = guideCategory == cat
-                    FocusBox(Modifier.height(34.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { guideCategory = cat }) { focused ->
-                        Box(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(9.dp))
-                                .background(LocalTheme.current.hues.a.copy(alpha = if (focused) .34f else if (selected) .22f else .08f))
-                                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selected || focused) .9f else .35f), RoundedCornerShape(9.dp))
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(cat, color = Ink.text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    fun goBack() {
+        if (guideQuery.isNotBlank()) guideQuery = ""
+        else if (guideCategory != "Tümü") guideCategory = "Tümü"
+        else onBack()
+    }
+    androidx.activity.compose.BackHandler(enabled = guideQuery.isNotBlank() || guideCategory != "Tümü") { goBack() }
+    InformationScreen("HAYALOS • KULLANIM KILAVUZU", "Çevrimdışı yardım • kişiselleştirme • doğrudan erişim", { goBack() }) {
+        InformationCard("Kılavuzda ara") {
+            val (editing, gate) = rememberTvKeyboardGate()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = guideQuery, onValueChange = { guideQuery = it }, readOnly = !editing,
+                    modifier = Modifier.weight(1f).then(gate).testTag("hayal-guide-search"), singleLine = true,
+                    placeholder = { Text("Konu, özellik veya sorun ara", color = homeMuted(theme), fontSize = 12.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = homeInk(theme), unfocusedTextColor = homeInk(theme),
+                        focusedBorderColor = theme.hues.a, unfocusedBorderColor = hayalOutline(theme)))
+                if (guideQuery.isNotEmpty()) InfoActionButton("Temizle", Modifier.width(78.dp)) { guideQuery = "" }
+            }
+            LazyRow(Modifier.fillMaxWidth().testTag("hayal-guide-categories"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(HayalInformationContent.categories.size) { i ->
+                    val category = HayalInformationContent.categories[i]
+                    InfoActionButton(category, Modifier.widthIn(min = 112.dp, max = 150.dp), selected = guideCategory == category) {
+                        guideCategory = category
+                    }
+                }
+            }
+            InfoText("${filtered.size} rehber bölümü • çevrimdışı arama", muted = true)
+        }
+        InformationCard("Hızlı bağlantılar") {
+            InfoActionStrip(listOf(
+                InfoAction("Kurulum sihirbazı") { ui.go("setup") },
+                InfoAction("Kontrol merkezi") { ui.go("control") },
+                InfoAction("Ayarlar Merkezi") { ui.go("settings") },
+                InfoAction("Temalar") { ui.go("theme_install") },
+                InfoAction("Tablo modu") { ui.go("ambient_gallery") },
+                InfoAction("İzin merkezi") { ui.go("permissions") },
+                InfoAction("Modüller") { ui.go("modules") },
+                InfoAction("Kumanda testi") { ui.go("keytest") },
+                InfoAction("Güncellemeler") { ui.go("update") },
+                InfoAction("Performans") { ui.go("perf") },
+                InfoAction("Hakkımızda") { ui.go("about") },
+                InfoAction("İletişim") { ui.go("contact") }
+            ), "hayal-guide-quick-links")
+        }
+        if (filtered.isEmpty()) InformationCard("Sonuç bulunamadı") {
+            InfoText("Başka bir kelimeyle ara veya Tümü filtresine dön.", muted = true)
+            InfoActionButton("Filtreyi temizle", Modifier.fillMaxWidth()) { guideQuery = ""; guideCategory = "Tümü" }
+        }
+        filtered.forEach { section ->
+            InformationCard(section.title) {
+                section.steps.forEachIndexed { i, step ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Text((i + 1).toString().padStart(2, '0'), color = theme.hues.a, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.width(25.dp))
+                        Column(Modifier.weight(1f)) { InfoText(step) }
+                    }
+                }
+            }
+        }
+        if (guideQuery.isBlank() && guideCategory == "Tümü") {
+            val captures = remember(context) {
+                runCatching {
+                    val data = context.assets.open("guide/captures/index.json").bufferedReader().use { it.readText() }
+                    val rows = org.json.JSONArray(data)
+                    (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.filter { row ->
+                        row.optString("file").matches(Regex("""[A-Za-z0-9_.-]+\.(png|webp|jpg)""")) &&
+                            row.optString("version").isNotBlank() && row.optString("commit").isNotBlank()
+                    }
+                }.getOrDefault(emptyList())
+            }
+            InformationCard("Doğrulanmış uygulama ekranları") {
+                InfoText("Sürüm, kaynak commit ve çekim tarihi bulunan paketli ekran kaydı varsa burada gösterilir; hayalî veya eski referans görseli güncel APK ekranı olarak sunulmaz.", muted = true)
+                if (captures.isEmpty()) {
+                    InfoText("Bu pakette doğrulanmış ekran görüntüsü bulunmuyor.", muted = true)
+                } else {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val width = minOf(maxWidth, 500.dp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(captures.size) { i ->
+                                val row = captures[i]
+                                val profile = if (row.optString("device") == "tv") "TV" else "Telefon"
+                                GuideScreenshotCard(Modifier.width(width),
+                                    "$profile • ${row.optString("note", "Uygulama ekranı")}",
+                                    listOf(row.optString("version"), row.optString("commit").take(8), row.optString("captured_at").take(10)).joinToString(" • "),
+                                    "captures/" + row.optString("file"), 200.dp)
+                            }
                         }
                     }
                 }
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { GlassButton("Kurulum sihirbazı", Icons.Rounded.PlayArrow) { ui.go("setup") } }
-                item { GlassButton("Ayarlar Merkezi", Icons.Rounded.Settings) { ui.go("settings") } }
-                item { GlassButton("İzin merkezi", Icons.Rounded.Info) { ui.go("permissions") } }
-                item { GlassButton("Modüller", Icons.Rounded.Apps) { ui.go("modules") } }
-                item { GlassButton("Kumanda testi", Icons.Rounded.Tune) { ui.go("keytest") } }
-                item { GlassButton("Güncellemeler", Icons.Rounded.Refresh) { ui.go("update") } }
-                item { GlassButton("Performans", Icons.Rounded.Settings) { ui.go("perf") } }
-                item { GlassButton("Hakkımızda", Icons.Rounded.Info) { ui.go("about") } }
-            }
         }
-        Panel(Modifier.fillMaxWidth(), "HayalOS'u keşfet") {
-            Text("HayalOS; ana ekran raflarını, uygulama merkezini, medya ve Canlı TV alanlarını, widget kartlarını ve cihaz araçlarını tek bir kumanda odaklı arayüzde birleştirir. Bu rehberde gerçek uygulama ekranlarını inceleyebilir ve her özelliğin nereden açıldığını öğrenebilirsin.", color = Ink.text, fontSize = 12.sp)
-            Text("HIZLI BAŞLANGIÇ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            listOf(
-                "01  Ana ekranda rafları ve büyük afişi yön tuşlarıyla keşfet.",
-                "02  Ayarlar → Görünüm bölümünden tema ve ana ekran karakterini seç.",
-                "03  Ayarlar → Widget'ler, Dock ve Kumanda bölümlerinden kullanımını kişiselleştir."
-            ).forEach { step ->
-                Text(step, color = Ink.text, fontSize = 10.sp, modifier = Modifier.padding(vertical = 2.dp))
-            }
-            Text("KUMANDA: OK/Enter seçer • Sol/Sağ yatay gezinir • Yukarı/Aşağı raflar arasında ilerler • BACK geri döner • HOME ana ekrana gider.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
-        }
-        val captures = remember(context) {
-            runCatching {
-                val data = context.assets.open("guide/captures/index.json").bufferedReader().use { it.readText() }
-                val rows = org.json.JSONArray(data)
-                List(rows.length()) { rows.getJSONObject(it) }
-            }.getOrDefault(emptyList())
-        }
-        Text("UYGULAMA EKRANLARI", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        if (captures.isEmpty()) {
-            Text("Güncel imzalı sürümün ekran görüntüleri henüz doğrulanmadı.", color = Ink.muted, fontSize = 11.sp)
-        } else {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = minOf(maxWidth, 500.dp)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(captures.size) { index ->
-                        val row = captures[index]
-                        val profile = if (row.getString("device") == "tv") "TV" else "Telefon"
-                        GuideScreenshotCard(
-                            modifier = Modifier.width(width),
-                            title = "$profile • " + row.getString("note"),
-                            caption = listOf(row.getString("version"), row.getString("commit").take(8),
-                                row.getString("captured_at").take(10)).joinToString(" • "),
-                            assetName = "captures/" + row.getString("file"),
-                            imageHeight = 220.dp
-                        )
-                    }
-                }
-            }
-        }
-        Panel(Modifier.fillMaxWidth(), "Tam çevrim içi kılavuz") {
-            Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan her menüye, ayar ekranlarına ve IPTV kullanımına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("GitHub'da tam uygulama el kitabını aç", Icons.Rounded.OpenInNew) {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
-                }.onFailure {
-                    Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        if (filteredSections.isEmpty()) {
-            Panel(Modifier.fillMaxWidth(), "Sonuç bulunamadı") {
-                Text("Aramanızla eşleşen rehber bölümü bulunamadı. Farklı bir kelime deneyin veya filtreyi 'Tümü' yapın.", color = Ink.muted, fontSize = 11.sp)
-            }
-        }
-        filteredSections.forEachIndexed { index, section ->
-            Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
-                section.second.forEachIndexed { itemIndex, instruction ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
-                        Text(instruction, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-        Panel(Modifier.fillMaxWidth(), "Uyumluluk notu") {
-            Text("Bazı özellikler Android sürümüne, TV üreticisine, kumanda modeline, internet bağlantısına veya kullanıcı tarafından verilen sistem izinlerine bağlıdır. Desteklenmeyen cihazlarda ilgili seçenek görünmeyebilir ya da sınırlı çalışabilir.", color = Ink.muted, fontSize = 10.sp)
+
+        InformationCard("Resmî çevrim içi kaynaklar") {
+            InfoText("Cihazındaki kurulu sürümün özelliklerini yukarıdaki çevrimdışı rehberden inceleyebilirsin. Güncel kamuya açık el kitabı ve sürüm notları resmî depodadır.", muted = true)
+            InfoActionStrip(listOf(
+                InfoAction("Tam uygulama el kitabı") { launchHayalInfoLink(context, HayalInformationContent.GUIDE) },
+                InfoAction("GitHub sürümleri") { launchHayalInfoLink(context, HayalInformationContent.RELEASES) },
+                InfoAction("Destek ve iletişim") { ui.go("contact") }
+            ), "hayal-guide-official-links")
         }
     }
 }
 
 @Composable
 fun HayalAboutPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val primaryAbi = remember { Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "Bilinmiyor" } }
-    val hayBookCount = remember(context) { HayalComponentCatalog.hayBookEditionCount(context) }
-    val activityManager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
-    val ramSummary = remember(activityManager) {
-        val mb = activityManager?.memoryClass ?: 0
-        val low = activityManager?.isLowRamDevice == true
-        if (low) "Düşük RAM modu ($mb MB sınıfı)" else "Standart ($mb MB sınıfı)"
-    }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        PageHeader("HAKKIMIZDA", "HayalOS Launcher • Sürüm, bileşenler ve lisans bilgileri", onBack)
-
-        Panel(Modifier.fillMaxWidth(), "HAYALOS LAUNCHER") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HLogo(76.dp)
-                Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Sürüm ${BuildConfig.VERSION_NAME} (kod ${BuildConfig.VERSION_CODE})", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${BuildConfig.APPLICATION_ID} • Android TV / Google TV / Box / Telefon", color = Ink.muted, fontSize = 11.sp)
-                }
-            }
-            Text(
-                "HayalOS, televizyon kullanımını kumandayla daha kolay ve düzenli hâle getirmek için geliştirilen açık kaynaklı bir Android başlatıcı uygulamasıdır. Uygulamalarına, medya akışlarına, HayBook kütüphanesine, HayCast bağlantısına ve sistem kontrollerine tek bir ana ekrandan ulaşmanı sağlar.",
-                color = Ink.text,
-                fontSize = 12.sp
-            )
-        }
-
-        Panel(Modifier.fillMaxWidth(), "CİHAZ VE MODÜLER BİLEŞEN DURUMU") {
-            listOf(
-                "Cihaz" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android sürümü" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                "İşlemci mimarisi (ABI)" to primaryAbi,
-                "Bellek profili" to ramSummary,
-                "Ses tanıma bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.SPEECH)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "PDF metin çıkarma (PDFBox)" to if (HayalComponents.isInstalled(context, HayalComponent.PDF)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
-            ).forEach { (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(k, color = Ink.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text(v, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        Panel(Modifier.fillMaxWidth(), "UYGULAMADA NELER VAR?") {
-            listOf(
-                "TV kumandası, gamepad, fare ve dokunmatik uyumlu ana ekran ve odak yönetimi",
-                "10 adımlı modüler ve animasyonlu ilk kurulum sihirbazı",
-                "HayPlayer canlı TV / IPTV / film / dizi ve fragman detay merkezi",
-                "HayBook kitaplık, sesli anlatım ve isteğe bağlı OCR / çeviri / ses modülleri",
-                "HayCast QR bağlantılı yerel telefon kumandası ve medya paylaşımı",
-                "Gelişmiş İzin ve Sistem Erişimleri Merkezi ile gizlilik odaklı erişim kontrolü"
-            ).forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Text("•", color = LocalTheme.current.hues.a, fontSize = 15.sp, modifier = Modifier.padding(end = 9.dp))
-                    Text(item, color = Ink.text, fontSize = 11.sp)
-                }
-            }
-        }
-
-        Panel(Modifier.fillMaxWidth(), "UYUMLULUK VE NOTLAR") {
-            Text(
-                "HayalOS, Android TV ve Google TV tabanlı cihazlar için tasarlanmıştır. Kullanılabilen işlevler cihazın Android sürümüne, üretici kısıtlamalarına ve verilen sistem izinlerine göre değişebilir. Bir özellik cihazında görünmüyorsa cihazın bu özelliği desteklememesi mümkün olabilir.",
-                color = Ink.muted,
-                fontSize = 11.sp
-            )
-        }
-
-        Panel(Modifier.fillMaxWidth(), "TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI") {
-            Text("HayalOS bir başlatıcı ve medya oynatıcıdır. Üçüncü taraf yayınlar üzerinde mülkiyet veya dağıtım hakkı iddia etmez. Ücretsiz veya internette açıkça erişilebilir olmak telif izni anlamına gelmez.",color=Ink.text,fontSize=12.sp)
-            Text("Kullanıcı eklediği kaynakların izleme, kayıt ve kullanım yetkisini kontrol etmekle; hizmet sağlayıcı koşullarına, bölge sınırlamalarına ve yürürlükteki mevzuata uymakla sorumludur. Kaynakların erişilebilir olması lisans doğrulaması değildir.",color=Ink.muted,fontSize=11.sp)
-            Text("Hak sahipleri ilgili yayın bağlantısı ve hak sahipliği bilgisiyle İletişim bölümünden bildirimde bulunabilir. Bildirim incelenir ve gerekli durumlarda ilgili kaynak kaldırılır. Bu açıklama HayalOS'un kanunen doğabilecek sorumluluğunu ortadan kaldırmaz.",color=Ink.muted,fontSize=11.sp)
-            Text("Açık lisanslı içerik: Big Buck Bunny ve Tears of Steel • © Blender Foundation • CC BY 3.0 • özgün jenerikler ve atıflar korunur.",color=Ink.text,fontSize=11.sp)
-            val legalContext=LocalContext.current
-            GlassButton("CC BY 3.0 lisansı",Icons.Rounded.Info,Modifier.fillMaxWidth()){runCatching{legalContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://creativecommons.org/licenses/by/3.0/")))}}
-        }
-
-        Panel(Modifier.fillMaxWidth(), "İLETİŞİM VE GERİ BİLDİRİM") {
-            Text(
-                "Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını paylaş. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.",
-                color = Ink.text,
-                fontSize = 11.sp
-            )
-            Text(
-                "• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü",
-                color = Ink.muted,
-                fontSize = 10.sp
-            )
-            fun visit(action: String, address: String) {
-                runCatching { context.startActivity(Intent(action, android.net.Uri.parse(address))) }
-                    .onFailure { android.widget.Toast.makeText(context, "Bağlantıyı açabilecek bir uygulama bulunamadı.", android.widget.Toast.LENGTH_SHORT).show() }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("hayalos.tech", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
-                    visit(Intent.ACTION_VIEW, "https://hayalos.tech")
-                }
-                GlassButton("info@hayalos.tech", Icons.Rounded.Info, Modifier.weight(1f)) {
-                    visit(Intent.ACTION_SENDTO, "mailto:info@hayalos.tech")
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }
-                }
-                GlassButton("Hata bildir / öneri", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) }
-                }
-            }
-        }
-    }
+    HayalInformationAbout(onBack)
 }
 
 @Composable
 fun HayalContactPage(onBack: () -> Unit) {
-    HayalAboutPage(onBack = onBack)
+    HayalInformationContact(onBack)
 }

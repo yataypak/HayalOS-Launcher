@@ -54,7 +54,7 @@ object HayalShizukuAccess {
                 if(session?.remote?.asBinder()?.isBinderAlive!=true){
                     closeLocked()
                     val args=Shizuku.UserServiceArgs(ComponentName(context.applicationContext,HayalShizukuUserService::class.java))
-                        .tag("hayalos-system-bridge-v2").version(2).daemon(false)
+                        .tag("hayalos-system-bridge-v2").version(3).daemon(false)
                     val next=Session(args);session=next
                     Shizuku.bindUserService(args,next)
                     if(!next.ready.await(8,TimeUnit.SECONDS)){closeLocked();return@synchronized failure}
@@ -69,6 +69,7 @@ object HayalShizukuAccess {
         }
     }
     private fun safeTarget(context:Context,pkg:String):Boolean{
+        if (AdvancedPrefs.get(context).profile != HayalProfile.MAIN) return false
         if(!ShizukuCommandPolicy.acceptsPackageName(pkg)||pkg==context.packageName||pkg=="moe.shizuku.privileged.api")return false
         val target=runCatching{context.packageManager.getApplicationInfo(pkg,0)}.getOrNull()?:return false
         return (target.flags and ApplicationInfo.FLAG_SYSTEM)==0&&!isProtectedSystemApp(context,pkg)
@@ -95,11 +96,9 @@ object HayalShizukuAccess {
     }
     fun runningPids(context:Context):Map<String,Set<Int>>?=useBridge<Map<String,Set<Int>>?>(context,null){remote->
         val raw=remote.runningProcesses()
-        if(!raw.startsWith("PID NAME\n"))null else raw.lineSequence().drop(1).mapNotNull{line->
-            val parts=line.trim().split(' ',limit=2)
-            val pid=parts.firstOrNull()?.toIntOrNull()
-            if(parts.size!=2||pid==null||pid<=0||!ShizukuCommandPolicy.acceptsPackageName(parts[1]))null else parts[1] to pid
-        }.groupBy({it.first},{it.second}).mapValues{it.value.toSet()}
+        RecentAppPolicy.verifiedProcessSnapshot(raw) { pkg ->
+            runCatching { context.packageManager.getApplicationInfo(pkg, 0).uid }.getOrNull()
+        }
     }
     fun externalKeysEnabled(context:Context)=context.getSharedPreferences("hayal_system_bridge",Context.MODE_PRIVATE).getBoolean("remote_keys",false)
     fun setExternalKeysEnabled(context:Context,enabled:Boolean){

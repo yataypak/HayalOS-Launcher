@@ -15,6 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageStat
 import release_ui as ui
 from gallery_quality import visually_duplicate
+from gallery_catalog import required_screens, TV_THEME_NAMES, PREMIUM_IDS, PWA_STYLES
 
 APK = Path(os.environ["APK_PATH"])
 PROFILE = os.environ["PROFILE"]
@@ -64,6 +65,92 @@ def page(name, note, labels, expected):
     shot(name, note)
 
 
+def open_guide():
+    ui.home()
+    ui.shell("input", "keyevent", "KEYCODE_MENU")
+    ui.wait("Uygulama ara", "Tüm uygulamalar", "Tümü")
+    point = ui.locate(ui.tree(), ["HayPlayer"], prefer_clickable=True)
+    if not point:
+        raise RuntimeError("Uygulama üst menüsü görünmüyor")
+    ui.shell("input", "swipe", *point, *point, 900)
+    ui.wait("Ayar ara", "Ayarlar Merkezi", "Görünüm ve kişiselleştirme")
+    ui.wait("Yardım", tap=True)
+    ui.wait("HAYALOS • KULLANIM KILAVUZU")
+
+
+def guide_link(*labels):
+    # Real user-facing quick shortcuts are horizontal on TV, and may wrap on phones.
+    open_guide()
+    ui.scroll_to("Hızlı bağlantılar",attempts=7)
+    width,_ = map(int,re.findall(r"(\d+)x(\d+)",ui.shell("wm","size"))[-1])
+    anchors = ("Kurulum sihirbazı","Ayarlar Merkezi","İzin merkezi","Kontrol merkezi",
+               "Güncellemeler","Performans","Hakkımızda","Temalar","Tablo modu","İletişim","Modüller","Kumanda testi")
+    for attempt in range(9):
+        root = ui.tree()
+        point = ui.locate(root,labels,prefer_clickable=True)
+        if point:
+            ui.shell("input","tap",*point)
+            time.sleep(.6)
+            return
+        anchor = ui.locate(root,anchors,prefer_clickable=True)
+        if not anchor:
+            break
+        ui.shell("input","swipe",int(width*.84),anchor[1],int(width*.19),anchor[1],440)
+        time.sleep(.4)
+    ui.scroll_to(*labels,tap=True,attempts=7)
+
+
+def guide_page(name,note,labels,expected):
+    guide_link(*labels)
+    ui.wait(*expected)
+    shot(name,note)
+
+
+def theme_card(theme_id,title):
+    guide_link("Temalar","Tema galerisi")
+    ui.wait("Tema galerisi")
+    width,_ = map(int,re.findall(r"(\d+)x(\d+)",ui.shell("wm","size"))[-1])
+    tag = "hayal-theme-"+theme_id
+    for attempt in range(12):
+        root=ui.tree()
+        if root is not None:
+            cards=[n for n in root.iter("node") if (n.get("resource-id") or "").endswith(tag)]
+            point=ui.locate(root,[title],prefer_clickable=True)
+            if cards:
+                x1,y1,x2,y2=map(int,re.findall(r"-?\d+",cards[0].get("bounds")))
+                point=((x1+x2)//2,(y1+y2)//2)
+            if point:
+                ui.shell("input","tap",*point)
+                time.sleep(.8)
+                updated=ui.tree()
+                if updated is not None:
+                    match=next((n for n in updated.iter("node") if (n.get("resource-id") or "").endswith(tag) and n.get("selected")=="true"),None)
+                    # Accessibility selected state is on the card; failure is never replaced by a guessed screenshot.
+                    if match is not None:
+                        ui.wait("Tamam",tap=True)
+                        ui.home()
+                        return
+            anchor=ui.locate(root,("SEÇİLİ",*([t for _,t in TV_THEME_NAMES]),"HayalOS"))
+            if anchor:
+                ui.shell("input","swipe",int(width*.86),anchor[1],int(width*.17),anchor[1],470)
+                time.sleep(.35)
+                continue
+        raise RuntimeError(f"Tema kartı seçilemedi: {title}")
+    raise RuntimeError(f"Tema seçimi doğrulanamadı: {title}")
+
+
+def extra_themes():
+    if PROFILE != "tv": return
+    for theme_id,title in TV_THEME_NAMES:
+        theme_card(theme_id,title)
+        name="theme-"+theme_id.removeprefix("skin-")
+        shot(name,title+" • Ana ekran")
+        if theme_id in PREMIUM_IDS:
+            page(name+"-hayplayer",title+" • HayPlayer",["HayPlayer"],["HAYTV KAYNAK MERKEZİ","Kaynaklar","Oynat / duraklat"])
+            page(name+"-haybook",title+" • HayBook",["HayBook"],["Kütüphanem","Kitap veya yazar ara","Dijital Kütüphane"])
+            page(name+"-haycast",title+" • HayCast",["HayCast"],["Video / müzik aç"])
+
+
 def details(kind, title):
     ui.open_detail(kind, title)
     time.sleep(5)
@@ -95,6 +182,21 @@ def pwa():
                 tab.locator("#row1 button").first.wait_for()
                 tab.locator("#inputFold").scroll_into_view_if_needed()
                 record("pwa-keyboard", f"HayCast {version} • Klavye, Chromium", tab.screenshot())
+                tab.locator("#inputToggle").click()
+                tab.locator('[data-open="files"]').click()
+                tab.locator("#fileInput").wait_for()
+                record("pwa-files",f"HayCast {version} • Dosya gönder/al (eşleştirme öncesi)",tab.screenshot())
+                tab.locator("#close").click()
+                for style in PWA_STYLES:
+                    tab.locator("#pwaEdge").click()
+                    tab.locator("#pwaDrawer [data-open=settings]").click()
+                    if tab.locator("#pref_followTvStyle").is_checked(): tab.locator("#pref_followTvStyle").uncheck()
+                    tab.locator("#pref_style").select_option(style)
+                    tab.locator("#savePwaPrefs").click()
+                    tab.locator("#close").click()
+                    tab.wait_for_function("(style)=>document.documentElement.dataset.keyStyle===style", arg=style)
+                    tab.evaluate("window.scrollTo(0,0)")
+                    record("pwa-"+style,f"HayCast {version} • {style} • Chromium, eşleştirme öncesi",tab.screenshot())
             finally:
                 browser.close()
                 http.shutdown()
@@ -118,7 +220,7 @@ def main():
     page("haybook", "HayBook", ["HayBook"], ["Kütüphanem", "Kitap veya yazar ara", "Dijital Kütüphane"])
     page("haycast", "HayCast", ["HayCast"], ["Video / müzik aç"])
     page("search", "Arama", ["Ara"], ["Uygulama adını yaz"])
-    page("recent", "Açık uygulamalar", ["AÇIKLAR"], ["Arka Plan ve Uygulama Yönetimi"])
+    page("recent", "Açık uygulamalar", ["AÇIKLAR"], ["Açık pencereler ve uygulamalar", "Arka Plan ve Uygulama Yönetimi"])
     if PROFILE == "phone":
         pwa()
     ui.home()
@@ -140,6 +242,40 @@ def main():
     shot("permissions", "İzin ve erişim merkezi")
     details("movie", "FİLM")
     details("series", "DİZİ")
+    guide_page("control","Kontrol merkezi",["Kontrol merkezi"],["Kontrol merkezi"])
+    guide_page("updates","Güncelleme merkezi",["Güncellemeler"],["GÜNCELLEME MERKEZİ","Güncelleme merkezi"])
+    guide_page("health","Sistem sağlık merkezi",["Performans","Sistem sağlık merkezi"],["Sistem sağlık merkezi","Cihaz hazırlık merkezi"])
+    guide_page("about","Hakkımızda",["Hakkımızda"],["HAKKIMIZDA","HAYALOS LAUNCHER"])
+    guide_page("contact","İletişim ve destek",["İletişim"],["İLETİŞİM VE DESTEK","İletişim ve destek","İletişim"])
+    ui.scroll_to("Raporu incele",tap=True,attempts=15)
+    ui.wait("Tanılama raporu önizlemesi")
+    shot("diagnostics","Yerel, maskelenmiş tanılama önizlemesi")
+    ui.wait("Vazgeç",tap=True)
+    ui.home()
+    ui.wait("HayCast",tap=True)
+    ui.scroll_to("HAYCAST • DOSYA VE İÇERİK PAYLAŞIMI",attempts=20)
+    shot("haycast-files","HayCast dosya ve bağlantı paylaşımı • eşleştirme öncesi")
+    guide_page("themes","Tema galerisi",["Temalar"],["Tema galerisi"])
+    guide_link("Temalar")
+    ui.wait("Duvar kâğıdı",tap=True)
+    ui.wait("Wallpaper Center","Duvar kâğıdı")
+    shot("wallpaper","Duvar kâğıdı merkezi")
+    guide_page("ambient","Hayal Galeri ve Uyku",["Tablo modu","Hayal Galeri"],["Hayal Galeri & Uyku"])
+    ui.scroll_to("Galeriyi başlat",tap=True)
+    deadline=time.monotonic()+20
+    while time.monotonic()<deadline:
+        if "AmbientGalleryActivity" in ui.shell("dumpsys","window"):
+            break
+        time.sleep(.5)
+    else:
+        raise RuntimeError("Gerçek galeri önizleme etkinliği açılmadı")
+    shot("ambient-preview","Hayal Galeri • yerel özgün sanat önizlemesi")
+    ui.shell("input","keyevent","KEYCODE_BACK")
+    extra_themes()
+    actual={r["file"].removesuffix(".webp") for r in records}
+    expected=set(required_screens(PROFILE))
+    if actual != expected:
+        raise RuntimeError(f"Ekran seti eksik: {expected-actual}; fazla: {actual-expected}")
 
 
 if __name__ == "__main__":

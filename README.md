@@ -10,7 +10,14 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 [![APK](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml)
 [![Ön sürüm](https://img.shields.io/github/v/release/yataypak/HayalOS-Launcher?include_prereleases&filter=v*-ci.*)](https://github.com/yataypak/HayalOS-Launcher/releases)
 
-**[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [GitHub sürümleri](https://github.com/yataypak/HayalOS-Launcher/releases)
+<p align="center">
+  <a href="https://github.com/yataypak/HayalOS-Launcher/releases"><img alt="APK indir" src="https://img.shields.io/badge/APK-%C4%B0ndir-187a50?style=for-the-badge"></a>
+  <a href="https://github.com/yataypak/HayalOS-Launcher/releases/tag/latest-pwa"><img alt="PWA kumanda" src="https://img.shields.io/badge/HayCast-PWA-274b77?style=for-the-badge"></a>
+  <a href="docs/HAYALOS-TAM-UYGULAMA-REHBERI.md"><img alt="Kullanım kılavuzu" src="https://img.shields.io/badge/Kullan%C4%B1m-K%C4%B1lavuzu-a77a31?style=for-the-badge"></a>
+  <a href="https://github.com/yataypak/HayalOS-Launcher/issues"><img alt="Destek ve hata bildir" src="https://img.shields.io/badge/Destek-Hata%20bildir-3b4252?style=for-the-badge"></a>
+</p>
+
+**[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [İletişim: info@hayalos.tech](mailto:info@hayalos.tech) · [Kaynak kod ve sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
 
 ## Güncel özellikler
 
@@ -34,13 +41,17 @@ Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir; üç
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v75 (kaynak)
+### HayCast ve PWA v76 (kaynak)
 
 QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
 419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kategoriler bileşene göre ayrılır; arama, kapsamlı uzun basma düzenleyicileri, geri alma, sıfırlama onayı, ayar kalıcılığı ve kumanda odak geçişleri desteklenir.
+
+### Kurulum, sistem araçları ve Galeri
+
+Gelişmiş 10 adımlı kurulum; tema uyumlu maskot, gerçek izin ve bileşen durumları. Sistem sağlık merkezi, son kullanım ile süreç kanıtlarını ayıran uygulama yönetimi, izinli telefondan TV'ye ve TV'den telefona dosya/ekran paylaşımı. Hayal Galeri, özgün yerel sanat, fotoğraf slaytları, çerçeve, parlaklık ve Android ekran koruyucu seçenekleri sunar. Uygulama kapatma, ekran paylaşımı ve sistem kurulumunda Android onayı ve donanım desteği gerekir.
 
 ### Modüler altyapı
 
@@ -50,33 +61,14 @@ PDF, OCR, çeviri ve ses tanıma gibi ihtiyaç duyulan imzalı bileşenler ayrı
 
 ## Gerçek ekran görüntüleri
 
-Görseller gerçek emülatör ve yerel Chromium çekimleridir. Mevcut temalar, sınav merkezi, telefon ana ekranı ve klasik PWA görünümü örnek olarak korunur. Yeni premium tasarımların son APK çekimleri henüz eklenmedi. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
+Aşağıdaki galeri yalnızca imzalı APK'dan alınan, sürüm ve SHA-256 bilgisi doğrulanmış Android TV/telefon emülatör çekimleri ile APK'nın içindeki gerçek PWA Chromium çekimleriyle otomatik güncellenir. Fiziksel TV ekranı veya canlı bağlantı testi yapıldığı anlamına gelmez.
 
-<details><summary>Doğa teması</summary>
+<!-- gallery-start -->
+Yeni imzalı sürümün tüm ekran çekimleri doğrulanıyor. Tamamlanan set, sürüm ve çekim bilgileriyle burada yayımlanacaktır.
+<!-- gallery-end -->
 
-![Doğa teması](docs/promotion/assets/themes/skin-nature.webp)
-
-</details>
-
-<details><summary>Ayarlar Merkezi</summary>
-
-![Ayarlar Merkezi](docs/promotion/assets/themes/skin-nature-settings.webp)
-
-</details>
-
-<details><summary>Sınav Merkezi</summary>
-
-![Sınav Merkezi](docs/promotion/assets/screenshots/exam.webp)
-
-</details>
-
-<details><summary>Telefon ana ekranı</summary>
-
-![Telefon ana ekranı](docs/promotion/assets/screenshots/home.png)
-
-</details>
-
-[20 mevcut temanın ana ekran ve ayar galerisi](docs/promotion/assets/themes/README.md) · [Üç yeni PWA görünümünün Chromium test görselleri](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli CI arşivi)
+[Önceki emülatör referansları ve onaylı tema seçkisi](docs/promotion/assets/themes/README.md) · [Eski PWA görüntüleri](docs/screenshots/pwa-v71/)
+Önceki sürümlerdeki tarihsel görseller yeni APK'nın ekranı olarak gösterilmez.
 
 ## Android 8 ve üzeri için APK
 
@@ -124,7 +116,7 @@ Geniş ekranlarda kategori menüsünü, dikey telefonda kategori sayfasını kul
 - Android 13 temel çalışma zamanı ve aynı commit'in Android testleri yayın için zorunludur. Bağımsız fragman testinin sonuçları ayrıca raporlanır.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare Workers üzerinde canlıya alındı. [Röle sağlık adresi](https://haycast-relay.hayalos-relay.workers.dev/health); v75 güncel kaynak sürümüdür; canlı dağıtımı ve gerçek TV/telefon bağlantı testi bekliyor.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare Workers üzerinde canlıya alındı. [Röle sağlık adresi](https://haycast-relay.hayalos-relay.workers.dev/health); v76 güncel kaynak sürümüdür; canlı dağıtımı ve gerçek TV/telefon bağlantı testi bekliyor.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve çeviri bileşenleri uygun sürüm ve mimari gerektirir.
 
 [Yol haritası](docs/ROADMAP_MASTER.md) · [Görev kaydı](docs/MASTER_GELISTIRME_TAKIBI.md) · [Proje durumu](PROJECT_STATUS.md) · [Sürüm notları](docs/promotion/RELEASE_NOTES.md)

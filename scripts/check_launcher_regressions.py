@@ -210,7 +210,12 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("LaunchedEffect(page, windowFocused, overlayOpen, television)", main)
         self.assertIn("Directions always reach Compose", main)
         self.assertIn("it.pkg !in stoppedPackages.orEmpty()", recent)
-        self.assertIn("requestForceStop(app.pkg)", recent)
+        self.assertNotIn("requestForceStop(app.pkg)", recent)
+        self.assertNotIn("requestForceStopBatch(closable", recent)
+        self.assertIn("HayalShizukuAccess.forceStop(ctx, app.pkg)", recent)
+        self.assertIn("RecentAppPolicy.batchTargets", recent)
+        self.assertIn("RecentAppPolicy.canManage", recent)
+        self.assertIn("openAppInfo(app.pkg)", recent)
         self.assertIn("FLAG_STOPPED", service)
         self.assertIn("targetShown&&button!=null", service)
         self.assertIn("warning!=null&&positive!=null", service)
@@ -262,7 +267,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("recordPlans.take(25)", player)
         self.assertIn("acceptedRights", center)
         self.assertIn("CC BY 3.0", iptv)
-        self.assertIn("TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI", pages)
+        self.assertIn("Yayın hakları ve içerik kullanımı", source("HayalInformationUi.kt"))
+        self.assertIn("yayıncı lisansı yerine geçmez", source("HayalInformationUi.kt"))
         self.assertIn("HayalSections.pageEnabled", main)
         self.assertIn("HayTvPhoneRemote.stop()", modules)
         self.assertIn("tvListingsGranted,playerEnabled", home)
@@ -710,7 +716,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_premium_setup_and_brand(self):
         setup = source("HayalSetup.kt")
-        for chapter in ("Hoş geldiniz", "Gerekli izinler", "Bildirim izni", "Launcher ayarı", "Tamamlandı"):
+        for chapter in ("Hoş geldiniz", "İsteğe bağlı izinler", "Bildirim izni", "Launcher ayarı", "Tamamlandı"):
             self.assertIn(chapter, setup)
         for marker in ("setup_step_v4", "ON_RESUME", "POST_NOTIFICATIONS", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "requestHayalOsHomeRole", "evaluateSystemPermissions"):
             self.assertIn(marker, setup)

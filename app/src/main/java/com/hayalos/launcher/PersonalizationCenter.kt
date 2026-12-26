@@ -17,7 +17,8 @@ internal fun PersonalizationCenter(ui: UiCtx, apps: List<TvApp>, initialRoute: S
         "theme_install" to "Temalar",
         "studio" to "Widget ve yerleşim",
         "icons" to "Simgeler",
-        "wallpaper" to "Duvar kâğıdı"
+        "wallpaper" to "Duvar kâğıdı",
+        "ambient_gallery" to "Galeri ve uyku"
     )
     var selected by rememberSaveable(initialRoute) { mutableStateOf(initialRoute) }
     Column(Modifier.fillMaxSize()) {
@@ -39,6 +40,7 @@ internal fun PersonalizationCenter(ui: UiCtx, apps: List<TvApp>, initialRoute: S
                 "studio" -> StudioHome(ui, onBack)
                 "icons" -> IconStudioPage(ui, apps, onBack)
                 "wallpaper" -> WallpaperCenterPage(ui, onBack)
+                "ambient_gallery" -> AmbientGallerySettingsPage(ui, onBack)
                 else -> ThemeInstallPage(ui, onBack)
             }
         }

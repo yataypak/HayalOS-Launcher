@@ -162,28 +162,36 @@ data class DisplayCapabilitiesSnapshot(
 )
 
 enum class AppRuntimeEvidence(val label: String) {
-    PROTECTED("Korumalı sistem servisi"),
-    PROCESS_ACTIVE("Aktif süreç tespit edildi"),
-    NOTIFICATION_OR_MEDIA("Aktif bildirim/medya oturumu"),
-    NOT_STOPPED_UNCONFIRMED("Durdurulmamış (süreç listesi gizli)"),
-    STOPPED("Durdurulmuş")
+    PROTECTED("Korumalı sistem/servis"),
+    PROCESS_ACTIVE("Süreç görüldü • pencere durumu ayrı"),
+    NOTIFICATION_OR_MEDIA("Bildirim görüldü • süreç kanıtı değil"),
+    NOT_STOPPED_UNCONFIRMED("Durdurulmamış • süreç doğrulanmadı"),
+    STOPPED("Sistemce durdurulmuş"),
+    DISABLED("Devre dışı"),
+    UNKNOWN("Durum doğrulanamadı")
 }
 
 internal fun classifyAppRuntimeEvidence(
     isProtected: Boolean,
     inRunningProcesses: Boolean,
     hasActiveNotificationOrMedia: Boolean,
-    isFlagStopped: Boolean
+    isFlagStopped: Boolean?,
+    isEnabled: Boolean? = true
 ): AppRuntimeEvidence = when {
     isProtected -> AppRuntimeEvidence.PROTECTED
+    isEnabled == false -> AppRuntimeEvidence.DISABLED
+    isFlagStopped == true -> AppRuntimeEvidence.STOPPED
+    isFlagStopped == null || isEnabled == null -> AppRuntimeEvidence.UNKNOWN
     inRunningProcesses -> AppRuntimeEvidence.PROCESS_ACTIVE
     hasActiveNotificationOrMedia -> AppRuntimeEvidence.NOTIFICATION_OR_MEDIA
-    !isFlagStopped -> AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED
-    else -> AppRuntimeEvidence.STOPPED
+    else -> AppRuntimeEvidence.NOT_STOPPED_UNCONFIRMED
 }
 
 internal fun isProtectedSystemApp(context: Context, pkg: String): Boolean {
-    if (pkg.isBlank() || pkg == context.packageName || pkg == "android" || pkg == "com.android.systemui" || pkg == "com.android.settings") return true
+    if (pkg.isBlank() || pkg == context.packageName || pkg in setOf("android", "com.android.systemui", "com.android.settings", "moe.shizuku.privileged.api")) return true
+    val app = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: return true
+    val flags = android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+    if (app.flags and flags != 0) return true
     val home = runCatching {
         context.packageManager.resolveActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
@@ -200,7 +208,22 @@ internal fun isProtectedSystemApp(context: Context, pkg: String): Boolean {
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             .orEmpty().split(':').map { it.substringBefore('/') }
     }.getOrDefault(emptyList())
-    return pkg in enabledA11y
+    if (pkg in enabledA11y) return true
+    val enabledListeners = runCatching {
+        Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            .orEmpty().split(':').map { it.substringBefore('/') }
+    }.getOrDefault(emptyList())
+    if (pkg in enabledListeners) return true
+    val deviceAdmins = runCatching {
+        (context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager)
+            ?.activeAdmins.orEmpty().map { it.packageName }
+    }.getOrDefault(emptyList())
+    if (pkg in deviceAdmins) return true
+    // Do not terminate VPN providers from launcher tools; a disconnect can compromise connectivity/privacy.
+    return runCatching {
+        context.packageManager.getPackageInfo(pkg, PackageManager.GET_SERVICES).services.orEmpty()
+            .any { it.permission == "android.permission.BIND_VPN_SERVICE" }
+    }.getOrDefault(true)
 }
 
 internal fun readConnectedInputDevices(): List<InputDeviceSummary> = runCatching {
