@@ -19,9 +19,9 @@ Tercih ve eşleştirme anahtarları cihazda tutulabilir. Ağ özellikleri seçil
 
 **Güncel ana dal:** PR #8 birleştirildi; yayımlanmış APK aynı sürümde olmayabilir.
 
-### 14 tema ve kişiselleştirme
+### 20 tema ve kişiselleştirme
 
-14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV, Hayal Gold Vista, Aurora Experience ve Signature Studio. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Kuzey Işığı Camı, Obsidyen Sinema, Güneş Işıltısı, Yıldız Komuta, Mozaik, Fildişi Salonu, Kuzey Işığı TV, Altın Manzara, Kuzey Işığı Deneyimi ve İmza Stüdyosu. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
@@ -35,7 +35,7 @@ Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konu
 
 ### HayCast ve PWA v79 (kaynak)
 
-QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Yıldız Komuta, Mozaik, Fildişi Salonu. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
@@ -58,7 +58,7 @@ Film/dizi fragmanlarında önceki Android 13 testlerinde YouTube 101/150 engeli 
 
 ## Güncel ana dal
 
-14 tema, 9 PWA görünümü, 3 ortak + 3 temaya özel Player görünümü ve 419 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
+20 tema, 9 PWA görünümü, 3 ortak + 3 temaya özel Player görünümü ve 419 ayar katalog satırı için kaynak kapsamı. [Özellikler](FEATURES.md) · [Sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
 
 Korunan temaların renk örnekleri için görsel galeri yeniden düzenlendi. Kaldırılan eski arayüzler ve sabit APK sürüm bilgileri tanıtıma geri eklenmedi. 23 Aralık tarihli emülatör çekimleri, uygulamada korunan tema renklerini göstermek için kullanılır. Bunlar son APK'nın birebir ekran görüntüleri değildir. Yenilenen HayPlayer, HayBook, HayCast ve üç premium temanın güncel çekimleri ayrı doğrulanacaktır.
 

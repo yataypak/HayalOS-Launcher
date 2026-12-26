@@ -21,19 +21,19 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 ## Tasarım koleksiyonu
 
-[![14 tema • tanıtım](https://img.shields.io/badge/14_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
+[![20 tema • tanıtım](https://img.shields.io/badge/20_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
 
-| Hayal Aurora TV | Hayal Gold Vista |
+| Kuzey Işığı TV | Altın Manzara |
 | :---: | :---: |
-| ![Hayal Aurora TV tasarım konsepti](docs/promotion/assets/designs/aurora-tv.webp) | ![Hayal Gold Vista tasarım konsepti](docs/promotion/assets/designs/gold-vista.webp) |
+| ![Kuzey Işığı TV tasarım konsepti](docs/promotion/assets/designs/aurora-tv.webp) | ![Altın Manzara tasarım konsepti](docs/promotion/assets/designs/gold-vista.webp) |
 
-*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [Tüm 14 temanın görsel tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
+*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [20 temanın tasarım tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
 
-| Aurora Experience (web konsepti) | Signature Studio (web konsepti) |
+| Kuzey Işığı Deneyimi (web konsepti) | İmza Stüdyosu (web konsepti) |
 | :---: | :---: |
-| ![Aurora Experience](docs/promotion/assets/designs/web-aurora-experience.webp) | ![Signature Studio](docs/promotion/assets/designs/web-signature-studio.webp) |
+| ![Kuzey Işığı Deneyimi](docs/promotion/assets/designs/web-aurora-experience.webp) | ![İmza Stüdyosu](docs/promotion/assets/designs/web-signature-studio.webp) |
 
-[**Ayrıntılı tanıtım: Launcher, 14 tema, Player, PWA, gerçek test görüntüleri ve iletişim**](docs/promotion/index.html)
+[**Ayrıntılı tanıtım: Launcher, 20 tema, Player, PWA, gerçek test görüntüleri ve iletişim**](docs/promotion/index.html)
 
 ## Güncel özellikler
 
@@ -41,13 +41,13 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-| 14 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
+| 20 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
 | --- | --- | --- | --- |
-| Nova Command, Mosaic Pro, Ivory Lounge | Klasik ve premium PWA seçenekleri | Atlas / Prism / Signature / İçeriğe Özel ve önceki düzenler | Denetim kapsamı |
+| Yıldız Komuta, Mozaik, Fildişi Salonu | Klasik ve premium PWA seçenekleri | Atlas / Prism / Signature / İçeriğe Özel ve önceki düzenler | Denetim kapsamı |
 
-### 14 tema ve kişiselleştirme
+### 20 tema ve kişiselleştirme
 
-14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV, Hayal Gold Vista, Aurora Experience ve Signature Studio. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Kuzey Işığı Camı, Obsidyen Sinema, Güneş Işıltısı, Yıldız Komuta, Mozaik, Fildişi Salonu, Kuzey Işığı TV, Altın Manzara, Kuzey Işığı Deneyimi ve İmza Stüdyosu. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
@@ -61,7 +61,7 @@ Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konu
 
 ### HayCast ve PWA v78 (kaynak)
 
-QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Yıldız Komuta, Mozaik, Fildişi Salonu. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
@@ -173,3 +173,15 @@ python3 scripts/check_launcher_regressions.py
 [GNU GPL v3](LICENSE) · [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md) · [Gizlilik ve kullanım](docs/promotion/WEBSITE_CONTENT_TR.md)
 
 [info@hayalos.tech](mailto:info@hayalos.tech) · [Hata bildirin](https://github.com/yataypak/HayalOS-Launcher/issues/new)
+
+
+### Altı yeni Android TV teması: özgün HTML referansları
+
+- [Tutulma Yörüngesi](docs/promotion/approved-html/HayalOS-Eclipse-Orbit-3D.html)
+- [Toprak Atölyesi](docs/promotion/approved-html/HayalOS-Terra-Atelier-3D.html)
+- [Altın Şafak](docs/promotion/approved-html/HayalOS-Gold-Aurora-Reference.html)
+- [Bulut Gökyüzü](docs/promotion/approved-html/HayalOS-Sky-Cloud-AndroidTV.html)
+- [Neon Devre](docs/promotion/approved-html/HayalOS-Neon-Circuit-AndroidTV.html)
+- [Büyük Perde](docs/promotion/approved-html/HayalOS-Grand-Theater-AndroidTV.html)
+
+Bu bağlantılar onaylı etkileşimli tasarım dosyalarını açar, APK ekran görüntüsü değildir. Gerçek APK galerisi doğrulama sonrası ayrı yayımlanır.

@@ -5,14 +5,17 @@ import androidx.compose.ui.graphics.Color
 
 /** Layout choices are scoped to the approved themes; existing themes are unchanged. */
 internal enum class HayBookLayout {
-    LEGACY, NATURE, ISLAMIC, SPACE, AURORA_GLASS, OBSIDIAN, SOLAR, NOVA, MOSAIC, IVORY, AURORA_TV, GOLD_VISTA, WEB_AURORA, WEB_SIGNATURE;
+    LEGACY, NATURE, ISLAMIC, SPACE, AURORA_GLASS, OBSIDIAN, SOLAR, NOVA, MOSAIC, IVORY, AURORA_TV, GOLD_VISTA, WEB_AURORA, WEB_SIGNATURE, ECLIPSE, TERRA, GOLD_AURORA, SKY, NEON, THEATER;
 
+    val htmlReference:Boolean get()=this in setOf(ECLIPSE,TERRA,GOLD_AURORA,SKY,NEON,THEATER)
     val topCategories: Boolean get() = this in setOf(NATURE, SPACE, AURORA_GLASS, SOLAR, MOSAIC, AURORA_TV, WEB_AURORA)
-    val readingSidebar: Boolean get() = this in setOf(ISLAMIC, OBSIDIAN, IVORY, GOLD_VISTA, WEB_SIGNATURE)
+    val readingSidebar: Boolean get() = this in setOf(ISLAMIC, OBSIDIAN, IVORY, GOLD_VISTA, WEB_SIGNATURE, THEATER)
     fun initialDrawer(wide: Boolean): Boolean = wide && (this == LEGACY || this == NOVA)
-    val posterShelf: Boolean get() = this in setOf(MOSAIC, IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR)
+    val posterShelf: Boolean get() = this in setOf(MOSAIC, IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR, ECLIPSE, TERRA, GOLD_AURORA, SKY, NEON, THEATER)
     fun gridColumns(wide: Boolean): Int = if (!wide) 2 else when (this) {
-        IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA -> 4
+        IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, TERRA -> 4
+        NEON -> 6
+        ECLIPSE, GOLD_AURORA, SKY, THEATER -> 5
         MOSAIC, SOLAR, NATURE -> 5
         else -> 3
     }
@@ -41,6 +44,12 @@ internal enum class HayBookLayout {
             "skin-ivory-lounge" -> IVORY
             "skin-aurora-tv" -> AURORA_TV
             "skin-gold-vista" -> GOLD_VISTA
+                        "skin-eclipse-orbit" -> ECLIPSE
+            "skin-terra-atelier" -> TERRA
+            "skin-gold-aurora" -> GOLD_AURORA
+            "skin-sky-cloud" -> SKY
+            "skin-neon-circuit" -> NEON
+            "skin-grand-theater" -> THEATER
             else -> LEGACY
         }
     }

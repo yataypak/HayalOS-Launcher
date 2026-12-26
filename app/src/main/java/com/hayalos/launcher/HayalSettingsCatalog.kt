@@ -320,18 +320,20 @@ internal object HayalSettingsCatalog {
         val availableStyles = (if (approved != null) listOf(policy.THEME_AUTO) else emptyList()) +
             policy.manualStyles
         val styleLabel = when (visualStyle) {
-            "cinema" -> "Cinema Glass"
+            "cinema" -> "Sinema Camı"
             "classic" -> "Klasik"
             "live_center" -> "Canlı Merkez"
             "atlas" -> "Atlas"
-            "prism" -> "Prism"
-            "signature" -> "Signature"
+            "prism" -> "Prizma"
+            "signature" -> "İmza"
             "content_adaptive" -> "İçeriğe Özel"
+            "html_right" -> "Sağ Kanal Listesi"
+            "html_theater" -> "Üç Sütunlu Sinema"
             else -> approved?.let { "${it.title} • Tema düzeni" } ?: "Klasik"
         }
         out += IndexedSettingRow(tabId, tabLabel, "HayPlayer arayüz tasarımı",
-            if (approved != null) "Tema düzeni veya yedi manuel görünümden birini seç. Bu tema için ayrı kaydedilir."
-            else "Klasik, Cinema Glass, Canlı Merkez; içerik uyarlamalı Atlas, Prism, Signature ve İçeriğe Özel. Anında uygulanır.", styleLabel) {
+            if (approved != null) "Tema düzeni veya dokuz manuel görünümden birini seç. Bu tema için ayrı kaydedilir."
+            else "Klasik, Sinema Camı, Canlı Merkez, Atlas, Prizma, İmza, İçeriğe Özel, Sağ Kanal Listesi ve Üç Sütunlu Sinema. Anında uygulanır.", styleLabel) {
             val hadValue = p.contains(visualKey)
             onMutate("HayPlayer arayüz tasarımı") {
                 val editor = p.edit()

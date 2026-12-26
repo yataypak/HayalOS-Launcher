@@ -216,7 +216,9 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         Modifier.fillMaxSize().background(homeBackgroundBrush(theme)).verticalScroll(rememberHayalScrollState("haycast_scroll")).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
+        if(!compact&&PremiumHomeLayout.forWindow(theme.id,context.resources.configuration.screenWidthDp.toFloat(),context.resources.configuration.screenHeightDp.toFloat()).htmlReference)
+            HtmlModuleHeader(theme,"haycast",Modifier.height(49.dp),onBack)
+        else PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
         if(compact&&approvedLayout!=null)Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             // On a small phone all seven dashboard cards require scrolling. Keep direct
             // media/document actions in the first viewport without duplicating the TV grid.
@@ -236,7 +238,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 deviceNames=pairedDevices.map{it.deviceName},storage=storage,
                 onRecord={uiScope.launch{recordAnchor.bringIntoView()}},onUsb={openPicker(arrayOf("*/*"))},
                 onFiles={openPicker(arrayOf("*/*"))},onTransfer={uiScope.launch{transferAnchor.bringIntoView()}},
-                onPhoto={openPicker(arrayOf("image/*"))},onVideo={openPicker(arrayOf("video/*"),true)},onMusic={openPicker(arrayOf("audio/*"),true)}
+                onPhoto={openPicker(arrayOf("image/*"))},onVideo={openPicker(arrayOf("video/*"),true)},onMusic={openPicker(arrayOf("audio/*"),true)},onMedia={openPicker(arrayOf("video/*","audio/*","application/ogg"),true)}
             )
         } else {
         HayCastConnectionHero(theme, connectionUrl.isNotBlank(), relayRunning, pairedDevices.size)

@@ -239,16 +239,16 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
                 InformationCard("Onaylı tasarım referansları") {
                     InfoText("Konsept görselleri tasarım hedefini gösterir; gerçek APK ekranı değildir.", muted = true)
                     val concepts = listOf(
-                        "Aurora Glass" to R.drawable.hayal_concept_aurora_glass,
-                        "Obsidian Cinema" to R.drawable.hayal_concept_obsidian_cinema,
-                        "Solar Luxe" to R.drawable.hayal_concept_solar_luxe,
-                        "Nova Command" to R.drawable.hayal_concept_nova_command,
-                        "Mosaic Pro" to R.drawable.hayal_concept_mosaic_pro,
-                        "Ivory Lounge" to R.drawable.hayal_concept_ivory_lounge,
-                        "Hayal Aurora TV" to R.drawable.hayal_concept_aurora_tv,
-                        "Hayal Gold Vista" to R.drawable.hayal_concept_gold_vista,
-                        "Aurora Experience (web konsepti)" to R.drawable.hayal_concept_web_aurora_experience,
-                        "Signature Studio (web konsepti)" to R.drawable.hayal_concept_web_signature_studio
+                        "Kuzey Işığı Camı" to R.drawable.hayal_concept_aurora_glass,
+                        "Obsidyen Sinema" to R.drawable.hayal_concept_obsidian_cinema,
+                        "Güneş Işıltısı" to R.drawable.hayal_concept_solar_luxe,
+                        "Yıldız Komuta" to R.drawable.hayal_concept_nova_command,
+                        "Mozaik" to R.drawable.hayal_concept_mosaic_pro,
+                        "Fildişi Salonu" to R.drawable.hayal_concept_ivory_lounge,
+                        "Kuzey Işığı TV" to R.drawable.hayal_concept_aurora_tv,
+                        "Altın Manzara" to R.drawable.hayal_concept_gold_vista,
+                        "Kuzey Işığı Deneyimi (web konsepti)" to R.drawable.hayal_concept_web_aurora_experience,
+                        "İmza Stüdyosu (web konsepti)" to R.drawable.hayal_concept_web_signature_studio
                     )
                     LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         items(concepts){(name,res)->
@@ -262,8 +262,8 @@ internal fun HayalInformationAbout(onBack: () -> Unit) {
                 InformationCard("HayCast • telefon kumandası"){
                     InfoText("HayCast v77 gerçek Chromium testinden önceki arayüz örnekleri. Kurulu PWA sürümü yukarıda ayrıca gösterilir.",muted=true)
                     val remotes=listOf("Aurora Yörünge" to R.drawable.hayal_pwa_ref_orbit,"Mozaik" to R.drawable.hayal_pwa_ref_mosaic,
-                        "Solar Buzlu Cam" to R.drawable.hayal_pwa_ref_frost,"Nova Command" to R.drawable.hayal_pwa_ref_nova_command,
-                        "Mosaic Pro" to R.drawable.hayal_pwa_ref_mosaic_pro,"Ivory Lounge" to R.drawable.hayal_pwa_ref_ivory_lounge)
+                        "Solar Buzlu Cam" to R.drawable.hayal_pwa_ref_frost,"Yıldız Komuta" to R.drawable.hayal_pwa_ref_nova_command,
+                        "Mozaik" to R.drawable.hayal_pwa_ref_mosaic_pro,"Fildişi Salonu" to R.drawable.hayal_pwa_ref_ivory_lounge)
                     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         items(remotes){(name,res)->
                             Column(Modifier.width(112.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){

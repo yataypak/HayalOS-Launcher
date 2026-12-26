@@ -157,6 +157,36 @@ internal fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
             }
             // Draw a schematic of each approved screen structure, not a static screenshot.
             when (theme.id) {
+                "skin-eclipse-orbit" -> {
+                    tile(.027f,.11f,.67f,.49f,p[2]);tile(.71f,.11f,.263f,.31f,p[1]);tile(.71f,.44f,.263f,.16f,p[3])
+                    repeat(7){i->tile(.027f+i*.137f,.63f,.128f,.22f,p[(i+2)%p.size])};tile(.027f,.90f,.946f,.078f,homePanel(theme));return@Canvas
+                }
+                "skin-terra-atelier" -> {
+                    tile(.024f,.12f,.059f,.76f,p[1]);tile(.092f,.12f,.285f,.43f,p[2]);tile(.092f,.57f,.285f,.31f,p[1])
+                    tile(.385f,.11f,.592f,.428f,p[3]);repeat(4){i->tile(.385f+i*.149f,.56f,.14f,.31f,p[(i+3)%p.size])};tile(.092f,.90f,.885f,.078f,homePanel(theme));return@Canvas
+                }
+                "skin-gold-aurora" -> {
+                    tile(.095f,.092f,.81f,.083f,p[1]);tile(.035f,.23f,.41f,.25f,p[2])
+                    repeat(5){i->tile(.464f+i*.102f,.239f,.096f,.242f,p[(i+1)%p.size])}
+                    repeat(4){i->tile(.030f+i*.239f,.515f,.225f,.117f,p[(i+2)%p.size])}
+                    repeat(9){i->tile(.03f+i*.105f,.71f,.095f,.115f,p[i%p.size])}
+                    tile(.01f,.89f,.98f,.095f,homePanel(theme));return@Canvas
+                }
+                "skin-sky-cloud","skin-neon-circuit","skin-grand-theater" -> {
+                    val l=PremiumHomeLayout.forWindow(theme.id,1280f,720f)
+                    val metrics=l.htmlMetrics()
+                    val rows=metrics.rows
+                    var y=78f/720f
+                    val total=rows.sum()+metrics.gap*(rows.size-1)
+                    rows.forEachIndexed{i,px->
+                        val rowHeight=(px.toFloat()/total)*.865f
+                        val isHero=when(l){PremiumHomeLayout.NEON->i==1;else->i==0}
+                        if(isHero||i==rows.lastIndex)tile(.027f,y,.946f,rowHeight,p[2])
+                        else repeat(7){j->tile(.027f+j*.135f,y,.127f,rowHeight,p[(j+2)%p.size])}
+                        y+=rowHeight+(metrics.gap.toFloat()/total)*.865f
+                    }
+                    return@Canvas
+                }
                 "skin-nova-command" -> {
                     tile(.02f,.04f,.13f,.92f,homePanel(theme))
                     repeat(8) { i -> tile(.04f,.10f+i*.10f,.09f,.06f,p[i]) }

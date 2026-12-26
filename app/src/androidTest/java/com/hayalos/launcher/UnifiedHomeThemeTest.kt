@@ -8,13 +8,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun fourteenThemesPreserveSelectedIdsAndNewIndependentLayouts() {
+    @Test fun twentyThemesPreserveSelectedIdsAndNewIndependentLayouts() {
         val ids = listOf("midnight", "skin-nature", "skin-islamic", "skin-space",
             "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe",
-            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio")
+            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio",
+            "skin-eclipse-orbit", "skin-terra-atelier", "skin-gold-aurora", "skin-sky-cloud", "skin-neon-circuit", "skin-grand-theater")
         assertEquals(ids, Themes.map { it.id })
-        assertEquals(14, Themes.map { it.id }.toSet().size)
-        assertEquals(2, Themes.count { it.light })
+        assertEquals(20, Themes.map { it.id }.toSet().size)
+        assertEquals(4, Themes.count { it.light })
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())
             assertEquals(10, homePalette(theme).size)
@@ -32,11 +33,11 @@ class UnifiedHomeThemeTest {
     @Test fun premiumShapesAreDistinctAndExistingDefaultsArePreserved() {
         val expected = mapOf("skin-aurora-glass" to 15f, "skin-obsidian-cinema" to 5f,
             "skin-solar-luxe" to 21f, "skin-nova-command" to 11f,
-            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f, "skin-web-aurora-experience" to 12f, "skin-web-signature-studio" to 8f)
+            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f, "skin-web-aurora-experience" to 12f, "skin-web-signature-studio" to 8f, "skin-eclipse-orbit" to 12f, "skin-terra-atelier" to 12f, "skin-gold-aurora" to 8f, "skin-sky-cloud" to 19f, "skin-neon-circuit" to 6f, "skin-grand-theater" to 11f)
         Themes.forEach { theme ->
             assertEquals(expected[theme.id] ?: 8f, premiumControlRadius(theme, androidx.compose.ui.unit.Dp(8f)).value)
         }
-        assertEquals(13, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
+        assertEquals(19, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
     }
 
     @Test fun oldThemeOrdinalAndStableIdSurviveCfgRecreation() {
@@ -54,6 +55,8 @@ class UnifiedHomeThemeTest {
             assertEquals("skin-aurora-tv", Themes[Cfg(prefs).theme.intValue].id)
             cfg.setInt("theme", cfg.theme, 11)
             assertEquals("skin-gold-vista", Themes[Cfg(prefs).theme.intValue].id)
+            cfg.setInt("theme",cfg.theme,19)
+            assertEquals("skin-grand-theater",Themes[Cfg(prefs).theme.intValue].id)
             prefs.edit().remove(ThemeSelectionPolicy.KEY).putInt("theme", 15).commit()
             assertEquals("midnight", Themes[Cfg(prefs).theme.intValue].id)
         } finally { prefs.edit().clear().commit() }

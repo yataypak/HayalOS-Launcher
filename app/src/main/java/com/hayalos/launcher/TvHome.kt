@@ -2227,6 +2227,7 @@ private fun MosaicMediaPanels(
     premiumDock: (@Composable () -> Unit)? = null,
     premiumDockHeight: androidx.compose.ui.unit.Dp = 0.dp,
     viewportHeight: androidx.compose.ui.unit.Dp = 440.dp,
+    embeddedRadio: (@Composable () -> Unit)? = null,
     onHomeEdit: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -2617,7 +2618,7 @@ private fun MosaicMediaPanels(
                             onDragCancel = { dragDistance = 0f }
                         )
                     },
-                RoundedCornerShape(15.dp), bareSurface = true, showFocusBorder = false,
+                if(premiumLayout.htmlReference)homeTheme.shape() else RoundedCornerShape(15.dp), bareSurface = true, showFocusBorder = false,
                 onLongClick = if (premiumLayout == PremiumHomeLayout.CLASSIC) null else onHomeEdit,
                 onClick = {
                     if (mobilePreviewInput && (featured?.kind == "movie" || featured?.kind == "series") && featuredTouchPreviewIndex != featuredIndex) {
@@ -2633,10 +2634,13 @@ private fun MosaicMediaPanels(
                     .background(if (homeTheme.isArtReferenceTheme()) homeBackgroundBrush(homeTheme) else Brush.linearGradient(listOf(accent.copy(alpha = .30f), homePanel(homeTheme), tvThemeBackground(homeTheme.id).base)))
                     .border(if (homeTheme.id == "watercolor") 0.dp else if (focused) 2.dp else 1.dp, if (homeTheme.id == "watercolor") Color.Transparent else if (focused) homeFocus(homeTheme) else hayalOutline(homeTheme), RoundedCornerShape(if (oceanTheme) 16.dp else 13.dp)).artFrame(homeTheme, focused)) {
                     val heroArtwork=heroResolvedArtwork.ifBlank{if(heroArtworkFailed)"" else featured?.artwork.orEmpty()}
-                    if (heroArtwork.isNotBlank()) {
+                    if (heroArtwork.isNotBlank() && premiumLayout !in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON,PremiumHomeLayout.THEATER)) {
                         AsyncImage(model = heroArtwork, contentDescription = featured?.title.orEmpty(),
                             onError = { if(heroResolvedArtwork.isBlank())heroArtworkFailed=true },
                             modifier = if (homeTheme.isArtReferenceTheme()) Modifier.align(Alignment.CenterEnd).fillMaxWidth(.70f).fillMaxHeight() else Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    } else if(premiumLayout.htmlReference){
+                        val art=when(premiumLayout){PremiumHomeLayout.ECLIPSE->R.drawable.hayal_ref_aurora;PremiumHomeLayout.SKY->R.drawable.hayal_ref_cloud;PremiumHomeLayout.NEON->R.drawable.hayal_ref_circuit;else->R.drawable.hayal_ref_gold}
+                        Image(androidx.compose.ui.res.painterResource(art),null,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                     } else if (!homeTheme.isArtReferenceTheme()) {
                         Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = .16f),
                             modifier = Modifier.align(Alignment.Center).size(58.dp))
@@ -2647,16 +2651,18 @@ private fun MosaicMediaPanels(
                     if (featuredPreviewFocused && featuredTrailerId != null) {
                         SilentYouTubeTrailerPreview(featuredTrailerId!!, Modifier.fillMaxSize())
                     }
-                    if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE9080D16), Color(0x77080D16), Color.Transparent))))
-                    if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    if (premiumLayout==PremiumHomeLayout.SKY) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xDDE8F6FF),Color(0x48E8F6FF),Color.Transparent))))
+                    else if (!homeTheme.isArtReferenceTheme()) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE9080D16), Color(0x77080D16), Color.Transparent))))
+                    if (!homeTheme.isArtReferenceTheme()&&premiumLayout!=PremiumHomeLayout.SKY) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         listOf(Color.Transparent, Color(0x33080D16), Color(0x77080D16))
                     )))
-                    else ReferenceArtHero(homeTheme, heroArtwork.isNotBlank() || featuredTrailerId != null || featuredEpisodeStream != null, Modifier.fillMaxSize())
+                    else if(homeTheme.isArtReferenceTheme()) ReferenceArtHero(homeTheme, heroArtwork.isNotBlank() || featuredTrailerId != null || featuredEpisodeStream != null, Modifier.fillMaxSize())
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(if(homeTheme.isParchmentTheme()) .52f else if(homeTheme.isArtReferenceTheme()) .48f else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO) .79f else if(premiumLayout==PremiumHomeLayout.IVORY_LOUNGE) .68f else if(premiumLayout.showcase) .65f else if(premiumLayout==PremiumHomeLayout.NOVA_COMMAND) .68f else .72f).padding(start = if (homeTheme.isArtReferenceTheme()) 18.dp else 12.dp, top = 7.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) Text("ÖNE ÇIKAN", color = homeMuted(homeTheme), fontSize = 9.sp, letterSpacing = 1.5.sp)
-                        Text(LauncherHomePolicy.heroTitle(featured?.title), color = if (homeTheme.isArtReferenceTheme()) homeInk(homeTheme) else Color.White,
+                        Text(LauncherHomePolicy.heroTitle(featured?.title), color = if (homeTheme.isArtReferenceTheme()||premiumLayout==PremiumHomeLayout.SKY) homeInk(homeTheme) else Color.White,
                             fontFamily = artTitleFont(homeTheme), fontSize = if (homeTheme.isParchmentTheme()) { if (compact) 25.sp else 38.sp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 42.sp else 58.sp } else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO||premiumLayout==PremiumHomeLayout.IVORY_LOUNGE){if(compact)30.sp else 43.sp}
+                            else if(premiumLayout.htmlReference){if(compact)28.sp else 38.sp}
                             else if(premiumLayout.showcase){if(compact)26.sp else 36.sp}
                             else if(premiumLayout==PremiumHomeLayout.NOVA_COMMAND){if(compact)27.sp else 37.sp}
                             else if(premiumLayout == PremiumHomeLayout.AURORA_TV) { if(compact) 23.sp else 34.sp } else if(homeTheme.isSignatureTheme()) { if(compact) 17.sp else 23.sp } else if (compact) 13.sp else 17.sp, fontWeight = if(homeTheme.isSignatureTheme()) FontWeight.SemiBold else if (homeTheme.isArtReferenceTheme()) FontWeight.Normal else FontWeight.Black,
@@ -2667,7 +2673,7 @@ private fun MosaicMediaPanels(
                                 "series" -> "DİZİ  •  ${featured.subtitle.ifBlank { "Keşfet" }}"
                                 else -> "Film ve dizi kaynaklarını HayPlayer’da keşfet"
                             },
-                            color = if (homeTheme.isArtReferenceTheme()) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = if(premiumLayout!=PremiumHomeLayout.CLASSIC)11.sp else 9.sp, fontWeight = FontWeight.Medium,
+                            color = if (homeTheme.isArtReferenceTheme()||premiumLayout==PremiumHomeLayout.SKY) homeMuted(homeTheme) else Color(0xFFE8EAF0), fontSize = if(premiumLayout!=PremiumHomeLayout.CLASSIC)11.sp else 9.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         if ((homeTheme.isArtReferenceTheme() || homeTheme.isSignatureTheme()) && !featured?.description.isNullOrBlank()) Text(featured?.description.orEmpty(), color = if(homeTheme.isSignatureTheme()) Color.White else homeInk(homeTheme), fontSize = if (compact) 9.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -2750,7 +2756,7 @@ private fun MosaicMediaPanels(
                 }
                 val continueCount = if (homeTheme.isParchmentTheme()) ContinueShelfPrefs.count.intValue.coerceAtMost(3) else ContinueShelfPrefs.count.intValue
                 val continueColumns = if (homeTheme.isSignatureTheme() && continueCount in 2..4) when(homeTheme.id) { "skin-aurora-glass" -> continueCount; "skin-obsidian-cinema" -> 2; "skin-solar-luxe" -> 3.coerceAtMost(continueCount); else -> 2 } else if (homeTheme.isParchmentTheme()) 1 else when (continueCount) { 1 -> 1; 2 -> 2; 3 -> 3; in 4..6 -> 3; else -> 5 }
-                val layoutContinueColumns = if(premiumLayout.showcase)continueCount.coerceAtMost(4) else if (premiumLayout == PremiumHomeLayout.NOVA_COMMAND || premiumLayout.scenic) continueCount.coerceAtMost(5) else continueColumns
+                val layoutContinueColumns = if(premiumLayout in setOf(PremiumHomeLayout.ECLIPSE,PremiumHomeLayout.TERRA)) 1 else if(premiumLayout.htmlReference)continueCount.coerceAtMost(5) else if(premiumLayout.showcase)continueCount.coerceAtMost(4) else if (premiumLayout == PremiumHomeLayout.NOVA_COMMAND || premiumLayout.scenic) continueCount.coerceAtMost(5) else continueColumns
                 val continueRows = kotlin.math.ceil(continueCount.toFloat() / layoutContinueColumns).toInt().coerceAtLeast(1)
                 val continueGap = listOf(2.dp, 4.dp, 7.dp, 10.dp, 14.dp)[ContinueShelfPrefs.gap.intValue]
                 val continueRadius = listOf(0.dp, 4.dp, 8.dp, 12.dp, 18.dp, 26.dp)[ContinueShelfPrefs.radius.intValue]
@@ -2976,7 +2982,65 @@ private fun MosaicMediaPanels(
                 }
             }
         }
+        val htmlCatalog: @Composable () -> Unit = {
+            var tab by remember(homeTheme.id) { mutableStateOf(if(premiumLayout in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON))"Kanallar" else "Filmler") }
+            val entries=when(tab){"Diziler"->seriesItems;"Kanallar"->liveItems;else->movieItems}
+            val htmlCardStyle=ThemeElementAppearancePrefs.get(context,homeTheme.id,"html.cards")
+            Column(Modifier.fillMaxSize().testTag("html-catalog-content"),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Row(Modifier.fillMaxWidth().height(25.dp).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text(when(tab){"Kanallar"->"Canlı TV";"Diziler"->"Dizi önerileri";else->if(premiumLayout==PremiumHomeLayout.ECLIPSE)"Sizin için seçtiklerimiz" else "Film önerileri"},color=homeInk(homeTheme),fontWeight=FontWeight.Bold,fontSize=14.sp,modifier=Modifier.weight(1f).align(Alignment.CenterVertically),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    listOf("Filmler","Diziler","Kanallar").forEach{label->
+                        FocusBox(Modifier.width(65.dp).fillMaxHeight(),RoundedCornerShape(6.dp),selected=tab==label,onClick={tab=label},onLongClick=onHomeEdit){focused->
+                            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                                Text(label,color=if(focused||tab==label)homeFocus(homeTheme)else homeInk(homeTheme),fontSize=11.sp,fontWeight=FontWeight.Bold)
+                            }
+                        }
+                    }
+                    FocusBox(Modifier.width(65.dp).fillMaxHeight(),RoundedCornerShape(6.dp),onClick={
+                        IptvHomeContentRepository.requestOpen(context,"__browse_mode__",when(tab){"Diziler"->"series";"Kanallar"->"live";else->"movie"});ui.go("haytv")
+                    }){focused->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Tümü ›",color=if(focused)homeFocus(homeTheme)else homeMuted(homeTheme),fontSize=11.sp)}}
+                }
+                if(entries.isEmpty())FocusBox(Modifier.fillMaxWidth().weight(1f),RoundedCornerShape(8.dp),onClick={ui.go("haytv")}){focused->
+                    Box(Modifier.fillMaxSize().background(hayalSurfaceBrush(homeTheme,focused)),contentAlignment=Alignment.Center){Text("HayPlayer kaynaklarını aç",color=homeInk(homeTheme),fontSize=11.sp)}
+                }else LazyRow(Modifier.fillMaxWidth().weight(1f).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    itemsIndexed(entries.take(20),key={i,e->"${scenicPosterKey(e)}-$i"}){i,entry->
+                        FocusBox(Modifier.width((if(premiumLayout==PremiumHomeLayout.THEATER)104.dp else 117.dp)*(if(htmlCardStyle.width>2)1.20f else 1f)).fillMaxHeight().then(if(htmlCardStyle.shadow>0)Modifier.shadow((htmlCardStyle.shadow*2).dp,homeTheme.shape())else Modifier),homeTheme.shape(),onClick={openHomeMediaEntry(entry)},onLongClick={openHomeMediaEntry(entry)}){focused->
+                            Box(Modifier.fillMaxSize().clip(homeTheme.shape()).background(hayalSurfaceBrush(homeTheme,focused))){
+                                val model=entry.artwork.takeIf{it.isNotBlank()}?:entry.artworkBitmap
+                                if(tab=="Kanallar")Column(Modifier.fillMaxSize().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                    if(model!=null)AsyncImage(model,entry.title,Modifier.width(36.dp).height(22.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                                    else Icon(Icons.Rounded.LiveTv,null,tint=homeFocus(homeTheme),modifier=Modifier.size(21.dp))
+                                    Text(entry.title,color=homeInk(homeTheme),fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }else{
+                                    if(model!=null)AsyncImage(model,entry.title,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                    Text(entry.title,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC101721)).padding(3.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         when (premiumLayout) {
+            PremiumHomeLayout.ECLIPSE,PremiumHomeLayout.TERRA,PremiumHomeLayout.GOLD_AURORA,PremiumHomeLayout.SKY,PremiumHomeLayout.NEON,PremiumHomeLayout.THEATER -> ApprovedHtmlHome(
+                layout=premiumLayout,viewport=viewportHeight,
+                hero={Row(Modifier.fillMaxSize()){heroContent()}},
+                history={Row(Modifier.fillMaxSize()){continueContent()}},
+                catalog=htmlCatalog,posters=cinematicPosterStrip,
+                apps={
+                    if(premiumLayout in setOf(PremiumHomeLayout.SKY,PremiumHomeLayout.NEON,PremiumHomeLayout.THEATER))
+                        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Row(Modifier.fillMaxWidth().height(22.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text("Uygulamalarınız",color=homeInk(homeTheme),fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                                FocusBox(Modifier.width(110.dp).fillMaxHeight(),homeTheme.shape(),onClick={ui.goApps("Tümü")},onLongClick=onHomeEdit){focused->
+                                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Tüm uygulamalar ›",color=if(focused)homeFocus(homeTheme)else homeMuted(homeTheme),fontSize=10.sp)}
+                                }
+                            }
+                            Box(Modifier.weight(1f).fillMaxWidth()){premiumDock?.invoke()}
+                        }
+                    else premiumDock?.invoke()
+                },radio={embeddedRadio?.invoke()},
+                showHero=showHero,showHistory=showContinue,showApps=premiumDock!=null,showRadio=embeddedRadio!=null,showMedia=playerEnabled)
             PremiumHomeLayout.AURORA_GLASS, PremiumHomeLayout.OBSIDIAN_CINEMA, PremiumHomeLayout.SOLAR_LUXE -> {
                 val hasSide = premiumShortcuts.isNotEmpty()
                 val stageHeight = referenceHeight("stage", when (premiumLayout) {
@@ -4341,13 +4405,13 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
     BoxWithConstraints(Modifier.fillMaxSize().background(homeBackground)) {
         val premiumLayout = PremiumHomeLayout.forWindow(theme.id, maxWidth.value, maxHeight.value)
         val novaNavigation = premiumLayout.sideNavigation && sections.visible("top")
-        val novaWidth = if (novaNavigation) (maxWidth*.155f*sections.sizeScale("top")*frameWidths[frameAppearance.widthScale]).coerceIn(101.dp,180.dp) + 6.dp else 0.dp
+        val novaWidth = if (novaNavigation && premiumLayout==PremiumHomeLayout.TERRA) maxWidth*(75f/1280f)+6.dp else if (novaNavigation) (maxWidth*.155f*sections.sizeScale("top")*frameWidths[frameAppearance.widthScale]).coerceIn(101.dp,180.dp) + 6.dp else 0.dp
         val artSidebar = theme.isArtReferenceTheme() && sections.visible("top") && maxWidth > maxHeight && maxWidth >= 640.dp
         val artSidebarWidth = if (!artSidebar) 0.dp else if (theme.isParchmentTheme()) (maxWidth * .105f).coerceIn(82.dp,132.dp) else (maxWidth * .055f).coerceIn(36.dp,60.dp)
         // Keep the actual decorative margins visible as in each approved classic theme.
         // Custom backgrounds and user-defined element scales still work inside this frame.
-        val referenceFrameX = when(theme.id){"skin-islamic"->18.dp;"skin-nature"->10.dp;"skin-space"->8.dp;else->0.dp}
-        val referenceFrameY = when(theme.id){"skin-islamic"->8.dp;"skin-nature"->5.dp;"skin-space"->5.dp;else->0.dp}
+        val referenceFrameX = when(theme.id){"skin-eclipse-orbit","skin-terra-atelier","skin-sky-cloud","skin-neon-circuit","skin-grand-theater" -> (maxWidth*(34f/1280f)-14.dp).coerceAtLeast(0.dp);"skin-islamic"->18.dp;"skin-nature"->10.dp;"skin-space"->8.dp;else->0.dp}
+        val referenceFrameY = when(theme.id){"skin-eclipse-orbit","skin-terra-atelier","skin-sky-cloud","skin-neon-circuit","skin-grand-theater" -> (maxHeight*(12f/720f)-6.dp).coerceAtLeast(0.dp);"skin-islamic"->8.dp;"skin-nature"->5.dp;"skin-space"->5.dp;else->0.dp}
         val canvasWidth = (maxWidth - artSidebarWidth - novaWidth - referenceFrameX*2).coerceAtLeast(1.dp)
         if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
@@ -4359,7 +4423,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         // A home radio dock participates in layout: the header and app dock remain
         // usable, and the media shelves receive their real remaining width.
         val idleRadio = showRadio && sections.visible("radio_bar") && premiumLayout.scenic && HayRadioMini.entry == null
-        val radioVisible = showRadio && sections.visible("radio_bar") && (HayRadioMini.entry != null || idleRadio)
+        val radioVisible = !premiumLayout.embeddedRadio && showRadio && sections.visible("radio_bar") && (HayRadioMini.entry != null || idleRadio)
         val radioPlacement = if (idleRadio) HayRadioMiniPolicy.preferredPosition(null, theme.id) else HayRadioMini.placement
         val wantsRadioSide = radioPlacement in setOf("left", "right")
         val radioSide = radioVisible && wantsRadioSide && canvasWidth >= 700.dp && maxHeight >= 390.dp
@@ -4372,7 +4436,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         val radioViewportHeight = maxHeight.value.toInt()
         val glassTheme = false
         Row(Modifier.fillMaxSize().padding(horizontal=referenceFrameX,vertical=referenceFrameY).testTag(if (premiumLayout == PremiumHomeLayout.CLASSIC) "home-classic" else premiumLayout.layoutTag)) {
-        if (novaNavigation) NovaCommandNavigation(ui, theme, Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
+        if(novaNavigation&&premiumLayout==PremiumHomeLayout.TERRA) HtmlThemeNavigation(ui,theme,Modifier.width((novaWidth-6.dp).coerceAtLeast(1.dp)).padding(top=48.dp,bottom=6.dp).fillMaxHeight(),true,{editHome=true})
+        else if (novaNavigation) NovaCommandNavigation(ui, theme, Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
             .width((novaWidth - 6.dp).coerceAtLeast(1.dp)).fillMaxHeight(),
             onEdit = { key -> topNavSelectedIcon = key; showTopMenuActions = true },
             onHomeEdit = { editHome = true })
@@ -4380,9 +4445,22 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (ultraTiny) 4.dp else if (narrow) 8.dp else 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (novaNavigation) Row(Modifier.fillMaxWidth().height((if (compact) 48.dp else 56.dp) * sections.sizeScale("top"))
                 .testTag("premium-home-nova-status"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if(premiumLayout==PremiumHomeLayout.TERRA)Text("HayalOS",color=homeInk(theme),fontSize=20.sp,fontWeight=FontWeight.Bold)
                 if(premiumLayout==PremiumHomeLayout.NOVA_COMMAND)Text("Ana Ekran",color=homeInk(theme),fontSize=if(compact)13.sp else 17.sp,fontWeight=FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 CompactStatusStrip(ui, compact = true, narrow = narrow, ultraCompact = ultraTiny)
+            } else if(sections.visible("top") && premiumLayout.htmlReference && premiumLayout!=PremiumHomeLayout.GOLD_AURORA) {
+                Row(Modifier.fillMaxWidth().height((if(compact)44.dp else 60.dp)*sections.sizeScale("top")).testTag("html-home-header").focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    Row(Modifier.width(if(compact)84.dp else 118.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        HLogo(if(compact)23.dp else 29.dp)
+                        Column(Modifier.weight(1f)){
+                            Text("HAYALOS",color=homeInk(theme),fontSize=if(compact)11.sp else 14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(theme.title,color=homeMuted(theme),fontSize=7.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
+                    HtmlThemeNavigation(ui,theme,Modifier.weight(1f).fillMaxHeight(),false,{editHome=true})
+                    CompactStatusStrip(ui,compact=true,narrow=true,ultraCompact=ultraTiny)
+                }
             } else if(sections.visible("top") && premiumLayout==PremiumHomeLayout.WEB_AURORA) {
                 Row(Modifier.fillMaxWidth().height(48.dp*sections.sizeScale("top")).testTag("premium-home-web-aurora-header").focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     BrandMark(if(compact)22.dp else 29.dp)
@@ -4497,13 +4575,14 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                 }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, homeCardOutline(theme), Color.Transparent))))
             }
-            if (radioTop && idleRadio) ScenicRadioIdle(ui, theme, false, Modifier.fillMaxWidth().testTag("home-radio-idle-top"))
+            if(radioTop&&premiumLayout==PremiumHomeLayout.GOLD_AURORA)Box(Modifier.fillMaxWidth(.81f).align(Alignment.CenterHorizontally).height(if(compact)45.dp else 60.dp)){HtmlHomeRadio(ui,theme,onExpandRadio)}
+            else if (radioTop && idleRadio) ScenicRadioIdle(ui, theme, false, Modifier.fillMaxWidth().testTag("home-radio-idle-top"))
             else if (radioTop) HayRadioMiniBar(onExpand = onExpandRadio,
                 modifier = Modifier.align(Alignment.CenterHorizontally).testTag("home-radio-top"),
                 viewportWidthDp = radioViewportWidth, viewportHeightDp = radioViewportHeight, forceHorizontal = wantsRadioSide)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val showDock = sections.visible("dock") && c.wDock.value && !LocalHideDock.current
-                val dockHeight = ((when(theme.id) { "skin-aurora-glass" -> 34; "skin-obsidian-cinema" -> 34; "skin-solar-luxe" -> 34; "skin-mosaic-pro" -> 84; "skin-ivory-lounge" -> 74; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
+                val dockHeight = ((when(theme.id) { "skin-eclipse-orbit","skin-terra-atelier" -> 42; "skin-sky-cloud","skin-neon-circuit","skin-grand-theater","skin-gold-aurora" -> 54; "skin-aurora-glass" -> 34; "skin-obsidian-cinema" -> 34; "skin-solar-luxe" -> 34; "skin-mosaic-pro" -> 84; "skin-ivory-lounge" -> 74; else -> if(theme.isSignatureTheme()) 66 else 60 }) * AdvancedPrefs.get(homeContext).dockRowsFor(theme.id).coerceIn(1, 3) + 8).dp * sections.sizeScale("dock")
                 val verticalDock = showDock && ui.live.dockOrientation == DockOrientation.VERTICAL
                 val rightDock = verticalDock && premiumLayout == PremiumHomeLayout.NOVA_COMMAND
                 val inlinePremiumDock = showDock && !verticalDock && premiumLayout.inlineApps
@@ -4527,12 +4606,15 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                                 .clip(dockContainerShape)
                                 .background(if (dockContainerAppearance.background == 0x332A3548) Color.Transparent else Color(dockContainerAppearance.background))
                                 .border(if (dockContainerAppearance.border == 0x667E9AB8) 0.dp else (dockContainerAppearance.width * .5f).dp, Color(dockContainerAppearance.border), dockContainerShape),
-                                size = if(premiumLayout.showcase) 24.dp else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO)52.dp else 36.dp,
-                                colorfulTiles = premiumLayout==PremiumHomeLayout.MOSAIC_PRO,
-                                referenceCompact = premiumLayout.showcase)
+                                size = if(premiumLayout.htmlReference) 33.dp else if(premiumLayout.showcase) 24.dp else if(premiumLayout==PremiumHomeLayout.MOSAIC_PRO)52.dp else 36.dp,
+                                colorfulTiles = premiumLayout==PremiumHomeLayout.MOSAIC_PRO||premiumLayout.htmlReference,
+                                referenceCompact = premiumLayout.showcase, referenceModules=premiumLayout.htmlReference)
                         }
                     } else null, premiumDockHeight = if (inlinePremiumDock) dockHeight else 0.dp,
                     viewportHeight=(maxHeight-4.dp).coerceAtLeast(1.dp),
+                    embeddedRadio=if(premiumLayout.embeddedRadio&&showRadio&&sections.visible("radio_bar")){
+                        { HtmlHomeRadio(ui,theme,onExpandRadio) }
+                    }else null,
                     onHomeEdit = { editHome = true })
                 if (showDock && !verticalDock && !inlineArtDock && !inlinePremiumDock) {
                     DockBar(ui, Modifier.align(Alignment.BottomCenter)
@@ -4569,7 +4651,8 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
                     viewportWidthDp = radioViewportWidth, viewportHeightDp = radioViewportHeight
                 )
             }
-            if (radioBottom) HayRadioMiniBar(onExpand = onExpandRadio,
+            if (radioBottom && idleRadio) ScenicRadioIdle(ui,theme,false,Modifier.fillMaxWidth().testTag("home-radio-idle-bottom"))
+            else if (radioBottom) HayRadioMiniBar(onExpand = onExpandRadio,
                 modifier = Modifier.align(Alignment.CenterHorizontally).testTag("home-radio-bottom"),
                 viewportWidthDp = radioViewportWidth, viewportHeightDp = radioViewportHeight)
             if (premiumLayout.scenic && sections.visible("top")) ScenicHomeNavigation(
@@ -4888,15 +4971,16 @@ private fun ScenicHomeNavigation(ui: UiCtx, theme: AppTheme, sections: UnifiedHo
         Destination("movies", "Filmler", Icons.Rounded.Movie, player) { onShelf("movies") },
         Destination("series", "Diziler", Icons.Rounded.VideoLibrary, player) { onShelf("series") },
         Destination("tv", "Canlı TV", Icons.Rounded.LiveTv, player && TopNavButtonPrefs.visible(context,"tv")) { ui.go("haytv") },
-        Destination("radio", "Radyo", Icons.Rounded.Radio, player) { onShelf("radio") },
+        Destination("radio", if(theme.id=="skin-gold-aurora")"Hayal Radyo" else "Radyo", Icons.Rounded.Radio, player) { onShelf("radio") },
         Destination("haybook", "HayBook", Icons.Rounded.MenuBook, HayalSections.enabled(context,"book") && TopNavButtonPrefs.visible(context,"haybook")) { ui.go("haybook") },
         Destination("haycast", "HayCast", Icons.Rounded.Tv, HayalSections.enabled(context,"cast") && TopNavButtonPrefs.visible(context,"haycast")) { ui.go("haycast") },
         Destination("apps", "Uygulamalar", Icons.Rounded.Apps, TopNavButtonPrefs.visible(context, "apps")) { ui.goApps("Tümü") },
+        Destination("list", "Listem", Icons.Rounded.Star, theme.id=="skin-gold-aurora") { ui.goApps("Favoriler") },
         Destination("recent", "Açıklar", Icons.Rounded.Apps) { ui.go("recent") },
         Destination("search", "Ara", Icons.Rounded.Search, TopNavButtonPrefs.visible(context, "search")) { ui.go("search") },
         Destination("settings", "Ayarlar", Icons.Rounded.Settings) { ui.go("settings") }
-    ).filter { it.enabled }.sortedBy{item->
-        val order=if(theme.id=="skin-gold-vista")listOf("home","movies","search","series","tv","radio","settings","apps","haybook","haycast","recent")else listOf("home","movies","series","radio","apps","settings","tv","haybook","haycast","recent","search")
+    ).filter { it.enabled && (theme.id!="skin-gold-aurora"||it.key in setOf("home","movies","series","radio","apps","list","settings")) }.sortedBy{item->
+        val order=if(theme.id=="skin-gold-aurora")listOf("home","movies","series","radio","apps","list","settings") else if(theme.id=="skin-gold-vista")listOf("home","movies","search","series","tv","radio","settings","apps","haybook","haycast","recent")else listOf("home","movies","series","radio","apps","settings","tv","haybook","haycast","recent","search")
         order.indexOf(item.key).let{if(it<0)Int.MAX_VALUE else it}
     }
     val frame = TopMenuFramePrefs.get(context)

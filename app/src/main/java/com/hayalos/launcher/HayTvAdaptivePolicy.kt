@@ -3,9 +3,11 @@ package com.hayalos.launcher
 /** Visual arrangement only: the selected content and playback session remain unchanged. */
 internal enum class HayTvAdaptiveLayout(val key: String, val label: String, val rail: String) {
     ATLAS("atlas", "Atlas", "left"),
-    PRISM("prism", "Prism", "bottom"),
-    SIGNATURE("signature", "Signature", "right"),
-    CONTENT("content_adaptive", "İçeriğe Özel", "auto");
+    PRISM("prism", "Prizma", "bottom"),
+    SIGNATURE("signature", "İmza", "right"),
+    CONTENT("content_adaptive", "İçeriğe Özel", "auto"),
+    HTML_RIGHT("html_right","Sağ Kanal Listesi","right"),
+    HTML_THEATER("html_theater","Üç Sütunlu Sinema","right");
 
     fun railFor(kind: HayTvAdaptiveKind): String = if (this != CONTENT) rail else when (kind) {
         HayTvAdaptiveKind.TV -> "left"
@@ -59,7 +61,7 @@ internal object HayTvAdaptivePolicy {
 
 /** Geometry taken from the reference screens, independent of colors and playback. */
 internal enum class HayTvReferencePanelMode {
-    STANDARD, ATLAS, PRISM, SIGNATURE_COLUMNS, CONTENT_TV, CONTENT_FILM, CONTENT_SERIES, CONTENT_RADIO
+    STANDARD, ATLAS, PRISM, SIGNATURE_COLUMNS, HTML_RIGHT, HTML_THEATER, CONTENT_TV, CONTENT_FILM, CONTENT_SERIES, CONTENT_RADIO
 }
 internal data class HayTvReferenceGeometry(
     val mode: HayTvReferencePanelMode,
@@ -71,6 +73,8 @@ internal data class HayTvReferenceGeometry(
     companion object {
         fun resolve(layout: HayTvAdaptiveLayout?, kind: HayTvAdaptiveKind, widthDp: Float): HayTvReferenceGeometry =
             when {
+                layout == HayTvAdaptiveLayout.HTML_RIGHT -> HayTvReferenceGeometry(HayTvReferencePanelMode.HTML_RIGHT,.77f,.225f,.33f)
+                layout == HayTvAdaptiveLayout.HTML_THEATER -> HayTvReferenceGeometry(HayTvReferencePanelMode.HTML_THEATER,.642f,.207f,.33f,.128f)
                 layout == HayTvAdaptiveLayout.SIGNATURE && kind == HayTvAdaptiveKind.TV && widthDp >= 760f ->
                     HayTvReferenceGeometry(HayTvReferencePanelMode.SIGNATURE_COLUMNS,.52f,.29f,.19f)
                 layout == HayTvAdaptiveLayout.ATLAS -> HayTvReferenceGeometry(HayTvReferencePanelMode.ATLAS,listFraction=.22f,infoFraction=.26f)

@@ -24,7 +24,7 @@ class IntegratedExperienceTests(unittest.TestCase):
         self.assertIn('HayalInformationContent.PWA',ui)
         self.assertIn('Doğrulanmış ekran galerisi',ui)
         promo=Path("docs/promotion/index.html").read_text()
-        self.assertEqual(14,promo.count('<article class="theme">'))
+        self.assertEqual(20,promo.count('<article class="theme">'))
         self.assertEqual(8,promo.count('<article class="shot">'))
         for path in re.findall(r'(?:src|data-src)="(assets/[^"]+)"',promo):
             self.assertTrue((Path("docs/promotion")/path).is_file(),path)

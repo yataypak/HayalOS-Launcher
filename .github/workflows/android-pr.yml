@@ -91,6 +91,7 @@ jobs:
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
           mkdir -p docs/promotion/assets/pwa
+          python3 scripts/capture-approved-html.py
           python3 scripts/test_haycast_browser.py
 
       - name: PWA ekran görüntülerini sakla
@@ -99,4 +100,12 @@ jobs:
         with:
           name: HayCast-PWA-gallery
           path: docs/promotion/assets/pwa/kumanda-*.png
+          if-no-files-found: warn
+
+      - name: Onaylı HTML ekranları ve ölçüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HayalOS-approved-html-reference
+          path: build/approved-html-reference/
           if-no-files-found: warn

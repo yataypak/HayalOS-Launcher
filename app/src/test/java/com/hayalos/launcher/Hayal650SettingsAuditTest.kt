@@ -253,7 +253,7 @@ class Hayal650SettingsAuditTest {
         val theme = "skin-nova-command"
         fun row() = HayalSettingsCatalog.hayPlayerRows(ctx, theme) { label, revert -> undo.push(label, revert) }
             .single { it.title == "HayPlayer arayüz tasarımı" }
-        assertEquals("Nova Command • Tema düzeni", row().value)
+        assertEquals("Yıldız Komuta • Tema düzeni", row().value)
         row().onClick()
         assertEquals("Klasik", row().value)
         val p = ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
@@ -261,7 +261,7 @@ class Hayal650SettingsAuditTest {
         assertFalse(p.contains("player_visual_style"))
         undo.popAndUndo()
         assertFalse(p.contains("player_visual_style_skin-nova-command"))
-        assertEquals("Nova Command • Tema düzeni", row().value)
+        assertEquals("Yıldız Komuta • Tema düzeni", row().value)
     }
 
     @Test
@@ -272,7 +272,7 @@ class Hayal650SettingsAuditTest {
             .single { it.title == "HayPlayer arayüz tasarımı" }
         assertEquals("Klasik", row().value)
         row().onClick()
-        assertEquals("Cinema Glass", row().value)
+        assertEquals("Sinema Camı", row().value)
         assertEquals("cinema", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
         assertFalse(undo.popAndUndo().isNullOrBlank())
         assertEquals("Klasik", row().value)
@@ -280,7 +280,7 @@ class Hayal650SettingsAuditTest {
         row().onClick()
         assertEquals("Canlı Merkez", row().value)
         assertEquals("live_center", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
-        for ((label, key) in listOf("Atlas" to "atlas", "Prism" to "prism", "Signature" to "signature", "İçeriğe Özel" to "content_adaptive")) {
+        for ((label, key) in listOf("Atlas" to "atlas", "Prizma" to "prism", "İmza" to "signature", "İçeriğe Özel" to "content_adaptive", "Sağ Kanal Listesi" to "html_right", "Üç Sütunlu Sinema" to "html_theater")) {
             row().onClick()
             assertEquals(label, row().value)
             assertEquals(key, ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
@@ -288,7 +288,7 @@ class Hayal650SettingsAuditTest {
         row().onClick()
         assertEquals("Klasik", row().value)
         assertFalse(undo.popAndUndo().isNullOrBlank())
-        assertEquals("İçeriğe Özel", row().value)
+        assertEquals("Üç Sütunlu Sinema", row().value)
     }
 
     @Test
