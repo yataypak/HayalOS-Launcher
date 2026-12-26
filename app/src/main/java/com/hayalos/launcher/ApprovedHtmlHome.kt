@@ -230,3 +230,10 @@ internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,verti
         Text(clock,color=homeInk(theme),fontSize=17.sp,fontWeight=FontWeight.Bold)
     }
 }
+
+
+@Composable internal fun HtmlModuleDock(modifier:Modifier=Modifier){
+    val ui=LocalUiCtx.current
+    if(ui!=null&&ui.cfg.wDock.value&&!LocalHideDock.current)
+        DockBar(ui,modifier.testTag("html-module-dock"),size=24.dp,referenceModules=true,colorfulTiles=true)
+}

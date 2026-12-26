@@ -238,10 +238,12 @@ internal data class ReferenceShelfBook(
                             .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),
                             shape,bareSurface=true,showFocusBorder=false,selected=book.selected,focusKey="mosaic_cover",contentId=book.title+"|"+book.author,onClick=book.open){focused->
                             Box(Modifier.fillMaxSize().clip(shape).background(palette.panel).border(if(focused)2.dp else 1.dp,if(focused||book.selected)palette.accent else palette.edge,shape)){
-                                BookCover(HayBookRecord("cover",book.title,book.author,"txt",""),Modifier.fillMaxSize())
+                                if(LocalHayBookLayout.current.htmlReference)HtmlBookFallbackCover(book.title,Modifier.fillMaxSize())
+                                else BookCover(HayBookRecord("cover",book.title,book.author,"txt",""),Modifier.fillMaxSize())
                                 if(book.cover!=null)AsyncImage(book.cover,book.title,Modifier.fillMaxSize().padding(2.dp),contentScale=ContentScale.Fit)
-                                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))).padding(5.dp)){
+                                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.88f)))).padding(5.dp)){
                                     Text(book.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    if(LocalHayBookLayout.current.htmlReference)Text(book.author,color=Color(0xFFE1E1E1),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -278,5 +280,26 @@ internal data class ReferenceShelfBook(
         }else Column(cardModifier,verticalArrangement=Arrangement.spacedBy(4.dp)){
             cover(Modifier.weight(1f).fillMaxWidth());labels(Modifier.fillMaxWidth())
         }
+    }
+}
+
+
+/** Original geometric jacket for books without supplied artwork; the real title and author remain above it. */
+@Composable private fun HtmlBookFallbackCover(title:String,modifier:Modifier){
+    val palette=listOf(Color(0xFF7069C5),Color(0xFF9B7050),Color(0xFF337E91),Color(0xFFAD775E),Color(0xFF996DD2),Color(0xFF4C7D70))
+    val index=Math.floorMod(title.hashCode(),palette.size)
+    val accent=palette[index]
+    Canvas(modifier){
+        val w=size.width;val h=size.height
+        drawRect(Brush.verticalGradient(listOf(accent,lerp(accent,Color(0xFF10202D),.57f),Color(0xFF101A25))))
+        drawCircle(Color.White.copy(alpha=.18f),radius=w*.39f,center=Offset(w*.68f,h*.22f))
+        if(index%2==0){
+            drawOval(Color.White.copy(alpha=.10f),topLeft=Offset(-w*.30f,h*.12f),size=Size(w*1.35f,h*.56f))
+            drawOval(Color.White.copy(alpha=.18f),topLeft=Offset(-w*.13f,h*.28f),size=Size(w*1.22f,h*.40f),style=androidx.compose.ui.graphics.drawscope.Stroke(2f))
+        }else{
+            val peaks=Path().apply{moveTo(0f,h*.62f);lineTo(w*.45f,h*.29f);lineTo(w*.75f,h*.48f);lineTo(w,h*.37f);lineTo(w,h);lineTo(0f,h);close()}
+            drawPath(peaks,Color(0xFF101A25).copy(alpha=.57f))
+        }
+        drawLine(Color.White.copy(alpha=.20f),Offset(w*.05f,0f),Offset(w*.05f,h),2f)
     }
 }

@@ -1525,7 +1525,10 @@ private fun HayTvPlayerSession.PlayerContent(
         browseChannelIndex = safeIndex
         if (sameItem && mayPlaySelectedEntry && target.kind!="series" && (!needsPortalResolution || resolvedPortalEntry != null || portalResolving)) {
             browseModeHold=false;adaptiveTray="none"
-            if(!playbackRequested){playActivePlayer();controlsVisible=true}else controlsVisible=false
+            if(!playbackRequested||player.playbackState==Player.STATE_ENDED){
+                if(player.playbackState==Player.STATE_ENDED)player.seekTo(0L)
+                playActivePlayer();controlsVisible=true
+            }else controlsVisible=false
         }
         else { if (target.kind != "series") adaptiveTray = "none"; openEntry(target) }
     }
@@ -3237,7 +3240,7 @@ private fun HayTvPlayerSession.PlayerContent(
                     }
                     HayPlayerKey(Icons.Rounded.Search, "Ara", keyHeight, description = "İçerik ara") { searchDialog = true }
                 }
-                if (expandedGuide) HayPlayerKey(Icons.Rounded.Tune, "Arayüz", keyHeight, description = "Player ayarları ve arayüz tasarımı") { settingsDialog = true }
+                HayPlayerKey(Icons.Rounded.Tune, if(compactControls)"" else "Ayarlar", keyHeight, description = "Player ayarları") { settingsDialog = true }
                 if(!contextWide)HayPlayerKey(Icons.Rounded.Fullscreen, "", keyHeight, enabled=hasPlayableContent, description = "Tam ekran / kontrolleri gizle") { browseModeHold=false;controlsVisible = false }
                 if (rightInfo) {
                     Spacer(Modifier.weight(1f))
@@ -7490,7 +7493,7 @@ private enum class HayPlayerSettingsCategory(val key:String,val title:String,val
                 Text(title,color=playerPanelInk(),fontSize=14.sp,fontWeight=FontWeight.Bold)
                 Text(description,color=playerPanelMuted(),fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
-            Switch(checked=checked,onCheckedChange=null)
+            Switch(checked=checked,onCheckedChange=null,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=playerAccent(),checkedBorderColor=playerAccent(),uncheckedThumbColor=playerPanelMuted(),uncheckedTrackColor=playerPanelInk().copy(alpha=.08f)))
         }
     }
 }
