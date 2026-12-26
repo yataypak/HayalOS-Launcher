@@ -3484,7 +3484,7 @@ private fun GuideScreenshotCard(
         }.getOrNull()
     }
     var zoomed by remember(assetName) { mutableStateOf(false) }
-    Panel(modifier, title) {
+    InformationCard(title, modifier) {
         if (screenshot != null) {
             FocusBox(Modifier.fillMaxWidth().height(imageHeight), RoundedCornerShape(10.dp), onClick = { zoomed = true }) { focused ->
                 Image(
@@ -3498,20 +3498,20 @@ private fun GuideScreenshotCard(
                 )
             }
         } else {
-            Text("Ekran görüntüsü henüz yüklenemedi.", color = Ink.muted, fontSize = 10.sp)
+            Text("Ekran görüntüsü henüz yüklenemedi.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
         }
-        Text("$caption • Büyütmek için OK veya dokunun.", color = Ink.muted, fontSize = 10.sp)
+        Text("$caption • Büyütmek için OK veya dokunun.", color = homeMuted(LocalTheme.current), fontSize = 10.sp)
     }
     if (zoomed && screenshot != null) {
         Dialog(onDismissRequest = { zoomed = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             HayalDialogFocusGuard("guide_zoom_$assetName")
             Column(
                 Modifier.fillMaxSize(.96f).clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF50B1421)).border(1.dp, LocalTheme.current.hues.a, RoundedCornerShape(16.dp)).padding(14.dp),
+                    .background(homePanel(LocalTheme.current)).border(1.dp, LocalTheme.current.hues.a, RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(title, color = homeInk(LocalTheme.current), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     GlassButton("Kapat", Icons.Rounded.Close) { zoomed = false }
                 }
                 Image(
@@ -3520,7 +3520,7 @@ private fun GuideScreenshotCard(
                     modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black),
                     contentScale = ContentScale.Fit
                 )
-                Text(caption, color = Ink.muted, fontSize = 11.sp)
+                Text(caption, color = homeMuted(LocalTheme.current), fontSize = 11.sp)
             }
         }
     }
@@ -3529,388 +3529,121 @@ private fun GuideScreenshotCard(
 @Composable
 fun HayalGuidePage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
-    val sections = listOf(
-        "İlk kurulum ve gezinme" to listOf(
-            "HayalOS Launcher • https://hayalos.tech • info@hayalos.tech",
-            "Dikey ekranda Ayarlar bölümünden bir kategori seç. Geri ile kategori listesine dön. Arama sırasında Geri önce sorguyu temizler.",
-            "HayCast kumandasında üstteki cihaz adına dokunarak TV değiştir. Üstteki çıkış düğmesi yerel oturumu kapatır. TV üzerindeki yetkiyi kaldırmak için eşleştirilmiş cihazları kullan.",
-            "İlk açılışta 10 aşamalı kurulum sihirbazı cihaz donanımını tanır, isteğe bağlı bileşenleri ve izinleri yapılandırır. İhtiyaç halinde Ayarlar → Sistem → İlk kurulum sihirbazı yolundan yeniden açabilirsin.",
-            "HayalOS'u Ayarlar → Sistem → Varsayılan ana ekran uygulaması bölümünden HOME uygulaması olarak seç.",
-            "Kumandada HOME ana ekrana, OK/Enter seçime, BACK geri dönüşe gider. Ana ekranda Menü tuşu uygulamaları açar.",
-            "Hızlı Ayarlar paneli, etkinse genişletilmiş hava durumu kartını da gösterir. Kontrol Merkezi; Wi‑Fi, Bluetooth, ses, ekran, depolama, bildirimler, Rahatsız Etmeyin, RAM ve performans, TV girişleri ve kumanda ayarlarına hızlı erişim sağlar. Bazı işlemler Android sistem ayarlarına yönlendirir.",
-            "Ayarlar kategorilere ayrılmıştır. Satır sayısı cihazına ve etkin özelliklere göre değişir. Bir ayarı değiştirdiğinde ekrandaki yönergeyi izle; desteklenen tercihler otomatik kaydedilir ve geri alınabilir."
-        ),
-        "Ana ekran, büyük afiş ve raflarda gezinme" to listOf(
-            "Ana ekrandaki büyük afiş, öne çıkan medya veya uygulamayı gösterir. Afişin üzerine kumandayla geldiğinde Sol ve Sağ yön tuşları önceki/sonraki afişe geçer; OK/Enter seçili içeriği açar.",
-            "Afişin sağ ve sol kenarındaki oklar aynı geçişi yapar. Alt bölümdeki küçük göstergeler seçili afişin sırasını belirtir.",
-            "Ana ekran raflarında Sol/Sağ ile aynı rafın kartları arasında, Yukarı/Aşağı ile raflar ve üst menü arasında gezin. Odak çerçevesi hangi kartın seçili olduğunu gösterir.",
-            "Bir uygulama kartında OK/Enter ile aç; desteklenen kartlarda uzun basma veya MENU tuşuyla favori, Dock, gizleme ve 14 kategorili görsel özelleştiriciyi aç.",
-            "Üst gezinme alanındaki Ana, HayPlayer, HayBook, HayCast ve Ara kısayolları ilgili bölümlere geçiş sağlar. Menü ve odak davranışı cihaz kumandasına göre farklılık gösterebilir."
-        ),
-        "HayBook kitaplık, okuma ve sınavlar" to listOf(
-            "Üst menüdeki HayBook sekmesinden kişisel e-kitap kitaplığına, okuma geçmişine, sesli okumaya ve çeviri/sözlük araçlarına ulaş.",
-            "İsteğe bağlı ses tanıma, PDF, çeviri ve OCR bileşenleri Ayarlar üzerinden kurulabilir."
-        ),
-        "HayCast PWA telefon kumandası" to listOf(
-            "HayCast ile telefon tarayıcısından QR kodu okutarak tam ekran dokunmatik kumanda, klavye, touchpad, gamepad ve medya aktarımını kullanabilirsin.",
-            "Yerel ağ HTTP bağlantısının yanında HTTPS rölesi üzerinden uzaktan bağlantı ve TV ekran görüntüsü denetimi desteklenir."
-        ),
-        "Ayarlar kategorileri ve kullanım" to listOf(
-            "Ayarlar ekranında TV kumandasıyla kategori listesine ilerle; OK/Enter seçer, BACK önceki ekrana döner. Dar ekranda kategori başlıkları yatay kaydırma şeridinde görünür.",
-            "Görünüm: tema, panel/cam yoğunluğu, odak büyümesi, yazı ölçeği ve animasyon tercihlerini değiştir.",
-            "Ana ekran: saat, tarih ve ana ekran görünümüne ait seçenekleri yönet.",
-            "Widget'ler: Ana ekrandaki widget kartları, Namaz ve Kur'an kartları ile ilgili ayarları aç.",
-            "Uygulamalar: Uygulama Merkezi'ne, kategori filtrelerine ve uygulama yönetimine geç.",
-            "Dock: yatay/dikey yön, 1–3 satır, simge boyutu, etiket ve arka plan görünümünü ayarla.",
-            "Akıllı sahneler: Sinema, Oyun, Gece, Minimal, Tasarruf, Çalışma, Aile, Haber ve finans, Spor, Müzik, Seyahat, Odak, Okuma, Sunum veya Varsayılan düzenlerinden birini uygula.",
-            "Profiller ve güvenlik: Ana kullanıcı, Çocuk/Misafir profilleri, ebeveyn PIN'i ve cihaz güvenliği ayarlarını yönet.",
-            "Kumanda: kumanda profili, özel tuş eşleme ve tuş test ekranını kullan.",
-            "Ses ve medya: desteklenen ses profillerini, açılış sesini ve HayPlayer oynatma tercihlerini yönet.",
-            "Bildirimler ve İzinler: HayalOS bildirimlerini incele; Android bildirim, konum, medya, kesin alarm ve erişim ayarlarına yönlendir.",
-            "Aksesuarlar: Bluetooth cihazları, fiziksel klavye düzeni, USB depolama, HDMI girişleri ve altyazı ayarlarını aç.",
-            "Güncellemeler: Update Center ile sürüm kontrolü ve APK indirme akışını aç.",
-            "Yedekleme: desteklenen tercihleri JSON olarak dışa aktar, şifreli Drive/SAF yedeği al veya geri yükle.",
-            "Sistem: varsayılan HOME, modüler özellikler, kurulum sihirbazı, Performance Lab ve kullanım kılavuzuna ulaş.",
-            "Bazı seçenekler Android sistem ayarlarına yönlendirir; izinler kullanıcı tarafından verilir ve üretici/Android sürümüne göre değişebilir."
-        ),
-        "Temalar, görünüm ve kişiselleştirme" to listOf(
-            "Ayarlar → Görünüm bölümündeki Tema galerisi üzerinden temaları önizleyip seçebilirsin.",
-            "Desteklenen görünüm seçeneklerinden cam yoğunluğu, odak büyümesi, yazı boyutu ve animasyonları cihazına göre ayarla.",
-            "Dock ayarlarında yatay görünüm için tek, iki veya üç satırlı düzen seçebilirsin. Üç satırda simgeler ekran alanına uyacak şekilde küçültülür; dock yönü dikey seçildiğinde dikey raf kullanılır.",
-            "Wallpaper Center ile duvar kâğıdını değiştir; Icon Studio üzerinden desteklenen uygulama simgelerini kişiselleştir.",
-            "Bütün temalarda ana ekran yerleşimi, raflar ve Dock ortaktır.",
-            "Widget görünürlüğü, boyutları, sırası, kartlar ve Dock düzeni kişiselleştirilebilir."
-        ),
-        "Uygulamalar, favoriler ve kullanım geçmişi" to listOf(
-            "Uygulamalar ekranında Favoriler, Son kullanılanlar, Medya, Cihaz Oyunları ve Sistem gibi sekmeleri kullan.",
-            "Bir uygulamanın menüsünden veya uzun basma işleminden favoriye ekleme, gizleme, yeniden adlandırma ve uygulama bilgisi seçeneklerine ulaş.",
-            "Hızlı Ayarlar veya Kontrol Merkezi içindeki Son uygulamalar kısayolu, en son açtığın uygulamaları zaman bilgisi ve açılış sayısıyla listeler. Uygulamayı seçerek yeniden açabilir, uzun basarak seçeneklerine ulaşabilirsin.",
-            "Son uygulamalar ekranındaki Geçmişi temizle işlemi HayalOS kullanım sayaçlarını ve son açılış zamanlarını sıfırlar.",
-            "Misafir oturumunda kişisel medya geçmişi ve son kullanılan uygulama geçmişi gösterilmez; misafir kullanımı için geçmiş kaydedilmez."
-        ),
-        "Widget ve ana ekran kartları" to listOf(
-            "Ana ekrandaki widget kartına dokun veya kumandada basılı tut; açılan pencereden görünüm, ölçü ve içerik ayarlarını düzenle.",
-            "Saat, hava durumu, namaz, Kur'an, medya, devam, haber, spor ve döviz gibi kartlar cihazda ve sürümde desteklenen içerikleri gösterir.",
-            "Kart üzerinde uzun basarak sunulan düzenleme seçeneklerini aç. Desteklenen kartlarda boyut, görünüm ve yerleşim ayarlarını kullan; sürükleme davranışı kart ve cihaz arayüzüne göre değişebilir.",
-            "Bir kartın gösterdiği içerik ilgili uygulamanın paylaştığı veriye, internet bağlantısına ve Android izinlerine bağlı olabilir."
-        ),
-        "Haber, spor ve bilgi akışları" to listOf(
-            "Haber ve spor kartlarını ana ekranda kullan; genişletilmiş akış görünümünde mevcut haber ve karşılaşma listelerini incele.",
-            "Desteklenen haber ve spor kayıtlarında kaynak tarafından sağlanan küçük resimler gösterilir. Görsel yoksa kart metin veya yer tutucu ile görüntülenebilir.",
-            "Döviz ve diğer çevrimiçi bilgi kartları güncel veriyi internet üzerinden alır. Bağlantı yoksa son veri görünmeyebilir veya yenilenmeyebilir."
-        ),
-        "Namaz vakitleri, ezan ve Kur'an" to listOf(
-            "Namaz ayarlarından şehrini seç. Widget'ın desteklediği günlük, haftalık veya aylık görünüm seçeneklerini kullan.",
-            "Ezan için müezzin sesini seçip test et. Zamanında bildirim ve ses için bildirim ve kesin alarm izinlerini Android ayarlarından da etkinleştir.",
-            "Cihaz yeniden başladığında veya saat ve saat dilimi değiştiğinde namaz bildirimleri yeniden planlanır; yine de cihazın pil ve arka plan kısıtlamaları çalışmayı etkileyebilir.",
-            "Kur'an bölümünden sûre seç; Arapça metin ve Türkçe meal görünümünü kullan. Desteklenen widget görünümünde ayetler sırayla kayabilir; sesli okuma için internet ve ses akışı gerekebilir."
-        ),
-        "Kumanda, tuş eşleme ve kısayollar" to listOf(
-            "Ayarlar → Kumanda bölümünden cihazına uygun kumanda profilini seç veya özel tuş eşlemesi oluştur.",
-            "Tuş yakalama ekranında kumandadaki tuşa bas. Desteklenen tuşlarda kısa, uzun, çift ve üç kez basma için ayrı eylemler belirle. Üçlü basış, tek ve çift basışla çakışmaması için kısa bir algılama aralığı kullanır.",
-            "OK/Enter ile seç, BACK ile geri dön. Tuş kodları ve renkli tuşların davranışı TV üreticisine ve kumanda modeline göre değişebilir."
-        ),
-        "Çocuk ve misafir profilleri, PIN ve gizlilik" to listOf(
-            "Profil bölümünden ana kullanıcı, Çocuk veya Misafir kullanımına geçiş yap.",
-            "Çocuk profilinde izin verilen uygulamaları belirle; izin listesinde olmayan uygulamalar çocuk görünümünde gösterilmez.",
-            "PIN korumasını etkinleştir. Art arda hatalı PIN denemelerinde güvenlik için geçici bekleme uygulanabilir.",
-            "Misafir profilinde kişisel medya geçmişi yüklenmez ve misafir oturumu medya geçmişini kalıcı olarak kaydetmez. Profil değiştirirken kişisel içeriklerin gizliliği için oturumu kapat."
-        ),
-        "Ses profilleri" to listOf(
-            "Ses profillerinden Standart, Sinema, Gece, Diyalog veya Müzik seçeneklerini cihazının desteklediği biçimde kullan.",
-            "Açılış sesi seçeneği kısa açılış efektini kontrol eder. Ses ve medya davranışı TV üreticisinin ses altyapısına bağlı olabilir."
-        ),
-        "Performans ve sistem araçları" to listOf(
-            "Performance Lab ekranında RAM, uygulama belleği ve açılış süresi gibi mevcut tanılama bilgilerini incele.",
-            "Normal veya Performans Tasarrufu profilini cihazının hız ve kaynak ihtiyacına göre seç. Ölçümler cihazın Android sürümüne göre değişebilir.",
-            "İzin ve Erişim Merkezi'nden bildirim, konum, medya, dosya ve kesin alarm izinlerinin durumunu kontrol et.",
-            "HDMI girişleri, güvenli ADB ve gelişmiş kumanda araçları yalnızca cihazın ve Android sürümünün desteklediği yeteneklerle çalışır."
-        ),
-        "Yedekleme ve geri yükleme" to listOf(
-            "Ayarlar → Yedekleme bölümünden desteklenen tercihlerini JSON dosyasına aktar veya doğrulanmış bir yedeği geri yükle.",
-            "Yedek; tema ve widget yerleşimleri, desteklenen kişiselleştirme ve uygulama tercihlerini içerebilir. Güvenlik nedeniyle ebeveyn PIN özeti yedeğe eklenmez.",
-            "Özel simgeler ve duvar kâğıtları gibi bazı dosya izinleri başka cihaza geçişte yeniden istenebilir. Geri yükleme sonrasında uygulamayı yeniden başlatman gerekebilir."
-        ),
-        "Güncelleme Merkezi ve sürüm notları" to listOf(
-            "Ayarlar → Güncellemeler bölümünden cihazın sürüm kanalına uygun imzalı HayalOS yayınlarını kontrol et.",
-            "Güncelleme Merkezi'nde yeni özellikler, hata düzeltmeleri, performans ve tasarım değişiklikleri Türkçe açıklamalarla listelenir.",
-            "Otomatik kontrol açıksa yeni uygun sürüm yayımlandığında bildirim alabilirsin. Bildirim izni kapalıysa Android bildirimi göstermeyebilir.",
-            "APK kurulumu Android'in güvenli paket yükleyicisine gönderilir ve kullanıcı onayı gerektirir. Debug ve normal yayın kanalları birbirinin yerine kullanılamayabilir."
-        ),
-        "Canlı TV oynatıcısı ve kumanda kullanımı" to listOf(
-            "Kanalı veya filmi seçerek oynatıcıyı aç. Mobilde video alanına dokunmak, TV'de OK/Enter veya yön tuşları oynatıcı panelini açıp kapatır.",
-            "Panel açıkken Canlı TV, Filmler, Diziler ve Bölümler arasında geçiş yapabilir; yatay kanal şeridinden başka bir yayın seçebilirsin.",
-            "Mobilde video üzerinde sola/sağa kaydırma kanal veya listedeki içerik arasında geçiş yapar. Panel açıkken yatay kanal listesiyle de seçim yapılabilir.",
-            "Ses artırma/azaltma, sessize alma, altyazı ve ses dili seçimleri oynatıcı panelindedir. Kalite seçenekleri yalnızca yayın ayrı görüntü izleri sunuyorsa kullanılabilir.",
-            "YouTube watch, youtu.be, live, shorts ve embed video adresleri YouTube'un gömülü oynatıcısında açılır. Bu oynatma YouTube'un kendi IFrame API'sine, internet erişimine, bölge ve içerik izinlerine bağlıdır.",
-            "Uzantısız Worker adreslerinde sunucu HLS veya DASH manifesti döndürürse akış türü MIME başlığı ve içerik başlangıcından algılanır. Worker HTML hata sayfası döndürürse liste biçimi hatası gösterilir.",
-            "Oynatma başlamazsa önce aynı bağlantının cihazın tarayıcısında açılıp açılmadığını, kaynak User-Agent/Referer gerektirip gerektirmediğini ve URL'nin gerçek yayın adresi olup olmadığını kontrol et. YouTube sayfa URL'si doğrudan HLS akış URL'si değildir.",
-            "Mevcut IPTV oynatıcı canlı yayın, VOD ve bölüm izlemeye odaklıdır; kendi DVR kayıt motoru, zaman kaydırmalı TV kaydı veya yayın sağlayıcısı sunmaz."
-        ),
-        "Sorun giderme ve geri bildirim" to listOf(
-            "Bir widget boşsa internet bağlantısını, ilgili widget'ın etkin olduğunu ve gereken Android izinlerini kontrol et.",
-            "Namaz bildirimi gelmiyorsa şehir, bildirim izni, kesin alarm izni ve cihazın pil tasarrufu kısıtlamalarını kontrol et.",
-            "Görseller yüklenmiyorsa internet bağlantısını kontrol et; içerik kaynağında görsel bulunmayan kayıtlar metin olarak gösterilebilir.",
-            "Sorun devam ederse İletişim ve Geri Bildirim bölümünden cihaz modelini, Android sürümünü, izlediğin adımları ve hata ekranını ilet."
-        )
-    )
+    val theme = LocalTheme.current
     var guideQuery by rememberSaveable { mutableStateOf("") }
     var guideCategory by rememberSaveable { mutableStateOf("Tümü") }
-    val guideCategories = listOf("Tümü", "Başlangıç", "Ana ekran", "Ayarlar", "Kumanda", "Medya", "İzinler", "Sorun giderme")
-    val filteredSections = remember(guideQuery, guideCategory) {
-        val q = guideQuery.trim()
-        sections.filter { (title, items) ->
-            val catOk = when (guideCategory) {
-                "Tümü" -> true
-                "Başlangıç" -> title.contains("kurulum", true)
-                "Ana ekran" -> title.contains("ana ekran", true) || title.contains("Tema", true) || title.contains("Widget", true)
-                "Ayarlar" -> title.contains("Ayarlar", true) || title.contains("Yedekleme", true) || title.contains("Güncelleme", true)
-                "Kumanda" -> title.contains("Kumanda", true)
-                "Medya" -> title.contains("TV", true) || title.contains("Ses", true) || title.contains("Haber", true) || title.contains("Namaz", true)
-                "İzinler" -> title.contains("Çocuk", true) || title.contains("Performans", true) || title.contains("kurulum", true)
-                "Sorun giderme" -> title.contains("Sorun", true)
-                else -> true
-            }
-            val qOk = q.isEmpty() || title.contains(q, true) || items.any { it.contains(q, true) }
-            catOk && qOk
-        }
+    val filtered = remember(guideQuery, guideCategory) {
+        HayalInformationContent.filter(guideQuery, guideCategory)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageHeader("HAYALOS • KULLANIM KILAVUZU", "Çevrimdışı arama, resimli anlatım ve doğrudan ayar bağlantıları", onBack)
-        Panel(Modifier.fillMaxWidth(), "Rehberde ara ve hızlı git") {
-            val (guideSearchEditing, guideKeyboardGate) = rememberTvKeyboardGate()
-            OutlinedTextField(
-                value = guideQuery,
-                onValueChange = { guideQuery = it },
-                readOnly = !guideSearchEditing,
-                modifier = Modifier.fillMaxWidth().then(guideKeyboardGate),
-                singleLine = true,
-                placeholder = { Text("Konu, tuş, izin veya ayar ara (çevrimdışı çalışır)…", color = Ink.muted, fontSize = 11.sp) }
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(guideCategories.size) { i ->
-                    val cat = guideCategories[i]
-                    val selected = guideCategory == cat
-                    FocusBox(Modifier.height(34.dp), RoundedCornerShape(9.dp), selected = selected, onClick = { guideCategory = cat }) { focused ->
-                        Box(
-                            Modifier.fillMaxHeight().clip(RoundedCornerShape(9.dp))
-                                .background(LocalTheme.current.hues.a.copy(alpha = if (focused) .34f else if (selected) .22f else .08f))
-                                .border(1.dp, LocalTheme.current.hues.a.copy(alpha = if (selected || focused) .9f else .35f), RoundedCornerShape(9.dp))
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(cat, color = Ink.text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    fun goBack() {
+        if (guideQuery.isNotBlank()) guideQuery = ""
+        else if (guideCategory != "Tümü") guideCategory = "Tümü"
+        else onBack()
+    }
+    androidx.activity.compose.BackHandler(enabled = guideQuery.isNotBlank() || guideCategory != "Tümü") { goBack() }
+    InformationScreen("HAYALOS • KULLANIM KILAVUZU", "Çevrimdışı yardım • kişiselleştirme • doğrudan erişim", { goBack() }) {
+        InformationCard("Kılavuzda ara") {
+            val (editing, gate) = rememberTvKeyboardGate()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = guideQuery, onValueChange = { guideQuery = it }, readOnly = !editing,
+                    modifier = Modifier.weight(1f).then(gate).testTag("hayal-guide-search"), singleLine = true,
+                    placeholder = { Text("Konu, özellik veya sorun ara", color = homeMuted(theme), fontSize = 12.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = homeInk(theme), unfocusedTextColor = homeInk(theme),
+                        focusedBorderColor = theme.hues.a, unfocusedBorderColor = hayalOutline(theme)))
+                if (guideQuery.isNotEmpty()) InfoActionButton("Temizle", Modifier.width(78.dp)) { guideQuery = "" }
+            }
+            LazyRow(Modifier.fillMaxWidth().testTag("hayal-guide-categories"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(HayalInformationContent.categories.size) { i ->
+                    val category = HayalInformationContent.categories[i]
+                    InfoActionButton(category, Modifier.widthIn(min = 112.dp, max = 150.dp), selected = guideCategory == category) {
+                        guideCategory = category
+                    }
+                }
+            }
+            InfoText("${filtered.size} rehber bölümü • çevrimdışı arama", muted = true)
+        }
+        InformationCard("Hızlı bağlantılar") {
+            InfoActionStrip(listOf(
+                InfoAction("Kurulum sihirbazı") { ui.go("setup") },
+                InfoAction("Kontrol merkezi") { ui.go("control") },
+                InfoAction("Ayarlar Merkezi") { ui.go("settings") },
+                InfoAction("Temalar") { ui.go("theme_install") },
+                InfoAction("Tablo modu") { ui.go("ambient_gallery") },
+                InfoAction("İzin merkezi") { ui.go("permissions") },
+                InfoAction("Modüller") { ui.go("modules") },
+                InfoAction("Kumanda testi") { ui.go("keytest") },
+                InfoAction("Güncellemeler") { ui.go("update") },
+                InfoAction("Performans") { ui.go("perf") },
+                InfoAction("Hakkımızda") { ui.go("about") },
+                InfoAction("İletişim") { ui.go("contact") }
+            ), "hayal-guide-quick-links")
+        }
+        if (filtered.isEmpty()) InformationCard("Sonuç bulunamadı") {
+            InfoText("Başka bir kelimeyle ara veya Tümü filtresine dön.", muted = true)
+            InfoActionButton("Filtreyi temizle", Modifier.fillMaxWidth()) { guideQuery = ""; guideCategory = "Tümü" }
+        }
+        filtered.forEach { section ->
+            InformationCard(section.title) {
+                section.steps.forEachIndexed { i, step ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Text((i + 1).toString().padStart(2, '0'), color = theme.hues.a, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.width(25.dp))
+                        Column(Modifier.weight(1f)) { InfoText(step) }
+                    }
+                }
+            }
+        }
+        if (guideQuery.isBlank() && guideCategory == "Tümü") {
+            val captures = remember(context) {
+                runCatching {
+                    val data = context.assets.open("guide/captures/index.json").bufferedReader().use { it.readText() }
+                    val rows = org.json.JSONArray(data)
+                    (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.filter { row ->
+                        row.optString("file").matches(Regex("""[A-Za-z0-9_.-]+\.(png|webp|jpg)""")) &&
+                            row.optString("version").isNotBlank() && row.optString("commit").isNotBlank()
+                    }
+                }.getOrDefault(emptyList())
+            }
+            InformationCard("Doğrulanmış uygulama ekranları") {
+                InfoText("Sürüm, kaynak commit ve çekim tarihi bulunan paketli ekran kaydı varsa burada gösterilir; hayalî veya eski referans görseli güncel APK ekranı olarak sunulmaz.", muted = true)
+                if (captures.isEmpty()) {
+                    InfoText("Bu pakette doğrulanmış ekran görüntüsü bulunmuyor.", muted = true)
+                } else {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val width = minOf(maxWidth, 500.dp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(captures.size) { i ->
+                                val row = captures[i]
+                                val profile = if (row.optString("device") == "tv") "TV" else "Telefon"
+                                GuideScreenshotCard(Modifier.width(width),
+                                    "$profile • ${row.optString("note", "Uygulama ekranı")}",
+                                    listOf(row.optString("version"), row.optString("commit").take(8), row.optString("captured_at").take(10)).joinToString(" • "),
+                                    "captures/" + row.optString("file"), 200.dp)
+                            }
                         }
                     }
                 }
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { GlassButton("Kurulum sihirbazı", Icons.Rounded.PlayArrow) { ui.go("setup") } }
-                item { GlassButton("Ayarlar Merkezi", Icons.Rounded.Settings) { ui.go("settings") } }
-                item { GlassButton("İzin merkezi", Icons.Rounded.Info) { ui.go("permissions") } }
-                item { GlassButton("Modüller", Icons.Rounded.Apps) { ui.go("modules") } }
-                item { GlassButton("Kumanda testi", Icons.Rounded.Tune) { ui.go("keytest") } }
-                item { GlassButton("Güncellemeler", Icons.Rounded.Refresh) { ui.go("update") } }
-                item { GlassButton("Performans", Icons.Rounded.Settings) { ui.go("perf") } }
-                item { GlassButton("Hakkımızda", Icons.Rounded.Info) { ui.go("about") } }
-            }
         }
-        Panel(Modifier.fillMaxWidth(), "HayalOS'u keşfet") {
-            Text("HayalOS; ana ekran raflarını, uygulama merkezini, medya ve Canlı TV alanlarını, widget kartlarını ve cihaz araçlarını tek bir kumanda odaklı arayüzde birleştirir. Bu rehberde gerçek uygulama ekranlarını inceleyebilir ve her özelliğin nereden açıldığını öğrenebilirsin.", color = Ink.text, fontSize = 12.sp)
-            Text("HIZLI BAŞLANGIÇ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            listOf(
-                "01  Ana ekranda rafları ve büyük afişi yön tuşlarıyla keşfet.",
-                "02  Ayarlar → Görünüm bölümünden tema ve ana ekran karakterini seç.",
-                "03  Ayarlar → Widget'ler, Dock ve Kumanda bölümlerinden kullanımını kişiselleştir."
-            ).forEach { step ->
-                Text(step, color = Ink.text, fontSize = 10.sp, modifier = Modifier.padding(vertical = 2.dp))
-            }
-            Text("KUMANDA: OK/Enter seçer • Sol/Sağ yatay gezinir • Yukarı/Aşağı raflar arasında ilerler • BACK geri döner • HOME ana ekrana gider.", color = LocalTheme.current.hues.a, fontSize = 10.sp)
-        }
-        val captures = remember(context) {
-            runCatching {
-                val data = context.assets.open("guide/captures/index.json").bufferedReader().use { it.readText() }
-                val rows = org.json.JSONArray(data)
-                List(rows.length()) { rows.getJSONObject(it) }
-            }.getOrDefault(emptyList())
-        }
-        Text("UYGULAMA EKRANLARI", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        if (captures.isEmpty()) {
-            Text("Güncel imzalı sürümün ekran görüntüleri henüz doğrulanmadı.", color = Ink.muted, fontSize = 11.sp)
-        } else {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = minOf(maxWidth, 500.dp)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(captures.size) { index ->
-                        val row = captures[index]
-                        val profile = if (row.getString("device") == "tv") "TV" else "Telefon"
-                        GuideScreenshotCard(
-                            modifier = Modifier.width(width),
-                            title = "$profile • " + row.getString("note"),
-                            caption = listOf(row.getString("version"), row.getString("commit").take(8),
-                                row.getString("captured_at").take(10)).joinToString(" • "),
-                            assetName = "captures/" + row.getString("file"),
-                            imageHeight = 220.dp
-                        )
-                    }
-                }
-            }
-        }
-        Panel(Modifier.fillMaxWidth(), "Tam çevrim içi kılavuz") {
-            Text("Bu bölüm uygulama içindeki hızlı başvuru alanıdır. Kurulumdan her menüye, ayar ekranlarına ve IPTV kullanımına kadar tam açıklama ve gerçek uygulama ekranları için kapsamlı GitHub el kitabını aç.", color = Ink.muted, fontSize = 10.sp)
-            GlassButton("GitHub'da tam uygulama el kitabını aç", Icons.Rounded.OpenInNew) {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/blob/main/docs/HAYALOS-TAM-UYGULAMA-REHBERI.md")))
-                }.onFailure {
-                    Toast.makeText(context, "Bağlantı açılamadı.", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        if (filteredSections.isEmpty()) {
-            Panel(Modifier.fillMaxWidth(), "Sonuç bulunamadı") {
-                Text("Aramanızla eşleşen rehber bölümü bulunamadı. Farklı bir kelime deneyin veya filtreyi 'Tümü' yapın.", color = Ink.muted, fontSize = 11.sp)
-            }
-        }
-        filteredSections.forEachIndexed { index, section ->
-            Panel(Modifier.fillMaxWidth(), "${index + 1}. ${section.first}") {
-                section.second.forEachIndexed { itemIndex, instruction ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Text("${itemIndex + 1}.", color = LocalTheme.current.hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
-                        Text(instruction, color = Ink.text, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-        Panel(Modifier.fillMaxWidth(), "Uyumluluk notu") {
-            Text("Bazı özellikler Android sürümüne, TV üreticisine, kumanda modeline, internet bağlantısına veya kullanıcı tarafından verilen sistem izinlerine bağlıdır. Desteklenmeyen cihazlarda ilgili seçenek görünmeyebilir ya da sınırlı çalışabilir.", color = Ink.muted, fontSize = 10.sp)
+
+        InformationCard("Resmî çevrim içi kaynaklar") {
+            InfoText("Cihazındaki kurulu sürümün özelliklerini yukarıdaki çevrimdışı rehberden inceleyebilirsin. Güncel kamuya açık el kitabı ve sürüm notları resmî depodadır.", muted = true)
+            InfoActionStrip(listOf(
+                InfoAction("Tam uygulama el kitabı") { launchHayalInfoLink(context, HayalInformationContent.GUIDE) },
+                InfoAction("GitHub sürümleri") { launchHayalInfoLink(context, HayalInformationContent.RELEASES) },
+                InfoAction("Destek ve iletişim") { ui.go("contact") }
+            ), "hayal-guide-official-links")
         }
     }
 }
 
 @Composable
 fun HayalAboutPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val primaryAbi = remember { Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "Bilinmiyor" } }
-    val hayBookCount = remember(context) { HayalComponentCatalog.hayBookEditionCount(context) }
-    val activityManager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager }
-    val ramSummary = remember(activityManager) {
-        val mb = activityManager?.memoryClass ?: 0
-        val low = activityManager?.isLowRamDevice == true
-        if (low) "Düşük RAM modu ($mb MB sınıfı)" else "Standart ($mb MB sınıfı)"
-    }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        PageHeader("HAKKIMIZDA", "HayalOS Launcher • Sürüm, bileşenler ve lisans bilgileri", onBack)
-
-        Panel(Modifier.fillMaxWidth(), "HAYALOS LAUNCHER") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HLogo(76.dp)
-                Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("HayalOS Launcher", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Sürüm ${BuildConfig.VERSION_NAME} (kod ${BuildConfig.VERSION_CODE})", color = LocalTheme.current.hues.a, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${BuildConfig.APPLICATION_ID} • Android TV / Google TV / Box / Telefon", color = Ink.muted, fontSize = 11.sp)
-                }
-            }
-            Text(
-                "HayalOS, televizyon kullanımını kumandayla daha kolay ve düzenli hâle getirmek için geliştirilen açık kaynaklı bir Android başlatıcı uygulamasıdır. Uygulamalarına, medya akışlarına, HayBook kütüphanesine, HayCast bağlantısına ve sistem kontrollerine tek bir ana ekrandan ulaşmanı sağlar.",
-                color = Ink.text,
-                fontSize = 12.sp
-            )
-        }
-
-        Panel(Modifier.fillMaxWidth(), "CİHAZ VE MODÜLER BİLEŞEN DURUMU") {
-            listOf(
-                "Cihaz" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android sürümü" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                "İşlemci mimarisi (ABI)" to primaryAbi,
-                "Bellek profili" to ramSummary,
-                "Ses tanıma bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.SPEECH)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "Çeviri bileşeni" to if (HayalComponents.isInstalled(context, HayalComponent.TRANSLATION)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "Metin tanıma (OCR)" to if (HayalComponents.isInstalled(context, HayalComponent.OCR)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "PDF metin çıkarma (PDFBox)" to if (HayalComponents.isInstalled(context, HayalComponent.PDF)) "Kurulu" else "Kurulu değil (isteğe bağlı)",
-                "HayBook isteğe bağlı baskılar" to "$hayBookCount kitap"
-            ).forEach { (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(k, color = Ink.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text(v, color = Ink.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        Panel(Modifier.fillMaxWidth(), "UYGULAMADA NELER VAR?") {
-            listOf(
-                "TV kumandası, gamepad, fare ve dokunmatik uyumlu ana ekran ve odak yönetimi",
-                "10 adımlı modüler ve animasyonlu ilk kurulum sihirbazı",
-                "HayPlayer canlı TV / IPTV / film / dizi ve fragman detay merkezi",
-                "HayBook kitaplık, sesli anlatım ve isteğe bağlı OCR / çeviri / ses modülleri",
-                "HayCast QR bağlantılı yerel telefon kumandası ve medya paylaşımı",
-                "Gelişmiş İzin ve Sistem Erişimleri Merkezi ile gizlilik odaklı erişim kontrolü"
-            ).forEach { item ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Text("•", color = LocalTheme.current.hues.a, fontSize = 15.sp, modifier = Modifier.padding(end = 9.dp))
-                    Text(item, color = Ink.text, fontSize = 11.sp)
-                }
-            }
-        }
-
-        Panel(Modifier.fillMaxWidth(), "UYUMLULUK VE NOTLAR") {
-            Text(
-                "HayalOS, Android TV ve Google TV tabanlı cihazlar için tasarlanmıştır. Kullanılabilen işlevler cihazın Android sürümüne, üretici kısıtlamalarına ve verilen sistem izinlerine göre değişebilir. Bir özellik cihazında görünmüyorsa cihazın bu özelliği desteklememesi mümkün olabilir.",
-                color = Ink.muted,
-                fontSize = 11.sp
-            )
-        }
-
-        Panel(Modifier.fillMaxWidth(), "TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI") {
-            Text("HayalOS bir başlatıcı ve medya oynatıcıdır. Üçüncü taraf yayınlar üzerinde mülkiyet veya dağıtım hakkı iddia etmez. Ücretsiz veya internette açıkça erişilebilir olmak telif izni anlamına gelmez.",color=Ink.text,fontSize=12.sp)
-            Text("Kullanıcı eklediği kaynakların izleme, kayıt ve kullanım yetkisini kontrol etmekle; hizmet sağlayıcı koşullarına, bölge sınırlamalarına ve yürürlükteki mevzuata uymakla sorumludur. Kaynakların erişilebilir olması lisans doğrulaması değildir.",color=Ink.muted,fontSize=11.sp)
-            Text("Hak sahipleri ilgili yayın bağlantısı ve hak sahipliği bilgisiyle İletişim bölümünden bildirimde bulunabilir. Bildirim incelenir ve gerekli durumlarda ilgili kaynak kaldırılır. Bu açıklama HayalOS'un kanunen doğabilecek sorumluluğunu ortadan kaldırmaz.",color=Ink.muted,fontSize=11.sp)
-            Text("Açık lisanslı içerik: Big Buck Bunny ve Tears of Steel • © Blender Foundation • CC BY 3.0 • özgün jenerikler ve atıflar korunur.",color=Ink.text,fontSize=11.sp)
-            val legalContext=LocalContext.current
-            GlassButton("CC BY 3.0 lisansı",Icons.Rounded.Info,Modifier.fillMaxWidth()){runCatching{legalContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://creativecommons.org/licenses/by/3.0/")))}}
-        }
-
-        Panel(Modifier.fillMaxWidth(), "İLETİŞİM VE GERİ BİLDİRİM") {
-            Text(
-                "Bir hata bulduğunda cihaz modelini, Android sürümünü, hangi ekranda olduğunu ve tekrar etme adımlarını paylaş. Ekran görüntüsü eklemek sorunun daha hızlı çözülmesini sağlar.",
-                color = Ink.text,
-                fontSize = 11.sp
-            )
-            Text(
-                "• Cihaz markası ve modeli\n• Android / Google TV sürümü\n• Sorunun görüldüğü tema veya ayar\n• Beklenen davranış ve gerçekleşen sonuç\n• Varsa hata mesajı ve ekran görüntüsü",
-                color = Ink.muted,
-                fontSize = 10.sp
-            )
-            fun visit(action: String, address: String) {
-                runCatching { context.startActivity(Intent(action, android.net.Uri.parse(address))) }
-                    .onFailure { android.widget.Toast.makeText(context, "Bağlantıyı açabilecek bir uygulama bulunamadı.", android.widget.Toast.LENGTH_SHORT).show() }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("hayalos.tech", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
-                    visit(Intent.ACTION_VIEW, "https://hayalos.tech")
-                }
-                GlassButton("info@hayalos.tech", Icons.Rounded.Info, Modifier.weight(1f)) {
-                    visit(Intent.ACTION_SENDTO, "mailto:info@hayalos.tech")
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("GitHub deposu", Icons.Rounded.Code, Modifier.weight(1f)) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher"))) }
-                }
-                GlassButton("Hata bildir / öneri", Icons.Rounded.OpenInNew, Modifier.weight(1f)) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/yataypak/HayalOS-Launcher/issues/new"))) }
-                }
-            }
-        }
-    }
+    HayalInformationAbout(onBack)
 }
 
 @Composable
 fun HayalContactPage(onBack: () -> Unit) {
-    HayalAboutPage(onBack = onBack)
+    HayalInformationContact(onBack)
 }
