@@ -2948,7 +2948,7 @@ private fun MosaicMediaPanels(
                         }
                         if (showContinue) Row(Modifier.weight(1.1f * continueSize).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.weight(1.3f).fillMaxHeight()) { continueContent() }
-                            PremiumHomeStatusTile(ui,homeTheme,Modifier.weight(1f).fillMaxHeight(),onHomeEdit)
+                            PremiumHomeStatusTile(ui,homeTheme,Modifier.weight(1f).fillMaxHeight()) { onHomeEdit?.invoke() }
                         }
                     }
                 }

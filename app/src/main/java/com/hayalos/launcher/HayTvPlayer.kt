@@ -3198,8 +3198,8 @@ private fun HayTvPlayerSession.PlayerContent(
                     .padding(if(compactPortrait) 14.dp else 18.dp).testTag("hayradio-full-station-stage"),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
                     val logo = currentChannel?.let(::hayChannelLogoUrl).orEmpty()
-                    if(logo.isNotBlank()) AsyncImage(model=logo,contentDescription="Radyo istasyonu logosu",modifier=Modifier.size((maxHeight*.16f).coerceIn(36.dp,92.dp)),contentScale=ContentScale.Fit)
-                    else Icon(Icons.Rounded.Radio,null,tint=radioTheme.hues.a,modifier=Modifier.size((maxHeight*.16f).coerceIn(36.dp,92.dp)))
+                    if(logo.isNotBlank()) AsyncImage(model=logo,contentDescription="Radyo istasyonu logosu",modifier=Modifier.size((playerMaxHeight*.16f).coerceIn(36.dp,92.dp)),contentScale=ContentScale.Fit)
+                    else Icon(Icons.Rounded.Radio,null,tint=radioTheme.hues.a,modifier=Modifier.size((playerMaxHeight*.16f).coerceIn(36.dp,92.dp)))
                     Text(currentChannel?.name.orEmpty(),color=Color.White,fontSize=if(compactPortrait) 18.sp else 25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
                     Text(if(isPlaying) "● CANLI • RADYO" else if(playbackRequested) "RADYO • BAĞLANIYOR / BEKLİYOR" else "RADYO • DURAKLATILDI",
                         color=radioTheme.hues.a,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
