@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HayBookThemeLayoutTest {
+    @Test fun mosaicCategoriesMatchLocalAndCatalogData(){
+        assertTrue(HayBookLayout.matchesMosaicGenre("Tarih ve biyografi","Tarih"))
+        assertTrue(HayBookLayout.matchesMosaicGenre("Tarih","Tarih"))
+        assertTrue(HayBookLayout.matchesMosaicGenre("Bilim ve teknoloji","Bilim"))
+        assertFalse(HayBookLayout.matchesMosaicGenre("Bilim kurgu","Bilim"))
+        assertTrue(HayBookLayout.matchesMosaicGenre("Masal","Çocuk ve masal"))
+        assertFalse(HayBookLayout.matchesMosaicGenre("Din ve düşünce","Roman"))
+    }
+
     @Test fun approvedThemesHaveDistinctNavigation() {
         val nova = HayBookLayout.forTheme("skin-nova-command")
         val mosaic = HayBookLayout.forTheme("skin-mosaic-pro")
@@ -15,7 +24,7 @@ class HayBookThemeLayoutTest {
         assertTrue(ivory.readingSidebar)
         assertFalse(ivory.initialDrawer(true))
         assertTrue(listOf(nova, mosaic, ivory).none { it.initialDrawer(false) })
-        assertEquals(3, mosaic.gridColumns(true))
+        assertEquals(5, mosaic.gridColumns(true))
         assertEquals(2, mosaic.gridColumns(false))
     }
 

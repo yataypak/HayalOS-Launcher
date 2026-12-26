@@ -41,9 +41,9 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
 
     /** Fraction of the actual available panel height, not of an assumed device dp size. */
     fun referenceHeightFraction(region: String): Float = when (this) {
-        AURORA_GLASS -> when(region) {"stage" -> .54f; "continue" -> .23f; else -> 0f}
-        OBSIDIAN_CINEMA -> when(region) {"stage" -> .57f; "continue" -> .23f; else -> 0f}
-        SOLAR_LUXE -> when(region) {"stage" -> .52f; "continue" -> .24f; else -> 0f}
+        AURORA_GLASS -> when(region) {"stage" -> .49f; "continue" -> .30f; else -> 0f}
+        OBSIDIAN_CINEMA -> when(region) {"stage" -> .50f; "continue" -> .29f; else -> 0f}
+        SOLAR_LUXE -> when(region) {"stage" -> .49f; "continue" -> .30f; else -> 0f}
         NOVA_COMMAND -> when(region) {"stage" -> .43f; "recommendations" -> .18f; "continue" -> .23f; else -> 0f}
         MOSAIC_PRO -> if(region=="stage") .73f else 0f
         IVORY_LOUNGE -> if(region=="stage") .94f else 0f

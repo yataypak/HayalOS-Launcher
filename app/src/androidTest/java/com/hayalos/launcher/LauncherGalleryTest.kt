@@ -53,10 +53,41 @@ class LauncherGalleryTest {
                 if(i%2==0)"movie" else "series",uri,uri,"Yalnızca görsel test")
         }
         CustomHomeShelfPreferences.save(context,galleryCards)
+        val playerPrefs=context.getSharedPreferences("haytv_player",0)
+        val playerPrefKeys=Themes.map{HayTvApprovedPlayerPolicy.preferenceKey(it.id)}.toSet()+"controls_hide_seconds"
+        val savedPlayerPrefs=playerPrefs.all.filterKeys{it in playerPrefKeys}
+        playerPrefs.edit().apply{
+            putInt("controls_hide_seconds",0)
+            Themes.forEach{putString(HayTvApprovedPlayerPolicy.preferenceKey(it.id),HayTvApprovedPlayerPolicy.defaultStyle(it.id))}
+        }.apply()
+        val fixtureUrl=Uri.fromFile(originalArtwork.first()).toString()
+        val fixtureSource=IptvSource("gallery-player-fixture","Yerel görsel test","m3u",fixtureUrl)
+        val fixtureChannels=(1..10).map{i->IptvEntry("gallery-channel-$i","Örnek Kanal $i",fixtureUrl,group=listOf("Ulusal","Haber","Belgesel","Spor")[i%4],logo=fixtureUrl,sourceId=fixtureSource.id,epgId="gallery-channel-$i")}
+        val fixtureNow=System.currentTimeMillis()
+        val fixturePrograms=listOf(IptvProgram("gallery-channel-1","Örnek yayın",fixtureNow-600000,fixtureNow+600000,fixtureSource.id),
+            IptvProgram("gallery-channel-1","Sonraki örnek yayın",fixtureNow+600000,fixtureNow+1200000,fixtureSource.id))
         val live=Live()
         val dockRepository=HayalSettingsRepository(context)
         val ui = UiCtx(Cfg(prefs), Store(prefs, context), live, loadApps(context), {}, {}, {}, {}, {}, {}, {})
         val mode = mutableIntStateOf(0)
+        val savedSources=IptvVault.load(context)
+        val radioPrefs=context.getSharedPreferences("haytv_radio_mini",0)
+        val savedRadioPrefs=radioPrefs.all
+        val radioFixture=File(context.cacheDir,"gallery-radio-silent.wav")
+        val byteCount=16000*2*60
+        val waveHeader=java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        waveHeader.put("RIFF".toByteArray()).putInt(36+byteCount).put("WAVEfmt ".toByteArray()).putInt(16)
+            .putShort(1.toShort()).putShort(1.toShort()).putInt(16000).putInt(32000).putShort(2.toShort()).putShort(16.toShort())
+            .put("data".toByteArray()).putInt(byteCount)
+        radioFixture.outputStream().use{it.write(waveHeader.array());it.write(ByteArray(byteCount))}
+        val radioHttp=object:fi.iki.elonen.NanoHTTPD("127.0.0.1",0){
+            override fun serve(session:fi.iki.elonen.NanoHTTPD.IHTTPSession):fi.iki.elonen.NanoHTTPD.Response=
+                newFixedLengthResponse(fi.iki.elonen.NanoHTTPD.Response.Status.OK,"audio/wav",radioFixture.inputStream(),radioFixture.length())
+        }
+        radioHttp.start()
+        val radioUrl="http://127.0.0.1:${radioHttp.listeningPort}/silent.wav"
+        val radioSource=IptvSource("gallery-radio-fixture","Yerel sessiz radyo testi","m3u",radioUrl)
+        val radioEntry=IptvEntry("gallery-radio-test","Örnek Radyo (sessiz test)",radioUrl,"Radyo",kind="radio",sourceId=radioSource.id)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val drawn = AtomicReference<Pair<Int, Int>?>(null)
         val captured = mutableSetOf<String>()
@@ -77,6 +108,8 @@ class LauncherGalleryTest {
                         2 -> HayBookPage {}
                         3 -> HayBookExamPage({}, {})
                         4 -> PhoneEditCenterPage({})
+                        5 -> HayTvPlayerPage(onBack={},initialEntry=fixtureChannels.first(),initialCatalog=fixtureChannels,
+                            initialSources=listOf(fixtureSource),initialPrograms=fixturePrograms)
                     }
                 }
                 }
@@ -96,6 +129,14 @@ class LauncherGalleryTest {
                 SystemClock.sleep(850)
                 screen.waitForIdle()
             }
+            if(page==5){
+                screen.waitUntil(timeoutMillis=15_000){screen.onAllNodesWithText("Örnek Kanal",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                SystemClock.sleep(900);screen.waitForIdle()
+            }
+            if(page==1&&Themes[index].id=="skin-nova-command")screen.onNodeWithTag("settings-reference-nova").assertExists()
+            if(page==1&&Themes[index].id=="skin-mosaic-pro")screen.onNodeWithTag("settings-reference-mosaic").assertExists()
+            if(page==1&&Themes[index].id=="skin-ivory-lounge")screen.onNodeWithTag("settings-reference-ivory").assertExists()
+            if(page==2&&Themes[index].id=="skin-mosaic-pro")screen.onNodeWithTag("haybook-mosaic-cover-grid").assertExists()
             val node=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
             node.assertExists().assertIsDisplayed()
             // The draw callback alone cannot guarantee that SurfaceControl presented the frame.
@@ -159,17 +200,37 @@ class LauncherGalleryTest {
             Themes.forEachIndexed { i, t -> capture(i, 1, t.id + "-settings") }
             capture(0, 2, "haybook")
             capture(0, 3, "exam")
-            val detailedThemes = listOf("skin-nova-command","skin-mosaic-pro","skin-ivory-lounge",
-                "skin-aurora-tv","skin-gold-vista","skin-web-aurora-experience","skin-web-signature-studio")
-            detailedThemes.forEach { id ->
-                val index=Themes.indexOfFirst { it.id == id }
-                assertTrue(index>=0)
-                capture(index,2,id+"-haybook")
-                capture(index,4,id+"-haycast")
+            Themes.forEachIndexed { index,t ->
+                capture(index,2,t.id+"-haybook")
+                capture(index,4,t.id+"-haycast")
+                capture(index,5,t.id+"-hayplayer")
             }
-            assertTrue(captured.size == 2 * Themes.size + 2 + detailedThemes.size*2)
+            // Use the real mini-radio engine and isolated localhost audio fixture.
+            IptvVault.save(context,savedSources.filterNot{it.id==radioSource.id}+radioSource)
+            val aurora=Themes.indexOfFirst{it.id=="skin-aurora-tv"}
+            val gold=Themes.indexOfFirst{it.id=="skin-gold-vista"}
+            screen.runOnIdle {mode.intValue=0;ui.cfg.theme.intValue=aurora}
+            screen.waitForIdle()
+            screen.runOnIdle {
+                assertTrue(HayRadioMini.open(context,radioEntry,listOf(radioEntry),listOf(radioSource),.5f,true))
+                HayRadioMini.changeAutoCollapse(false);HayRadioMini.changeCollapsed(false)
+                HayRadioMini.applyThemePlacement("skin-aurora-tv");HayRadioMini.move("top")
+            }
+            capture(aurora,0,"skin-aurora-tv-radio-active")
+            screen.onNodeWithTag("home-radio-top").assertExists()
+            screen.runOnIdle{HayRadioMini.applyThemePlacement("skin-gold-vista");HayRadioMini.move("right")}
+            capture(gold,0,"skin-gold-vista-radio-active")
+            screen.onNodeWithTag("home-radio-side").assertExists()
+            assertTrue(captured.size == 5 * Themes.size + 4)
         } finally {
-            screen.runOnIdle { ThemeAppearanceScope.activate("midnight") }
+            screen.runOnIdle { HayRadioMini.close();ThemeAppearanceScope.activate("midnight") }
+            IptvVault.save(context,savedSources)
+            radioPrefs.edit().clear().apply{savedRadioPrefs.forEach{(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v);is Long->putLong(k,v);is Float->putFloat(k,v);is Set<*>->putStringSet(k,v.filterIsInstance<String>().toSet())}}}.apply()
+            radioHttp.stop();radioFixture.delete()
+            playerPrefs.edit().apply{
+                playerPrefKeys.forEach{remove(it)}
+                savedPlayerPrefs.forEach{(k,v)->when(v){is String->putString(k,v);is Int->putInt(k,v);is Boolean->putBoolean(k,v)}}
+            }.apply()
             CustomHomeShelfPreferences.save(context,originalCards)
             originalArtwork.forEach { it.delete() }
         }

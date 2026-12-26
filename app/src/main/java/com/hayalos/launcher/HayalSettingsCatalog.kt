@@ -102,7 +102,7 @@ internal object HayalSettingsCatalog {
             }
         }
         TopMenuButtonPrefs.keys.forEach { key ->
-            val label = topIconLabels.firstOrNull { it.first == key }?.second ?: key
+            val label = topIconLabels.firstOrNull { it.first == key }?.second ?: mapOf("wifi" to "Wi-Fi","sound" to "Ses","notifications" to "Bildirimler")[key] ?: key
             val visible = TopMenuButtonPrefs.visible(ctx, key)
             out += IndexedSettingRow(tabId, tabLabel, "Üst durum: $label", "Üst menüdeki $label göstergesini göster veya gizle", onOff(visible)) {
                 val prev = visible

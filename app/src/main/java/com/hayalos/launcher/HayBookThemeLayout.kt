@@ -10,14 +10,23 @@ internal enum class HayBookLayout {
     val topCategories: Boolean get() = this in setOf(NATURE, SPACE, AURORA_GLASS, SOLAR, MOSAIC, AURORA_TV, WEB_AURORA)
     val readingSidebar: Boolean get() = this in setOf(ISLAMIC, OBSIDIAN, IVORY, GOLD_VISTA, WEB_SIGNATURE)
     fun initialDrawer(wide: Boolean): Boolean = wide && (this == LEGACY || this == NOVA)
-    val posterShelf: Boolean get() = this in setOf(IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR)
+    val posterShelf: Boolean get() = this in setOf(MOSAIC, IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA, SOLAR)
     fun gridColumns(wide: Boolean): Int = if (!wide) 2 else when (this) {
         IVORY, WEB_SIGNATURE, AURORA_TV, WEB_AURORA -> 4
-        SOLAR, NATURE -> 5
+        MOSAIC, SOLAR, NATURE -> 5
         else -> 3
     }
 
     companion object {
+        fun matchesMosaicGenre(actual:String,selected:String):Boolean=when(selected){
+            "Tümü"->true
+            "Roman"->actual in setOf("Roman","Dünya klasikleri")
+            "Tarih"->actual in setOf("Tarih","Tarih ve biyografi")
+            "Bilim"->actual in setOf("Bilim","Bilim ve teknoloji")
+            "Çocuk ve masal"->actual in setOf("Çocuk ve masal","Masal","Eğitici")
+            "Din"->actual in setOf("Din","Din ve düşünce")
+            else->actual==selected
+        }
         fun forTheme(id: String): HayBookLayout = when (id) {
             "skin-nature" -> NATURE
             "skin-islamic" -> ISLAMIC

@@ -161,14 +161,14 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
-    fun all420CatalogRowsMutatePersistAndUndoCleanly() {
+    fun all423CatalogRowsMutatePersistAndUndoCleanly() {
         val ctx = InMemoryPrefsContext()
         ContinueShelfPrefs.clearCache()
 
         verifyCatalogRowsMutatePersistAndUndo(
             ctx = ctx,
             loader = { _, onMutate -> HayalSettingsCatalog.topMenuAndIconRows(ctx, onMutate) },
-            expectedCount = 179,
+            expectedCount = 182,
             expectedTabId = HayalSettingsCatalog.TAB_TOP_MENU_ICONS
         )
         verifyCatalogRowsMutatePersistAndUndo(

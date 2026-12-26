@@ -51,8 +51,8 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
         when(theme.id) {
             "skin-aurora-glass" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF070A20), Color(0xFF122B48), Color(0xFF090D25))))
-                glow(Color(0xFF4C20C9).copy(alpha=.48f),.12f,.35f,.65f)
-                glow(Color(0xFF04BFC3).copy(alpha=.38f),.83f,.12f,.72f)
+                glow(Color(0xFF6425EA).copy(alpha=.76f),.07f,.40f,.78f)
+                glow(Color(0xFF09DDD5).copy(alpha=.70f),.83f,.12f,.83f)
                 repeat(13) { i ->
                     val y=.08f+i*.023f
                     val path=Path().apply { moveTo(-w*.1f,h*(y+.18f)); cubicTo(w*.24f,h*(y-.25f),w*.55f,h*(y+.29f),w*1.1f,h*(y-.09f)) }
@@ -63,8 +63,8 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
             }
             "skin-obsidian-cinema" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF121114),Color(0xFF08090D),Color(0xFF17100C))))
-                glow(Color(0xFFD38830).copy(alpha=.28f),.04f,.89f,.55f)
-                glow(Color(0xFFA35A2F).copy(alpha=.24f),.97f,.08f,.58f)
+                glow(Color(0xFFE9A63F).copy(alpha=.57f),.02f,.89f,.55f)
+                glow(Color(0xFFC27631).copy(alpha=.50f),.97f,.02f,.56f)
                 repeat(6) { i ->
                     val n=i*.025f
                     for (flip in listOf(false,true)) {
@@ -94,7 +94,9 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
                 }
             }
             "skin-mosaic-pro" -> {
-                glow(Color(0xFF229763).copy(alpha=.30f),.82f,.12f,.66f)
+                glow(Color(0xFF229763).copy(alpha=.55f),.82f,.12f,.66f)
+                drawPath(Path().apply{moveTo(0f,h*.53f);lineTo(w*.27f,h);lineTo(w*.12f,h);lineTo(0f,h*.76f);close()},Color(0xFF16894D).copy(alpha=.74f))
+                drawPath(Path().apply{moveTo(w*.58f,0f);lineTo(w*.80f,h*.42f);lineTo(w,h*.05f);lineTo(w,0f);close()},Color(0xFF16884F).copy(alpha=.46f))
                 repeat(4) { i->
                     val shift=i*.08f
                     drawPath(Path().apply {moveTo(w*(.70f+shift),0f);lineTo(w,h*(.28f+shift));lineTo(w,h*(.46f+shift));lineTo(w*(.59f+shift),0f);close()},

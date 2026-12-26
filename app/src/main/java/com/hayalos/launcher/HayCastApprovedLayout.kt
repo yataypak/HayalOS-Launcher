@@ -128,7 +128,7 @@ internal fun HayCastApprovedPanel(
         Text(status, color = p.muted, fontSize = 12.sp, lineHeight = 17.sp)
     }
 
-    @Composable fun actionRows(columns: Int, tileHeight: Dp, showDescription: Boolean) {
+    @Composable fun actionRows(columns: Int, tileHeight: Dp, showDescription: Boolean, horizontal:Boolean=false) {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             actions.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -138,17 +138,17 @@ internal fun HayCastApprovedPanel(
                             shape = tileShape, bareSurface = true, showFocusBorder = false,
                             focusKey = "haycast_concept_" + action.key, onClick = action.invoke
                         ) { focused ->
-                            Column(
-                                Modifier.fillMaxSize()
-                                    .background(
-                                        if (focused) Brush.verticalGradient(listOf(p.accent, p.accent))
-                                        else Brush.verticalGradient(listOf(p.key, p.surface)), tileShape)
-                                    .border(if (focused) 2.dp else 1.dp, if (focused) p.accent else p.line, tileShape)
-                                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                val color = if (focused) p.selectedInk else p.ink
-                                Icon(action.icon,contentDescription=null,tint=if(focused)color else p.accent,modifier=Modifier.size(if(compact)25.dp else 35.dp))
+                            val tileModifier=Modifier.fillMaxSize().background(if(focused)Brush.verticalGradient(listOf(p.accent,p.accent))else Brush.verticalGradient(listOf(p.key,p.surface)),tileShape)
+                                .border(if(focused)2.dp else 1.dp,if(focused)p.accent else p.line,tileShape).padding(horizontal=8.dp,vertical=5.dp)
+                            val color=if(focused)p.selectedInk else p.ink
+                            if(horizontal)Row(tileModifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Icon(action.icon,null,tint=if(focused)color else p.accent,modifier=Modifier.size(24.dp))
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                                    Text(action.title,color=color,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    if(showDescription)Text(action.description,color=if(focused)color else p.muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                            }else Column(tileModifier,verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                                Icon(action.icon,null,tint=if(focused)color else p.accent,modifier=Modifier.size(if(compact)25.dp else 35.dp))
                                 Spacer(Modifier.height(3.dp))
                                 Text(action.title,color=color,fontWeight=FontWeight.Bold,fontSize=if(compact)12.sp else 13.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                                 if(showDescription)Text(action.description,color=if(focused)color else p.muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -192,18 +192,6 @@ internal fun HayCastApprovedPanel(
             .border(1.dp, if (layout == HayCastApprovedLayout.NOVA) p.accent else p.line, shape)
             .padding(if (compact) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if(compact){
-            titleBlock()
-            pairingCard(Modifier.fillMaxWidth())
-        }else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
-            val leftQr=layout in setOf(HayCastApprovedLayout.NOVA,HayCastApprovedLayout.GOLD_VISTA,HayCastApprovedLayout.WEB_SIGNATURE,HayCastApprovedLayout.OBSIDIAN)
-            if(leftQr)pairingCard(Modifier.width(190.dp))
-            Column(Modifier.weight(1f).background(Brush.horizontalGradient(listOf(p.surface,p.key)),tileShape).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){titleBlock()}
-            if(!leftQr)pairingCard(Modifier.width(190.dp))
-        }
-        Column(Modifier.fillMaxWidth().testTag("haycast-reference-seven-actions")){
-            actionRows(if(compact)2 else 7,if(compact)78.dp else 112.dp,true)
-        }
         val panel:Modifier=Modifier.background(p.key,tileShape).border(1.dp,p.line,tileShape).padding(12.dp)
         val devices:@Composable (Modifier)->Unit={m->
             Column(m.then(panel).testTag("haycast-reference-devices"),verticalArrangement=Arrangement.spacedBy(7.dp)){
@@ -245,9 +233,69 @@ internal fun HayCastApprovedPanel(
                     }}
             }
         }
-        if(compact){devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth());quick(Modifier.fillMaxWidth())}
-        else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
-            devices(Modifier.weight(1f));disk(Modifier.weight(1.15f));quick(Modifier.weight(1.12f))
+        val allActions:@Composable (Modifier,Int,Dp,Boolean)->Unit={m,columns,height,horizontal->
+            Column(m.testTag("haycast-reference-seven-actions")){actionRows(columns,height,true,horizontal)}
         }
+        val hero:@Composable (Modifier)->Unit={m->
+            Column(m.background(Brush.horizontalGradient(listOf(p.surface,p.key)),tileShape).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){titleBlock()}
+        }
+        when {
+            compact->{
+                titleBlock();pairingCard(Modifier.fillMaxWidth());allActions(Modifier.fillMaxWidth(),2,78.dp,false)
+                devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth());quick(Modifier.fillMaxWidth())
+            }
+            layout==HayCastApprovedLayout.NOVA||layout==HayCastApprovedLayout.WEB_SIGNATURE||layout==HayCastApprovedLayout.OBSIDIAN->{
+                Row(Modifier.fillMaxWidth().testTag("haycast-reference-command-layout"),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
+                    allActions(Modifier.weight(.27f),1,44.dp,true)
+                    Column(Modifier.weight(.73f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        hero(Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
+                            pairingCard(Modifier.weight(.45f))
+                            Column(Modifier.weight(.55f),verticalArrangement=Arrangement.spacedBy(6.dp)){devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth())}
+                        }
+                        quick(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            layout==HayCastApprovedLayout.MOSAIC||layout==HayCastApprovedLayout.NATURE->{
+                Row(Modifier.fillMaxWidth().testTag("haycast-reference-bento-layout"),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
+                    Column(Modifier.weight(.70f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Row(Modifier.fillMaxWidth().background(p.key,tileShape).padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            Icon(Icons.Rounded.Cast,null,tint=p.accent,modifier=Modifier.size(30.dp))
+                            Column(Modifier.weight(1f)){Text("HayCast",color=p.accent,fontSize=22.sp,fontWeight=FontWeight.Bold);statusLine()}
+                        }
+                        allActions(Modifier.fillMaxWidth(),3,77.dp,true)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){devices(Modifier.weight(1f));disk(Modifier.weight(1f))}
+                    }
+                    Column(Modifier.weight(.30f),verticalArrangement=Arrangement.spacedBy(8.dp)){pairingCard(Modifier.fillMaxWidth());quick(Modifier.fillMaxWidth())}
+                }
+            }
+            layout==HayCastApprovedLayout.IVORY||layout==HayCastApprovedLayout.SOLAR->{
+                Row(Modifier.fillMaxWidth().testTag("haycast-reference-ivory-layout"),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
+                    Column(Modifier.weight(.34f),verticalArrangement=Arrangement.spacedBy(7.dp)){pairingCard(Modifier.fillMaxWidth());devices(Modifier.fillMaxWidth())}
+                    Column(Modifier.weight(.66f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                            Icon(Icons.Rounded.Cast,null,tint=p.accent,modifier=Modifier.size(34.dp))
+                            Column{Text("HayCast",color=p.accent,fontSize=24.sp,fontWeight=FontWeight.Bold);statusLine()}
+                        }
+                        allActions(Modifier.fillMaxWidth(),2,52.dp,true)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){disk(Modifier.weight(1f));quick(Modifier.weight(1f))}
+                    }
+                }
+            }
+            else->{
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                    val leftQr=layout in setOf(HayCastApprovedLayout.GOLD_VISTA,HayCastApprovedLayout.ISLAMIC)
+                    if(leftQr)pairingCard(Modifier.width(190.dp))
+                    hero(Modifier.weight(1f))
+                    if(!leftQr)pairingCard(Modifier.width(190.dp))
+                }
+                allActions(Modifier.fillMaxWidth(),7,112.dp,false)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
+                    devices(Modifier.weight(1f));disk(Modifier.weight(1.15f));quick(Modifier.weight(1.12f))
+                }
+            }
+        }
+
     }
 }

@@ -2871,10 +2871,12 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         val settingsMaxWidth = maxWidth
         val compact = maxWidth < 720.dp
         val shortLandscape = maxHeight < 390.dp
-        val artSettingsSidebar = maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)
+        val artSettingsSidebar = (maxWidth >= 720.dp || (shortLandscape && maxWidth >= 610.dp)) && activeTheme.id !in setOf("skin-ivory-lounge","skin-solar-luxe")
         val portrait = maxHeight > maxWidth && compact
         var showCategories by rememberSaveable { mutableStateOf(!initialAppearance) }
         val categoriesOnly = showCategories && settingQuery.isBlank()
+        val referenceSettings=ReferenceSettingsLayout.forTheme(activeTheme.id,!portrait&&maxWidth>=610.dp)
+        var fullSettingsCatalog by rememberSaveable(activeTheme.id){mutableStateOf(false)}
         fun goBack() {
             when {
                 settingQuery.isNotBlank() -> settingQuery = ""
@@ -3027,7 +3029,10 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
                 }
             }
 
-            if(categoriesOnly){
+            if(categoriesOnly&&referenceSettings!=ReferenceSettingsLayout.CATALOG&&!fullSettingsCatalog){
+                ReferenceSettingsLanding(referenceSettings,activeTheme,rowsForTab(14)+rowsForTab(12),Modifier.weight(1f),
+                    onGroup={index->settingsQuickFilter="all";openSettingsGroup(index);showCategories=false},onAll={fullSettingsCatalog=true})
+            }else if(categoriesOnly){
                 val groupColumns=if(portrait)1 else if(settingsMaxWidth>=1050.dp)3 else 2
                 val groupSubtitle=listOf("Temalar • ana ekran • ikonlar • raflar","TV • film • dizi • radyo • kaynaklar",
                     "Uygulama grupları • görünürlük", "Kumanda • ses • medya","Profiller • güvenlik • izinler",

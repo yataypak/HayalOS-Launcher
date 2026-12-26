@@ -28,6 +28,7 @@ class ReleaseDumpTest(unittest.TestCase):
             "<hierarchy>"
             "<node package='android' enabled='true' text=\"Pixel Launcher isn't responding\" bounds='[0,0][100,40]'/>"
             "<node package='android' enabled='true' clickable='true' text='Wait' bounds='[20,60][120,100]'/>"
+            "<node package='android' enabled='true' clickable='true' text='Close app' bounds='[20,110][120,150]'/>"
             "</hierarchy>"
         )
         hayal = ET.fromstring(
@@ -37,6 +38,8 @@ class ReleaseDumpTest(unittest.TestCase):
             "</hierarchy>"
         )
         self.assertEqual((70, 80), release_ui.is_pixel_launcher_anr(pixel))
+        self.assertEqual((70, 130), release_ui.is_pixel_launcher_anr(pixel, close=True))
+        self.assertIsNone(release_ui.is_pixel_launcher_anr(hayal, close=True))
         self.assertIsNone(release_ui.is_pixel_launcher_anr(hayal))
         self.assertIsNone(release_ui.is_pixel_launcher_anr(None))
 
