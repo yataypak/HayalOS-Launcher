@@ -217,6 +217,14 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         PageHeader("HayCast", "HayalOS  •  hayalos.tech  •  info@hayalos.tech", onBack)
+        if(compact&&approvedLayout!=null)Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            // On a small phone all seven dashboard cards require scrolling. Keep direct
+            // media/document actions in the first viewport without duplicating the TV grid.
+            GlassButton("Video / müzik aç",Icons.Rounded.PlayArrow,Modifier.weight(1f).focusRequester(mediaFocus)){
+                openPicker(arrayOf("video/*","audio/*","application/ogg","audio/flac","audio/x-wav","audio/mp4","audio/mpeg","audio/aac","audio/opus"),true)
+            }
+            GlassButton("Dosyalar / USB",Icons.Rounded.FolderOpen,Modifier.weight(1f)){openPicker(arrayOf("*/*"))}
+        }
         if (approvedLayout != null) {
             HayCastApprovedPanel(
                 layout = approvedLayout, compact = compact, localReady = connectionUrl.isNotBlank(),
