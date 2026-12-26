@@ -146,7 +146,7 @@ def extra_themes():
         name="theme-"+theme_id.removeprefix("skin-")
         shot(name,title+" • Ana ekran")
         if theme_id in PREMIUM_IDS:
-            page(name+"-hayplayer",title+" • HayPlayer",["HayPlayer"],["HAYTV KAYNAK MERKEZİ","Kaynaklar","Oynat / duraklat"])
+            page(name+"-hayplayer",title+" • HayPlayer",["HayPlayer","Canlı TV"],["HAYTV KAYNAK MERKEZİ","Kaynaklar","Oynat / duraklat"])
             page(name+"-haybook",title+" • HayBook",["HayBook"],["Kütüphanem","Kitap veya yazar ara","Dijital Kütüphane"])
             page(name+"-haycast",title+" • HayCast",["HayCast"],["Video / müzik aç"])
 

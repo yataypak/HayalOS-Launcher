@@ -45,6 +45,8 @@ internal fun premiumControlRadius(theme: AppTheme, fallback: androidx.compose.ui
     "skin-nova-command" -> 11.dp
     "skin-mosaic-pro" -> 13.dp
     "skin-ivory-lounge" -> 16.dp
+    "skin-aurora-tv" -> 14.dp
+    "skin-gold-vista" -> 10.dp
     else -> fallback
 }
 internal fun premiumControlShape(theme: AppTheme, fallback: androidx.compose.ui.unit.Dp) =

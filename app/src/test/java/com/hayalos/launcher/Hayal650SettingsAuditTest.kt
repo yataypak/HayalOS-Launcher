@@ -280,10 +280,15 @@ class Hayal650SettingsAuditTest {
         row().onClick()
         assertEquals("Canlı Merkez", row().value)
         assertEquals("live_center", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        for ((label, key) in listOf("Atlas" to "atlas", "Prism" to "prism", "Signature" to "signature", "İçeriğe Özel" to "content_adaptive")) {
+            row().onClick()
+            assertEquals(label, row().value)
+            assertEquals(key, ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        }
         row().onClick()
         assertEquals("Klasik", row().value)
         assertFalse(undo.popAndUndo().isNullOrBlank())
-        assertEquals("Canlı Merkez", row().value)
+        assertEquals("İçeriğe Özel", row().value)
     }
 
     @Test

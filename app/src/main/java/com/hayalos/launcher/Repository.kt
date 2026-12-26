@@ -62,7 +62,7 @@ class HayalSettingsRepository(private val context: Context) {
         runCatching {
             val fallback = when (themeId) {
                 "skin-nova-command" -> "VERTICAL"
-                "skin-mosaic-pro", "skin-ivory-lounge" -> "HORIZONTAL"
+                "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista" -> "HORIZONTAL"
                 else -> it[legacyOrientationKey] ?: "HORIZONTAL"
             }
             DockOrientation.valueOf(it[orientationKey(themeId)] ?: fallback)

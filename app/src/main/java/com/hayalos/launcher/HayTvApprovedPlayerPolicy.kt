@@ -9,16 +9,17 @@ internal enum class HayTvApprovedPlayerLayout(val themeId: String, val title: St
 
 internal object HayTvApprovedPlayerPolicy {
     const val THEME_AUTO = "theme_auto"
-    private val manualStyles = setOf("classic", "cinema", "live_center")
+    private val adaptiveThemeDefaults = mapOf("skin-aurora-tv" to "atlas", "skin-gold-vista" to "signature")
+    val manualStyles = listOf("classic", "cinema", "live_center") + HayTvAdaptiveLayout.values().map { it.key }
 
     fun approvedLayout(themeId: String): HayTvApprovedPlayerLayout? =
         HayTvApprovedPlayerLayout.values().firstOrNull { it.themeId == themeId }
 
     fun preferenceKey(themeId: String): String =
-        if (approvedLayout(themeId) == null) "player_visual_style" else "player_visual_style_$themeId"
+        if (approvedLayout(themeId) == null && themeId !in adaptiveThemeDefaults) "player_visual_style" else "player_visual_style_$themeId"
 
     fun defaultStyle(themeId: String): String =
-        if (approvedLayout(themeId) == null) "classic" else THEME_AUTO
+        adaptiveThemeDefaults[themeId] ?: if (approvedLayout(themeId) == null) "classic" else THEME_AUTO
 
     fun normalize(themeId: String, style: String?): String =
         if (style in manualStyles) style!! else defaultStyle(themeId)

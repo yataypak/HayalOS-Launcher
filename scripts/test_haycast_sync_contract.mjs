@@ -28,6 +28,9 @@ test('PWA theme follows actual TV theme without rewriting a manual choice',()=>{
  assert.equal(resolve({style:'flat',followTvStyle:true},'skin-nova-command'),'nova-command');
  assert.equal(resolve({style:'flat',followTvStyle:true},'skin-ivory-lounge'),'ivory-lounge');
  assert.equal(resolve({style:'flat',followTvStyle:false},'skin-ivory-lounge'),'flat');
+ assert.equal(resolve({style:'flat',followTvStyle:true},'skin-aurora-tv'),'mosaic-pro');
+ assert.equal(resolve({style:'flat',followTvStyle:true},'skin-gold-vista'),'nova-command');
+ assert.equal(resolve({style:'flat',followTvStyle:false},'skin-aurora-tv'),'flat');
  assert.equal(resolve({style:'glass',followTvStyle:true},'unknown'),'glass');
 });
 test('Android status redacts media for remote-only and updates a single player snapshot',()=>{

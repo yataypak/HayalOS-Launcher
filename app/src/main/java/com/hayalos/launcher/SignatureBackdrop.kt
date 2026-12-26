@@ -83,6 +83,28 @@ internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifi
                         theme.hues.c.copy(alpha=.035f+i*.018f))
                 }
             }
+            "skin-aurora-tv" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF031822), Color(0xFF0B3A50), Color(0xFF061D25))))
+                glow(Color(0xFF02D3D3).copy(alpha=.37f),.72f,.13f,.80f)
+                repeat(8) { i ->
+                    val y=.045f+i*.025f
+                    val path=Path().apply { moveTo(-w*.1f,h*(y+.2f));cubicTo(w*.32f,h*(y-.13f),w*.61f,h*(y+.21f),w*1.1f,h*(y-.03f)) }
+                    drawPath(path,Brush.horizontalGradient(listOf(Color.Transparent,Color(0xFF06CDBB).copy(alpha=.22f),Color(0xFF50EAF4).copy(alpha=.12f),Color.Transparent)),style=Stroke(h*.022f))
+                }
+                repeat(95){ drawCircle(Color(0xFFC8F9FF).copy(alpha=.38f),.6f+r.nextFloat()*h*.001f,pt(r.nextFloat(),r.nextFloat()*.35f)) }
+                ridge(.43f,Color(0xFF416A79),.19f);ridge(.49f,Color(0xFF234956),.17f);ridge(.65f,Color(0xFF0F3442),.14f)
+                repeat(26){i->tree(i/25f,.78f,.12f+r.nextFloat()*.16f,Color(0xFF08242C))}
+                wave(.82f,Color(0xFF0D4050),.085f);wave(.94f,Color(0xFF061D2B),.06f)
+            }
+            "skin-gold-vista" -> {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF332B25),Color(0xFFB87D44),Color(0xFF231F17))))
+                glow(Color(0xFFFFB759).copy(alpha=.72f),.76f,.28f,.68f)
+                drawCircle(Color(0xFFFFD18A).copy(alpha=.85f),h*.042f,pt(.76f,.26f))
+                ridge(.40f,Color(0xFF74594B),.19f);ridge(.52f,Color(0xFF51463E),.17f);ridge(.64f,Color(0xFF293A31),.12f)
+                repeat(35){i->tree(i/34f,.78f+r.nextFloat()*.08f,.13f+r.nextFloat()*.13f,Color(0xFF1A2A22))}
+                wave(.81f,Color(0xFF5C5B43),.07f);wave(.95f,Color(0xFF1F241C),.06f)
+                repeat(18){i->drawLine(Color(0xFFE8AA63).copy(alpha=.18f),pt(.74f+i*.013f,.82f),pt(.70f+i*.015f,.98f),h*.0018f)}
+            }
             "skin-ivory-lounge" -> {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFFFFFAF3),Color(0xFFF3E7D8),Color(0xFFF9F2E9))))
                 glow(Color(0xFFD0A582).copy(alpha=.18f),.9f,.12f,.55f)

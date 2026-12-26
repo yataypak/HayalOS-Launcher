@@ -65,7 +65,7 @@ Yeni tasarımlar • ana dal
 
 [Güncel APK ve sürüm kayıtları](https://github.com/yataypak/HayalOS-Launcher/releases) — Universal, ARM64, ARMv7, x86 ve x86_64 seçeneklerini yayımlanan sürümün kendi dosya listesinden seçin. APK imzası, boyutu ve SHA-256 bilgisi varsa seçilen paketin kaydından kontrol edin.
 
-23 tema ve kişiselleştirme
+12 tema ve kişiselleştirme
 Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki 20 tema korunur. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 HayPlayer

@@ -9,6 +9,8 @@ class HayCastApprovedLayoutTest {
         assertEquals("nova-command", HayCastApprovedLayout.forTheme("skin-nova-command")?.pwaStyle)
         assertEquals("mosaic-pro", HayCastApprovedLayout.forTheme("skin-mosaic-pro")?.pwaStyle)
         assertEquals("ivory-lounge", HayCastApprovedLayout.forTheme("skin-ivory-lounge")?.pwaStyle)
+        assertEquals("mosaic-pro", HayCastApprovedLayout.forTheme("skin-aurora-tv")?.pwaStyle)
+        assertEquals("nova-command", HayCastApprovedLayout.forTheme("skin-gold-vista")?.pwaStyle)
         assertNull(HayCastApprovedLayout.forTheme("skin-aurora-glass"))
         assertEquals("http://192.168.1.7/pair#token=sample", HayCastApprovedLayout.pairingUrl("http://192.168.1.7/pair#token=sample", "other"))
     }

@@ -1202,7 +1202,7 @@ internal fun Modifier.hayalRememberFocus(
  * HayPlayer, HayBook TTS ve ezan/önizleme servislerinin aynı anda çakışmasını önler.
  */
 internal object HayalAudioFocusCoordinator {
-    enum class Owner { PLAYER, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
+    enum class Owner { PLAYER, RADIO_MINI, MULTIVIEW, HAYBOOK_TTS, HAYBOOK_AUDIO, QURAN_AUDIO, ADHAN, PREVIEW, HAYCAST }
 
     private var focusGeneration = 0L
     private var activeOwner: Owner? = null

@@ -56,8 +56,10 @@ Kurulum daha sonra **Ayarlar → Sistem → İlk kurulum sihirbazı** üzerinden
 | Nova Command | Sol gezinme, merkez medya, sağ uygulama dock'u |
 | Mosaic Pro | Modüler bento kartları, alt uygulama görünümü |
 | Ivory Lounge | Fildişi ve bordo, içerik ve vitrin düzeni |
+| Hayal Aurora TV | Gece mavisi ve turkuaz, sinematik vitrin + poster şeridi, izlemeye devam |
+| Hayal Gold Vista | Siyah ve altın, dağ manzarası ve yatay medya/uygulama rafları |
 
-Üç son temada ana ekran, HayPlayer, HayBook ve HayCast farklı yerleşimler kullanır. Dar ekran ve düşük donanım durumunda uyumlu düzen tercih edilir. Önceki kaldırılmış tema seçimi ana temaya taşınır; kişisel kaynaklar silinmez.
+Son beş temada özgün ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook ve HayCast yüzeyleri vardır. Hayal Aurora TV ile üst, Hayal Gold Vista ile sağ mini radyo görünümü önerilir; önceki kişisel radyo konum tercihi korunur. Dar ekran ve düşük donanım durumunda uyumlu düzen tercih edilir. Önceki kaldırılmış tema seçimi ana temaya taşınır; kişisel kaynaklar silinmez.
 
 - **Ana ekran:** Rafları ve kartları ihtiyacınıza göre düzenleyin. Kullanılabilir kategori ve içerikler kaynaklara bağlıdır.
 - **Üst menü ve ikonlar / Raflar ve kartlar / Dock:** Görünüm, ölçü, simgeler, çerçeve, animasyon ve ilgili seçenekleri bölümüne göre değiştirin.
@@ -86,6 +88,12 @@ Ana kullanıcı, uygun bir uygulamanın Android uygulama bilgisi ekranını aça
 ## 6. HayPlayer · Kendi kaynaklarınız
 
 **Ana ekran → HayPlayer**. TV, film, dizi ve radyo kategorileri, seçenekler, favoriler ve kaynaklar Player üzerinden yönetilir.
+
+**Player Ayarları → Görünüm:** Klasik, Cinema Glass, Canlı Merkez, Atlas, Prism, Signature ve İçeriğe Özel. Yeni İçeriğe Özel düzeninde canlı TV EPG ve kanal listesi, film içerik ve sarma, dizi gerçek sezon/bölüm öğelerini gösterir. Verisi bulunmayan bilgiler uydurulmaz. [Ayrıntılı yerleşim rehberi](HAYPLAYER_ADAPTIVE_LAYOUTS.md).
+
+**HayRadio Mini:** Desteklenen radyo çalarken Player mini ekran seçeneğiyle veya çıkışla ana ekrana taşı. Üst/alt/sol/sağ konumu, ses, favori, mikrofon ve uyku ayarları panelden yönetilir. Günlük alarm bildirimle açılır; uygulama dışı gizli yayın yoktur. [Radyo kullanım rehberi](HAYRADIO_MINI.md).
+
+Kaynak Merkezi Kaynaklar, Hazır kaynaklar, Kaynak ekle ve Sağlık sekmelerinde arama ve filtreleme, katalog sayımı, sunucu TCP erişim testi ve son kişisel kaynağı geri alma sunar. TCP erişimi yayın oynatma izni veya çalışır yayın garantisi değildir. Favoriler profil bazlıdır; EPG hatırlatıcıları bildirim iznine bağlıdır.
 
 Kaynak eklerken yalnız erişim/yayın hakkınız bulunan kaynakları kullanın. Kaynak merkezinde desteklenen URL, dosya, M3U/M3U8, Xtream ve yapılandırma seçeneklerini seçin. XMLTV/EPG kaynağı sağlandıysa program akışı kanal kimliğine göre eşleştirilir. Kaynağın kendi kullanıcı adı/parolası gerekiyorsa yalnız ilgili güvenli alana girin; paylaşım ve hata raporuna eklemeyin.
 

@@ -141,7 +141,7 @@ internal data class ReferenceShelfBook(
     height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",firstFocus:FocusRequester?=null,onMore:()->Unit
 ){
     val layout=LocalHayBookLayout.current
-    if(layout==HayBookLayout.MOSAIC||layout==HayBookLayout.IVORY){
+    if(layout.topCategories || layout.readingSidebar){
         ModernReferenceShelf(title,icon,books,wide,hint,firstFocus,onMore,layout)
         return
     }
@@ -187,7 +187,7 @@ internal data class ReferenceShelfBook(
         BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
         if(books.isEmpty()){
             Text(hint.ifBlank{"Bu bölümde henüz kitap yok."},color=palette.muted,fontSize=12.sp,modifier=Modifier.padding(6.dp))
-        } else if(layout==HayBookLayout.MOSAIC){
+        } else if(layout.topCategories){
             val columns=layout.gridColumns(wide)
             books.chunked(columns).forEachIndexed{rowIndex,row->
                 Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){

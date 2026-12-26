@@ -11,7 +11,7 @@ class GalleryContractTest(unittest.TestCase):
         for name in ("about","contact","updates","health","control","ambient","themes","wallpaper","hayplayer","haybook","haycast"):
             self.assertIn(name,c.required_screens("tv"))
             self.assertIn(name,c.required_screens("phone"))
-        self.assertEqual(len(c.TV_THEME_NAMES),9)  # main layout is already captured as home
+        self.assertEqual(len(c.TV_THEME_NAMES),11)  # main layout is already captured as home
         self.assertIn("pwa-ivory-lounge",c.required_screens("phone"))
         self.assertNotIn("pwa",c.required_screens("tv"))
         self.assertEqual(len(c.required_screens("tv")),len(set(c.required_screens("tv"))))

@@ -1,6 +1,6 @@
 # Tema galerisi
 
-Güncel 10 tema aşağıda. İlk dört çift görsel 23 Aralık emülatör çekimleridir. Yeni yerleşimlerin gerçek APK ekran görüntüleri henüz doğrulanmadı. Eski temaların görselleri tarihsel arşiv olarak dosyalarda korunur.
+Güncel 12 tema aşağıda. İlk dört çift görsel 23 Aralık emülatör çekimleridir. Yeni yerleşimlerin gerçek APK ekran görüntüleri henüz doğrulanmadı. Eski temaların görselleri tarihsel arşiv olarak dosyalarda korunur.
 
 ### HayalOS · Ana tema
 
@@ -43,3 +43,6 @@ Zümrüt ve nane. Modüler bento kartları, alt uygulama dock'u; HayPlayer alt k
 
 ### Ivory Lounge
 Fildişi ve bordo. Sol içerik yığını, sağ vitrin ve uygulamalar; HayPlayer sol kanal listesi.
+
+- Hayal Aurora TV (skin-aurora-tv) — gerçek APK çekimi bekleniyor.
+- Hayal Gold Vista (skin-gold-vista) — gerçek APK çekimi bekleniyor.

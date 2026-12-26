@@ -499,6 +499,10 @@ html:is([data-key-style="nova-command"],[data-key-style="mosaic-pro"],[data-key-
  #app [data-premium-layout="mosaic-pro"] .v8split{grid-column:1/-1!important}}
 @media(max-width:340px){#app [data-premium-layout="mosaic-pro"] .v8split{grid-template-columns:1fr}#app :is([data-premium-layout="nova-command"],[data-premium-layout="mosaic-pro"],[data-premium-layout="ivory-lounge"]) .controlstage{grid-template-columns:minmax(32px,.6fr) minmax(0,2.4fr) minmax(32px,.6fr);gap:4px}}
 
+
+/* Auto-follow uses the selected scenic TV palette; manual remote preferences still win. */
+html:not(.day)[data-tv-scenic-theme="skin-aurora-tv"]{--panel:#123541;--button:#174958;--ink:#e9f9ff;--line:#4a8e9d;--sub:#a6d2d8;--mint:#28e4f1;--family-shell:#031822;--family-head:#0d2b37;--family-key:linear-gradient(145deg,#235466,#0d2934);--family-accent:#28e4f1}
+html:not(.day)[data-tv-scenic-theme="skin-gold-vista"]{--panel:#2b241a;--button:#392e1f;--ink:#fff2d8;--line:#947345;--sub:#d6ba91;--mint:#ffc95b;--family-shell:#17130e;--family-head:#30271a;--family-key:linear-gradient(145deg,#594328,#21190f);--family-accent:#ffc95b}
 </style>
 </head>
 <body>
@@ -567,7 +571,7 @@ function newClientId(){return Array.from(crypto.getRandomValues(new Uint8Array(1
 function readStored(key){try{return localStorage.getItem(key)||''}catch{return ''}}
 function writeStored(key,value){try{localStorage.setItem(key,value)}catch{}}
 function removeStored(key){try{localStorage.removeItem(key)}catch{}}
-const pwaVersion='76';
+const pwaVersion='77';
 const prefsKey='haycast_pwa_preferences_v2';
 const prefDefaults=Object.freeze({size:100,radius:8,gap:5,style:'3d',followTvStyle:true,theme:0,background:0,labels:true,motion:true,haptics:false,layout:'trq',padHeight:132,keyHeight:36,openInput:false,longPress:550,doubleTap:360,deadzone:55,repeat:420,reconnect:true,autoUpdate:true,physicalKeys:true});
 const prefRanges={size:[80,140],radius:[2,18],gap:[3,12],theme:[0,3],background:[0,3],padHeight:[90,280],keyHeight:[30,60],longPress:[350,1000],doubleTap:[200,500],deadzone:[20,80],repeat:[200,800]};
@@ -585,7 +589,7 @@ if(isApprovedStyle(styleHint)&&savedPrefs.followTvStyle!==false){
 }
 let pwaPrefs=normalizePrefs(savedPrefs);
 let tvThemeId='',tvPlayerEnabled=true,tvBookEnabled=true;
-const tvRemoteStyles=Object.freeze({'midnight':'3d','skin-nature':'mosaic-pro','skin-islamic':'nova-command','skin-space':'orbit','skin-aurora-glass':'orbit','skin-obsidian-cinema':'3d','skin-solar-luxe':'frost','skin-nova-command':'nova-command','skin-mosaic-pro':'mosaic-pro','skin-ivory-lounge':'ivory-lounge'});
+const tvRemoteStyles=Object.freeze({'midnight':'3d','skin-nature':'mosaic-pro','skin-islamic':'nova-command','skin-space':'orbit','skin-aurora-glass':'orbit','skin-obsidian-cinema':'3d','skin-solar-luxe':'frost','skin-nova-command':'nova-command','skin-mosaic-pro':'mosaic-pro','skin-ivory-lounge':'ivory-lounge','skin-aurora-tv':'mosaic-pro','skin-gold-vista':'nova-command'});
 function effectiveRemoteStyle(prefs,themeId){return prefs.followTvStyle&&Object.prototype.hasOwnProperty.call(tvRemoteStyles,themeId)?tvRemoteStyles[themeId]:prefs.style}
 
 const remoteGroupOrder={
@@ -614,7 +618,7 @@ function applyPrefs(){const doc=document.documentElement,css=doc.style,p={...pwa
 css.setProperty('--remote-key-height',Math.round(32*scale)+'px');css.setProperty('--remote-key-font',Math.round(14*scale)+'px');css.setProperty('--remote-wheel',Math.round(160*scale)+'px');css.setProperty('--remote-key-radius',p.radius+'px');css.setProperty('--remote-key-gap',p.gap+'px');css.setProperty('--remote-pad',p.padHeight+'px');css.setProperty('--remote-keyboard',p.keyHeight+'px');
 css.setProperty('--remote-accent',themeGolds[p.theme]);css.setProperty('--remote-shell',['linear-gradient(145deg,#263341,#111923)','linear-gradient(145deg,#3c4651,#151b23)','linear-gradient(145deg,#233b58,#101b30)','linear-gradient(145deg,#50372c,#1a1514)'][p.theme]);
 css.setProperty('--remote-surface',['linear-gradient(145deg,#303c49,#111923 55%,#080d13)','linear-gradient(145deg,#586470,#222c37 60%,#111820)','linear-gradient(145deg,#385777,#17283f 65%,#0b1524)','linear-gradient(145deg,#6b5143,#362820 65%,#19110e)'][p.theme]);
-doc.dataset.keyStyle=p.style;arrangeRemote(p.style);doc.dataset.hideLabels=String(!p.labels);doc.dataset.noMotion=String(!p.motion);applyTheme(p.theme,false);applyBackground(p.background,false);if(p.background===1)css.setProperty('--remote-shell','radial-gradient(ellipse at top,#5c4b2c66,transparent 60%),linear-gradient(145deg,#283341,#111923)');else if(p.background===2)css.setProperty('--remote-shell','#090b0e');else if(p.background===3)css.setProperty('--remote-shell','linear-gradient(145deg,#030406,#0d1118)');}
+doc.dataset.keyStyle=p.style;arrangeRemote(p.style);const scenic=p.followTvStyle&&['skin-aurora-tv','skin-gold-vista'].includes(tvThemeId)?tvThemeId:'';if(scenic){doc.dataset.tvScenicTheme=scenic;const brand=$('remoteThemeName');if(brand)brand.textContent=scenic==='skin-aurora-tv'?'HAYAL AURORA TV':'HAYAL GOLD VISTA';}else delete doc.dataset.tvScenicTheme;doc.dataset.hideLabels=String(!p.labels);doc.dataset.noMotion=String(!p.motion);applyTheme(p.theme,false);applyBackground(p.background,false);if(p.background===1)css.setProperty('--remote-shell','radial-gradient(ellipse at top,#5c4b2c66,transparent 60%),linear-gradient(145deg,#283341,#111923)');else if(p.background===2)css.setProperty('--remote-shell','#090b0e');else if(p.background===3)css.setProperty('--remote-shell','linear-gradient(145deg,#030406,#0d1118)');}
 function savePrefs(next){const normalized=normalizePrefs(next);try{localStorage.setItem(prefsKey,JSON.stringify(normalized))}catch{status('Tarayıcı ayarları kaydedemedi');return false}pwaPrefs=normalized;applyPrefs();paintKeyboard();return true}
 applyPrefs();
 if(initialPair||token||pairCode)removeStored(forgetKey());

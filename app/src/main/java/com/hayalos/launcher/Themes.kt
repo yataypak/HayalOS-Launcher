@@ -105,9 +105,11 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-nova-command", "Nova Command", "Lacivert ve şampanya altını • sol gezinme, sağ dock", 0xFF090F1A, 0xFF182638, 0xFFF1D19A, 0xFF7EA5DA, 0xFFB69B72, 0xFF304765, 0xFF62543B, 0xFF435F82, 0xFF32465B, 0xFF71654D, light = false),
     signatureSkin("skin-mosaic-pro", "Mosaic Pro", "Zümrüt ve nane • modüler kartlar", 0xFF071A13, 0xFF102C23, 0xFF7CFF68, 0xFF55DCC0, 0xFF397D62, 0xFF20553F, 0xFF216E50, 0xFF71562E, 0xFF32536B, 0xFF31594E, light = false),
     signatureSkin("skin-ivory-lounge", "Ivory Lounge", "Fildişi ve bordo • editoryal düzen", 0xFFF6EEE3, 0xFFFFF9F1, 0xFF7C1933, 0xFF986541, 0xFFC2A88D, 0xFFE6D7C7, 0xFFE9CFC1, 0xFFD4BDAB, 0xFFC39F8C, 0xFFECE0CF, light = true),
+    signatureSkin("skin-aurora-tv", "Hayal Aurora TV", "Gece mavisi ve turkuaz • sinematik vitrin", 0xFF031822, 0xFF123541, 0xFF28E4F1, 0xFF80D6D9, 0xFF4A8E9D, 0xFF095D75, 0xFF1B718C, 0xFF287B75, 0xFF24556E, 0xFF335A83, light = false),
+    signatureSkin("skin-gold-vista", "Hayal Gold Vista", "Dağ manzarası • siyah ve altın raflar", 0xFF17130E, 0xFF2B241A, 0xFFFFC95B, 0xFFE4BD78, 0xFF947345, 0xFF67542D, 0xFF70462B, 0xFF9B7138, 0xFF3A564C, 0xFF5B4B79, light = false),
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
-internal val approvedLayoutThemeIds = setOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge")
+internal val approvedLayoutThemeIds = setOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false, stableId: String? = null): Int =
     ThemeSelectionPolicy.resolve(stableId, index, artCatalog, Themes.map { it.id })
 internal fun signatureLayoutId(id: String): String = when {

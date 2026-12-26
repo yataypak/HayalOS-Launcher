@@ -4,7 +4,7 @@
 
 ## Geliştirme sürümünde hızlı kullanım
 
-**Ana ekran ve ayarlar** — Uygulamalar → Tema ayarları üzerinden temayı seçin. Aurora Glass, Obsidian Cinema ve Solar Luxe dahil 23 tema arasından seçim yapın. TV’de soldaki kategoriye, ardından alt sekmeye ve aşağı yön tuşuyla ayar satırlarına geçin. Dikey telefonda Geri önce aramayı temizler, sonra kategori listesine döner. [Tema galerisi](promotion/assets/themes/README.md)
+**Ana ekran ve ayarlar** — Uygulamalar → Tema ayarları üzerinden temayı seçin. Aurora Glass, Obsidian Cinema ve Solar Luxe dahil 12 tema arasından seçim yapın. TV’de soldaki kategoriye, ardından alt sekmeye ve aşağı yön tuşuyla ayar satırlarına geçin. Dikey telefonda Geri önce aramayı temizler, sonra kategori listesine döner. [Tema galerisi](promotion/assets/themes/README.md)
 
 **HayPlayer** — TV ve Radyo listelerini ayrı kullanın. Kaynak Merkezi’nde yalnızca izinli kaynak ekleyin. EPG’de başlangıç ve bitiş saatlerini doğrulayın. Kayıttan önce hedef klasörü ve boş alanı kontrol edin. Ses ve kalite seçenekleri yayıncının gönderdiği parçalara bağlıdır.
 

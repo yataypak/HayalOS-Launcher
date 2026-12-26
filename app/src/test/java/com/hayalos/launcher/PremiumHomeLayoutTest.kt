@@ -14,6 +14,17 @@ class PremiumHomeLayoutTest {
         assertEquals(3, setOf(PremiumHomeLayout.NOVA_COMMAND.layoutTag, PremiumHomeLayout.MOSAIC_PRO.layoutTag, PremiumHomeLayout.IVORY_LOUNGE.layoutTag).size)
     }
 
+    @Test fun newScenicThemesHaveDistinctRealHomeLayoutsAndSafeNarrowFallback() {
+        assertEquals(PremiumHomeLayout.AURORA_TV, PremiumHomeLayout.forWindow("skin-aurora-tv", 960f, 540f))
+        assertEquals(PremiumHomeLayout.GOLD_VISTA, PremiumHomeLayout.forWindow("skin-gold-vista", 1280f, 720f))
+        assertTrue(PremiumHomeLayout.AURORA_TV.inlineApps)
+        assertTrue(PremiumHomeLayout.GOLD_VISTA.inlineApps)
+        assertNotEquals(PremiumHomeLayout.AURORA_TV.layoutTag, PremiumHomeLayout.GOLD_VISTA.layoutTag)
+        listOf("skin-aurora-tv", "skin-gold-vista").forEach {
+            assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, 360f, 780f))
+        }
+    }
+
     @Test fun legacyThemesAndSmallOrInvalidWindowKeepTheSafeExistingLayout() {
         listOf("midnight", "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "watercolor", "unknown").forEach {
             assertEquals(PremiumHomeLayout.CLASSIC, PremiumHomeLayout.forWindow(it, 960f, 540f))

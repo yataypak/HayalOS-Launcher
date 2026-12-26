@@ -9,7 +9,11 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
     CLASSIC("", "home-classic", false),
     NOVA_COMMAND("skin-nova-command", "premium-home-nova", false),
     MOSAIC_PRO("skin-mosaic-pro", "premium-home-mosaic", true),
-    IVORY_LOUNGE("skin-ivory-lounge", "premium-home-ivory", true);
+    IVORY_LOUNGE("skin-ivory-lounge", "premium-home-ivory", true),
+    AURORA_TV("skin-aurora-tv", "premium-home-aurora-tv", true),
+    GOLD_VISTA("skin-gold-vista", "premium-home-gold-vista", true);
+
+    val scenic: Boolean get() = this == AURORA_TV || this == GOLD_VISTA
 
     companion object {
         fun forWindow(themeId: String, widthDp: Float, heightDp: Float): PremiumHomeLayout {

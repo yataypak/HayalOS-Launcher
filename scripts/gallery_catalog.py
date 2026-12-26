@@ -9,8 +9,9 @@ TV_THEME_NAMES = (
     ("skin-aurora-glass","Aurora Glass"),("skin-obsidian-cinema","Obsidian Cinema"),
     ("skin-solar-luxe","Solar Luxe"),("skin-nova-command","Nova Command"),
     ("skin-mosaic-pro","Mosaic Pro"),("skin-ivory-lounge","Ivory Lounge"),
+    ("skin-aurora-tv","Hayal Aurora TV"),("skin-gold-vista","Hayal Gold Vista"),
 )
-PREMIUM_IDS = ("skin-nova-command","skin-mosaic-pro","skin-ivory-lounge")
+PREMIUM_IDS = ("skin-nova-command","skin-mosaic-pro","skin-ivory-lounge","skin-aurora-tv","skin-gold-vista")
 PWA_STYLES = ("orbit","mosaic","frost","nova-command","mosaic-pro","ivory-lounge")
 def required_screens(device):
     if device not in ("tv","phone"): raise ValueError(f"Unknown capture target: {device}")

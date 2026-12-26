@@ -8,12 +8,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun tenThemesPreserveSelectedIdsAndNewIndependentLayouts() {
+    @Test fun twelveThemesPreserveSelectedIdsAndNewIndependentLayouts() {
         val ids = listOf("midnight", "skin-nature", "skin-islamic", "skin-space",
             "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe",
-            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge")
+            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
         assertEquals(ids, Themes.map { it.id })
-        assertEquals(10, Themes.map { it.id }.toSet().size)
+        assertEquals(12, Themes.map { it.id }.toSet().size)
         assertEquals(2, Themes.count { it.light })
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())
@@ -32,11 +32,11 @@ class UnifiedHomeThemeTest {
     @Test fun premiumShapesAreDistinctAndExistingDefaultsArePreserved() {
         val expected = mapOf("skin-aurora-glass" to 15f, "skin-obsidian-cinema" to 5f,
             "skin-solar-luxe" to 21f, "skin-nova-command" to 11f,
-            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f)
+            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f)
         Themes.forEach { theme ->
             assertEquals(expected[theme.id] ?: 8f, premiumControlRadius(theme, androidx.compose.ui.unit.Dp(8f)).value)
         }
-        assertEquals(9, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
+        assertEquals(11, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
     }
 
     @Test fun oldThemeOrdinalAndStableIdSurviveCfgRecreation() {
@@ -49,6 +49,11 @@ class UnifiedHomeThemeTest {
             cfg.setInt("theme", cfg.theme, 9)
             assertEquals("skin-ivory-lounge", prefs.getString(ThemeSelectionPolicy.KEY, null))
             assertEquals("skin-ivory-lounge", Themes[Cfg(prefs).theme.intValue].id)
+            cfg.setInt("theme", cfg.theme, 10)
+            assertEquals("skin-aurora-tv", prefs.getString(ThemeSelectionPolicy.KEY, null))
+            assertEquals("skin-aurora-tv", Themes[Cfg(prefs).theme.intValue].id)
+            cfg.setInt("theme", cfg.theme, 11)
+            assertEquals("skin-gold-vista", Themes[Cfg(prefs).theme.intValue].id)
             prefs.edit().remove(ThemeSelectionPolicy.KEY).putInt("theme", 15).commit()
             assertEquals("midnight", Themes[Cfg(prefs).theme.intValue].id)
         } finally { prefs.edit().clear().commit() }

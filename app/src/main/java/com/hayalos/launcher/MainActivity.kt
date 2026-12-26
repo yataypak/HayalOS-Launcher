@@ -252,6 +252,7 @@ class MainActivity : ComponentActivity() {
 
     private val homeSignal = mutableIntStateOf(0)
     private val updateSignal = mutableIntStateOf(0)
+    private val radioAlarmSignal = mutableIntStateOf(0)
     private val incomingMediaSignal = mutableIntStateOf(0)
     private val incomingMediaUrl = mutableStateOf("")
 
@@ -295,7 +296,9 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
         window.navigationBarColor = android.graphics.Color.rgb(5, 6, 9)
         handleIncomingMediaIntent(intent)
-        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value) }
+        runCatching { HayRadioAlarm.restore(this) }
+        if (HayRadioAlarm.consumeClick(this,intent)) radioAlarmSignal.intValue++
+        setContent { HayalApp(homeSignal.intValue, updateSignal.intValue, incomingMediaSignal.intValue, incomingMediaUrl.value,radioAlarmSignal.intValue) }
         // İlk kurulum izinleri, otomatik sistem pencereleriyle kesilmez; açıklamalı sihirbazdan kullanıcı seçer.
     }
 
@@ -344,7 +347,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingMediaIntent(intent)
-        if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
+        if (HayRadioAlarm.consumeClick(this,intent)) radioAlarmSignal.intValue++
+        else if (intent.getBooleanExtra("open_update_center", false)) updateSignal.intValue++
         else if (intent.hasCategory(Intent.CATEGORY_HOME)) homeSignal.intValue++
     }
 
@@ -411,7 +415,7 @@ internal fun dispatchPhoneRemoteKey(context: Context, keyCode: Int) {
 }
 
 @Composable
-fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incomingMediaUrl: String) {
+fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incomingMediaUrl: String, radioAlarmSignal: Int = 0) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE) }
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
@@ -769,6 +773,9 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 Toast.makeText(ctx,"Yetkili tuş gönderilemedi. Sistem köprüsünü kontrol et.",Toast.LENGTH_SHORT).show()
                 return@collect
             }
+            if (page !in setOf("haytv","iptv","iptv_settings","haybook") && !externalWindow &&
+                HayTvPhoneRemote.requiredScopeForAction(action) in setOf("player","remote") &&
+                HayRadioMini.command(action)) return@collect
             if (HayTvPhoneRemote.isNativeGamepadAction(action)) {
                 var owner: Context? = ctx
                 while (owner != null && owner !is MainActivity) owner = (owner as? android.content.ContextWrapper)?.baseContext
@@ -953,6 +960,11 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         }
     }
     LaunchedEffect(updateSignal) { if (updateSignal > 0) { settingsSubpageReturnPage = page; page = "update"; sheet = null; renaming = null } }
+    LaunchedEffect(radioAlarmSignal) {
+        if (radioAlarmSignal>0 && HayalSections.enabled(ctx,"player") && advanced.profile==HayalProfile.MAIN) {
+            pendingSharedMedia="";page="haytv";sheet=null;renaming=null;quick=false
+        }
+    }
     BackHandler(enabled = true) {
         when {
             // Kapatma sırası, aşağıdaki çizim sırasıyla aynı olmalı:
@@ -977,6 +989,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
         HayTvPhoneRemote.updateLauncherStatus(page, theme.id, playerEnabled, bookEnabled)
     }
     val pageEnabled=HayalSections.pageEnabled(ctx,page)
+    val radioPlayerPage = page in setOf("haytv","iptv","iptv_settings")
+    val radioAllowed = HayalSections.enabled(ctx,"player") && advanced.profile == HayalProfile.MAIN
+    HayRadioMiniLifecycle(radioAllowed,radioPlayerPage)
+    LaunchedEffect(theme.id,HayRadioMini.entry!=null){
+        if(HayRadioMini.entry!=null)HayRadioMini.applyThemePlacement(theme.id)
+    }
     LaunchedEffect(page,pageEnabled){
         if(!pageEnabled){pendingSharedMedia="";pendingBookUri="";page="home";Toast.makeText(ctx,"Bu bölüm kapalı. Ayarlar > Modüler özellik yönetimi ile açabilirsin.",Toast.LENGTH_SHORT).show()}
     }
@@ -1040,6 +1058,8 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     "media_next", "media_previous"
                 )) {
                     HayTvRemoteActionBus.dispatch(operation)
+                } else if (page != "haybook" && HayRadioMini.command(operation)) {
+                    // App-wide radio consumes only supported media/volume commands.
                 } else when (operation) {
                     "volume_up" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
                     "volume_down" -> (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, 0)
@@ -1193,7 +1213,19 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 val native = e.nativeKeyEvent
                 val isPhysicalMenuKey = isHayalMenuKey(native) || e.key == Key.Menu
                 val isPhysicalAppSwitchKey = native.keyCode == android.view.KeyEvent.KEYCODE_APP_SWITCH
-                if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
+                val miniMediaAction = if (!radioPlayerPage && page !in setOf("keytest","haybook") && HayRadioMini.entry != null) when (native.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "play_pause"
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> "media_play"
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> "media_pause"
+                    android.view.KeyEvent.KEYCODE_MEDIA_STOP -> "stop"
+                    android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
+                    android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "prev"
+                    else -> null
+                } else null
+                if (miniMediaAction != null) {
+                    if(e.type == KeyEventType.KeyDown && native.repeatCount == 0 && !native.isCanceled) HayRadioMini.command(miniMediaAction)
+                    true
+                } else if (e.type == KeyEventType.KeyDown && native.repeatCount == 0 && page != "keytest" &&
                     (isPhysicalMenuKey || isPhysicalAppSwitchKey)) {
                     when {
                         isPhysicalAppSwitchKey -> {
@@ -1363,12 +1395,12 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                     )
                 }
                 "haybook" -> HayBookPage(initialUri = pendingBookUri, onBack = { pendingBookUri = ""; page = "home" })
-                "iptv", "iptv_settings", "haytv" -> HayTvPlayerPage(
+                "iptv", "iptv_settings", "haytv" -> androidx.compose.runtime.key(radioAlarmSignal) { HayTvPlayerPage(
                     onBack = { pendingSharedMedia = ""; page = "home" },
                     initialStreamUrl = pendingSharedMedia,
                     onOpenApps = { pendingSharedMedia = ""; appsTab = "Tümü"; page = "apps" },
                     onOpenHayCast = { page = "haycast" }
-                )
+                ) }
                 "modules" -> ModuleManagerPage(ui) { page = settingsSubpageReturnPage }
                 "search" -> HayalCenterShell(ui, "search") { SearchPage(ui, visibleApps) { page = "home" } }
                 "notif" -> HayalCenterShell(ui, "notif") { NotifPage(ui) { page = "settings" } }
@@ -1388,9 +1420,20 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
                 "advanced_security" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 2)
                 "keytest" -> KeyTestPage { page = "settings" }
-                    else -> HomeLayout(ui, theme)
+                    else -> HomeLayout(ui, theme, showRadio = radioAllowed && !overlayOpen,
+                        onExpandRadio = { pendingSharedMedia = ""; page = "haytv" })
                 }
             }
+            }
+            if (page != "home" && pageEnabled && !radioPlayerPage && radioAllowed && !overlayOpen && HayRadioMini.entry != null) {
+                val radioPosition = when(HayRadioMini.placement) {
+                    "top" -> Alignment.TopCenter
+                    "left" -> Alignment.CenterStart
+                    "right" -> Alignment.CenterEnd
+                    else -> Alignment.BottomCenter
+                }
+                HayRadioMiniBar(onExpand = { pendingSharedMedia = ""; page = "haytv" },
+                    modifier = Modifier.align(radioPosition).padding(14.dp))
             }
             sheet?.let { app ->
                 AppSheet(

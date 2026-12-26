@@ -75,7 +75,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         for file in ("TopIconAppearance.kt", "TvHome.kt"):
             self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
         self.assertNotRegex(main.lower(), "haylife|hayuniverse|hayfeed")
-        self.assertIn("else -> HomeLayout(ui, theme)", main)
+        self.assertRegex(main, r"else -> HomeLayout\(ui, theme(?:[,)]|\s)")
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
@@ -597,8 +597,8 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 9)
-        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge"):
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 11)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista"):
             self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)

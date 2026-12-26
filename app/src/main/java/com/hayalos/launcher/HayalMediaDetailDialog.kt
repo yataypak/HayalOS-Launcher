@@ -128,7 +128,8 @@ internal fun HayalMediaDetailDialog(
     var infoDialog by remember(activeMedia.id) { mutableStateOf(false) }
 
     val listKey = activeMedia.kind + "|" + activeMedia.id
-    var favorite by remember(activeMedia.id) {
+    val mediaFavoriteProfile = AdvancedPrefs.get(ctx).profile
+    var favorite by remember(activeMedia.id, mediaFavoriteProfile) {
         mutableStateOf(
             if (live) IptvVault.isFavorite(IptvVault.favorites(ctx), activeMedia.sourceItemId.ifBlank { activeMedia.id }, activeMedia.sourceId)
             else prefs.getBoolean("fav.$listKey", false)
@@ -298,9 +299,17 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun toggleFavorite() {
-        favorite = !favorite
-        if (live) IptvVault.toggleFavorite(ctx, activeMedia.sourceItemId.ifBlank { activeMedia.id }, activeMedia.sourceId)
-        else prefs.edit().putBoolean("fav.$listKey", favorite).apply()
+        if (live) {
+            if (mediaFavoriteProfile == HayalProfile.GUEST) {
+                android.widget.Toast.makeText(ctx, "Misafir profilinde favoriler saklanmaz.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            val itemId = activeMedia.sourceItemId.ifBlank { activeMedia.id }
+            favorite = IptvVault.isFavorite(IptvVault.toggleFavorite(ctx, itemId, activeMedia.sourceId), itemId, activeMedia.sourceId)
+        } else {
+            favorite = !favorite
+            prefs.edit().putBoolean("fav.$listKey", favorite).apply()
+        }
     }
 
     fun dismissOrPop() {

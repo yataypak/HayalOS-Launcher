@@ -31,6 +31,23 @@ class IptvParsingInstrumentationTest {
     }
 
     @Test
+    fun explicitEpisodeMetadataIsRetainedWithoutInventingNumbers() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 group-title="Diziler" tvg-type="series",Örnek Dizi S02E04
+            https://example.test/episode4.mp4
+            #EXTINF:-1 group-title="Diziler" tvg-type="series",Örnek Dizi S02E05
+            https://example.test/episode5.mp4
+        """.trimIndent()
+        val parsed = IptvRepository.parsePlaylistForTest(playlist)
+        val episodes = parsed.filter { it.kind == "episode" }
+        assertEquals(2, episodes.size)
+        assertEquals(listOf(2,2), episodes.map { it.seasonNumber })
+        assertEquals(listOf(4,5), episodes.map { it.episodeNumber })
+        assertEquals(1, episodes.map { it.seriesId }.distinct().size)
+    }
+
+    @Test
     fun identifiesVodHlsManifestAsSingleMovieItem() {
         val manifest = """
             #EXTM3U

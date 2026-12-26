@@ -5,7 +5,7 @@
 | Bulgu | Düzeltme |
 |---|---|
 | Röle geçerli telefon oturumunu TV çevrimdışıyken bağlantı olarak gösteriyordu. | Oturum onayı ayrı, WebSocket TV varlığı ayrı; bağlantı kaybında PWA kontrol ve canlı akışı kapatır, oturumu unutmaz. |
-| Tema sadece eşleştirme QR koduyla aktarılıyordu. | TV'nin geçerli tema kimliği durum API'sinde; 10 tema mevcut 9 kumanda stiline eşlenir. Otomatik izleme kapatılabilir. |
+| Tema sadece eşleştirme QR koduyla aktarılıyordu. | TV'nin geçerli tema kimliği durum API'sinde; 12 tema mevcut 9 kumanda stiline eşlenir. Otomatik izleme kapatılabilir. |
 | Yerel TV durumunda telefonun tarayıcı adı cihaz adı olarak görülüyordu. | TV model adı veya bağlantı adresi gösterilir. |
 | Player durumu dört ayrı değişkenden okunuyor, QR yeniden oluşturulduğunda siliniyordu. | Tek atomik durum nesnesi, oynatıcı yaşam döngüsüyle güncellenir; ses, sessiz ve kilit bilgileri eklenir. |
 | PWA ses tuşları HayPlayer açıkken sistem sesine gidiyordu. | Player açıkken aynı Player ses kontrolüne, diğer sayfalarda sistem sesine yönelir. |

@@ -61,7 +61,7 @@ import kotlinx.coroutines.*
     val pageSize=if(wide)12 else 16;val maxPages=if(remote){val n=if(wiki)24 else 32;((count+n-1)/n).coerceAtLeast(1)} else ((filtered.size+pageSize-1)/pageSize).coerceAtLeast(1)
     val currentPage=if(remote)page else page.coerceIn(1,maxPages)
     val shown=if(remote)online else filtered.drop((currentPage-1)*pageSize).take(pageSize)
-    val columns=if(layout==HayBookLayout.MOSAIC)layout.gridColumns(wide) else if(wide)3 else 2
+    val columns=if(layout.topCategories)layout.gridColumns(wide) else if(wide)3 else 2
     Text((if(remote)"Çevrimiçi sonuçlar" else filtered.size.toString()+" kayıt")+" • Sayfa "+currentPage+" / "+maxPages,color=muted,fontSize=11.sp)
     if(status.isNotBlank())Text(status,color=muted,fontSize=11.sp)
     if(shown.isEmpty()&&status.isBlank())Text("Eşleşen kitap kaydı yok. Aramayı veya filtreyi değiştir.",color=muted,fontSize=12.sp)

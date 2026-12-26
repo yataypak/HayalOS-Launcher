@@ -181,6 +181,24 @@ private fun SetupHomePreview(theme: AppTheme, modifier: Modifier = Modifier) {
                     repeat(9) { i -> tile(.02f+i*.107f,.89f,.099f,.075f,p[i]) }
                     return@Canvas
                 }
+                "skin-aurora-tv" -> {
+                    tile(.02f,.03f,.96f,.09f,homePanel(theme))
+                    tile(.10f,.14f,.80f,.08f,theme.hues.a.copy(alpha=.45f))
+                    tile(.02f,.25f,.40f,.31f,homePanel(theme))
+                    repeat(5) { i -> tile(.44f+i*.108f,.25f,.10f,.31f,p[i]) }
+                    repeat(4) { i -> tile(.02f+i*.243f,.60f,.23f,.12f,p[i+1]) }
+                    repeat(8) { i -> tile(.02f+i*.12f,.76f,.108f,.10f,p[i]) }
+                    tile(.02f,.89f,.96f,.09f,homePanel(theme))
+                    return@Canvas
+                }
+                "skin-gold-vista" -> {
+                    tile(.02f,.03f,.96f,.09f,homePanel(theme))
+                    repeat(3) { row -> repeat(5) { i -> tile(.02f+i*.146f,.18f+row*.18f,.137f,.14f,p[(i+row)%p.size]) } }
+                    tile(.77f,.19f,.21f,.50f,theme.hues.a.copy(alpha=.36f))
+                    repeat(8) { i -> tile(.02f+i*.12f,.76f,.108f,.10f,p[i]) }
+                    tile(.02f,.89f,.96f,.09f,homePanel(theme))
+                    return@Canvas
+                }
                 "skin-ivory-lounge" -> {
                     tile(.02f,.04f,.96f,.105f,homePanel(theme))
                     repeat(3) { row ->
@@ -263,7 +281,7 @@ fun ThemeInstallPage(ui: UiCtx, onBack: () -> Unit) {
     CompositionLocalProvider(LocalFocusSection provides "theme_gallery") {
     Column(Modifier.fillMaxSize().background(homeBackgroundBrush(LocalTheme.current)).padding(18.dp).verticalScroll(rememberHayalScrollState("theme_gallery_scroll")),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PageHeader("Tema galerisi", "10 tema • farklı renkler ve ekran yerleşimleri. İzinler ve kurulum korunur.", onBack)
+        PageHeader("Tema galerisi", "${Themes.size} tema • farklı renkler ve ekran yerleşimleri. İzinler ve kurulum korunur.", onBack)
         SetupThemePicker(ui)
         GlassButton("Tamam", Icons.Rounded.CheckCircle, onClick = onBack)
     }

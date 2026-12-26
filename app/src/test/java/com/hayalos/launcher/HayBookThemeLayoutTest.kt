@@ -19,6 +19,15 @@ class HayBookThemeLayoutTest {
         assertEquals(2, mosaic.gridColumns(false))
     }
 
+    @Test fun scenicThemesUseTheirOwnPaletteAndExistingLibraryActions() {
+        val aurora = HayBookLayout.forTheme("skin-aurora-tv")
+        val gold = HayBookLayout.forTheme("skin-gold-vista")
+        assertNotEquals(aurora, gold)
+        assertTrue(aurora.topCategories)
+        assertTrue(gold.readingSidebar)
+        assertFalse(aurora.initialDrawer(false))
+    }
+
     @Test fun oldAndUnknownThemesKeepLegacyNavigation() {
         for (id in listOf("default", "skin-aurora-glass", "skin-obsidian-cinema", "unknown")) {
             val layout = HayBookLayout.forTheme(id)

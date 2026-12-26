@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.sp
 internal enum class HayCastApprovedLayout(val themeId: String, val pwaStyle: String, val label: String) {
     NOVA("skin-nova-command", "nova-command", "Nova Command"),
     MOSAIC("skin-mosaic-pro", "mosaic-pro", "Mosaic Pro"),
-    IVORY("skin-ivory-lounge", "ivory-lounge", "Ivory Lounge");
+    IVORY("skin-ivory-lounge", "ivory-lounge", "Ivory Lounge"),
+    AURORA_TV("skin-aurora-tv", "mosaic-pro", "Hayal Aurora TV"),
+    GOLD_VISTA("skin-gold-vista", "nova-command", "Hayal Gold Vista");
 
     companion object {
         fun forTheme(themeId: String) = entries.firstOrNull { it.themeId == themeId }
@@ -55,6 +57,12 @@ private fun HayCastApprovedLayout.palette() = when (this) {
     HayCastApprovedLayout.MOSAIC -> HayCastConceptPalette(
         Color(0xFF142D24), Color(0xFF264638), Color(0xFF86F54C), Color(0xFF548D70),
         Color(0xFFF0FFF2), Color(0xFFC2DCCA), Color(0xFF12301D))
+    HayCastApprovedLayout.AURORA_TV -> HayCastConceptPalette(
+        Color(0xFF031822), Color(0xFF123541), Color(0xFF28E4F1), Color(0xFF4A8E9D),
+        Color(0xFFE9F9FF), Color(0xFF94C4CD), Color(0xFF062B34))
+    HayCastApprovedLayout.GOLD_VISTA -> HayCastConceptPalette(
+        Color(0xFF17130E), Color(0xFF2B241A), Color(0xFFFFC95B), Color(0xFF947345),
+        Color(0xFFFFF2D8), Color(0xFFD6BA91), Color(0xFF241A0C))
     HayCastApprovedLayout.IVORY -> HayCastConceptPalette(
         Color(0xFFFFF8ED), Color(0xFFF0E1CF), Color(0xFF781B35), Color(0xFFC7AC98),
         Color(0xFF3B1823), Color(0xFF70525F), Color(0xFFFFF9EF))
@@ -80,6 +88,8 @@ internal fun HayCastApprovedPanel(
         HayCastApprovedLayout.NOVA -> 9.dp
         HayCastApprovedLayout.MOSAIC -> 14.dp
         HayCastApprovedLayout.IVORY -> 18.dp
+        HayCastApprovedLayout.AURORA_TV -> 14.dp
+        HayCastApprovedLayout.GOLD_VISTA -> 10.dp
     }
     val shape = RoundedCornerShape(radius)
     val tileShape = if (layout == HayCastApprovedLayout.IVORY) RoundedCornerShape(24.dp) else shape
@@ -142,6 +152,12 @@ internal fun HayCastApprovedPanel(
                 }
                 actionRows(2, 84.dp, true)
                 statusLine()
+            }
+            HayCastApprovedLayout.AURORA_TV, HayCastApprovedLayout.GOLD_VISTA -> {
+                Text("HAYCAST • ${layout.label.uppercase(java.util.Locale.forLanguageTag("tr"))}", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(if (localReady || relayReady) "Kontrol merkezi hazır" else "TV'ni telefona bağla", color = p.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                statusLine()
+                actionRows(if (compact || layout == HayCastApprovedLayout.AURORA_TV) 2 else 4, 74.dp, true)
             }
             HayCastApprovedLayout.IVORY -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

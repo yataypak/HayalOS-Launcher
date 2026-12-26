@@ -19,7 +19,7 @@ class PremiumHomeDashboardTest {
 
     @Test fun tvDashboardsRenderDistinctRealSlotsAndLaunchModuleRoutes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge")
+        val ids = listOf("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
         // A standalone feature branch can test topology before the palette registry lands.
         val themes = ids.map { id -> Themes.firstOrNull { it.id == id } ?: Themes.first().copy(id = id) }
         val sectionKeys = listOf("top", "poster", "continue", "dock", "channels")
@@ -63,6 +63,17 @@ class PremiumHomeDashboardTest {
             screen.onNodeWithTag("premium-home-ivory-apps", useUnmergedTree = true).assertExists()
             screen.onNodeWithTag("premium-shortcut-book").performClick()
             screen.runOnIdle { assertEquals("haybook", routes.last()) }
+
+            screen.runOnIdle { mode.value = themes[3] }
+            screen.onNodeWithTag("premium-home-aurora-tv", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-aurora-stage", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-scenic-navigation", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-scenic-status", useUnmergedTree = true).assertExists()
+
+            screen.runOnIdle { mode.value = themes[4] }
+            screen.onNodeWithTag("premium-home-gold-vista", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-gold-shelves", useUnmergedTree = true).assertExists()
+            screen.onNodeWithTag("premium-home-scenic-apps", useUnmergedTree = true).assertExists()
         } finally {
             sections.zip(originals).forEach { (s, values) -> values.forEach { (name, enabled) -> s.set(name, enabled) } }
             HayalSections.set(context, "player", originalPlayer)
