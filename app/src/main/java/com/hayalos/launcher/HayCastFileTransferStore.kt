@@ -28,7 +28,9 @@ internal class HayCastFileTransferStore(
         val totalBytes: Long,
         val receivedBytes: Long,
         val createdAt: Long,
-        val sha256: String = ""
+        val sha256: String = "",
+        val owner: String = "",
+        val outgoing: Boolean = false
     ) {
         val isComplete: Boolean get() = receivedBytes == totalBytes
     }
@@ -80,9 +82,11 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun begin(fileName: String, mimeType: String, totalBytes: Long, sha256: String = ""): Transfer {
+    fun begin(fileName: String, mimeType: String, totalBytes: Long, sha256: String = "", owner: String = "", outgoing: Boolean = false): Transfer {
         val digest = normalizeHash(sha256)
+        require(owner.length <= 128 && (!outgoing || owner.isNotBlank()))
         require(totalBytes in 1..maxFileBytes) { "Dosya boyutu izin verilen sınırın dışında." }
+        require(completedFiles().size + entries.size < 256) { "Dosya alanı en fazla 256 öğe tutabilir." }
         require(entries.size < MAX_ACTIVE_TRANSFERS) { "Aynı anda en fazla $MAX_ACTIVE_TRANSFERS aktarım kuyruğa alınabilir." }
         val storedBytes = root.walkTopDown().filter { it.isFile && !it.name.endsWith(".meta") }.sumOf { it.length() }
         // Reserve the not-yet-uploaded portion of every active transfer as well as
@@ -106,7 +110,7 @@ internal class HayCastFileTransferStore(
             totalBytes = totalBytes,
             receivedBytes = 0L,
             createdAt = System.currentTimeMillis(),
-            sha256 = digest
+            sha256 = digest, owner = owner, outgoing = outgoing
         )
         val entry = Entry(transfer, part, metadata)
         try {
@@ -121,13 +125,13 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun findResumable(fileName: String, totalBytes: Long, mimeType: String? = null, sha256: String = ""): Transfer? {
+    fun findResumable(fileName: String, totalBytes: Long, mimeType: String? = null, sha256: String = "", owner: String = ""): Transfer? {
         val digest = normalizeHash(sha256)
         if (digest.isBlank()) return null
         val safeName = runCatching { sanitizeFileName(fileName) }.getOrNull() ?: return null
         val normalizedMime = mimeType?.substringBefore(';')?.trim()?.lowercase()
         return entries.values.firstOrNull {
-            it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes && it.transfer.sha256 == digest &&
+            it.transfer.owner == owner && !it.transfer.outgoing && it.transfer.fileName == safeName && it.transfer.totalBytes == totalBytes && it.transfer.sha256 == digest &&
                 (normalizedMime == null || it.transfer.mimeType == normalizedMime) &&
                 it.partFile.isFile && it.partFile.length() == it.transfer.receivedBytes
         }?.transfer
@@ -199,6 +203,21 @@ internal class HayCastFileTransferStore(
         }
         val destination = File(completedDirectory, "$id-${entry.transfer.fileName}")
         check(entry.partFile.renameTo(destination)) { "Tamamlanan dosya güvenli alana taşınamadı." }
+        try {
+            // Publish ownership before consuming the partial metadata; absent ownership fails closed.
+            java.io.FileOutputStream(File(completedDirectory, "$id.owner")).use { out ->
+                Properties().apply {
+                    setProperty("owner", entry.transfer.owner)
+                    setProperty("outgoing", entry.transfer.outgoing.toString())
+                    setProperty("mime", entry.transfer.mimeType)
+                }.store(out, "HayCast private ownership")
+                out.fd.sync()
+            }
+        } catch (error: Exception) {
+            File(completedDirectory, "$id.owner").delete()
+            destination.renameTo(entry.partFile)
+            throw error
+        }
         entry.metadataFile.delete()
         entries.remove(id)
         return destination
@@ -221,7 +240,7 @@ internal class HayCastFileTransferStore(
     }
 
     @Synchronized
-    fun completedFiles(): List<File> = completedDirectory.listFiles { file -> file.isFile && !file.name.endsWith(".part") }
+    fun completedFiles(): List<File> = completedDirectory.listFiles { file -> file.isFile && !file.name.endsWith(".part") && !file.name.endsWith(".owner") }
         .orEmpty().sortedByDescending { it.lastModified() }
 
     @Synchronized
@@ -231,7 +250,7 @@ internal class HayCastFileTransferStore(
         val target = completedFiles().firstOrNull { it.name == safeName || it.name.endsWith("-$safeName") }
             ?: return false
         require(target.canonicalFile.parentFile == rootPath) { "Dosya yolu geçersiz." }
-        return target.delete()
+        return removeCompleted(target)
     }
 
     @Synchronized
@@ -240,7 +259,42 @@ internal class HayCastFileTransferStore(
         val rootPath = completedDirectory.canonicalFile
         val target = completedFiles().firstOrNull { it.name.startsWith("$id-") } ?: return false
         require(target.canonicalFile.parentFile == rootPath) { "Dosya yolu geçersiz." }
-        return target.delete()
+        return removeCompleted(target)
+    }
+
+    private fun removeCompleted(target: File): Boolean {
+        val removed = target.delete()
+        if (removed) File(completedDirectory, target.name.substringBefore('-') + ".owner").delete()
+        return removed
+    }
+
+    private fun ownership(id: String): Properties? {
+        if (!id.matches(Regex("[a-f0-9]{32}"))) return null
+        return runCatching {
+            Properties().apply { File(completedDirectory, "$id.owner").inputStream().use { load(it) } }
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun ownedBy(id: String, owner: String): Boolean =
+        owner.isNotBlank() && (entries[id]?.transfer?.owner ?: ownership(id)?.getProperty("owner")) == owner
+
+    @Synchronized
+    fun isOutgoing(id: String): Boolean = entries[id]?.transfer?.outgoing
+        ?: (ownership(id)?.getProperty("outgoing") == "true")
+
+    @Synchronized
+    fun mimeOf(id: String): String = ownership(id)?.getProperty("mime") ?: "application/octet-stream"
+
+    @Synchronized
+    fun readChunk(id: String, owner: String, offset: Long, limit: Int): ByteArray {
+        require(ownedBy(id, owner)) { "Dosya bu cihaza ait değil." }
+        val file = completedFileById(id) ?: throw IllegalArgumentException("Dosya bulunamadı.")
+        require(offset in 0 until file.length() && limit in 1..256 * 1024) { "İndirme konumu geçersiz." }
+        return RandomAccessFile(file, "r").use { input ->
+            input.seek(offset)
+            ByteArray(minOf(limit.toLong(), file.length() - offset).toInt()).also { input.readFully(it) }
+        }
     }
 
     @Synchronized
@@ -257,6 +311,8 @@ internal class HayCastFileTransferStore(
             setProperty("receivedBytes", entry.partFile.length().toString())
             setProperty("createdAt", entry.transfer.createdAt.toString())
             setProperty("sha256", entry.transfer.sha256)
+            setProperty("owner", entry.transfer.owner)
+            setProperty("outgoing", entry.transfer.outgoing.toString())
         }
         val temp = File(root, entry.transfer.id + ".meta.tmp")
         try {
@@ -295,7 +351,7 @@ internal class HayCastFileTransferStore(
                         "Geri yüklenen aktarım depolama sınırını aşıyor."
                     }
                     val digest = normalizeHash(properties.getProperty("sha256", ""))
-                    val transfer = Transfer(id, name, mime, total, actual, created, digest)
+                    val transfer = Transfer(id, name, mime, total, actual, created, digest, properties.getProperty("owner", ""), properties.getProperty("outgoing") == "true")
                     entries[id] = Entry(transfer, part, metadata)
                 }.onFailure {
                     metadata.delete()
@@ -332,6 +388,7 @@ internal class HayCastFileTransferStore(
     }
 
     private fun sanitizeFileName(raw: String): String {
+        require(!raw.contains('/') && !raw.contains('\\') && !raw.any { it.isISOControl() }) { "Dosya yolu geçersiz." }
         val leaf = raw.replace('\\', '/').substringAfterLast('/').trim()
         val safe = leaf.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")
             .trim('.', ' ')
@@ -345,13 +402,19 @@ internal class HayCastFileTransferStore(
         val video = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "mpeg", "mpg")
         val audio = setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
         val image = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+        val documents = mapOf("pdf" to "application/pdf", "txt" to "text/plain", "csv" to "text/csv",
+            "doc" to "application/msword", "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "xls" to "application/vnd.ms-excel", "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "apk" to "application/vnd.android.package-archive", "url" to "text/plain")
+        val normalizedMime = mimeType.substringBefore(';').trim().lowercase()
+        documents[extension]?.let { return normalizedMime == "application/octet-stream" || normalizedMime == it }
         val expectedPrefix = when (extension) {
             in video -> "video/"
             in audio -> "audio/"
             in image -> "image/"
             else -> return false
         }
-        val normalizedMime = mimeType.substringBefore(';').trim().lowercase()
         return normalizedMime == "application/octet-stream" || normalizedMime.startsWith(expectedPrefix)
     }
 

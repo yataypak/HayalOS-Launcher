@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -101,7 +102,9 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
 
     androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "perf") {
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp).verticalScroll(rememberHayalScrollState("perf_scroll"))) {
-        PageHeader("Performance Lab", "Gerçek ölçümler • süreç başlangıcından itibaren • sahte değer gösterilmez", onBack)
+        PageHeader("Sistem sağlık merkezi", "Performance Lab • cihaz hazırlığı ve gerçek ölçümler", onBack)
+        HayalExperienceReadinessPanel(ui, tick / 10)
+        Spacer(Modifier.height(8.dp))
         Panel(Modifier.fillMaxWidth(), "Bellek") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 MiniRing(s.ramPct, "Sistem RAM", 72.dp)
@@ -246,13 +249,8 @@ fun PerfLabPage(ui: UiCtx, onBack: () -> Unit) {
                 val ok = try { f.writeText(redactSensitiveDiagnostics(perfReport(ctx, ui))); true } catch (_: Exception) { false }
                 Toast.makeText(ctx, if (ok) "Rapor yazıldı: " + f.absolutePath else "Rapor yazılamadı", Toast.LENGTH_LONG).show()
             }
-            GlassButton("Anonim rapor paylaş", Icons.Rounded.Tune) {
-                runCatching {
-                    HayalDiagnostics.setShareConsent(ctx, true)
-                    ctx.startActivity(HayalDiagnostics.createShareIntent(ctx))
-                }.onFailure {
-                    Toast.makeText(ctx, "Paylaşım uygulaması bulunamadı.", Toast.LENGTH_SHORT).show()
-                }
+            GlassButton("Tanılama raporunu incele", Icons.Rounded.Tune) {
+                ui.go("contact")
             }
         }
     }

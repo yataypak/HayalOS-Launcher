@@ -13,3 +13,7 @@ secrets.properties
 
 # GitHub App credentials
 gha-creds-*.json
+
+# Python verification outputs
+__pycache__/
+*.pyc

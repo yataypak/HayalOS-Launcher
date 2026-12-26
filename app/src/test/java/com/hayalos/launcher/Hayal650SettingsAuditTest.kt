@@ -186,6 +186,85 @@ class Hayal650SettingsAuditTest {
     }
 
     @Test
+    fun appearanceScopesPartitionAllRealCatalogRows() {
+        val ctx = InMemoryPrefsContext()
+        ContinueShelfPrefs.clearCache()
+        try {
+            val top = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> }
+            val shelves = HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> }
+            for ((tab, rows) in listOf(19 to top, 20 to shelves)) {
+                val scopes = SettingsAppearanceScopes.options(tab).filter { it.id != SettingsAppearanceScopes.ALL }
+                assertTrue(scopes.all { scope -> rows.any { SettingsAppearanceScopes.matches(tab, scope.id, it.title) } })
+                rows.forEach { row ->
+                    assertEquals(row.title, 1, scopes.count { SettingsAppearanceScopes.matches(tab, it.id, row.title) })
+                }
+            }
+            val continueRows = shelves.filter { SettingsAppearanceScopes.matches(20, "continue", it.title) }
+            assertEquals(16, continueRows.size)
+            assertTrue(continueRows.all { SettingsAppearanceScopes.editorTab(it.title) in setOf(1, 2, 3, 4, 6, 7) })
+            assertEquals(14, top.count { SettingsAppearanceScopes.matches(19, "home", it.title) })
+        } finally { ContinueShelfPrefs.clearCache() }
+    }
+
+    @Test
+    fun sixAdditionalDockControlsPersistAndUndoThroughTheRealPreferences() {
+        val ctx = InMemoryPrefsContext()
+        verifyCatalogRowsMutatePersistAndUndo(
+            ctx = ctx,
+            loader = { _, onMutate -> HayalSettingsCatalog.dockDetailedRows(ctx, onMutate) },
+            expectedCount = 6,
+            expectedTabId = 5
+        )
+        val row = HayalSettingsCatalog.dockDetailedRows(ctx) { _, _ -> }.first { it.title == "Dock zemin rengi" }
+        row.onClick()
+        val p = ctx.getSharedPreferences("hayalos_dock_appearance", Context.MODE_PRIVATE)
+        assertEquals(0, p.getInt("customBackgroundColor", -1))
+        assertEquals(-1, p.getInt("customTileColor", -1))
+    }
+
+    @Test
+    fun elementUndoRestoresInheritanceAndDoesNotTouchAnotherThemeOrElement() {
+        val ctx = InMemoryPrefsContext()
+        ThemeElementAppearancePrefs.clearCache()
+        val theme = "skin-nova-command"
+        val element = "dock.container"
+        val other = "top.clock"
+        try {
+            val original = ThemeElementAppearancePrefs.snapshot(ctx, theme, element)
+            assertTrue(original.isEmpty())
+            val base = ThemeElementAppearancePrefs.get(ctx, theme, element, 4)
+            ThemeElementAppearancePrefs.set(ctx, theme, other, base.copy(width = 4), explicitProperties = setOf("width"))
+            ThemeElementAppearancePrefs.set(ctx, "skin-mosaic-pro", element, base.copy(height = 3), explicitProperties = setOf("height"))
+            ThemeElementAppearancePrefs.set(ctx, theme, element, base.copy(radius = 5, width = 1),
+                explicitRadius = true, explicitProperties = setOf("radius", "width"))
+            assertTrue(ThemeElementAppearancePrefs.isPropertyCustomized(ctx, theme, element, "radius"))
+            ThemeElementAppearancePrefs.restoreSnapshot(ctx, theme, element, original)
+            assertEquals(4, ThemeElementAppearancePrefs.get(ctx, theme, element, 4).radius)
+            assertFalse(ThemeElementAppearancePrefs.isPropertyCustomized(ctx, theme, element, "radius"))
+            assertEquals(4, ThemeElementAppearancePrefs.get(ctx, theme, other).width)
+            assertEquals(3, ThemeElementAppearancePrefs.get(ctx, "skin-mosaic-pro", element).height)
+        } finally { ThemeElementAppearancePrefs.clearCache() }
+    }
+
+    @Test
+    fun approvedPlayerStyleUsesThemeSpecificStorageAndUndo() {
+        val ctx = InMemoryPrefsContext()
+        val undo = SettingsUndoStack()
+        val theme = "skin-nova-command"
+        fun row() = HayalSettingsCatalog.hayPlayerRows(ctx, theme) { label, revert -> undo.push(label, revert) }
+            .single { it.title == "HayPlayer arayüz tasarımı" }
+        assertEquals("Nova Command • Tema düzeni", row().value)
+        row().onClick()
+        assertEquals("Klasik", row().value)
+        val p = ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
+        assertEquals("classic", p.getString("player_visual_style_skin-nova-command", null))
+        assertFalse(p.contains("player_visual_style"))
+        undo.popAndUndo()
+        assertFalse(p.contains("player_visual_style_skin-nova-command"))
+        assertEquals("Nova Command • Tema düzeni", row().value)
+    }
+
+    @Test
     fun playerVisualStylePersistsAndCanBeUndone() {
         val ctx = InMemoryPrefsContext()
         val undo = SettingsUndoStack(maxEntries = 10)
@@ -201,10 +280,15 @@ class Hayal650SettingsAuditTest {
         row().onClick()
         assertEquals("Canlı Merkez", row().value)
         assertEquals("live_center", ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        for ((label, key) in listOf("Atlas" to "atlas", "Prism" to "prism", "Signature" to "signature", "İçeriğe Özel" to "content_adaptive")) {
+            row().onClick()
+            assertEquals(label, row().value)
+            assertEquals(key, ctx.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("player_visual_style", null))
+        }
         row().onClick()
         assertEquals("Klasik", row().value)
         assertFalse(undo.popAndUndo().isNullOrBlank())
-        assertEquals("Canlı Merkez", row().value)
+        assertEquals("İçeriğe Özel", row().value)
     }
 
     @Test

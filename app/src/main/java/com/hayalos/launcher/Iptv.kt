@@ -341,7 +341,9 @@ internal data class IptvEntry(
     val catchupDays: Int = 0,
     val alternateUrls: List<String> = emptyList(),
     val archiveTimeZone: String = "",
-    val portalEpisodeNumber: String = ""
+    val portalEpisodeNumber: String = "",
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null
 )
 
 /** Verified filenames from https://www.tvlogo.org/turkey/; remote references, not bundled artwork. */
@@ -747,6 +749,7 @@ object IptvHomeContentRepository {
     private const val KEY_ITEMS = "catalog_items_v3"
     private const val KEY_SOURCE_REFRESH_PREFIX = "catalog_refreshed_at_v2_"
     private const val KEY_SOURCE_REFRESH_SUCCESS_PREFIX = "catalog_refresh_success_v2_"
+    private const val KEY_SOURCE_INDEXED_PREFIX = "catalog_indexed_at_v1_"
     private const val CATALOG_REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
     private const val CATALOG_FAILURE_RETRY_MS = 2L * 60L * 1000L
     private const val BUILTIN_CINEMETA_ID = "builtin-stremio-cinemeta"
@@ -977,15 +980,36 @@ object IptvHomeContentRepository {
     fun catalogCount(context: Context, sourceId: String? = null, kind: String? = null): Long =
         index(context).count(sourceId, kind, excludedSources = hiddenSources(context))
 
+    internal fun sourceCatalogSummary(context: Context, source: IptvSource): HayTvSourceCatalogSummary {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return HayTvSourceCatalogSummary(
+            tv = catalogCount(context, source.id, "live"),
+            radio = catalogCount(context, source.id, "radio"),
+            movies = catalogCount(context, source.id, "movie"),
+            series = catalogCount(context, source.id, "series"),
+            indexedAt = prefs.getLong(KEY_SOURCE_INDEXED_PREFIX + source.id, 0L),
+            automaticCheckAt = prefs.getLong(KEY_SOURCE_REFRESH_PREFIX + source.id.hashCode(), 0L),
+            automaticCheckSucceeded = prefs.getBoolean(KEY_SOURCE_REFRESH_SUCCESS_PREFIX + source.id.hashCode(), false)
+        )
+    }
+
     @Synchronized
     internal fun save(context: Context, source: IptvSource, entries: List<IptvEntry>) {
         if (entries.isEmpty()) return
-        runCatching { index(context).replaceSource(source, entries.asSequence()) }
+        runCatching { index(context).replaceSource(source, entries.asSequence()) }.onSuccess {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong(KEY_SOURCE_INDEXED_PREFIX + source.id, System.currentTimeMillis()).apply()
+        }
     }
 
     @Synchronized
     fun removeSource(context: Context, sourceId: String) {
-        runCatching { index(context).removeSource(sourceId) }
+        runCatching { index(context).removeSource(sourceId) }.onSuccess {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(KEY_SOURCE_INDEXED_PREFIX + sourceId)
+                .remove(KEY_SOURCE_REFRESH_PREFIX + sourceId.hashCode())
+                .remove(KEY_SOURCE_REFRESH_SUCCESS_PREFIX + sourceId.hashCode()).apply()
+        }
     }
 
 }
@@ -1059,6 +1083,7 @@ internal object IptvVault {
                 imdbId = j.optString("imdb"), epgId = j.optString("epg"), sourceId = source.id,
                 sourceCommand = j.optString("command"), catchupTemplate = j.optString("catchup"),
                 catchupDays = j.optInt("days"), archiveTimeZone = j.optString("archiveZone"), portalEpisodeNumber = j.optString("portalEpisode"),
+                seasonNumber = j.optInt("seasonNumber").takeIf { it > 0 }, episodeNumber = j.optInt("episodeNumber").takeIf { it > 0 },
                 alternateUrls = j.optJSONArray("alternates")?.let { urls -> (0 until urls.length()).map { urls.optString(it) }.filter { it.startsWith("https://", true) || it.startsWith("http://", true) }.take(5) }.orEmpty())
                     }
                 }
@@ -1084,6 +1109,7 @@ internal object IptvVault {
                     .put("year", e.releaseYear).put("date", e.releaseDate).put("cast", e.cast).put("director", e.director)
                     .put("genre", e.genre).put("imdb", e.imdbId).put("epg", e.epgId).put("command", e.sourceCommand)
                     .put("catchup", e.catchupTemplate).put("days", e.catchupDays).put("archiveZone", e.archiveTimeZone).put("portalEpisode", e.portalEpisodeNumber)
+                    .put("seasonNumber", e.seasonNumber ?: JSONObject.NULL).put("episodeNumber", e.episodeNumber ?: JSONObject.NULL)
                     .put("alternates", JSONArray(e.alternateUrls)))
             }
                     writer.write(seal(array.toString()))
@@ -1143,6 +1169,15 @@ internal object IptvVault {
         val merged = (persisted + current + source).distinctBy { it.id }
         save(context, merged)
         return merged
+    }
+
+    /** Restore only an absent source; never replace a subsequently edited/imported record. */
+    @Synchronized
+    fun restoreDeletedSource(context: Context, source: IptvSource): List<IptvSource> {
+        val current = loadForWrite(context)
+        require(current.none { it.id == source.id }) { "Bu kaynak zaten mevcut." }
+        require(!HayTvSourceHealthPolicy.isReady(source.id, source.type))
+        return (current + source).also { save(context, it) }
     }
 
     @Synchronized
@@ -1214,7 +1249,8 @@ internal object IptvVault {
                     cast = item.optString("cast"), director = item.optString("director"),
                     genre = item.optString("genre"), imdbId = item.optString("imdbId"),
                     epgId = item.optString("epgId"), sourceId = sourceId,
-                    sourceCommand = item.optString("sourceCommand")
+                    sourceCommand = item.optString("sourceCommand"),
+                    seasonNumber = item.optInt("seasonNumber").takeIf { it > 0 }, episodeNumber = item.optInt("episodeNumber").takeIf { it > 0 }
                 ))
             }
         }
@@ -1242,7 +1278,7 @@ internal object IptvVault {
         val payload = JSONObject()
             .put("sources", sourceArray)
             .put("favorites", JSONArray(favorites(context).toList()))
-            .put("favoriteOrder", context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getString("favorite_order", "").orEmpty())
+            .put("favoriteOrder", favoriteOrder(context).joinToString("\n"))
             .put("startWithFavorites", context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).getBoolean("start_with_favorites", false))
             .put("createdAt", System.currentTimeMillis())
             .toString()
@@ -1310,18 +1346,35 @@ internal object IptvVault {
         for (i in 0 until incomingFavorites.length()) {
             incomingFavorites.optString(i).takeIf { it.isNotBlank() && it.length <= 1024 }?.let(currentFavorites::add)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet("favorites", currentFavorites).apply()
+        activeFavoriteKey(context, "favorites")?.let { key ->
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet(key, currentFavorites).apply()
+            setFavoriteOrder(context, payload.optString("favoriteOrder").split("\n"))
+        }
         context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).edit()
-            .putString("favorite_order", payload.optString("favoriteOrder"))
-            .putBoolean("start_with_favorites", payload.optBoolean("startWithFavorites", false))
-            .apply()
+            .putBoolean("start_with_favorites", payload.optBoolean("startWithFavorites", false)).apply()
         return restored.size
     }
 
-    fun favorites(context: Context): Set<String> =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getStringSet("favorites", emptySet()).orEmpty().toSet()
+    private fun activeFavoriteKey(context: Context, base: String): String? =
+        HayTvGuidePolicy.profileKey(base, AdvancedPrefs.get(context).profile.name)
+
+    fun favorites(context: Context): Set<String> {
+        val key = activeFavoriteKey(context, "favorites") ?: return emptySet()
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(key, emptySet()).orEmpty().toSet()
+    }
+
+    fun favoriteOrder(context: Context): List<String> {
+        val key = activeFavoriteKey(context, "favorite_order") ?: return emptyList()
+        return context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE)
+            .getString(key, "").orEmpty().split("\n").filter { it.isNotBlank() }
+    }
+
+    fun setFavoriteOrder(context: Context, order: List<String>) {
+        val key = activeFavoriteKey(context, "favorite_order") ?: return
+        context.getSharedPreferences("haytv_player", Context.MODE_PRIVATE).edit()
+            .putString(key, order.filter { it.isNotBlank() }.distinct().joinToString("\n")).apply()
+    }
 
     fun isFavorite(favorites: Set<String>, id: String, sourceId: String): Boolean {
         val key = if (sourceId.isBlank()) id else "$sourceId|$id"
@@ -1329,16 +1382,17 @@ internal object IptvVault {
         return key in favorites || id in favorites
     }
 
-    fun toggleFavorite(context: Context, id: String, sourceId: String = ""): Set<String> {
+    @Synchronized fun toggleFavorite(context: Context, id: String, sourceId: String = ""): Set<String> {
+        val storageKey = activeFavoriteKey(context, "favorites") ?: return emptySet()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val next = prefs.getStringSet("favorites", emptySet()).orEmpty().toMutableSet()
+        val next = prefs.getStringSet(storageKey, emptySet()).orEmpty().toMutableSet()
         val key = if (sourceId.isBlank()) id else "$sourceId|$id"
         when {
             key in next -> next.remove(key)
             id in next -> next.remove(id) // Eski tekil kayıt seçildi: favoriden çıkar.
             else -> next.add(key)
         }
-        prefs.edit().putStringSet("favorites", next).apply()
+        prefs.edit().putStringSet(storageKey, next).apply()
         return next
     }
 }
@@ -2155,13 +2209,14 @@ internal object IptvRepository {
                     val video = videos.optJSONObject(i) ?: continue
                     val id = video.optString("id")
                     if (id.isBlank()) continue
-                    val season = video.optInt("season", 0)
-                    val episode = video.optInt("episode", i + 1)
+                    val season = video.optInt("season").takeIf { it > 0 }
+                    val episode = video.optInt("episode").takeIf { it > 0 }
                     add(IptvEntry(
                         id = "stremio:series:$id",
-                        name = video.optString("title").ifBlank { "Bölüm $episode" },
+                        name = video.optString("title").ifBlank { episode?.let { "Bölüm $it" } ?: "Bölüm" },
                         streamUrl = "",
-                        group = "Sezon $season",
+                        group = season?.let { "Sezon $it" } ?: "Bölümler",
+                        seasonNumber = season, episodeNumber = episode,
                         logo = video.optString("thumbnail").ifBlank { series.logo },
                         kind = "episode",
                         seriesId = series.seriesId,
@@ -2744,7 +2799,8 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             val seriesId = "playlist-series-" + key.hashCode()
             output += IptvEntry(id = seriesId, name = episodes.first().title, streamUrl = "", group = first.group.ifBlank { "Diziler" }, logo = first.logo, kind = "series", seriesId = seriesId, description = first.description)
             episodes.sortedWith(compareBy<ParsedEpisode> { it.season }.thenBy { it.episode }).forEach { parsed ->
-                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon " + parsed.season)
+                output += parsed.entry.copy(kind = "episode", seriesId = seriesId, group = "Sezon " + parsed.season,
+                    seasonNumber = parsed.season, episodeNumber = parsed.episode)
             }
         }
         entries.filter { it.kind == "series" && it.streamUrl.isNotBlank() && it.id !in convertedIds }
@@ -2757,7 +2813,7 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     id = entry.id + "-episode",
                     kind = "episode",
                     seriesId = seriesId,
-                    group = entry.group.ifBlank { "Sezon 1" }
+                    group = entry.group.ifBlank { "Bölümler" }
                 )
             }
         return output
@@ -3066,13 +3122,15 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
             val id = item.optString("id").ifBlank { item.optString("episode_id") }
             val cmd = item.optString("cmd").ifBlank { item.optString("url") }
             if (id.isBlank() || cmd.isBlank()) continue
-            val season = item.optString("season").ifBlank { item.optString("season_number", "1") }
-            val episode = item.optString("episode").ifBlank { item.optString("episode_number", (i + 1).toString()) }
+            val season = item.optString("season").ifBlank { item.optString("season_number") }.toIntOrNull()?.takeIf { it > 0 }
+            val knownEpisode = item.optString("episode").ifBlank { item.optString("episode_number") }.toIntOrNull()?.takeIf { it > 0 }
+            val episode = knownEpisode?.toString() ?: (i + 1).toString()
             result.add(IptvEntry(
                 id = "stalker-episode:" + id,
-                name = item.optString("name").ifBlank { item.optString("title") }.ifBlank { "Bölüm " + episode },
+                name = item.optString("name").ifBlank { item.optString("title") }.ifBlank { knownEpisode?.let { "Bölüm $it" } ?: "Bölüm" },
                 streamUrl = "",
-                group = "Sezon " + season,
+                group = season?.let { "Sezon $it" } ?: "Bölümler",
+                seasonNumber = season, episodeNumber = knownEpisode,
                 logo = item.optString("screenshot_uri").ifBlank { item.optString("logo") },
                 kind = "episode",
                 seriesId = cleanId,
@@ -3105,11 +3163,13 @@ private fun parsePlaylist(text: String, baseAddress: String = ""): List<IptvEntr
                     result.add(
                         IptvEntry(
                             id = "episode-" + id,
-                            name = item.optString("title", "Bölüm " + id),
+                            name = item.optString("title").ifBlank { item.optString("episode_num").toIntOrNull()?.takeIf { it > 0 }?.let { "Bölüm $it" } ?: "Bölüm" },
                             streamUrl = source.address.trimEnd('/') + "/series/" +
                                 Uri.encode(source.username) + "/" + Uri.encode(source.password) +
                                 "/" + id + "." + extension,
-                            group = "Sezon " + seasonKey,
+                            group = seasonKey.toIntOrNull()?.takeIf { it > 0 }?.let { "Sezon $it" } ?: "Bölümler",
+                            seasonNumber = seasonKey.toIntOrNull()?.takeIf { it > 0 },
+                            episodeNumber = item.optString("episode_num").ifBlank { item.optString("episode") }.toIntOrNull()?.takeIf { it > 0 },
                             kind = "episode",
                             description = item.optJSONObject("info")?.optString("plot").orEmpty(),
                             imdbRating = item.optJSONObject("info")?.optString("rating").orEmpty(),

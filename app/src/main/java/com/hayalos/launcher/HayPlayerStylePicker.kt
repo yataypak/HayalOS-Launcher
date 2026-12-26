@@ -3,6 +3,8 @@ package com.hayalos.launcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,11 +59,15 @@ private val hayPlayerStyleOptions = listOf(
         key = "live_center",
         title = "Canlı Merkez",
         subtitle = "Alt yatay kanal şeridi • sağ canlı yayın akışı"
-    )
+    ),
+    HayPlayerStyleOption("atlas", "Atlas", "Sol liste • sağ içerik bilgisi"),
+    HayPlayerStyleOption("prism", "Prism", "Alt kart şeridi • sağ tür menüsü"),
+    HayPlayerStyleOption("signature", "Signature", "Sağ içerik mozaiği • solda bilgi"),
+    HayPlayerStyleOption("content_adaptive", "İçeriğe Özel", "TV, film, dizi için otomatik panel düzeni")
 )
 
 /**
- * TV kumandası (D-pad) ve dokunma uyumlu, 3 HayPlayer arayüz tasarımının
+ * TV kumandası (D-pad) ve dokunma uyumlu, HayPlayer arayüz tasarımlarının
  * gerçek Compose düzen önizlemelerini sunan canlı seçici.
  */
 @Composable
@@ -73,10 +79,19 @@ internal fun HayPlayerVisualStylePicker(
 ) {
     val accent = theme.hues.a
     val secondary = theme.hues.b
-    val normalized = when (activeStyle) {
-        "cinema", "live_center" -> activeStyle
-        else -> "classic"
-    }
+    val approvedTheme = HayTvApprovedPlayerPolicy.approvedLayout(theme.id)
+    val normalized = HayTvApprovedPlayerPolicy.normalize(theme.id, activeStyle)
+    val options = if (approvedTheme == null) hayPlayerStyleOptions else listOf(
+        HayPlayerStyleOption(
+            key = HayTvApprovedPlayerPolicy.THEME_AUTO,
+            title = approvedTheme.title,
+            subtitle = when (approvedTheme) {
+                HayTvApprovedPlayerLayout.NOVA -> "Sağ kanal listesi • alt EPG"
+                HayTvApprovedPlayerLayout.MOSAIC -> "Üst kategoriler • alt logo şeridi • sağ araçlar"
+                HayTvApprovedPlayerLayout.IVORY -> "Sol kategoriler ve kanallar • sağ EPG • üst kontroller"
+            }
+        )
+    ) + hayPlayerStyleOptions
 
     Column(
         modifier = Modifier
@@ -104,16 +119,17 @@ internal fun HayPlayerVisualStylePicker(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        options.let { row ->
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)
         ) {
-            hayPlayerStyleOptions.forEach { option ->
+            row.forEach { option ->
                 val selected = normalized == option.key
                 val shape = RoundedCornerShape(12.dp)
                 FocusBox(
                     modifier = Modifier
-                        .weight(1f)
+                        .width(if (compact) 116.dp else 154.dp)
                         .heightIn(min = 96.dp)
                         .testTag("hayplayer_style_card_${option.key}")
                         .semantics {
@@ -139,7 +155,7 @@ internal fun HayPlayerVisualStylePicker(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         HayPlayerLayoutMiniPreview(
-                            styleKey = option.key,
+                            styleKey = if (option.key == HayTvApprovedPlayerPolicy.THEME_AUTO) approvedTheme?.name.orEmpty() else option.key,
                             accent = accent,
                             secondary = secondary,
                             modifier = Modifier
@@ -183,6 +199,7 @@ internal fun HayPlayerVisualStylePicker(
                 }
             }
         }
+        }
     }
 }
 
@@ -210,6 +227,81 @@ private fun HayPlayerLayoutMiniPreview(
             .padding(4.dp)
     ) {
         when (styleKey) {
+            "atlas", "signature", "content_adaptive" -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val side: @Composable () -> Unit = {
+                    Column(Modifier.weight(.31f).fillMaxHeight().background(Color.Black.copy(alpha = .55f)).padding(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(4) { i -> Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(2.dp))
+                            .background(if (i == 1) accent else Color.White.copy(alpha = .22f))) }
+                    }
+                }
+                if (styleKey != "signature") side()
+                Column(Modifier.weight(.69f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().border(.5.dp, Color.White.copy(alpha = .2f))) {
+                        Box(Modifier.align(if (styleKey == "atlas") Alignment.TopEnd else Alignment.TopStart)
+                            .padding(2.dp).width(18.dp).height(7.dp).background(Color.Black.copy(alpha = .55f)))
+                    }
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(accent.copy(alpha = .7f)))
+                }
+                if (styleKey == "signature") side()
+            }
+            "prism" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.weight(.76f).fillMaxHeight())
+                    Column(Modifier.weight(.24f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(4) { i -> Box(Modifier.fillMaxWidth().weight(1f).background(if (i == 0) accent else Color.White.copy(alpha = .20f))) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(5) { i -> Box(Modifier.weight(1f).fillMaxHeight().background(if (i == 1) accent else Color.White.copy(alpha = .25f))) }
+                }
+                Box(Modifier.fillMaxWidth().height(3.dp).background(accent.copy(alpha = .65f)))
+            }
+            "NOVA" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.weight(.70f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Color(0xFF162C42)))
+                    Column(Modifier.weight(.30f).fillMaxHeight().background(Color(0xFF12263D)).padding(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(4) { idx -> Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(2.dp))
+                            .background(if (idx == 0) accent.copy(alpha = .8f) else Color.White.copy(alpha = .22f))) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(Color.White.copy(alpha = .30f)))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(Color.White.copy(alpha = .18f)))
+                    Box(Modifier.width(8.dp).fillMaxHeight().background(accent))
+                }
+            }
+            "MOSAIC" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth().height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(5) { idx -> Box(Modifier.weight(1f).fillMaxHeight().background(if (idx == 0) accent else Color.White.copy(alpha = .28f))) }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.weight(.73f).fillMaxHeight().background(Color(0xFF202D47)))
+                    Column(Modifier.weight(.27f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(3) { Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = .45f))) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(5) { idx -> Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp))
+                        .background(if (idx == 1) accent else Color.White.copy(alpha = .28f))) }
+                }
+            }
+            "IVORY" -> Column(Modifier.fillMaxSize().background(Color(0xFFF8ECDD)).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth().height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(5) { Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0xFF780D2C))) }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(.27f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(4) { idx -> Box(Modifier.weight(1f).fillMaxWidth().background(if (idx == 1) Color(0xFFAC4156) else Color(0xFFEAD1CE))) }
+                    }
+                    Box(Modifier.weight(.46f).fillMaxHeight().background(Color(0xFF423D35)))
+                    Column(Modifier.weight(.27f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFDCC49F)))
+                        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFE8D6BA)))
+                    }
+                }
+            }
             "cinema" -> Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)

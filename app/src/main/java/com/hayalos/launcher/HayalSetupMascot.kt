@@ -64,10 +64,12 @@ internal fun HayalSetupMascot(
     accent: Color,
     secondary: Color = Color(0xFFE7C58E),
     downloadProgress: Float = 0f,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false
 ) {
     val ctx = LocalContext.current
-    val reducedMotion = remember(ctx) { shouldReduceSetupMotion(ctx) }
+    val systemReducedMotion = remember(ctx) { shouldReduceSetupMotion(ctx) }
+    val reducedMotion = reduceMotion || systemReducedMotion
     val phase: Float
     val pulse: Float
     val wave: Float
@@ -358,8 +360,8 @@ internal fun HayalSetupMascot(
                 val barH = 5.5.dp.toPx()
                 val barTopLeft = Offset(mascotCenter.x - barW / 2f, mascotCenter.y + bodyH * 0.62f)
                 drawRoundRect(Color.White.copy(alpha = 0.18f), barTopLeft, Size(barW, barH), CornerRadius(barH, barH))
-                val fillFraction = if (downloadProgress > 0f) downloadProgress.coerceIn(0.05f, 1f) else (0.18f + (sin(phase * 2 * PI).toFloat() + 1f) * 0.35f)
-                drawRoundRect(secondary, barTopLeft, Size(barW * fillFraction, barH), CornerRadius(barH, barH))
+                val fillFraction = downloadProgress.coerceIn(0f, 1f)
+                if (fillFraction > 0f) drawRoundRect(secondary, barTopLeft, Size(barW * fillFraction, barH), CornerRadius(barH, barH))
                 // Moving data transfer arrow
                 val arrowY = propCenter.y - 6.dp.toPx() + (phase * 10.dp.toPx())
                 drawLine(accent, Offset(propCenter.x, arrowY - 5.dp.toPx()), Offset(propCenter.x, arrowY + 4.dp.toPx()), strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)

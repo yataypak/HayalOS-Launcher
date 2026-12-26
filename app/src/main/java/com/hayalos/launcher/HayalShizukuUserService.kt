@@ -22,7 +22,7 @@ class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
         if (uid != ROOT_UID && uid != 2000) return false
 
         val process = try {
-            ProcessBuilder("/system/bin/am", "force-stop", packageName)
+            ProcessBuilder("/system/bin/am", "force-stop", "--user", "current", packageName)
                 .redirectOutput(File("/dev/null"))
                 .redirectError(File("/dev/null"))
                 .start()
@@ -73,21 +73,24 @@ class HayalShizukuUserService : IHayalShizukuUserService.Stub() {
 
     override fun runningProcesses():String {
         if(!shellUid())return ""
-        val process=runCatching { ProcessBuilder("/system/bin/ps","-A","-o","PID,NAME").redirectError(File("/dev/null")).start() }.getOrNull()?:return ""
+        val process=runCatching { ProcessBuilder("/system/bin/ps","-A","-o","PID,UID,NAME").redirectError(File("/dev/null")).start() }.getOrNull()?:return ""
         val read=FutureTask<String>{
             process.inputStream.bufferedReader().use{reader->
                 val header=reader.readLine()?.trim().orEmpty()
-                if(!header.contains("PID")||!header.contains("NAME"))return@FutureTask ""
-                val out=StringBuilder("PID NAME\n")
+                if(header.split(Regex("\\s+")) != listOf("PID","UID","NAME"))return@FutureTask ""
+                val out=StringBuilder("PID UID NAME\n")
+                var numericRows=0
                 repeat(4096){
-                    val line=reader.readLine()?:return@FutureTask out.toString()
-                    val fields=line.trim().split(Regex("\\s+"),limit=2)
-                    if(fields.size==2&&fields[0].toIntOrNull()?.let{it>0}==true){
-                        val name=fields[1].substringBefore(':')
-                        if(ShizukuCommandPolicy.acceptsPackageName(name)&&out.length<100000)out.append(fields[0]).append(' ').append(name).append('\n')
+                    val line=reader.readLine()?:return@FutureTask if(numericRows>0)out.toString() else ""
+                    val fields=line.trim().split(Regex("\\s+"),limit=3)
+                    if(fields.size==3&&fields[0].toIntOrNull()?.let{it>0}==true&&fields[1].toIntOrNull()?.let{it>=0}==true){
+                        numericRows++
+                        val name=fields[2].substringBefore(':')
+                        if(ShizukuCommandPolicy.acceptsPackageName(name)&&out.length<100000)
+                            out.append(fields[0]).append(' ').append(fields[1]).append(' ').append(name).append('\n')
                     }
                 }
-                out.toString()
+                if(numericRows>0)out.toString() else ""
             }
         }
         Thread(read,"hayalos-process-snapshot").apply{isDaemon=true;start()}

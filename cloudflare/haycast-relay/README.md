@@ -68,3 +68,6 @@ The selected profile is sent as a bounded signaling control message over the alr
 ## Deploy
 
 From this folder, run `npx wrangler deploy` after authenticating Wrangler to the Cloudflare account. The Durable Object SQLite migration is declared in `wrangler.jsonc` for a fresh environment. Existing deployments must retain the already-applied migration rather than replaying it.
+
+### v75 kaynak uyumu (henüz canlı dağıtım doğrulanmadı)
+TV bağlantı durumu ile oturum onayı ayrıdır. `/status` kumanda veya Player yetkisi ister; medya başlığı ve oynatma durumu yalnız Player yetkisiyle döner. PWA TV tema kimliğini takip edebilir veya telefondaki bağımsız görünümü kullanabilir. Eski röleye bağlı cihazlarda yeni durum alanları için Worker ve APK güncellemesi gerekir.

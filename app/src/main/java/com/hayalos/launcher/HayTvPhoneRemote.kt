@@ -113,12 +113,11 @@ internal object HayTvPhoneRemote {
         return device.signals.offer(JSONObject().put("kind", kind).put("signal", signal))
     }
     private val deviceSessions = java.util.concurrent.ConcurrentHashMap<String, BrowserDeviceSession>()
-    private val transferOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var lastCommandAt: Long = 0L
-    @Volatile private var nowPlayingTitle: String = ""
-    @Volatile private var nowPlayingKind: String = ""
-    @Volatile private var nowPlayingProgram: String = ""
-    @Volatile private var nowPlaying: Boolean = false
+    private data class HayCastPlayerStatus(val title: String = "", val kind: String = "", val program: String = "", val playing: Boolean = false, val volumePercent: Int = 100, val muted: Boolean = false, val controlsLocked: Boolean = false)
+    private data class HayCastLauncherStatus(val page: String = "home", val themeId: String = "", val playerEnabled: Boolean = true, val bookEnabled: Boolean = true)
+    @Volatile private var playerStatus = HayCastPlayerStatus()
+    @Volatile private var launcherStatus = HayCastLauncherStatus()
     @Volatile private var focusedElement: String = ""
     private const val SESSION_TTL_MS = 10 * 60 * 1000L
     private const val PENDING_SESSION_TTL_MS = 2 * 60 * 1000L
@@ -128,11 +127,63 @@ internal object HayTvPhoneRemote {
 
     @Synchronized
     fun configureTransferStore(cacheDirectory: File) {
-        transferStore = HayCastFileTransferStore(File(cacheDirectory, "haycast-transfers"))
+        val root = File(cacheDirectory, "haycast-transfers")
+        if (transferStore == null) transferStore = HayCastFileTransferStore(root)
     }
 
     @Synchronized
-    fun receivedMediaFiles(): List<File> = transferStore?.completedFiles().orEmpty()
+    fun receivedMediaFiles(): List<File> = transferStore?.completedFiles().orEmpty().filter {
+        it.extension.lowercase() in setOf("mp4","m4v","mkv","webm","mov","avi","ts","mpeg","mpg","mp3","m4a","aac","ogg","opus","wav","flac","jpg","jpeg","png","webp","gif","bmp")
+    }
+
+    fun transferFiles(): List<File> = transferStore?.completedFiles().orEmpty()
+
+    fun hasLiveScreenScope(phoneHash: String): Boolean = phoneHash.isNotBlank() && deviceSessions.values.any {
+        it.approved && SCOPE_SCREEN in it.scopes &&
+            (if (it.isRelay) it.relayTokenHash == phoneHash else it.liveId == phoneHash &&
+                System.currentTimeMillis() - it.createdAt < 24L * 60 * 60 * 1000)
+    }
+
+    private fun transferOwner(device: BrowserDeviceSession?): String =
+        if (device?.approved == true && SCOPE_MEDIA in device.scopes) {
+            if (device.isRelay) device.relayTokenHash.orEmpty() else device.id
+        } else ""
+
+    private fun transferOwner(session: NanoHTTPD.IHTTPSession): String = transferOwner(browserDeviceSession(session))
+
+    fun shareFileWithPhone(deviceId: String, name: String, mime: String, size: Long,
+                           source: java.io.InputStream, progress: (Long, Long) -> Unit): File {
+        val device = deviceSessions[deviceId]
+        val owner = transferOwner(device)
+        require(owner.isNotBlank()) { "Hedef cihazda Medya izni gerekli." }
+        val store = transferStore ?: error("HayCast bağlantısı önce açılmalıdır.")
+        val item = store.begin(name, mime, size, owner = owner, outgoing = true)
+        try {
+            var offset = 0L
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                require(transferOwner(deviceSessions[deviceId]) == owner) { "Cihazın aktarım izni kaldırıldı." }
+                progress(offset, size)
+                val count = source.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                offset = store.append(item.id, offset, buffer.copyOf(count)).receivedBytes
+            }
+            progress(offset, size)
+            return store.complete(item.id)
+        } catch (error: Throwable) {
+            store.cancel(item.id)
+            throw error
+        }
+    }
+
+    fun shareLinkWithPhone(deviceId: String, raw: String): File {
+        val url = java.net.URI(raw.trim())
+        require(url.scheme.equals("https", true) || url.scheme.equals("http", true)) { "Yalnızca HTTP(S) bağlantıları paylaşılabilir." }
+        require(url.host != null && url.userInfo == null && raw.length <= 2048) { "Geçersiz bağlantı." }
+        val bytes = url.toASCIIString().toByteArray(Charsets.UTF_8)
+        return bytes.inputStream().use { shareFileWithPhone(deviceId, "baglanti.url", "text/plain", bytes.size.toLong(), it) { _, _ -> } }
+    }
 
     @Synchronized
     fun publishGeneratedMedia(file: File): File? =
@@ -161,7 +212,6 @@ internal object HayTvPhoneRemote {
         accessToken = bytes.joinToString("") { "%02x".format(it) }
         deviceSessions.values.forEach { it.closeLive() }
         deviceSessions.clear()
-        transferOwners.clear()
         val token = accessToken
         sessionExpiresAt = System.currentTimeMillis() + SESSION_TTL_MS
         pairingPin = SecureRandom().nextInt(100_000_000).toString().padStart(8, '0')
@@ -266,22 +316,12 @@ internal object HayTvPhoneRemote {
                                 Response.Status.SERVICE_UNAVAILABLE, "text/plain; charset=utf-8",
                                 "HayCast için izin verilen eşzamanlı telefon sayısına ulaşıldı."
                             )
-                            if (path == "/") {
-                                newFixedLengthResponse(Response.Status.REDIRECT, "text/plain; charset=utf-8", "HayCast tam ekran kumanda açılıyor.").apply {
-                                    addHeader("Location", "/haycast/?pair=1")
-                                    addHeader("Set-Cookie", localCookie(device.cookie))
-                                    addHeader("Cache-Control", "no-store")
-                                    addHeader("Referrer-Policy", "no-referrer")
-                                }
-                            } else {
-                                newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", remotePage(token)).apply {
-                                    addHeader("Set-Cookie", localCookie(device.cookie))
-                                    addHeader("Cache-Control", "no-store")
-                                    addHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
-                                    addHeader("X-Content-Type-Options", "nosniff")
-                                    addHeader("X-Frame-Options", "DENY")
-                                    addHeader("Referrer-Policy", "no-referrer")
-                                }
+                            // Legacy entry links retain pairing compatibility but always serve the shared PWA.
+                            newFixedLengthResponse(Response.Status.REDIRECT, "text/plain; charset=utf-8", "HayCast tam ekran kumanda açılıyor.").apply {
+                                addHeader("Location", "/haycast/?pair=1")
+                                addHeader("Set-Cookie", localCookie(device.cookie))
+                                addHeader("Cache-Control", "no-store")
+                                addHeader("Referrer-Policy", "no-referrer")
                             }
                         }
                     }
@@ -298,7 +338,7 @@ internal object HayTvPhoneRemote {
                                     android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
                                 ).flatMap { intent -> pm.queryIntentActivities(intent, 0) }
                                     .mapNotNull { it.activityInfo?.applicationInfo }
-                                    .filter { it.packageName != context?.packageName }
+                                    .filter { app -> app.packageName != context?.packageName && context?.let { AdvancedPrefs.get(it).canLaunch(app.packageName) } == true }
                                     .distinctBy { it.packageName }
                                     .map { app ->
                                         JSONObject()
@@ -328,6 +368,7 @@ internal object HayTvPhoneRemote {
                                 val launchIntent = if (validPackage) context?.packageManager?.let { it.getLeanbackLaunchIntentForPackage(packageName) ?: it.getLaunchIntentForPackage(packageName) } else null
                                 when {
                                     !validPackage -> newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false,\"error\":\"Geçersiz uygulama paketi.\"}")
+                                    context?.let { AdvancedPrefs.get(it).canLaunch(packageName) } != true -> newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama mevcut profilde engellenmiş.\"}")
                                     launchIntent == null -> newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", "{\"ok\":false,\"error\":\"Bu uygulama TV’de yüklü veya başlatılabilir değil.\"}")
                                     (mutableAppLaunchRequests.subscriptionCount.value == 0 || !mutableAppLaunchRequests.tryEmit(packageName)) -> newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"TV şu anda meşgul.\"}")
                                     else -> newFixedLengthResponse(Response.Status.OK, "application/json", "{\"ok\":true,\"message\":\"Uygulama TV’ye iletildi.\"}")
@@ -340,6 +381,8 @@ internal object HayTvPhoneRemote {
                     path == "/cast" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Eşleştirme doğrulanamadı.\"}")
+                        } else if (context != null && !HayalSections.enabled(context, "player")) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "HayPlayer TV ayarlarında kapalı.").toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Çok hızlı istek gönderildi.\"}")
                         } else {
@@ -367,11 +410,12 @@ internal object HayTvPhoneRemote {
                             val store = transferStore
                             if (store == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"ok\":false,\"error\":\"Dosya aktarım alanı hazır değil.\"}")
                             else {
+                                val owner = transferOwner(session)
                                 val active = org.json.JSONArray()
-                                store.activeTransfers().forEach { item -> active.put(JSONObject().put("id", item.id).put("name", item.fileName).put("total", item.totalBytes).put("received", item.receivedBytes)) }
+                                store.activeTransfers().filter { it.owner == owner && owner.isNotBlank() && !it.outgoing }.forEach { item -> active.put(JSONObject().put("id", item.id).put("name", item.fileName).put("total", item.totalBytes).put("received", item.receivedBytes)) }
                                 val completed = org.json.JSONArray()
-                                store.completedFiles().forEach { file ->
-                                    completed.put(JSONObject().put("id", file.name.substringBefore('-')).put("name", file.name.substringAfter('-')).put("bytes", file.length()))
+                                store.completedFiles().filter { store.ownedBy(it.name.substringBefore('-'), owner) }.forEach { file ->
+                                    completed.put(JSONObject().put("id", file.name.substringBefore('-')).put("name", file.name.substringAfter('-')).put("bytes", file.length()).put("outgoing", store.isOutgoing(file.name.substringBefore('-'))).put("mime", store.mimeOf(file.name.substringBefore('-'))))
                                 }
                                 newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("active", active).put("completed", completed).toString()).apply { addHeader("Cache-Control", "no-store") }
                             }
@@ -386,7 +430,9 @@ internal object HayTvPhoneRemote {
                             val fields = HashMap<String, String>()
                             session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
-                            val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).deleteCompletedFileById(id)
+                            val store = transferStore ?: error("Dosya aktarım alanı hazır değil.")
+                            require(store.ownedBy(id, transferOwner(session)) && !store.isOutgoing(id)) { "Dosya bu cihazın gönderimine ait değil." }
+                            val removed = store.deleteCompletedFileById(id)
                             if (removed) newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("deleted", true).toString())
                             else newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "Silinecek dosya bulunamadı.").toString())
                         } catch (error: Exception) {
@@ -398,19 +444,44 @@ internal object HayTvPhoneRemote {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "Dosya indirme izni verilmedi.").toString())
                         } else {
                             val id = session.parameters["id"]?.firstOrNull().orEmpty()
-                            val file = transferStore?.completedFileById(id)
+                            val store = transferStore
+                            val file = store?.completedFileById(id)?.takeIf { store.ownedBy(id, transferOwner(session)) }
                             if (file == null) {
                                 newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "İndirilecek dosya bulunamadı.").toString())
                             } else {
                                 val encodedName = java.net.URLEncoder.encode(file.name.substringAfter('-'), Charsets.UTF_8.name()).replace("+", "%20")
-                                val mime = java.net.URLConnection.guessContentTypeFromName(file.name) ?: "application/octet-stream"
-                                newFixedLengthResponse(Response.Status.OK, mime, file.inputStream(), file.length()).apply {
+                                val mime = "application/octet-stream"
+                                val owner = transferOwner(session)
+                                val authorizedStream = object : java.io.FilterInputStream(file.inputStream()) {
+                                    private fun checkAccess() {
+                                        if (!isAuthorized(session, SCOPE_MEDIA) || transferOwner(session) != owner || transferStore?.ownedBy(id, owner) != true)
+                                            throw IOException("Dosya erişim izni sona erdi.")
+                                    }
+                                    override fun read(): Int { checkAccess(); return super.read() }
+                                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                                        checkAccess()
+                                        return super.read(buffer, offset, length)
+                                    }
+                                }
+                                newFixedLengthResponse(Response.Status.OK, mime, authorizedStream, file.length()).apply {
                                     addHeader("Cache-Control", "no-store")
                                     addHeader("X-Content-Type-Options", "nosniff")
                                     addHeader("Content-Disposition", "attachment; filename=\"haycast-media\"; filename*=UTF-8''$encodedName")
                                 }
                             }
                         }
+                    }
+                    path == "/transfer/read" && session.method == Method.GET -> {
+                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
+                        else try {
+                            val id = session.parameters["id"]?.firstOrNull().orEmpty()
+                            val offset = session.parameters["offset"]?.firstOrNull()?.toLongOrNull() ?: -1L
+                            val bytes = (transferStore ?: error("Dosya aktarım alanı hazır değil.")).readChunk(id, transferOwner(session), offset, 256 * 1024)
+                            newFixedLengthResponse(Response.Status.OK, "application/octet-stream", bytes.inputStream(), bytes.size.toLong()).apply {
+                                addHeader("Cache-Control", "no-store")
+                                addHeader("X-Content-Type-Options", "nosniff")
+                            }
+                        } catch (_: Exception) { newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", "{\"ok\":false}") }
                     }
                     path == "/transfer/start" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_MEDIA)) newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false}")
@@ -424,16 +495,15 @@ internal object HayTvPhoneRemote {
                             val size = body.optLong("size", -1L)
                             val sha256 = body.optString("sha256")
                             val resumeId = body.optString("resumeId")
-                            val owner = browserDeviceSession(session)?.id.orEmpty()
+                            val owner = transferOwner(session)
                             require(owner.isNotBlank()) { "Geçerli cihaz oturumu bulunamadı." }
                             val transfer = if (resumeId.isNotBlank()) {
-                                require(isTransferOwnedBy(transferOwners[resumeId], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
+                                require(store.ownedBy(resumeId, owner) && !store.isOutgoing(resumeId)) { "Aktarım bu cihaz oturumuna ait değil." }
                                 store.resumeById(resumeId, name, type, size, sha256) ?: throw IllegalArgumentException("Aktarım artık bulunamadı.")
                             } else {
-                                store.findResumable(name, size, type, sha256)?.takeIf { isTransferOwnedBy(transferOwners[it.id], owner) }
-                                    ?: store.begin(name, type, size, sha256)
+                                store.findResumable(name, size, type, sha256, owner)
+                                    ?: store.begin(name, type, size, sha256, owner)
                             }
-                            transferOwners[transfer.id] = owner
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("id", transfer.id).put("offset", transfer.receivedBytes).put("integrity", transfer.sha256.isNotBlank()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım başlatılamadı.").toString()) }
                     }
@@ -444,8 +514,8 @@ internal object HayTvPhoneRemote {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val body = JSONObject(fields["postData"].orEmpty())
                             val id = body.optString("id")
-                            val owner = browserDeviceSession(session)?.id.orEmpty()
-                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
+                            val owner = transferOwner(session)
+                            require(transferStore?.ownedBy(id, owner) == true && transferStore?.isOutgoing(id) == false) { "Aktarım bu cihaz oturumuna ait değil." }
                             val encoded = body.optString("data")
                             require(encoded.length <= 700_000) { "Aktarım parçası çok büyük." }
                             val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
@@ -459,10 +529,9 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
-                            val owner = browserDeviceSession(session)?.id.orEmpty()
-                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
+                            val owner = transferOwner(session)
+                            require(transferStore?.ownedBy(id, owner) == true && transferStore?.isOutgoing(id) == false) { "Aktarım bu cihaz oturumuna ait değil." }
                             val file = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).complete(id)
-                            transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("name", file.name.substringAfter('-')).put("bytes", file.length()).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Dosya tamamlanamadı.").toString()) }
                     }
@@ -471,10 +540,9 @@ internal object HayTvPhoneRemote {
                         else try {
                             val fields = HashMap<String, String>(); session.parseBody(fields)
                             val id = JSONObject(fields["postData"].orEmpty()).optString("id")
-                            val owner = browserDeviceSession(session)?.id.orEmpty()
-                            require(isTransferOwnedBy(transferOwners[id], owner)) { "Aktarım bu cihaz oturumuna ait değil." }
+                            val owner = transferOwner(session)
+                            require(transferStore?.ownedBy(id, owner) == true && transferStore?.isOutgoing(id) == false) { "Aktarım bu cihaz oturumuna ait değil." }
                             val removed = (transferStore ?: throw IllegalStateException("Dosya aktarım alanı hazır değil.")).cancel(id)
-                            transferOwners.remove(id)
                             newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("cancelled", removed).toString())
                         } catch (error: Exception) { newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", JSONObject().put("ok", false).put("error", error.message ?: "Aktarım iptal edilemedi.").toString()) }
                     }
@@ -662,6 +730,8 @@ internal object HayTvPhoneRemote {
                     path == "/play" && session.method == Method.POST -> {
                         if (!isExpectedHost(session) || !isSameOrigin(session) || !isAuthorized(session, SCOPE_CONTENT)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
+                        } else if (context != null && !HayalSections.enabled(context, "player")) {
+                            newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).put("error", "HayPlayer TV ayarlarında kapalı.").toString())
                         } else if (!allowCommand()) {
                             newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "Çok hızlı istek gönderildi.").toString())
                         } else {
@@ -674,7 +744,7 @@ internal object HayTvPhoneRemote {
                                 val exists = contentCatalog.any { it.sourceId == sourceId && it.id == entryId }
                                 if (!exists) {
                                     newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", JSONObject().put("ok", false).put("error", "İçerik artık TV'de bulunmuyor.").toString())
-                                } else if (!mutableContentRequests.tryEmit("$sourceId|$entryId")) {
+                                } else if (mutableContentRequests.subscriptionCount.value == 0 || !mutableContentRequests.tryEmit("$sourceId|$entryId")) {
                                     newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", JSONObject().put("ok", false).put("error", "TV şu anda meşgul.").toString())
                                 } else {
                                     newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("ok", true).put("message", "Oynatma onayı TV'ye gönderildi.").toString())
@@ -693,22 +763,33 @@ internal object HayTvPhoneRemote {
                                 .put("approved", device.approved).put("pending", !device.approved)
                                 .put("auth", if (device.isRelay) "relay" else "cookie")
                                 .put("deviceName", device.deviceName)
+                                .put("tvName", android.os.Build.MODEL.take(80))
+                                .put("connected", true)
                                 .put("scopes", org.json.JSONArray().apply { device.scopes.sorted().forEach { put(it) } })
                                 .toString()).apply { addHeader("Cache-Control", "no-store") }
                         }
                     }
                     path == "/status" && session.method == Method.GET -> {
-                        if (!isExpectedHost(session) || !isAuthorized(session, SCOPE_PLAYER)) {
+                        val canViewPlayer = isAuthorized(session, SCOPE_PLAYER)
+                        val canRemote = isAuthorized(session, SCOPE_REMOTE)
+                        if (!isExpectedHost(session) || (!canViewPlayer && !canRemote)) {
                             newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", JSONObject().put("ok", false).toString())
                         } else {
+                            val ui = launcherStatus
                             val snapshot = JSONObject()
-                                .put("title", nowPlayingTitle)
-                                .put("kind", nowPlayingKind)
-                                .put("program", nowPlayingProgram)
-                                .put("playing", nowPlaying)
-                                .put("focusedElement", focusedElement)
+                                .put("page", ui.page)
+                                .put("themeId", ui.themeId)
+                                .put("playerEnabled", ui.playerEnabled)
+                                .put("bookEnabled", ui.bookEnabled)
+                                .put("tvName", android.os.Build.MODEL.take(80))
                                 .put("accessibilityConnected", HayalRemoteAccessibilityService.connected)
                                 .put("serverTimeMs", System.currentTimeMillis())
+                            if (canViewPlayer) {
+                                val playback = playerStatus
+                                snapshot.put("title", playback.title).put("kind", playback.kind)
+                                    .put("program", playback.program).put("playing", playback.playing)
+                                    .put("volumePercent", playback.volumePercent).put("muted", playback.muted).put("controlsLocked", playback.controlsLocked)
+                            }
                             newFixedLengthResponse(Response.Status.OK, "application/json", snapshot.toString()).apply {
                                 addHeader("Cache-Control", "no-store")
                             }
@@ -761,6 +842,12 @@ internal object HayTvPhoneRemote {
                                 val requiredScope = requiredScopeForAction(action)
                                 if (!isAllowedRemoteAction(action)) {
                                     newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"ok\":false}")
+                                } else if (context != null && !HayalSections.enabled(context, "player") &&
+                                    action in setOf("open_haytv", "epg", "pip", "sources", "channel_prev", "channel_next", "favorite_toggle", "lock_controls")) {
+                                    newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"HayPlayer TV ayarlarında kapalı.\"}")
+                                } else if (context != null && !HayalSections.enabled(context, "book") &&
+                                    (action == "open_haybook" || action.startsWith("book_"))) {
+                                    newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"HayBook TV ayarlarında kapalı.\"}")
                                 } else if (!isAuthorized(session, requiredScope)) {
                                     newFixedLengthResponse(Response.Status.FORBIDDEN, "application/json", "{\"ok\":false,\"error\":\"Bu kumanda izni TV'de verilmedi.\"}")
                                 } else if (action == "power" && mutablePowerRequests.subscriptionCount.value == 0) {
@@ -849,7 +936,6 @@ internal object HayTvPhoneRemote {
         HayCastDiscovery.stopAdvertising()
         pairingPin = ""
         pinFailures = 0
-        transferOwners.clear()
         disableRelay()
         runCatching { server?.stop() }
         server = null
@@ -863,10 +949,8 @@ internal object HayTvPhoneRemote {
         screenSnapshot = null
         screenError = ""
         focusedElement = ""
-        nowPlayingTitle = ""
-        nowPlayingKind = ""
-        nowPlayingProgram = ""
-        nowPlaying = false
+        // The remote server lifecycle is independent of the active Player composition.
+        // Player disposal, not QR regeneration, clears its published playback state.
         contentCatalog = emptyList()
     }
 
@@ -954,11 +1038,17 @@ internal object HayTvPhoneRemote {
         if (cachedHomeItems.isNotEmpty()) updateContentCatalog(context, cachedHomeItems)
     }
 
-    fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean) {
-        nowPlayingTitle = title.take(180)
-        nowPlayingKind = kind.take(24)
-        nowPlayingProgram = program.take(180)
-        nowPlaying = playing
+    fun updatePlayerStatus(title: String, kind: String, program: String, playing: Boolean, volumePercent: Int = 100, muted: Boolean = false, controlsLocked: Boolean = false) {
+        playerStatus = HayCastPlayerStatus(title.take(180), kind.take(24), program.take(180), playing, volumePercent.coerceIn(0, 100), muted, controlsLocked)
+    }
+
+    fun updateLauncherStatus(page: String, themeId: String, playerEnabled: Boolean, bookEnabled: Boolean) {
+        // Only coarse screen and public theme identifiers are exposed to paired remote users.
+        val safePage = when (page) {
+            "haytv", "haybook", "haycast", "apps", "settings", "home" -> page
+            else -> "other"
+        }
+        launcherStatus = HayCastLauncherStatus(safePage, themeId.take(48), playerEnabled, bookEnabled)
     }
 
     fun publishRemoteFocus(label: String) {
@@ -1174,7 +1264,16 @@ internal object HayTvPhoneRemote {
             }
             if (scopes.isEmpty()) continue
             activeHashes.add(id)
-            if (deviceSessions.values.any { it.isRelay && it.relayTokenHash == id }) continue
+            val existing = deviceSessions.values.firstOrNull { it.isRelay && it.relayTokenHash == id }
+            if (existing != null) {
+                val hadScreen = SCOPE_SCREEN in existing.scopes
+                existing.scopes = scopes
+                if (hadScreen && SCOPE_SCREEN !in scopes) {
+                    publishRelaySignal(JSONObject().put("phoneHash", id).put("kind", "ice")
+                        .put("signal", JSONObject().put("type", "viewer_disconnected")))
+                }
+                continue
+            }
             deviceSessions.putIfAbsent(
                 id,
                 BrowserDeviceSession(
@@ -1223,8 +1322,15 @@ internal object HayTvPhoneRemote {
             val hash = device.relayTokenHash ?: device.id
             if (!HayCastRelayClient.updateDeviceScopes(hash, cleanScopes)) return false
         }
+        val removedScreen = SCOPE_SCREEN in device.scopes && SCOPE_SCREEN !in cleanScopes
         device.scopes = cleanScopes
-        if (SCOPE_SCREEN !in cleanScopes) device.closeLive()
+        if (removedScreen) {
+            device.closeLive()
+            if (device.isRelay) device.relayTokenHash?.let { hash ->
+                publishRelaySignal(JSONObject().put("phoneHash", hash).put("kind", "ice")
+                    .put("signal", JSONObject().put("type", "viewer_disconnected")))
+            }
+        }
         return true
     }
 
@@ -1360,112 +1466,7 @@ internal object HayTvPhoneRemote {
         <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HayCast • Eşleştirme</title>
         <style>body{background:#142536;color:#e8eef2;font:16px system-ui;margin:24px}main{max-width:420px;margin:8vh auto;background:#1b2b3b;padding:24px;border-radius:12px}input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border-radius:8px;font:inherit}button{background:#91cddc;color:#142536;border:0}</style></head>
         <body><main><h1>HayCast</h1><p>TV ekranındaki 8 haneli PIN'i girin. Ardından TV'den bağlantıyı onaylayın.</p><p>Yerel HTTP şifrelenmez. Yalnızca güvendiğiniz özel ağda kullanın; ortak Wi-Fi için HTTPS rölesini tercih edin. TV'deki onay yine gereklidir.</p><form id="form"><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off" placeholder="8 haneli PIN" aria-label="Eşleştirme PIN'i"><button id="submit">Eşleştir</button></form><p id="status" role="status"></p></main>
-        <script>const b=document.getElementById('submit'),s=document.getElementById('status');async function startPair(data){b.disabled=true;try{const r=await fetch('/pair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.ok||d.path!=='/haycast/?pair=1')throw Error(d.error||'Eşleştirme reddedildi.');location.replace(d.path)}catch(e){s.textContent=e.message||'Bağlantı kurulamadı.';b.disabled=false}}document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();startPair({pin:document.getElementById('pin').value})});const qr=new URLSearchParams(location.hash.slice(1)).get('token');if(qr){history.replaceState(null,'',location.pathname);startPair({qr})}</script></body></html>
-    """.trimIndent()
-
-    private fun remotePage(token: String): String = """
-        <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-        <meta name="theme-color" content="#10131b"><meta name="color-scheme" content="dark"><title>HayalOS · Telefon Kumandası</title>
-        <style>
-        *{box-sizing:border-box}body{margin:0;background:#090c12;color:#f5f6fa;font:15px system-ui,sans-serif;min-height:100vh}
-        main{visibility:hidden;width:min(100%,560px);margin:auto;padding:16px 14px 28px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 16px}
-        h1{font-size:19px;margin:0;color:#d4b8ff}.sub{font-size:12px;color:#aab1bf;margin:4px 0 0}.pill{font-size:11px;border:1px solid #3b554a;border-radius:20px;padding:6px 10px;color:#8de0b1}
-        nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 14px}nav button{min-height:42px;font-size:12px;border-radius:12px;background:#1a202b;color:#aeb8c8;border:1px solid #2a3341}nav button.active{background:#35284b;color:#e8d8ff;border-color:#7554a0}
-        section.panel{display:none;background:#141a24;border:1px solid #283342;border-radius:20px;padding:16px;margin-bottom:12px}section.panel.active{display:block}
-        h2{font-size:15px;margin:0 0 12px;color:#d8c4ff}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:330px;margin:16px auto}
-        button{border:1px solid #343d4d;border-radius:15px;background:#252d3a;color:#fff;min-height:58px;font-size:20px;touch-action:manipulation;user-select:none}
-        button:active{background:#68469b;transform:scale(.97)}button:disabled{opacity:.18}.wide{font-size:14px;min-height:48px}.media{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-        select{width:100%;min-height:44px;margin:8px 0;padding:10px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:14px}.media button{font-size:13px;min-height:50px}.formrow input{width:100%;min-height:48px;margin:8px 0;padding:12px;border:1px solid #4b5364;border-radius:12px;background:#0b1019;color:white;font-size:15px}
-        .formrow button{font-size:13px;padding:0 14px;background:#65449a}.setting{display:flex;align-items:center;gap:10px;padding:10px 2px;color:#aeb8c8;font-size:13px}.setting input{width:18px;height:18px;accent-color:#9b72d0}.hint,.status{font-size:12px;color:#aeb8c8;line-height:1.5}.status{min-height:22px;margin-top:12px}.divider{height:1px;background:#2a3341;margin:14px 0}
-        .pairing{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:22px;background:#070a12f2;text-align:center}.pairing[hidden]{display:none}.paircard{width:min(100%,380px);padding:24px;border:1px solid #66518a;border-radius:20px;background:#171a28}.paircard h2{font-size:18px}
-        @media(min-width:500px){main{padding-top:24px}.pad{gap:12px}.pad button{min-height:68px}}
-        </style></head><body><main>
-        <header class="head"><div><h1>HAYALOS · HAYCAST</h1><p class="sub">TV telefon kontrol merkezi</p></div><span class="pill" id="connection">Bağlı</span></header>
-        <nav role="tablist" aria-label="Kontrol bölümleri">
-          <button class="active" role="tab" aria-selected="true" aria-controls="remote" data-tab="remote">Kumanda</button><button role="tab" aria-selected="false" aria-controls="screenPanel" data-tab="screenPanel">TV Ekranı</button><button role="tab" aria-selected="false" aria-controls="contentPanel" data-tab="contentPanel">İçerik</button><button role="tab" aria-selected="false" aria-controls="player" data-tab="player">Player</button><button role="tab" aria-selected="false" aria-controls="connectionPanel" data-tab="connectionPanel">Bağlantı</button>
-        </nav>
-        <p style="margin:0 0 12px"><a href="/haycast/?token=$token" style="display:block;padding:12px 14px;border:1px solid #7554a0;border-radius:12px;color:#e8d8ff;text-decoration:none;text-align:center">HayCast Gelişmiş Kontrol Merkezi ↗</a></p>
-        <section class="panel active" role="tabpanel" id="remote"><h2>Dokunmatik kumanda</h2>
-          <div class="pad">
-            <button disabled aria-hidden="true"></button><button data-a="up" aria-label="Yukarı">▲</button><button disabled aria-hidden="true"></button>
-            <button data-a="left" aria-label="Sol">◀</button><button data-a="ok" aria-label="Tamam">OK</button><button data-a="right" aria-label="Sağ">▶</button>
-            <button data-a="back" class="wide">Geri</button><button data-a="down" aria-label="Aşağı">▼</button><button data-a="menu" class="wide">Menü</button>
-          </div><div class="media">
-            <button data-a="home">Ana Sayfa</button><button data-a="apps">Uygulamalar</button><button data-a="recent">Son Uygulamalar</button><button data-a="quick_settings">Hızlı Ayarlar</button><button data-a="select">Seç</button>
-          </div><form id="textForm"><div class="formrow"><input id="remoteText" type="text" maxlength="512" autocomplete="off" placeholder="TV'deki seçili alana metin yaz"></div><button class="wide" type="submit" style="width:100%">Metni TV'ye gönder</button></form><p class="hint">Metin gönderimi için TV'de bir yazı alanı seçili olmalı ve HayalOS Erişilebilirlik izni açık olmalıdır.</p><p class="hint">Yön tuşları ve OK ile TV arayüzünde gezin. Telefon bağlantısı kesilse de fiziksel TV kumandası çalışır.</p><label class="setting"><input id="hapticToggle" type="checkbox"> Kumanda dokunuşlarında titreşim (destekleniyorsa)</label>
-        </section>
-        <section class="panel" role="tabpanel" id="player"><h2>Şimdi oynatılıyor</h2><div id="nowPlaying" class="hint">TV Player durumu bekleniyor…</div><div class="divider"></div><h2>Player kumandası</h2><div class="media">
-          <button data-a="channel_prev">Önceki Kanal</button><button data-a="item_prev">Önceki İçerik</button><button data-a="play_pause">Oynat / Duraklat</button><button data-a="item_next">Sonraki İçerik</button><button data-a="channel_next">Sonraki Kanal</button>
-          <button data-a="seek_back">−30 saniye</button><button data-a="seek_forward">+30 saniye</button><button data-a="mute">Sessiz</button>
-          <button data-a="vol_down">Ses −</button><button data-a="vol_up">Ses +</button><button data-a="aspect">Görüntü</button>
-          <button data-a="epg">EPG</button><button data-a="pip">Çoklu ekran</button><button data-a="sources">Kaynaklar</button>
-          <button data-a="tools">Araçlar</button><button data-a="library">Kütüphane</button><button data-a="settings">Player ayarları</button>
-          <button data-a="search">Player'da ara</button>
-        </div><p class="hint">Komutlar TV'deki açık Player'a iletilir. Bu kumanda kendi başına kanal veya içerik seçmez.</p></section>
-        <section class="panel" role="tabpanel" id="screenPanel"><h2>TV ekranı</h2><p class="hint">TV ekranının güvenli önizlemesi. Dokunarak seçim yap, kaydırarak listeleri hareket ettir. Görüntü yalnızca bu bölüm açıkken istenir; DRM veya güvenli pencereler Android tarafından gizlenebilir.</p>
-          <img id="tvScreen" alt="TV ekran önizlemesi" style="display:block;width:100%;min-height:180px;max-height:60vh;object-fit:contain;touch-action:none;background:#05070b;border:1px solid #303a49;border-radius:14px">
-          <div id="screenStatus" class="status">TV ekranı bekleniyor…</div><div class="media"><button id="toggleScreen" class="wide">Önizlemeyi duraklat</button><button id="refreshScreen" class="wide">Ekranı yenile</button></div></section>
-        <section class="panel" role="tabpanel" id="contentPanel"><h2>TV içerik kütüphanesi</h2><p class="hint">TV'de yüklü kaynaklardan gelen kanal, film, dizi ve bölüm listesi. Bir içerik seçtiğinde TV ekranında oynatma onayı istenir.</p>
-          <input id="contentSearch" type="search" placeholder="İçerik ara…" autocomplete="off"><select id="contentKind" aria-label="İçerik türü"><option value="">Tüm türler</option><option value="live">Canlı TV</option><option value="radio">Radyo</option><option value="movie">Filmler</option><option value="series">Diziler</option><option value="episode">Bölümler</option></select><div id="contentList" class="media" style="grid-template-columns:1fr">İçerikler yükleniyor…</div><button id="refreshContent" class="wide" style="width:100%;margin-top:10px">Listeyi yenile</button><div id="contentStatus" class="status"></div></section>
-        <section class="panel" role="tabpanel" id="connectionPanel"><h2>Bağlantı bilgisi</h2><p class="hint">Bu kontrol oturumu geçicidir. QR kodu yenilendiğinde eski oturum kapanır. Telefon ve TV aynı yerel Wi-Fi ağında olmalıdır.</p><p class="hint" id="grantedPermissions">Verilen izinler bekleniyor…</p><div id="mediaTransfer" hidden><h3>Medya bağlantısı gönder</h3><input id="mediaUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://…"><button class="wide" id="sendMediaUrl" style="width:100%">Player'a gönder</button><div class="divider"></div><h3>Dosya aktarım kuyruğu</h3><p class="hint">Video, ses ve görseller TV'nin özel alanına aktarılır. Tek dosya en fazla 512 MB. Player otomatik başlatılmaz.</p><input id="mediaFiles" type="file" accept="video/*,audio/*,image/*" multiple><button class="wide" id="sendFiles" style="width:100%">Seçilen dosyaları aktar</button><button class="wide" id="pauseFiles" style="width:100%" disabled>Aktarımı duraklat</button><button class="wide" id="cancelFiles" style="width:100%" disabled>Aktarımı iptal et</button><div id="transferProgress" class="status" aria-live="polite">Kuyruk boş.</div><div id="transferLibrary" class="hint"></div><p class="hint" id="mediaStatus">TV'de oynatma başlamadan önce ayrıca onay istenir.</p></div><button class="wide" id="disconnect" style="width:100%">Bağlantıyı kes</button><div id="connectionStatus" class="status"></div></section>
-        <div id="status" class="status" role="status" aria-live="polite">Komut bekleniyor</div></main>
-        <div id="pairingWait" class="pairing"><div class="paircard"><h2>TV'den bağlantı onayı bekleniyor</h2><p id="pairingMessage" class="hint">Telefon kontrolünü kullanabilmek için TV ekranındaki isteği onaylayın.</p></div></div>
-        <script>
-        const token=new URLSearchParams(location.search).get('token')||'';
-        const status=document.getElementById('status');let paired=false;
-        const hapticToggle=document.getElementById('hapticToggle');
-        try{hapticToggle.checked=localStorage.getItem('haycast_haptics')==='1';}catch(e){}
-        hapticToggle.addEventListener('change',()=>{try{localStorage.setItem('haycast_haptics',hapticToggle.checked?'1':'0');}catch(e){}});
-        function haptic(){if(hapticToggle.checked&&'vibrate' in navigator)navigator.vibrate(12);}
-        let pairingLoading=false,grantedScopes=new Set();
-        function applyGrantedScopes(scopes){grantedScopes=new Set(scopes||[]);const scopeLabels={remote:'Temel kumanda',screen:'TV ekranı',apps:'Uygulamalar',player:'Player kontrolü',content:'İçerik seçimi',media:'Medya aktarımı'};document.getElementById('grantedPermissions').textContent='Verilen izinler: '+(Array.from(grantedScopes).map(s=>scopeLabels[s]).filter(Boolean).join(', ')||'Aktif izin yok');document.getElementById('mediaTransfer').hidden=!grantedScopes.has('media');const visibility={'screen':'screenPanel','content':'contentPanel','player':'player'};Object.entries(visibility).forEach(([scope,id])=>{const tab=document.querySelector('[data-tab="'+id+'"]');if(tab)tab.hidden=!grantedScopes.has(scope);});const remoteTab=document.querySelector('[data-tab="remote"]');if(remoteTab)remoteTab.hidden=!(grantedScopes.has('remote')||grantedScopes.has('apps'));const remoteAllowed=grantedScopes.has('remote');const screenImage=document.getElementById('tvScreen');if(screenImage)screenImage.style.pointerEvents=remoteAllowed?'auto':'none';const remotePanel=document.getElementById('remote');remotePanel.querySelector('.pad').hidden=!remoteAllowed;document.getElementById('textForm').hidden=!remoteAllowed;remotePanel.querySelector('.setting').hidden=!remoteAllowed;const playerActions=new Set(['epg','pip','sources','tools','library','settings','search','play_pause','prev','next','channel_prev','channel_next','item_prev','item_next','seek_back','seek_forward','aspect']);document.querySelectorAll('button[data-a]').forEach(b=>{const action=b.dataset.a;if(action==='apps'||action==='recent')b.hidden=!grantedScopes.has('apps');else if(playerActions.has(action))b.hidden=!grantedScopes.has('player');else b.hidden=!remoteAllowed;});}
-        async function checkPairing(){if(document.hidden||pairingLoading)return;pairingLoading=true;try{const r=await fetch('/pairing-status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('QR kodunun süresi doldu veya bağlantı kapatıldı.');const data=await r.json();paired=!!data.approved;if(paired&&!location.pathname.startsWith('/haycast/')){location.replace('/haycast/?pair=1');return;}applyGrantedScopes(data.scopes||[]);document.getElementById('pairingWait').hidden=paired;document.getElementById('connection').textContent=paired?'Bağlı':'Onay bekleniyor';if(paired&&!window.contentLoaded){window.contentLoaded=true;if(grantedScopes.has('content'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();if(grantedScopes.has('media'))refreshTransferStatus();}}catch(e){paired=false;applyGrantedScopes([]);document.getElementById('connection').textContent='Bağlantı yok';document.getElementById('pairingWait').hidden=false;document.getElementById('pairingMessage').textContent=e.message;}finally{pairingLoading=false;}}
-        checkPairing();setInterval(checkPairing,1200);
-        const tabButtons=Array.from(document.querySelectorAll('[data-tab]'));
-        function activateTab(button){tabButtons.forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',active?'true':'false');x.tabIndex=active?0:-1;});document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));if(button.dataset.tab==='screenPanel')refreshScreen();if(button.dataset.tab==='contentPanel')refreshContent();if(button.dataset.tab==='player')refreshPlayerStatus();if(button.dataset.tab==='connectionPanel')refreshTransferStatus();}
-        tabButtons.forEach((b,index)=>{b.addEventListener('click',()=>activateTab(b));b.addEventListener('keydown',e=>{let next=index;if(e.key==='ArrowRight')next=(index+1)%tabButtons.length;else if(e.key==='ArrowLeft')next=(index-1+tabButtons.length)%tabButtons.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabButtons.length-1;else return;e.preventDefault();tabButtons[next].focus();activateTab(tabButtons[next]);});});
-        async function post(path,data){const r=await fetch(path+'?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let result={};try{result=await r.json()}catch(e){}if(!r.ok)throw new Error(result.error||'İstek reddedildi');return result;}
-        let transferCancelled=false,transferPaused=false,activeTransferId='';
-         async function refreshTransferStatus(){if(!grantedScopes.has('media'))return;try{const r=await fetch('/transfer/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)return;const data=await r.json();const box=document.getElementById('transferLibrary');box.replaceChildren();if((data.active||[]).length){const heading=document.createElement('b');heading.textContent='Devam eden aktarımlar';box.appendChild(heading);(data.active||[]).forEach(x=>{const line=document.createElement('div');line.textContent=x.name+' · '+Math.round(x.received/Math.max(1,x.total)*100)+'%';box.appendChild(line);});}if((data.completed||[]).length){const heading=document.createElement('b');heading.textContent='TV’deki dosyalar · Telefona indir';heading.style.display='block';heading.style.marginTop='10px';box.appendChild(heading);(data.completed||[]).forEach(x=>{const link=document.createElement('a');link.href='/transfer/download?id='+encodeURIComponent(x.id)+'&token='+encodeURIComponent(token);link.textContent='⬇ '+x.name+' · '+Math.round(x.bytes/1048576)+' MB';link.style.display='block';link.style.color='#cbb1ff';link.style.padding='8px 0';link.setAttribute('download',x.name);box.appendChild(link);});}}catch(e){}}function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
-         document.getElementById('sendFiles').addEventListener('click',async()=>{const files=Array.from(document.getElementById('mediaFiles').files||[]);const out=document.getElementById('transferProgress');if(!files.length){out.textContent='Önce aktarılacak dosyaları seç.';return;}if(!window.confirm(files.length+' dosya TV\'ye aktarılacak. Devam edilsin mi?'))return;transferCancelled=false;transferPaused=false;document.getElementById('sendFiles').disabled=true;document.getElementById('pauseFiles').disabled=false;document.getElementById('cancelFiles').disabled=false;try{for(const file of files){if(transferCancelled||transferPaused)break;if(file.size<1||file.size>512*1024*1024)throw new Error(file.name+': Dosya 1 bayt–512 MB aralığında olmalı.');let sha256='';if(globalThis.crypto?.subtle&&file.size<=64*1024*1024){out.textContent='Dosya bütünlüğü hesaplanıyor…';sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');}const started=await post('/transfer/start',{name:file.name,type:file.type||'application/octet-stream',size:file.size,sha256});activeTransferId=started.id;let offset=started.offset||0;while(offset<file.size&&!transferCancelled&&!transferPaused){const chunk=await file.slice(offset,Math.min(file.size,offset+512*1024)).arrayBuffer();const bytes=new Uint8Array(chunk);const result=await post('/transfer/chunk',{id:activeTransferId,offset,data:bytesToBase64(bytes)});offset=result.received;out.textContent=file.name+' · '+Math.floor(offset/file.size*100)+'%';}if(transferCancelled){await post('/transfer/cancel',{id:activeTransferId}).catch(()=>{});break;}if(transferPaused){out.textContent=file.name+' · Aktarım duraklatıldı. SHA-256 destekleniyorsa aynı dosyayı yeniden seçebilirsiniz.';activeTransferId='';break;}await post('/transfer/complete',{id:activeTransferId});out.textContent=file.name+' · TV\'ye aktarıldı';activeTransferId='';await refreshTransferStatus();}if(transferCancelled)out.textContent='Aktarım iptal edildi.';else if(transferPaused)out.textContent='Kuyruk duraklatıldı. Devam etmek için sıradaki dosyayı seçin.';else out.textContent='Seçilen dosyaların aktarımı tamamlandı.';}catch(e){out.textContent=transferCancelled?'Aktarım iptal edildi.':(e.message||'Bağlantı kesildi.')+' Yarım dosya TV’de tutuldu; SHA-256 desteklenmiyorsa yeni aktarım başlatmadan önce yarım dosyayı iptal edin.';}finally{document.getElementById('sendFiles').disabled=false;document.getElementById('pauseFiles').disabled=true;document.getElementById('cancelFiles').disabled=true;activeTransferId='';await refreshTransferStatus();}});
-         document.getElementById('pauseFiles').addEventListener('click',()=>{transferPaused=true;document.getElementById('pauseFiles').disabled=true;document.getElementById('transferProgress').textContent='Mevcut parça tamamlanınca aktarım duraklatılacak…';});
-         document.getElementById('cancelFiles').addEventListener('click',async()=>{transferCancelled=true;const id=activeTransferId;if(id)await post('/transfer/cancel',{id}).catch(()=>{});});
-         document.getElementById('sendMediaUrl').addEventListener('click',async()=>{const out=document.getElementById('mediaStatus');let parsed;try{parsed=new URL(document.getElementById('mediaUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('Yalnızca kullanıcı bilgisi içermeyen http/https adresleri desteklenir.');}catch(e){out.textContent=e.message||'Geçerli bir medya veya web adresi girin.';return;}if(!window.confirm('Bu site veya uygulama bağlantısı TV’ye gönderilecek. HayCast yalnızca açık video akışını arar; Player’da açmak için TV’de ayrıca onay istenir. Devam edilsin mi?'))return;out.textContent='Video kaynağı aranması için bağlantı TV’ye gönderiliyor…';try{const result=await post('/cast',{url:parsed.toString()});out.textContent=result.message||'TV onayı bekleniyor.';}catch(e){out.textContent=e.message||'Bağlantı gönderilemedi.';}});
-        async function send(action){try{await post('/command',{action});status.textContent='Komut TV’ye iletildi';}catch(e){status.textContent=e.message||'TV bağlantısı kesildi';document.getElementById('connection').textContent='Bağlantı yok';}}
-        let holdDelay=null,holdTimer=null,held=false;
-        function stopHold(){if(holdDelay)clearTimeout(holdDelay);if(holdTimer)clearInterval(holdTimer);holdDelay=null;holdTimer=null;}
-        document.querySelectorAll('button[data-a]').forEach(b=>{
-          b.addEventListener('pointerdown',()=>{held=false;const action=b.dataset.a;stopHold();if(['up','down','left','right','vol_up','vol_down'].includes(action)){holdDelay=setTimeout(()=>{held=true;send(action);holdTimer=setInterval(()=>send(action),180);},380);}});
-          b.addEventListener('pointerup',stopHold);b.addEventListener('pointercancel',stopHold);
-          b.addEventListener('click',()=>{if(!held){haptic();send(b.dataset.a);}held=false;});
-        });
-        window.addEventListener('pointerup',stopHold);
-        document.getElementById('textForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('remoteText');if(!input.value.trim())return;try{const result=await post('/text',{text:input.value});status.textContent=result.message||'Metin gönderildi';input.value='';}catch(err){status.textContent=err.message||'Metin gönderilemedi';}});
-        let screenLoading=false,screenPaused=false,screenObjectUrl=null;
-        document.getElementById('toggleScreen').addEventListener('click',()=>{screenPaused=!screenPaused;document.getElementById('toggleScreen').textContent=screenPaused?'Önizlemeyi sürdür':'Önizlemeyi duraklat';document.getElementById('screenStatus').textContent=screenPaused?'Ekran paylaşımı duraklatıldı. TV’den yeni görüntü alınmıyor.':'Ekran önizlemesi yeniden etkin.';if(!screenPaused)refreshScreen();});
-        async function refreshScreen(){const panel=document.getElementById('screenPanel');if(document.hidden||screenPaused||!paired||!panel.classList.contains('active')||screenLoading)return;screenLoading=true;const out=document.getElementById('screenStatus');out.textContent='TV ekranı alınıyor…';try{const r=await fetch('/screen?token='+encodeURIComponent(token)+'&t='+Date.now(),{cache:'no-store'});if(!r.ok){let data={};try{data=await r.json()}catch(e){}throw new Error(data.error||'TV ekranı alınamadı.');}const blob=await r.blob();const nextUrl=URL.createObjectURL(blob);const previous=screenObjectUrl;screenObjectUrl=nextUrl;document.getElementById('tvScreen').src=nextUrl;if(previous)URL.revokeObjectURL(previous);out.textContent='Canlı ekran önizlemesi';}catch(e){out.textContent=e.message||'Ekran alınamadı.';}finally{screenLoading=false;}}
-        document.getElementById('refreshScreen').addEventListener('click',refreshScreen);
-        const tvScreen=document.getElementById('tvScreen');let screenPointer=null,screenSwipeConsumed=false;
-        function screenPoint(clientX,clientY){const rect=tvScreen.getBoundingClientRect();if(!tvScreen.naturalWidth||!tvScreen.naturalHeight)return null;const scale=Math.min(rect.width/tvScreen.naturalWidth,rect.height/tvScreen.naturalHeight);const w=tvScreen.naturalWidth*scale,h=tvScreen.naturalHeight*scale,left=rect.left+(rect.width-w)/2,top=rect.top+(rect.height-h)/2;const x=(clientX-left)/w,y=(clientY-top)/h;return x<0||x>1||y<0||y>1?null:{x,y};}
-        let pendingTap=null,tapTimer=null,screenTapConsumed=false;
-        async function sendTap(point,duration=90){await post('/tap',{...point,duration});}
-        tvScreen.addEventListener('pointerdown',e=>{if(!paired)return;const point=screenPoint(e.clientX,e.clientY);const doubleTapCandidate=!!(pendingTap&&Date.now()-pendingTap.time<320&&point&&Math.hypot((pendingTap.point.x-point.x)*tvScreen.naturalWidth,(pendingTap.point.y-point.y)*tvScreen.naturalHeight)<32);if(doubleTapCandidate){if(tapTimer)clearTimeout(tapTimer);tapTimer=null;}screenPointer={point,x:e.clientX,y:e.clientY,longPressed:false,doubleTapCandidate,holdTimer:null};screenPointer.holdTimer=setTimeout(async()=>{if(!screenPointer||!screenPointer.point)return;screenPointer.longPressed=true;screenTapConsumed=true;pendingTap=null;if(tapTimer){clearTimeout(tapTimer);tapTimer=null;}try{await sendTap(screenPointer.point,650);document.getElementById('screenStatus').textContent='Uzun basma TV’ye iletildi';}catch(err){document.getElementById('screenStatus').textContent=err.message||'Uzun basma gönderilemedi';}},520);try{tvScreen.setPointerCapture(e.pointerId);}catch(err){}});
-        tvScreen.addEventListener('pointerup',async e=>{if(!screenPointer)return;const start=screenPointer;screenPointer=null;if(start.holdTimer)clearTimeout(start.holdTimer);if(start.longPressed)return;const end=screenPoint(e.clientX,e.clientY);if(!start.point||!end)return;const distance=Math.hypot(e.clientX-start.x,e.clientY-start.y);if(distance>=18){if(tapTimer){clearTimeout(tapTimer);tapTimer=null;pendingTap=null;}screenSwipeConsumed=true;try{await post('/swipe',{x1:start.point.x,y1:start.point.y,x2:end.x,y2:end.y,duration:280});document.getElementById('screenStatus').textContent='Kaydırma TV’ye iletildi';}catch(err){document.getElementById('screenStatus').textContent=err.message||'Kaydırma gönderilemedi';}return;}if(start.doubleTapCandidate&&pendingTap){const point=pendingTap.point;pendingTap=null;if(tapTimer){clearTimeout(tapTimer);tapTimer=null;}try{await sendTap(point);await new Promise(resolve=>setTimeout(resolve,150));await sendTap(point);document.getElementById('screenStatus').textContent='Çift dokunma TV’ye iletildi';}catch(err){document.getElementById('screenStatus').textContent=err.message||'Çift dokunma gönderilemedi';}return;}if(tapTimer)clearTimeout(tapTimer);pendingTap={point:end,time:Date.now()};tapTimer=setTimeout(async()=>{const queued=pendingTap;pendingTap=null;tapTimer=null;if(!queued)return;try{await sendTap(queued.point);document.getElementById('screenStatus').textContent='Dokunma TV’ye iletildi';}catch(err){document.getElementById('screenStatus').textContent=err.message||'Dokunma gönderilemedi';}},320);});
-        tvScreen.addEventListener('pointercancel',()=>{if(screenPointer?.holdTimer)clearTimeout(screenPointer.holdTimer);screenPointer=null;});
-        tvScreen.addEventListener('click',e=>{if(screenSwipeConsumed){screenSwipeConsumed=false;return;}if(screenTapConsumed){screenTapConsumed=false;e.preventDefault();}});
-        setInterval(refreshScreen,2000);
-        let contentItems=[],contentLoading=false;
-        function renderContent(){const q=document.getElementById('contentSearch').value.trim().toLocaleLowerCase('tr');const kind=document.getElementById('contentKind').value;const list=document.getElementById('contentList');list.replaceChildren();const shown=contentItems.filter(x=>(!kind||x.kind===kind)&&(x.title+' '+x.kind+' '+x.group).toLocaleLowerCase('tr').includes(q));if(!shown.length){list.textContent='TV’de listelenecek içerik bulunamadı.';return;}shown.forEach(item=>{const b=document.createElement('button');b.className='wide';b.style.textAlign='left';b.style.padding='10px 12px';b.textContent=({live:'CANLI TV',radio:'RADYO',movie:'FİLM',series:'DİZİ',episode:'BÖLÜM'}[item.kind]||'İÇERİK')+' · '+item.title+(item.group?' — '+item.group:'');b.addEventListener('click',async()=>{if(!window.confirm('“'+item.title+'” içeriği TV’de açılsın mı? Mevcut oynatma değişebilir.'))return;const out=document.getElementById('contentStatus');out.textContent='TV’den onay bekleniyor…';try{const result=await post('/play',{sourceId:item.sourceId,id:item.id});out.textContent=result.message||'TV’ye iletildi';}catch(e){out.textContent=e.message||'İçerik gönderilemedi';}});list.appendChild(b);});}
-        async function refreshContent(){if(contentLoading||document.hidden||!paired||!grantedScopes.has('content'))return;contentLoading=true;const out=document.getElementById('contentStatus');out.textContent='TV içerikleri alınıyor…';try{const r=await fetch('/content?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('TV içerik listesine erişilemiyor');const data=await r.json();contentItems=data.items||[];renderContent();out.textContent=contentItems.length+' içerik bulundu.';}catch(e){out.textContent=e.message;document.getElementById('contentList').textContent='TV içerikleri yüklenemedi.';}finally{contentLoading=false;}}
-        document.getElementById('contentSearch').addEventListener('input',renderContent);
-        document.getElementById('contentKind').addEventListener('change',renderContent);
-        setInterval(()=>{if(paired&&!document.hidden&&document.getElementById('contentPanel').classList.contains('active'))refreshContent();},8000);
-        document.getElementById('refreshContent').addEventListener('click',refreshContent);
-        let playerStatusLoading=false;async function refreshPlayerStatus(){if(playerStatusLoading||document.hidden||!paired||!grantedScopes.has('player'))return;playerStatusLoading=true;try{const r=await fetch('/status?token='+encodeURIComponent(token),{cache:'no-store'});if(!r.ok)throw new Error('Bağlantı yok');const s=await r.json();const kind={live:'Canlı TV',movie:'Film',series:'Dizi',episode:'Bölüm',radio:'Radyo'}[s.kind]||s.kind||'Player';document.getElementById('nowPlaying').textContent=(s.title?(kind+' · '+s.title+(s.program?'\\n'+s.program:'')+' · '+(s.playing?'Oynatılıyor':'Duraklatıldı')):'TV’de aktif içerik bilgisi yok.')+(s.focusedElement?'\\nOdak: '+s.focusedElement:'');}catch(e){document.getElementById('nowPlaying').textContent='Player bilgisi alınamadı.';}finally{playerStatusLoading=false;}}
-        setInterval(()=>{if(paired&&!document.hidden)refreshPlayerStatus();},3000);
-        document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkPairing();if(paired){if(grantedScopes.has('screen')&&document.getElementById('screenPanel').classList.contains('active'))refreshScreen();if(grantedScopes.has('content')&&document.getElementById('contentPanel').classList.contains('active'))refreshContent();if(grantedScopes.has('player'))refreshPlayerStatus();}}});
-        document.getElementById('disconnect').addEventListener('click',async()=>{const out=document.getElementById('connectionStatus');try{await post('/disconnect',{});out.textContent='Bağlantı sonlandırıldı.';document.querySelectorAll('button').forEach(b=>b.disabled=true);document.getElementById('connection').textContent='Kesildi';}catch(e){out.textContent=e.message||'Bağlantı sonlandırılamadı.';}});
-        </script></body></html>
+        <script>const b=document.getElementById('submit'),s=document.getElementById('status'),requestedStyle=new URLSearchParams(location.search).get('style'),style=['nova-command','mosaic-pro','ivory-lounge'].includes(requestedStyle)?requestedStyle:'';async function startPair(data){b.disabled=true;try{const r=await fetch('/pair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok||!d.ok||d.path!=='/haycast/?pair=1')throw Error(d.error||'Eşleştirme reddedildi.');location.replace(d.path+(style?'&style='+encodeURIComponent(style):''))}catch(e){s.textContent=e.message||'Bağlantı kurulamadı.';b.disabled=false}}document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();startPair({pin:document.getElementById('pin').value})});const qr=new URLSearchParams(location.hash.slice(1)).get('token');if(qr){history.replaceState(null,'',location.pathname);startPair({qr})}</script></body></html>
     """.trimIndent()
 
     private const val SCOPE_REMOTE = "remote"

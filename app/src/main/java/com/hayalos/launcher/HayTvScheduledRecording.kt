@@ -10,7 +10,7 @@ import androidx.work.*
 import kotlinx.coroutines.*
 import java.util.concurrent.TimeUnit
 
-internal data class HayTvRecordPlan(val id:String,val title:String,val start:Long,val end:Long,val status:String,val active:Boolean)
+internal data class HayTvRecordPlan(val id:String,val title:String,val start:Long,val end:Long,val status:String,val active:Boolean,val sourceId:String="",val itemId:String="")
 
 /** Independent persistent jobs, with bounded overlapping recordings. */
 internal object HayTvScheduledRecording {
@@ -21,7 +21,7 @@ internal object HayTvScheduledRecording {
         val current=p.all.mapNotNull{(key,value)->
             if(!key.startsWith("plan.")||value !is String)null else runCatching{
                 val j=org.json.JSONObject(value)
-                HayTvRecordPlan(key.removePrefix("plan."),j.optString("title"),j.optLong("start"),j.optLong("end"),j.optString("status"),j.optBoolean("active"))
+                HayTvRecordPlan(key.removePrefix("plan."),j.optString("title"),j.optLong("start"),j.optLong("end"),j.optString("status"),j.optBoolean("active"),j.optString("source"),j.optString("item"))
             }.getOrNull()
         }
         val legacy=p.getString("id","").orEmpty().takeIf{it.isNotBlank()&&p.getBoolean("active",false)}
@@ -39,6 +39,7 @@ internal object HayTvScheduledRecording {
         if(sourceId.isBlank()||itemId.isBlank()||end-start !in 60000L..7200000L||end<=now)return false
         val all=plans(ctx);val active=all.filter{it.active&&it.end>now}
         if(active.size>=20||active.count{it.start<end&&it.end>start}>=4)return false
+        if(active.any{it.sourceId==sourceId&&it.itemId==itemId&&it.end==end&&kotlin.math.abs(it.start-start)<60_000L})return false
         val request=OneTimeWorkRequestBuilder<HayTvScheduledRecordingWorker>()
             .setInitialDelay((start-now).coerceAtLeast(0L),TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -47,6 +48,7 @@ internal object HayTvScheduledRecording {
                 "target" to target,"targetLabel" to targetLabel)).build()
         val id=request.id.toString()
         val json=org.json.JSONObject().put("title",title.take(180)).put("start",start).put("end",end)
+            .put("source",sourceId).put("item",itemId)
             .put("active",true).put("status","Planlandı • "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(start))+" • "+targetLabel)
         val editor=prefs(ctx).edit()
         all.filter{!it.active}.drop(30).forEach{editor.remove("plan."+it.id)}

@@ -31,6 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -312,6 +314,32 @@ object ThemeElementAppearancePrefs {
         cache[key] = value
     }
 
+    /** Snapshot only the selected theme/element, including explicit inheritance markers. */
+    internal fun snapshot(context: Context, themeId: String, elementId: String): Map<String, Any?> {
+        val prefix = key(themeId, elementId) + "."
+        return context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.filterKeys { it.startsWith(prefix) }
+    }
+
+    internal fun restoreSnapshot(context: Context, themeId: String, elementId: String, snapshot: Map<String, Any?>) {
+        val selected = key(themeId, elementId)
+        val prefix = selected + "."
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
+            snapshot.filterKeys { it.startsWith(prefix) }.forEach { (name, value) ->
+                when (value) {
+                    is Int -> putInt(name, value)
+                    is Boolean -> putBoolean(name, value)
+                    is Long -> putLong(name, value)
+                    is Float -> putFloat(name, value)
+                    is String -> putString(name, value)
+                    else -> Unit
+                }
+            }
+        }.apply()
+        cache.remove(selected)
+    }
+
     fun resetProperty(context: Context, themeId: String, elementId: String, property: String) {
         if (property !in appearanceProperties) return
         val key = key(themeId, elementId)
@@ -353,6 +381,17 @@ fun ThemeElementAppearanceDialog(
     HayalDialogFocusGuard("appearance_${themeId}_${elementId}")
     var appearance by remember(themeId, elementId, defaultRadius) {
         mutableStateOf(ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius))
+    }
+    val undoStack = remember(themeId, elementId) { SettingsUndoStack() }
+    var undoSize by remember(themeId, elementId) { mutableStateOf(0) }
+    var resetConfirm by remember(themeId, elementId) { mutableStateOf(false) }
+    fun pushAppearanceUndo(label: String) {
+        val previous = ThemeElementAppearancePrefs.snapshot(context, themeId, elementId)
+        undoStack.push(label) {
+            ThemeElementAppearancePrefs.restoreSnapshot(context, themeId, elementId, previous)
+            appearance = ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius)
+        }
+        undoSize = undoStack.size
     }
     val palette = listOf(
         0xFFFFFFFF.toInt(), 0xFF111827.toInt(), 0xFF202B3D.toInt(),
@@ -425,6 +464,8 @@ fun ThemeElementAppearanceDialog(
         if (appearance.titlePositionY != value.titlePositionY) changedProperties += "titlePositionY"
         if (appearance.subtitlePositionY != value.subtitlePositionY) changedProperties += "subtitlePositionY"
         if (appearance.artworkZoom != value.artworkZoom) changedProperties += "artworkZoom"
+        if (changedProperties.isEmpty() && !forceExplicit && explicitRadius == null && explicitOverlay == null) return
+        pushAppearanceUndo("Görünüm değişikliği")
         val radiusChanged = appearance.radius != value.radius
         val borderWidthChanged = appearance.borderWidth != value.borderWidth
         val overlayChanged = appearance.overlay != value.overlay
@@ -445,6 +486,7 @@ fun ThemeElementAppearanceDialog(
         if (ThemeElementAppearancePrefs.isPropertyCustomized(context, themeId, elementId, property)) {
             FocusBox(Modifier.fillMaxWidth().height(28.dp), RoundedCornerShape(7.dp),
                 onClick = {
+                    pushAppearanceUndo("Tema ayarına dön")
                     ThemeElementAppearancePrefs.resetProperty(context, themeId, elementId, property)
                     appearance = ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius)
                 }) {
@@ -475,10 +517,19 @@ fun ThemeElementAppearanceDialog(
             Modifier.fillMaxWidth(.92f).widthIn(max = 900.dp).heightIn(max = 820.dp)
                 .clip(RoundedCornerShape(18.dp)).background(Color(0xF2111826), RoundedCornerShape(18.dp))
                 .border(1.dp, Color(0x8875D8FF), RoundedCornerShape(18.dp))
-                .padding(20.dp).verticalScroll(rememberScrollState()),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("$title · Görünüm ayarları", color = Color.White, fontSize = 17.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$title · Görünüm ayarları", color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                if (undoSize > 0) FocusBox(Modifier.heightIn(min = 42.dp), RoundedCornerShape(8.dp), onClick = {
+                    undoStack.popAndUndo()
+                    undoSize = undoStack.size
+                }) { Text("Geri al ($undoSize)", color = Color(0xFF75D8FF), fontSize = 11.sp) }
+            }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Alan: $elementLabel  •  Tema: $themeId", color = Color(0xFF91A6C0), fontSize = 10.sp)
             Text("Bu penceredeki değişiklikler yalnızca seçili öğeye uygulanır. Renk, boyut ve efektleri aşağıdaki önizlemeden takip edebilirsin.", color = Color(0xFFB9C8DA), fontSize = 10.sp)
             Text("CANLI ÖNİZLEME • DEĞİŞİKLİKLER ANINDA UYGULANIR", color = Color(0xFF75D8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -498,10 +549,8 @@ fun ThemeElementAppearanceDialog(
                         FocusBox(Modifier.weight(1f).height(54.dp), RoundedCornerShape(9.dp),
                             selected = appearance == preset,
                             onClick = {
-                                if (name == "Tema uyumlu") {
-                                    ThemeElementAppearancePrefs.reset(context, themeId, elementId)
-                                    appearance = ThemeElementAppearance(radius = defaultRadius.coerceIn(0, 5))
-                                } else update(preset, forceExplicit = true)
+                                if (name == "Tema uyumlu") resetConfirm = true
+                                else update(preset, forceExplicit = true)
                             }) { focused ->
                             Column(Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
                                 .background(themeElementBackgroundBrush(preset, Color(preset.background), Color(0xFF75D8FF)))
@@ -764,9 +813,10 @@ fun ThemeElementAppearanceDialog(
                 }
             }
             }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp),
-                    onClick = { ThemeElementAppearancePrefs.reset(context, themeId, elementId); appearance = ThemeElementAppearance(radius = defaultRadius.coerceIn(0, 5)) }) {
+                FocusBox(Modifier.weight(1f).height(42.dp), RoundedCornerShape(8.dp),
+                    onClick = { resetConfirm = true }) {
                     Text("Varsayılana dön", color = Color(0xFFB9C8DA), fontSize = 10.sp)
                 }
                 FocusBox(Modifier.weight(1f).height(38.dp), RoundedCornerShape(8.dp), onClick = onDismiss) {
@@ -774,5 +824,20 @@ fun ThemeElementAppearanceDialog(
                 }
             }
         }
+    }
+    if (resetConfirm) {
+        HayalDialogFocusGuard("appearance_reset_${themeId}_${elementId}")
+        AlertDialog(
+            onDismissRequest = { resetConfirm = false },
+            title = { Text("Bu öğenin görünümü sıfırlansın mı?") },
+            text = { Text("Yalnızca seçili öğenin bu temadaki özel görünümü varsayılana döner. Diğer öğeler ve temalar korunur; bu işlemi geri alabilirsin.") },
+            confirmButton = { TextButton(onClick = {
+                pushAppearanceUndo("Seçili öğeyi sıfırla")
+                ThemeElementAppearancePrefs.reset(context, themeId, elementId)
+                appearance = ThemeElementAppearancePrefs.get(context, themeId, elementId, defaultRadius)
+                resetConfirm = false
+            }) { Text("Sıfırla") } },
+            dismissButton = { TextButton(onClick = { resetConfirm = false }) { Text("Vazgeç") } }
+        )
     }
 }

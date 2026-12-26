@@ -8,31 +8,55 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UnifiedHomeThemeTest {
-    @Test fun signatureSkinsPreserveGeometryAndOldIndices() {
-        assertEquals(23, Themes.size)
-        assertEquals("midnight", Themes.first().id)
-        assertEquals("skin-sea", Themes[15].id)
-        assertEquals(listOf("skin-polar", "skin-copper", "skin-pearl", "skin-mystic"), Themes.drop(16).take(4).map { it.id })
-        assertEquals(4, Themes.drop(16).take(4).map { homeDockPalette(it) }.distinct().size)
-        assertEquals(23, Themes.map { it.id }.toSet().size)
+    @Test fun twelveThemesPreserveSelectedIdsAndNewIndependentLayouts() {
+        val ids = listOf("midnight", "skin-nature", "skin-islamic", "skin-space",
+            "skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe",
+            "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista")
+        assertEquals(ids, Themes.map { it.id })
+        assertEquals(12, Themes.map { it.id }.toSet().size)
         assertEquals(2, Themes.count { it.light })
-        assertEquals(listOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe"), Themes.drop(20).map { it.id })
-        assertEquals(3, Themes.drop(20).map { homeDockPalette(it) }.distinct().size)
         Themes.forEachIndexed { i, theme ->
             assertTrue(theme.isSignatureTheme())
             assertEquals(10, homePalette(theme).size)
-            assertEquals(Themes.first().corner, theme.corner)
-            assertEquals(Themes.first().dockStyle, theme.dockStyle)
-            assertEquals("midnight", signatureLayoutId(theme.id))
-            assertEquals(0, unifiedThemeIndex(i))
-            assertEquals(i, unifiedThemeIndex(i,true))
+            assertEquals(if (i >= 7) theme.id else "midnight", signatureLayoutId(theme.id))
+            assertEquals(i, unifiedThemeIndex(0, stableId = theme.id))
         }
+        assertEquals(4, unifiedThemeIndex(20, true))
+        assertEquals(5, unifiedThemeIndex(21, true))
+        assertEquals(6, unifiedThemeIndex(22, true))
+        assertEquals(0, unifiedThemeIndex(15, true))
+        assertEquals(0, unifiedThemeIndex(20, false))
+        assertEquals(0, unifiedThemeIndex(20, true, "skin-sea"))
     }
-    @Test fun premiumShapesAreDistinctAndOldDefaultsArePreserved() {
-        assertEquals(15f, premiumControlRadius(Themes[20], androidx.compose.ui.unit.Dp(8f)).value)
-        assertEquals(5f, premiumControlRadius(Themes[21], androidx.compose.ui.unit.Dp(8f)).value)
-        assertEquals(21f, premiumControlRadius(Themes[22], androidx.compose.ui.unit.Dp(8f)).value)
-        Themes.take(20).forEach { assertEquals(8f, premiumControlRadius(it, androidx.compose.ui.unit.Dp(8f)).value) }
+
+    @Test fun premiumShapesAreDistinctAndExistingDefaultsArePreserved() {
+        val expected = mapOf("skin-aurora-glass" to 15f, "skin-obsidian-cinema" to 5f,
+            "skin-solar-luxe" to 21f, "skin-nova-command" to 11f,
+            "skin-mosaic-pro" to 13f, "skin-ivory-lounge" to 16f, "skin-aurora-tv" to 14f, "skin-gold-vista" to 10f)
+        Themes.forEach { theme ->
+            assertEquals(expected[theme.id] ?: 8f, premiumControlRadius(theme, androidx.compose.ui.unit.Dp(8f)).value)
+        }
+        assertEquals(11, Themes.drop(1).map { homeDockPalette(it) }.distinct().size)
+    }
+
+    @Test fun oldThemeOrdinalAndStableIdSurviveCfgRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_test_theme_migration_v2", android.content.Context.MODE_PRIVATE)
+        try {
+            prefs.edit().clear().putInt("theme", 21).putBoolean("signatureSkinCatalogV1", true).commit()
+            val cfg = Cfg(prefs)
+            assertEquals("skin-obsidian-cinema", Themes[cfg.theme.intValue].id)
+            cfg.setInt("theme", cfg.theme, 9)
+            assertEquals("skin-ivory-lounge", prefs.getString(ThemeSelectionPolicy.KEY, null))
+            assertEquals("skin-ivory-lounge", Themes[Cfg(prefs).theme.intValue].id)
+            cfg.setInt("theme", cfg.theme, 10)
+            assertEquals("skin-aurora-tv", prefs.getString(ThemeSelectionPolicy.KEY, null))
+            assertEquals("skin-aurora-tv", Themes[Cfg(prefs).theme.intValue].id)
+            cfg.setInt("theme", cfg.theme, 11)
+            assertEquals("skin-gold-vista", Themes[Cfg(prefs).theme.intValue].id)
+            prefs.edit().remove(ThemeSelectionPolicy.KEY).putInt("theme", 15).commit()
+            assertEquals("midnight", Themes[Cfg(prefs).theme.intValue].id)
+        } finally { prefs.edit().clear().commit() }
     }
 
     @Test fun shelfOrderPersistsAndResetsWithoutDuplicates() {

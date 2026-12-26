@@ -29,6 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +103,9 @@ private fun updateDateLabel(raw: String): String {
 }
 
 @Composable
+private fun updateErrorColor(): Color = if (LocalTheme.current.light) Color(0xFFB42318) else Color(0xFFFFA0A0)
+
+@Composable
 fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE) }
@@ -115,7 +120,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     var installProgress by remember { mutableIntStateOf(0) }
     var installState by remember { mutableStateOf(prefs.getString("install_state", "").orEmpty()) }
     var installMessage by remember { mutableStateOf(prefs.getString("install_message", "").orEmpty()) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var externalId by remember { mutableLongStateOf(prefs.getLong("external_apk_download_id", -1L)) }
     var externalProgress by remember { mutableIntStateOf(0) }
     var externalState by remember { mutableStateOf("none") }
@@ -148,7 +153,6 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         exportRelease = null
         if (uri != null && selected != null) exportApk(selected, uri)
     }
-    var shareConsent by remember { mutableStateOf(HayalDiagnostics.shareConsent(context)) }
     var autoCheck by remember { mutableStateOf(prefs.getBoolean("auto_check", true)) }
     var startupCheck by remember { mutableStateOf(prefs.getBoolean("check_on_startup", true)) }
     var wifiOnly by remember { mutableStateOf(HayalUpdateManager.wifiOnly(context)) }
@@ -248,24 +252,24 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides "update") {
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF07131D), Color(0xFF101D2A), Color(0xFF09131E))))
+            .background(homeBackgroundBrush(LocalTheme.current))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth().height(39.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("GÜNCELLEME MERKEZİ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
-                Text("HayalOS Launcher  •  hayalos.tech", color = Color(0xFF9FB0C1), fontSize = 9.sp)
+                Text("GÜNCELLEME MERKEZİ", color = homeInk(LocalTheme.current), fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                Text("HayalOS Launcher  •  hayalos.tech", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
             }
             FocusBox(Modifier.size(34.dp), CircleShape, focusKey = "update_refresh", contentId = "update_refresh", onClick = { if (!checking) refreshKey++ }) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) Color.White else hues.a, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Refresh, "Sürümleri kontrol et", tint = if (focused) homeInk(LocalTheme.current) else hues.a, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.width(5.dp))
             FocusBox(Modifier.size(34.dp), CircleShape, focusKey = "update_close", contentId = "update_close", onClick = onBack) { focused ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("×", color = if (focused) Color.White else Color(0xFFB8C6D5), fontSize = 24.sp)
+                    Text("×", color = if (focused) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current), fontSize = 24.sp)
                 }
             }
         }
@@ -273,11 +277,11 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         UpdateGlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("YÜKLÜ SÜRÜM", color = Color(0xFF91A4B8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(currentVersion, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (debugChannel) "Geliştirme kanalı" else "Dağıtım kanalı", color = Color(0xFF9DB0C4), fontSize = 9.sp)
+                    Text("YÜKLÜ SÜRÜM", color = homeMuted(LocalTheme.current), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(currentVersion, color = homeInk(LocalTheme.current), fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (debugChannel) "Geliştirme kanalı" else "Dağıtım kanalı", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
                 }
-                Box(Modifier.width(1.dp).height(47.dp).background(Color.White.copy(alpha = .13f)))
+                Box(Modifier.width(1.dp).height(47.dp).background(homeInk(LocalTheme.current).copy(alpha = .13f)))
                 Column(Modifier.weight(1.35f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         when {
@@ -286,7 +290,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             isNewer -> "YENİ SÜRÜM HAZIR"
                             else -> "SÜRÜM DURUMU"
                         },
-                        color = if (check?.failed == true) Color(0xFFFF8D8D) else hues.a,
+                        color = if (check?.failed == true) updateErrorColor() else hues.a,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Black
                     )
@@ -295,26 +299,26 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                             checking -> "Yayın bilgileri alınıyor…"
                             check?.failed == true -> "Kontrol başarısız"
                             isNewer -> release?.tag.orEmpty()
-                            else -> "HayalOS güncel"
+                            else -> "Yeni uygun sürüm yok"
                         },
-                        color = Color.White,
+                        color = homeInk(LocalTheme.current),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("Son kontrol: $checkedText", color = Color(0xFF91A4B8), fontSize = 8.sp)
+                    Text("Son kontrol denemesi: $checkedText", color = homeMuted(LocalTheme.current), fontSize = 8.sp)
                 }
             }
-            if (check?.failed == true) Text(check?.message.orEmpty(), color = Color(0xFFFFA0A0), fontSize = 9.sp)
+            if (check?.failed == true) Text(check?.message.orEmpty(), color = updateErrorColor(), fontSize = 9.sp)
         }
 
         UpdateGlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (isNewer) "YAYIN BİLGİSİ" else "SÜRÜM NOTU", color = hues.a, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                    Text(release?.title ?: if (checking) "Sürüm bilgisi bekleniyor" else "Yeni yayın bulunamadı", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(release?.let { "${it.tag} • ${updateDateLabel(it.publishedAt)}" } ?: (check?.message ?: "Yayın kataloğu kontrol edilmedi."), color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(release?.title ?: if (checking) "Sürüm bilgisi bekleniyor" else "Yeni yayın bulunamadı", color = homeInk(LocalTheme.current), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(release?.let { "${it.tag} • ${updateDateLabel(it.publishedAt)}" } ?: (check?.message ?: "Yayın kataloğu kontrol edilmedi."), color = homeMuted(LocalTheme.current), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 CircularUpdateAction(
                     title = if (externalState == "completed") "İndirildi" else "APK indir",
@@ -347,7 +351,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                         needsInstallPermission -> "APK yükleme izni"
                         pendingInstall -> "Android kurulum"
                         installState == "paused" -> "Kaldığı yerden"
-                        else -> "Kur ve aç"
+                        else -> "Android kurulum"
                     },
                     icon = Icons.Rounded.SystemUpdate,
                     progress = when {
@@ -408,13 +412,13 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 } else transfer.phase
                 Text(detail, color = hues.a, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            if (externalMessage.isNotBlank()) Text(externalMessage, color = Color(0xFF9FB0C1), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (externalMessage.isNotBlank()) Text(externalMessage, color = homeMuted(LocalTheme.current), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (installState in setOf("failed", "paused", "awaiting_confirmation", "confirmation_blocked", "permission_required", "confirmation_missing", "completed") && installMessage.isNotBlank()) {
                 val warnIcon = installState in setOf("failed", "confirmation_blocked", "confirmation_missing", "permission_required")
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(if (warnIcon) Icons.Rounded.Warning else Icons.Rounded.CheckCircle, null,
-                        tint = if (installState == "failed" || installState == "confirmation_missing") Color(0xFFFF8D8D) else if (warnIcon) Color(0xFFFFC875) else hues.a, modifier = Modifier.size(14.dp))
-                    Text(installMessage, color = if (installState == "failed" || installState == "confirmation_missing") Color(0xFFFFA0A0) else Color(0xFFB5C9D9), fontSize = 8.sp)
+                        tint = if (installState == "failed" || installState == "confirmation_missing") updateErrorColor() else if (warnIcon) Color(0xFFFFC875) else hues.a, modifier = Modifier.size(14.dp))
+                    Text(installMessage, color = if (installState == "failed" || installState == "confirmation_missing") updateErrorColor() else homeMuted(LocalTheme.current), fontSize = 8.sp)
                 }
             }
         }
@@ -422,8 +426,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Yenilikler", "Geçmiş", "Raporlar", "Ayarlar").forEachIndexed { index, label ->
                 FocusBox(
-                    Modifier.weight(1f).height(34.dp),
-                    RoundedCornerShape(10.dp),
+                    Modifier.weight(1f).height(42.dp).testTag("update-tab-$index"),
+                    premiumControlShape(LocalTheme.current, 10.dp),
                     selected = selectedTab == index,
                     focusKey = "update_tab_$index",
                     contentId = label,
@@ -432,8 +436,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                 ) { focused ->
                     Box(
                         Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                            .background(if (selectedTab == index || focused) hues.a.copy(alpha = .18f) else Color.White.copy(alpha = .035f))
-                            .border(1.dp, if (selectedTab == index || focused) hues.a.copy(alpha = .72f) else Color.White.copy(alpha = .08f), RoundedCornerShape(10.dp)),
+                            .background(if (selectedTab == index || focused) hues.a.copy(alpha = .18f) else homeInk(LocalTheme.current).copy(alpha = .035f))
+                            .border(1.dp, if (selectedTab == index || focused) hues.a.copy(alpha = .72f) else homeInk(LocalTheme.current).copy(alpha = .08f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -442,8 +446,8 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
                                 1 -> Icons.Rounded.History
                                 2 -> Icons.Rounded.BugReport
                                 else -> Icons.Rounded.Settings
-                            }, null, tint = if (selectedTab == index || focused) Color.White else Color(0xFF93A8BB), modifier = Modifier.size(13.dp))
-                            Text(label, color = if (selectedTab == index || focused) Color.White else Color(0xFFA7B7C7), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }, null, tint = if (selectedTab == index || focused) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current), modifier = Modifier.size(13.dp))
+                            Text(label, color = if (selectedTab == index || focused) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -454,10 +458,7 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
             when (selectedTab) {
                 0 -> UpdateNewsTab(release?.notes.orEmpty())
                 1 -> UpdateHistoryTab(context, installState, installMessage, installProgress, externalProgress)
-                2 -> UpdateReportsTab(context, prefs, shareConsent, { allowed ->
-                    shareConsent = allowed
-                    HayalDiagnostics.setShareConsent(context, allowed)
-                }, installMessage)
+                2 -> UpdateReportsTab(context, prefs, installMessage)
                 else -> UpdateSettingsTab(
                     context, autoCheck, { autoCheck = it; HayalUpdateManager.setAutomaticCheck(context, it) },
                     startupCheck, { startupCheck = it; HayalUpdateManager.setCheckOnStartup(context, it) },
@@ -484,14 +485,10 @@ fun UpdateCenterPage(ui: UiCtx, onBack: () -> Unit) {
 @Composable
 private fun UpdateGlassCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val theme = LocalTheme.current
-    val oceanTheme = theme.id == "ember"
-    Column(
-        modifier.clip(RoundedCornerShape(if (oceanTheme) 22.dp else 18.dp))
-            .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = .18f), Color(0xE511293B), Color(0xE9081B2B), theme.hues.b.copy(alpha = .16f))) else Brush.linearGradient(listOf(Color(0xE51B2B3A), Color(0xE9101D2A), Color(0xE5182632))))
-            .border(1.dp, Brush.horizontalGradient(listOf(theme.hues.a.copy(alpha = if (oceanTheme) .75f else .35f), theme.hues.b.copy(alpha = .48f), theme.hues.c.copy(alpha = .42f))), RoundedCornerShape(if (oceanTheme) 22.dp else 18.dp))
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) { content() }
+    val shape = premiumControlShape(theme, 16.dp)
+    Column(modifier.clip(shape).background(hayalSurfaceBrush(theme))
+        .border(1.dp, hayalOutline(theme), shape).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) { content() }
 }
 
 @Composable
@@ -521,15 +518,15 @@ private fun CircularUpdateAction(
         FocusBox(Modifier.size(size - 13.dp), CircleShape, selected = enabled, enabled = enabled, focusKey = "update_circle", contentId = title, onClick = { if (enabled) onClick() }) { focused ->
             Column(
                 Modifier.fillMaxSize().clip(CircleShape)
-                    .background(if (oceanTheme) Brush.linearGradient(listOf(theme.hues.a.copy(alpha = if (focused) .42f else .27f), Color(0xFF10283A), theme.hues.b.copy(alpha = .24f), theme.hues.c.copy(alpha = .13f))) else Brush.linearGradient(listOf(accent.copy(alpha = if (focused) .45f else .24f), Color(0xFF101B28), accent.copy(alpha = .12f))))
+                    .background(hayalSurfaceBrush(theme, focused))
                     .border(1.dp, if (oceanTheme) Brush.horizontalGradient(listOf(theme.hues.a, theme.hues.b, theme.hues.c, theme.hues.a)) else Brush.horizontalGradient(listOf(accent.copy(alpha = if (focused) 1f else .55f), accent.copy(alpha = if (focused) 1f else .55f))), CircleShape)
                     .padding(3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(icon, null, tint = if (focused) Color.White else accent, modifier = Modifier.size(20.dp))
-                Text(title, color = if (enabled || focused) Color.White else Color(0xFF8696A6), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = if (focused) Color.White else Color(0xFFA9B8C7), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(icon, null, tint = if (focused) homeInk(LocalTheme.current) else accent, modifier = Modifier.size(20.dp))
+                Text(title, color = if (enabled || focused) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = if (focused) homeInk(LocalTheme.current) else homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -541,31 +538,33 @@ private fun UpdateNewsTab(body: String) {
     UpdateGlassCard(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("BU SÜRÜMDE NELER DEĞİŞTİ?", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                Text("${groups.sumOf { it.lines.size }} açıklanmış değişiklik", color = Color(0xFF92A6B9), fontSize = 8.sp)
+                Text("BU SÜRÜMDE NELER DEĞİŞTİ?", color = homeInk(LocalTheme.current), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text("${groups.sumOf { it.lines.size }} açıklanmış değişiklik", color = homeMuted(LocalTheme.current), fontSize = 8.sp)
             }
             Icon(Icons.Rounded.SystemUpdate, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(20.dp))
         }
         if (groups.isEmpty()) {
-            Text("Bu yayın için doğrulanmış sürüm notu bulunmuyor. Eksik bilgiyle özellik veya hata düzeltmesi uydurulmadı.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
+            InfoText("Bu ekranda gösterilebilen yeni yayının doğrulanmış sürüm notu bulunmuyor. Resmî yayın geçmişini aşağıdaki bağlantıdan inceleyebilirsin.", muted = true)
+            val context = LocalContext.current
+            InfoActionButton("Resmî sürümleri aç", Modifier.fillMaxWidth()) { launchHayalInfoLink(context, HayalInformationContent.RELEASES) }
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_news")), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 groups.forEach { group ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = .035f))
+                            .background(homeInk(LocalTheme.current).copy(alpha = .035f))
                             .border(1.dp, LocalTheme.current.hues.a.copy(alpha = .22f), RoundedCornerShape(12.dp))
                             .padding(9.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(group.icon, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(16.dp))
-                            Text(group.title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(group.title, color = homeInk(LocalTheme.current), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         group.lines.forEach { line ->
                             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("•", color = LocalTheme.current.hues.a, fontSize = 10.sp)
-                                Text(line, color = Color(0xFFCDD8E2), fontSize = 9.sp)
+                                Text(line, color = homeInk(LocalTheme.current), fontSize = 12.sp, lineHeight = 17.sp)
                             }
                         }
                     }
@@ -583,13 +582,13 @@ private fun UpdateHistoryTab(context: Context, installState: String, installMess
     UpdateGlassCard(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("İNDİRME GEÇMİŞİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                Text("Her indirme tek kayıt olarak güncellenir.", color = Color(0xFF92A6B9), fontSize = 8.sp)
+                Text("İNDİRME GEÇMİŞİ", color = homeInk(LocalTheme.current), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("Her indirme tek kayıt olarak güncellenir.", color = homeMuted(LocalTheme.current), fontSize = 8.sp)
             }
             Icon(Icons.Rounded.History, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
         }
         if (history.isEmpty()) {
-            Text("Henüz güncelleme indirme işlemi yok.", color = Color(0xFFB1C0CE), fontSize = 9.sp)
+            Text("Henüz güncelleme indirme işlemi yok.", color = homeMuted(LocalTheme.current), fontSize = 9.sp)
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_history")), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 history.chunked(2).forEach { pair ->
@@ -597,25 +596,25 @@ private fun UpdateHistoryTab(context: Context, installState: String, installMess
                         pair.forEach { item ->
                             Column(
                                 Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                    .background(Color.White.copy(alpha = .035f))
-                                    .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(11.dp))
+                                    .background(homeInk(LocalTheme.current).copy(alpha = .035f))
+                                    .border(1.dp, homeInk(LocalTheme.current).copy(alpha = .09f), RoundedCornerShape(11.dp))
                                     .padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.tag, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.tag, color = homeInk(LocalTheme.current), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(when (item.state) {
                                         "downloading" -> "${item.progress}%"
                                         "resuming" -> "Devam"
                                         "awaiting_confirmation" -> "Onay"
-                                        "completed" -> "Kuruldu"
+                                        "completed" -> "Tamamlandı"
                                         "failed" -> "Hata"
                                         "paused" -> "Durdu"
                                         else -> item.state
-                                    }, color = if (item.state == "failed") Color(0xFFFF8D8D) else LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                    }, color = if (item.state == "failed") updateErrorColor() else LocalTheme.current.hues.a, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(item.message, color = Color(0xFFAFC0CF), fontSize = 7.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                Text(SimpleDateFormat("dd.MM HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = Color(0xFF8094A8), fontSize = 7.sp)
+                                Text(item.message, color = homeMuted(LocalTheme.current), fontSize = 7.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text(SimpleDateFormat("dd.MM HH:mm", Locale("tr", "TR")).format(Date(item.updatedAt)), color = homeMuted(LocalTheme.current), fontSize = 7.sp)
                             }
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -630,56 +629,26 @@ private fun UpdateHistoryTab(context: Context, installState: String, installMess
 private fun UpdateReportsTab(
     context: Context,
     prefs: android.content.SharedPreferences,
-    shareConsent: Boolean,
-    onConsentChange: (Boolean) -> Unit,
     installMessage: String
 ) {
-    val report = remember { HayalDiagnostics.crashReport(context) }
-    val hasReport = remember { HayalDiagnostics.hasCrashReport(context) }
-    val rawDetail = prefs.getString("install_status_detail", "").orEmpty()
+    val theme = LocalTheme.current
+    val detail = HayalInformationContent.redactSupportExport(prefs.getString("install_status_detail", "").orEmpty())
     val code = installMessage.substringBefore(" •").takeIf { it.startsWith("UPD-") }.orEmpty()
     UpdateGlassCard(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .035f)).padding(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Rounded.BugReport, null, tint = LocalTheme.current.hues.a, modifier = Modifier.size(16.dp))
-                    Text("UYGULAMA RAPORLARI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                }
-                Text(if (hasReport) "Cihazda çökme / ANR kaydı var." else "Henüz çökme raporu yok.", color = Color(0xFFB9C8D5), fontSize = 8.sp)
-                Text("Rapor cihazda tutulur. Kendiliğinden gönderilmez.", color = Color(0xFF8297AA), fontSize = 7.sp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberHayalScrollState("update_scroll_reports")),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            InformationCard("Güncelleme hata kaydı") {
+                Text(if (code.isBlank()) "Kayıtlı kurulum hata kodu yok." else code,
+                    color = homeInk(theme), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                if (code.isNotBlank()) InfoText(HayalUpdateManager.errorExplanation(code))
+                if (detail.isNotBlank()) InfoText("Android: $detail", muted = true)
+                InfoText("APK'nın doğru mimariye ve kurulu uygulama imzasına uygun olması gerekir. Ağ ve Android paket yükleme iznini kontrol et.", muted = true)
+                InfoActionStrip(listOf(
+                    InfoAction("Resmî GitHub sürümleri") { launchHayalInfoLink(context, HayalInformationContent.RELEASES) },
+                    InfoAction("Hata bildir") { launchHayalInfoLink(context, HayalInformationContent.NEW_ISSUE) }
+                ), "update-report-links")
             }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .035f)).padding(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Rounded.Warning, null, tint = Color(0xFFFFA08E), modifier = Modifier.size(15.dp))
-                    Text("GÜNCELLEME HATASI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                }
-                Text(if (code.isBlank()) "Kayıtlı kurulum hatası yok." else code, color = if (code.isBlank()) Color(0xFFB9C8D5) else Color(0xFFFFA08E), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                if (code.isNotBlank()) Text(HayalUpdateManager.errorExplanation(code), color = Color(0xFFB9C8D5), fontSize = 7.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                if (rawDetail.isNotBlank()) Text("Android: $rawDetail", color = Color(0xFF8297AA), fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (hasReport) {
-            Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_reports")).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .20f)).padding(8.dp)) {
-                Text(report.take(5000), color = Color(0xFFB9C8D5), fontSize = 7.sp)
-            }
-        } else {
-            Text("Uygulama çökmesi, ANR veya Android süreç sonlandırma kaydı oluştuğunda yerel rapor burada gösterilir.", color = Color(0xFF91A5B8), fontSize = 8.sp)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Rapor paylaşım izni", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(if (shareConsent) "Açık • yalnızca sen Paylaş dediğinde" else "Kapalı • cihazdan dışarı çıkmaz", color = Color(0xFF91A5B8), fontSize = 7.sp)
-            }
-            Switch(checked = shareConsent, onCheckedChange = onConsentChange)
-            Spacer(Modifier.width(6.dp))
-            FocusBox(Modifier.size(40.dp), CircleShape, focusKey = "update_share_report", contentId = "update_share_report", onClick = {
-                runCatching {
-                    require(shareConsent) { "Önce rapor paylaşım iznini aç." }
-                    context.startActivity(HayalDiagnostics.createShareIntent(context))
-                }.onFailure { Toast.makeText(context, it.message ?: "Rapor paylaşılamadı.", Toast.LENGTH_LONG).show() }
-            }) { focused ->
-                Icon(Icons.Rounded.Share, "Raporu paylaş", tint = if (focused) Color.White else LocalTheme.current.hues.a, modifier = Modifier.size(18.dp))
-            }
+            InformationCard("Uygulama raporları") { HayalDiagnosticsReview() }
         }
     }
 }
@@ -702,17 +671,17 @@ private fun UpdateSettingsTab(
     onContentCheck: () -> Unit
 ) {
     UpdateGlassCard(Modifier.fillMaxSize()) {
-        Text("GÜNCELLEME TERCİHLERİ", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+        Text("GÜNCELLEME TERCİHLERİ", color = homeInk(LocalTheme.current), fontSize = 11.sp, fontWeight = FontWeight.Black)
         Column(Modifier.weight(1f).verticalScroll(rememberHayalScrollState("update_scroll_settings")), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             GeminiAccessSetting(context, onAccessChanged)
             UpdateSettingRow("Otomatik sürüm kontrolü", "Zamanlanmış kontrol; ağ aç/kapa olayı tetiklemez.", autoCheck, onAutoCheck)
             UpdateSettingRow("Uygulama açılışında kontrol", "Launcher açıldığında bir defa kontrol et.", startupCheck, onStartupCheck)
             UpdateSettingRow("Yalnızca Wi-Fi", "Yalnızca otomatik sürüm kontrollerini sınırlar; elle başlatılan APK indirmesi bağlı Wi-Fi veya mobil ağda çalışır. Bağlantı kesilirse indirme otomatik sürer.", wifiOnly, onWifiOnly)
             UpdateSettingRow("Güncelleme bildirimleri", "Yeni sürüm ve indirme durumlarını bildir.", notifications, onNotifications)
-            HorizontalDivider(color = Color.White.copy(alpha = .10f))
+            HorizontalDivider(color = homeInk(LocalTheme.current).copy(alpha = .10f))
             Text("İÇERİK KATALOG GÜNCELLEMESİ", color = LocalTheme.current.hues.a, fontSize = 9.sp, fontWeight = FontWeight.Black)
-            Text(contentMessage, color = Color(0xFFB6C5D2), fontSize = 8.sp)
-            if (contentLastCheck > 0L) Text("Son kontrol: ${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck))}", color = Color(0xFF8297AA), fontSize = 7.sp)
+            Text(contentMessage, color = homeMuted(LocalTheme.current), fontSize = 8.sp)
+            if (contentLastCheck > 0L) Text("Son kontrol: ${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("tr", "TR")).format(Date(contentLastCheck))}", color = homeMuted(LocalTheme.current), fontSize = 7.sp)
             GlassButton(if (contentChecking) "Katalog kontrol ediliyor…" else "Katalogları kontrol et", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { onContentCheck() }
         }
     }
@@ -727,8 +696,8 @@ private fun UpdateSettingRow(
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(description, color = Color(0xFF91A5B8), fontSize = 7.sp)
+            Text(title, color = homeInk(LocalTheme.current), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

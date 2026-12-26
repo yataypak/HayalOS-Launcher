@@ -70,4 +70,30 @@ class HayCastFileTransferStoreTest {
         assertFalse(HayTvPhoneRemote.isTransferOwnedBy("", ""))
         assertFalse(HayTvPhoneRemote.isTransferOwnedBy("device-a", ""))
     }
+
+    @Test fun ownerAndDirectionPersistAndBoundedDownloadCannotCrossDevices() = withStore { root, store ->
+        val item = store.begin("document.pdf", "application/pdf", 4, owner = "phone-a", outgoing = true)
+        store.append(item.id, 0, byteArrayOf(1,2,3,4))
+        store.complete(item.id)
+        val restored = HayCastFileTransferStore(root)
+        assertTrue(restored.isOutgoing(item.id))
+        assertTrue(restored.ownedBy(item.id, "phone-a"))
+        assertFalse(restored.ownedBy(item.id, "phone-b"))
+        assertFalse(restored.ownedBy(item.id, ""))
+        assertArrayEquals(byteArrayOf(2,3), restored.readChunk(item.id, "phone-a", 1, 2))
+        assertThrows(IllegalArgumentException::class.java) { restored.readChunk(item.id, "phone-b", 0, 1) }
+        assertThrows(IllegalArgumentException::class.java) { restored.readChunk(item.id, "phone-a", 4, 1) }
+        assertThrows(IllegalArgumentException::class.java) { restored.readChunk(item.id, "phone-a", 0, 300000) }
+        assertEquals(1, restored.completedFiles().size)
+        assertTrue(restored.deleteCompletedFileById(item.id))
+        assertFalse(restored.ownedBy(item.id, "phone-a"))
+    }
+
+    @Test fun rejectsTraversalMimeMismatchAndExecutablesOutsideAllowlist() = withStore { _, store ->
+        assertThrows(IllegalArgumentException::class.java) { store.begin("../bad.apk", "application/octet-stream", 5) }
+        assertThrows(IllegalArgumentException::class.java) { store.begin("x.apk", "image/png", 5) }
+        assertThrows(IllegalArgumentException::class.java) { store.begin("evil.html", "text/html", 5) }
+        assertTrue(store.begin("good.apk", "application/vnd.android.package-archive", 5, owner = "a").id.isNotBlank())
+        assertTrue(store.begin("link.url", "text/plain", 5, owner = "a").id.isNotBlank())
+    }
 }

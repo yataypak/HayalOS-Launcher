@@ -110,10 +110,10 @@ fun ThemeExtraWidgets(ui: UiCtx, theme: AppTheme, compact: Boolean = false) {
 }
 
 @Composable
-fun HomeLayout(ui: UiCtx, theme: AppTheme) {
+fun HomeLayout(ui: UiCtx, theme: AppTheme, showRadio: Boolean = false, onExpandRadio: () -> Unit = {}) {
     // Ana gezinme menüsü ReferenceTvHome içinde zaten bulunuyor.
     // Burada ikinci bir sol menü oluşturmuyoruz; tüm ekranlarda aynı tema korunur.
-    ReferenceTvHome(ui, theme)
+    ReferenceTvHome(ui, theme, showRadio, onExpandRadio)
 }
 
 @Composable

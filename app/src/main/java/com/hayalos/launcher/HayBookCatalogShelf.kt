@@ -23,7 +23,10 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.*
 
 @Composable internal fun HayBookCatalogShelf(wide:Boolean,books:List<HayBookRecord>,onDownload:(HayBookCatalog)->Unit,onInstall:(HayBookCatalog)->Unit=onDownload){
-    val ctx=LocalContext.current;val gold=Color(0xFFE9C17B);val ink=Color(0xFFF5E6D0);val muted=Color(0xFFBDAA90)
+    val ctx=LocalContext.current
+    val layout=LocalHayBookLayout.current
+    val palette=LocalHayBookPalette.current
+    val gold=palette.accent;val ink=palette.ink;val muted=palette.muted
     var local by remember{mutableStateOf<List<HayBookCatalog>>(emptyList())}
     var online by remember{mutableStateOf<List<HayBookCatalog>>(emptyList())}
     var remote by rememberSaveable{mutableStateOf(true)}
@@ -58,11 +61,11 @@ import kotlinx.coroutines.*
     val pageSize=if(wide)12 else 16;val maxPages=if(remote){val n=if(wiki)24 else 32;((count+n-1)/n).coerceAtLeast(1)} else ((filtered.size+pageSize-1)/pageSize).coerceAtLeast(1)
     val currentPage=if(remote)page else page.coerceIn(1,maxPages)
     val shown=if(remote)online else filtered.drop((currentPage-1)*pageSize).take(pageSize)
-    val columns=if(wide)3 else 2
+    val columns=if(layout.topCategories)layout.gridColumns(wide) else if(wide)3 else 2
     Text((if(remote)"Çevrimiçi sonuçlar" else filtered.size.toString()+" kayıt")+" • Sayfa "+currentPage+" / "+maxPages,color=muted,fontSize=11.sp)
     if(status.isNotBlank())Text(status,color=muted,fontSize=11.sp)
     if(shown.isEmpty()&&status.isBlank())Text("Eşleşen kitap kaydı yok. Aramayı veya filtreyi değiştir.",color=muted,fontSize=12.sp)
-    shown.chunked(columns).forEach{row->Column(Modifier.fillMaxWidth().background(Color(0xFF3B2517),RoundedCornerShape(5.dp))){
+    shown.chunked(columns).forEach{row->Column(Modifier.fillMaxWidth().background(if(layout==HayBookLayout.LEGACY)Color(0xFF3B2517) else palette.panel,RoundedCornerShape(5.dp))){
         Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){row.forEach{item->
             val installed=HayBookLibrary.findInstalledMatch(books,item)!=null
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
@@ -76,7 +79,7 @@ import kotlinx.coroutines.*
             BookKey(if(installed)"OKU" else "İNDİRMEYİ DENE",if(installed)Icons.Rounded.MenuBook else Icons.Rounded.Download,Modifier.fillMaxWidth()){if(installed)onDownload(item)else onInstall(item)}
             }
         };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}
-        Box(Modifier.fillMaxWidth().height(6.dp).background(Brush.verticalGradient(listOf(Color(0xFFC1884B),Color(0xFF704420),Color(0xFF2D160C)))))
+        Box(Modifier.fillMaxWidth().height(if(layout==HayBookLayout.LEGACY||layout==HayBookLayout.NOVA)6.dp else 3.dp).background(Brush.verticalGradient(if(layout==HayBookLayout.LEGACY||layout==HayBookLayout.NOVA)listOf(Color(0xFFC1884B),Color(0xFF704420),Color(0xFF2D160C)) else listOf(palette.edge,palette.surface))))
     }}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){BookKey("Önceki",Icons.Rounded.SkipPrevious,Modifier.weight(1f)){page=(currentPage-1).coerceAtLeast(1)};BookKey("Sonraki",Icons.Rounded.SkipNext,Modifier.weight(1f)){page=(currentPage+1).coerceAtMost(maxPages)}}
     Text("Kitaplar seçildiğinde indirilir. Gutenberg kamu malı durumu ABD'ye göredir; yerel telif koşullarını kontrol edin. Hazır katalog kategorileri başlık ve yazara göre eşleştirilmiştir.",color=muted,fontSize=10.sp)

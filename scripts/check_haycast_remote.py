@@ -60,12 +60,28 @@ assert "gamepad_l3" in html and "axis_" in html
 # Premium layouts must retain every control group and restore the original order.
 assert "function arrangeRemote(style)" in html
 assert "arrangeRemote(p.style)" in html
-for mode in ("classic", "orbit", "mosaic", "frost"):
-    match = re.search(r"\b" + mode + r":\[([^\]]+)\]", html)
+layouts = ("classic", "orbit", "mosaic", "frost", "nova-command", "mosaic-pro", "ivory-lounge")
+orders = []
+for mode in layouts:
+    match = re.search(r"(?:\b|['\"])" + re.escape(mode) + r"(?:['\"])?\s*:\[([^\]]+)\]", html)
     assert match, mode
     groups = re.findall(r"'([^']+)'", match.group(1))
     assert len(groups) == 9 and len(set(groups)) == 9, mode
+    orders.append(tuple(groups))
     assert set(groups) == {".session", ".v8system", ".v8main", ".v8split", ".v8input", ".v8media", "#haybookRemote", ".v8tools", ".remote-feedback"}, mode
+
+assert len(set(orders)) == len(layouts), "Premium layouts must have different reading orders"
+styles = re.search(r"prefChoices=\{style:\[([^\]]+)\]", html)
+assert styles and set(re.findall(r"'([^']+)'", styles.group(1))) == {
+    "3d", "flat", "glass", "orbit", "mosaic", "frost", "nova-command", "mosaic-pro", "ivory-lounge"
+}
+for mode in layouts[-3:]:
+    assert f'data-premium-layout="{mode}"' in html
+    assert f"['{mode}','" in html, f"Missing saved/visible style option: {mode}"
+    assert f'"skin-{mode}"' in Path("app/src/main/java/com/hayalos/launcher/HayCastApprovedLayout.kt").read_text(encoding="utf-8")
+assert 'localPair' in html and 'preferredStyle' in html
+assert 'HayCastApprovedLayout.pairingUrl' in Path("app/src/main/java/com/hayalos/launcher/PhoneEditCenter.kt").read_text(encoding="utf-8")
+print("Validated nine remote styles, seven distinct control orders, and theme-aware QR links.")
 
 # Automatic preview must honor TV preferences without disabling manual captures.
 assert "api('/screen?preview=1')" in html

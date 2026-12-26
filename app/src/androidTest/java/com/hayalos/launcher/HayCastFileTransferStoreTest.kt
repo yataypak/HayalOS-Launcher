@@ -239,16 +239,40 @@ class HayCastFileTransferStoreTest {
         val root = temporaryRoot()
         try {
             val store = HayCastFileTransferStore(root)
-            val transfer = store.begin("../../özel video.mp4", "video/mp4", 1)
+            // Reject paths instead of silently converting them to leaf names.
+            val rejected = listOf(
+                "../../özel video.mp4" to "video/mp4",
+                "..\\payload.apk" to "application/vnd.android.package-archive",
+                "/absolute.mp4" to "video/mp4",
+                "payload.exe" to "application/octet-stream",
+                "payload.apk" to "image/png"
+            )
+            rejected.forEach { (name, mime) ->
+                try {
+                    store.begin(name, mime, 1, owner = "phone-a")
+                    fail("Unsafe path or unsupported file type must be rejected: $name")
+                } catch (_: IllegalArgumentException) {
+                    // Expected. Nothing must be staged for rejected input.
+                }
+            }
+            assertTrue(store.activeTransfers().isEmpty())
+            assertTrue(store.completedFiles().isEmpty())
+            assertTrue(root.listFiles().orEmpty().none { it.isFile })
+
+            val transfer = store.begin("özel video.mp4", "video/mp4", 1)
             assertEquals("özel video.mp4", transfer.fileName)
             assertTrue(store.cancel(transfer.id))
 
-            try {
-                store.begin("payload.apk", "application/vnd.android.package-archive", 12)
-                fail("Executable/package uploads must be rejected")
-            } catch (_: IllegalArgumentException) {
-                // Expected.
-            }
+            // The new HayCast supports APK transfer as private, device-owned
+            // data; staging does not execute or install it.
+            val apk = store.begin("approved-file.apk", "application/vnd.android.package-archive", 1, owner = "phone-a")
+            store.append(apk.id, 0, byteArrayOf(42))
+            val staged = store.complete(apk.id)
+            assertEquals(File(root, "received"), staged.parentFile)
+            assertEquals("approved-file.apk", apk.fileName)
+            assertTrue(store.ownedBy(apk.id, "phone-a"))
+            assertFalse(store.ownedBy(apk.id, "phone-b"))
+            assertTrue(store.deleteCompletedFileById(apk.id))
         } finally {
             root.deleteRecursively()
         }

@@ -140,6 +140,11 @@ internal data class ReferenceShelfBook(
     title:String,icon:ImageVector,books:List<ReferenceShelfBook>,row:Int,
     height:Dp,wide:Boolean,atlas:ImageBitmap?,hint:String="",firstFocus:FocusRequester?=null,onMore:()->Unit
 ){
+    val layout=LocalHayBookLayout.current
+    if(layout.topCategories || layout.readingSidebar){
+        ModernReferenceShelf(title,icon,books,wide,hint,firstFocus,onMore,layout)
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF180B05))){
         val w=maxWidth
         val ledge=if(wide)9.dp else 10.dp
@@ -168,5 +173,66 @@ internal data class ReferenceShelfBook(
         if(hint.isNotBlank()&&books.isEmpty())Text(hint,color=shelfGold,fontSize=9.sp,maxLines=1,modifier=Modifier.align(Alignment.BottomStart).padding(start=7.dp,bottom=ledge+2.dp).background(Color(0xB0201008)).padding(3.dp))
         ShelfWood(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ledge),edge=true)
 
+    }
+}
+
+/** The launcher themes share real shelf data and the original book-open action. */
+@Composable private fun ModernReferenceShelf(
+    title:String,icon:ImageVector,books:List<ReferenceShelfBook>,wide:Boolean,hint:String,
+    firstFocus:FocusRequester?,onMore:()->Unit,layout:HayBookLayout
+){
+    val palette=LocalHayBookPalette.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.surface)
+        .border(1.dp,palette.edge,RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
+        if(books.isEmpty()){
+            Text(hint.ifBlank{"Bu bölümde henüz kitap yok."},color=palette.muted,fontSize=12.sp,modifier=Modifier.padding(6.dp))
+        } else if(layout.topCategories){
+            val columns=layout.gridColumns(wide)
+            books.chunked(columns).forEachIndexed{rowIndex,row->
+                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    row.forEachIndexed{columnIndex,book->
+                        ModernBookCard(book,Modifier.weight(1f).height(if(wide)174.dp else 158.dp)
+                            .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),false,"$title|$rowIndex|$columnIndex")
+                    }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_ivory_$title")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                books.forEachIndexed{i,book->
+                    ModernBookCard(book,Modifier.width(if(wide)210.dp else 178.dp).height(124.dp)
+                        .then(if(i==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),true,"$title|$i")
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun ModernBookCard(book:ReferenceShelfBook,modifier:Modifier,horizontal:Boolean,identity:String){
+    val palette=LocalHayBookPalette.current
+    val shape=RoundedCornerShape(if(horizontal)10.dp else 13.dp)
+    FocusBox(modifier,shape,selected=book.selected,bareSurface=true,showFocusBorder=false,
+        focusKey="book_ref",contentId="modern_$identity|${book.title}|${book.author}",onClick=book.open){focused->
+        val cardModifier=Modifier.fillMaxSize().clip(shape).background(if(focused)lerp(palette.panel,palette.accent,.12f) else palette.panel)
+            .border(if(focused)2.dp else 1.dp,if(focused||book.selected)palette.accent else palette.edge,shape).padding(7.dp)
+        val cover:@Composable (Modifier)->Unit={m->
+            Box(m.clip(RoundedCornerShape(5.dp))){
+                BookCover(HayBookRecord("cover",book.title,book.author,"txt",""),Modifier.fillMaxSize())
+                if(book.cover!=null)AsyncImage(book.cover,book.title,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+            }
+        }
+        val labels:@Composable (Modifier)->Unit={m->
+            Column(m,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(book.title,color=palette.ink,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                if(book.author.isNotBlank())Text(book.author,color=palette.muted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(book.badge.isNotBlank())Text(book.badge,color=palette.accent,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+        }
+        if(horizontal)Row(cardModifier,horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+            cover(Modifier.width(70.dp).fillMaxHeight());labels(Modifier.weight(1f))
+        }else Column(cardModifier,verticalArrangement=Arrangement.spacedBy(4.dp)){
+            cover(Modifier.weight(1f).fillMaxWidth());labels(Modifier.fillMaxWidth())
+        }
     }
 }

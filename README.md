@@ -10,7 +10,24 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 [![APK](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/yataypak/HayalOS-Launcher/actions/workflows/android.yml)
 [![Ön sürüm](https://img.shields.io/github/v/release/yataypak/HayalOS-Launcher?include_prereleases&filter=v*-ci.*)](https://github.com/yataypak/HayalOS-Launcher/releases)
 
-**[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [GitHub sürümleri](https://github.com/yataypak/HayalOS-Launcher/releases)
+<p align="center">
+  <a href="https://github.com/yataypak/HayalOS-Launcher/releases"><img alt="APK indir" src="https://img.shields.io/badge/APK-%C4%B0ndir-187a50?style=for-the-badge"></a>
+  <a href="https://github.com/yataypak/HayalOS-Launcher/releases/tag/latest-pwa"><img alt="PWA kumanda" src="https://img.shields.io/badge/HayCast-PWA-274b77?style=for-the-badge"></a>
+  <a href="docs/HAYALOS-TAM-UYGULAMA-REHBERI.md"><img alt="Kullanım kılavuzu" src="https://img.shields.io/badge/Kullan%C4%B1m-K%C4%B1lavuzu-a77a31?style=for-the-badge"></a>
+  <a href="https://github.com/yataypak/HayalOS-Launcher/issues"><img alt="Destek ve hata bildir" src="https://img.shields.io/badge/Destek-Hata%20bildir-3b4252?style=for-the-badge"></a>
+</p>
+
+**[hayalos.tech](https://hayalos.tech)** · [Tanıtım](docs/promotion/README_TR.md) · [İletişim: info@hayalos.tech](mailto:info@hayalos.tech) · [Kaynak kod ve sürümler](https://github.com/yataypak/HayalOS-Launcher/releases)
+
+## Tasarım koleksiyonu
+
+[![12 tema • tanıtım](https://img.shields.io/badge/12_Tema-Tan%C4%B1t%C4%B1m-0D7278?style=for-the-badge)](docs/promotion/README_TR.md) [![Player tasarımları](https://img.shields.io/badge/HayPlayer-Yerle%C5%9Fimler-7550B7?style=for-the-badge)](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) [![Radyo barı](https://img.shields.io/badge/HayRadio-Mini_Player-A87A30?style=for-the-badge)](docs/HAYRADIO_MINI.md)
+
+| Hayal Aurora TV | Hayal Gold Vista |
+| :---: | :---: |
+| ![Hayal Aurora TV tasarım konsepti](docs/promotion/assets/designs/aurora-tv.webp) | ![Hayal Gold Vista tasarım konsepti](docs/promotion/assets/designs/gold-vista.webp) |
+
+*Onaylı tasarım konseptleri; gerçek APK ekran görüntüsü değildir. [Tüm 12 temanın görsel tanıtımı](docs/promotion/README_TR.md), [HTML tanıtım dosyası](docs/promotion/index.html) ve [doğrulanmış APK ekranları](#gerçek-ekran-görüntüleri) ayrı sunulur.*
 
 ## Güncel özellikler
 
@@ -18,29 +35,35 @@ HayalOS Launcher, Android TV’de uygulamaları, film ve dizi raflarını, TV ve
 
 Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-| 23 tema | 6 kumanda görünümü | 3 Player görünümü | 419 ayar katalog satırı |
+| 12 tema | 9 kumanda görünümü | 7 ortak + temaya özel Player görünümü | 419 ayar katalog satırı |
 | --- | --- | --- | --- |
-| Aurora Glass, Obsidian Cinema, Solar Luxe | Klasik ve premium PWA seçenekleri | Klasik / Cinema Glass / Canlı Merkez | Denetim kapsamı |
+| Nova Command, Mosaic Pro, Ivory Lounge | Klasik ve premium PWA seçenekleri | Atlas / Prism / Signature / İçeriğe Özel ve önceki düzenler | Denetim kapsamı |
 
-### 23 tema ve kişiselleştirme
+### 12 tema ve kişiselleştirme
 
-Aurora Glass, Obsidian Cinema ve Solar Luxe yeni düzen seçenekleridir. Önceki 20 tema korunur. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+12 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV ve Hayal Gold Vista. Son beş tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
-Ayarlar Merkezi’nde Klasik, Cinema Glass veya Canlı Merkez seçilebilir. Canlı Merkez geniş ekranlarda kanal şeridini altta, yayın akışını sağda gösterir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri bu dalın kaynak kodundadır. Kaynak desteği gereklidir.
+Ayarlar Merkezi’nde Klasik, Cinema Glass, Canlı Merkez, Atlas, Prism, Signature ve İçeriğe Özel seçilebilir; önceki tema düzenleri de korunur. İçeriğe Özel, canlı TV için EPG ve kanal listesi, film için zaman çizgisi ve içerik kartları, dizi için gerçek sezon/bölüm seçimini otomatik düzenler. Canlı Merkez geniş ekranlarda kanal şeridini altta, yayın akışını sağda gösterir. TV, film, dizi ve radyo, kaynak yönetimi, EPG, favoriler, kalite, ses dili, altyazı, hız, PIP, kontrol kilidi ve izinli yayınlarda kayıt seçenekleri bu dalın kaynak kodundadır. Kaynak desteği gereklidir. Yeni dört sekmeli Kaynak Merkezi, arama, katalog istatistikleri, erişim testi, yedekleme ve son silmeyi geri alma; profil bazlı favori mozaiği ve EPG hatırlatıcıları içerir. [İçeriğe özel Player düzenleri](docs/HAYPLAYER_ADAPTIVE_LAYOUTS.md) · [HayRadio Mini](docs/HAYRADIO_MINI.md).
+
+HayRadio Mini üst/alt şerit ve sol/sağ panel olarak çalışır. Gece modu, uyku zamanlayıcısı, yetkili HayCast komutları, desteklenen Türkçe ses kontrolü ve isteğe bağlı ölçüm vardır. Günlük alarm kullanıcıya bildirim verir; HayalOS dışındayken gizli oynatma başlatmaz.
 
 ### HayBook
 
 Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konumu, sesli okuma, kitap vitrini ve seçili kitap detayları. PDF/OCR ve çeviri için uygun bileşen gerekebilir.
 
-### HayCast ve PWA v73 (kaynak)
+### HayCast ve PWA v77 (kaynak)
 
-QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Üç eski ve üç yeni kumanda görünümü: Aurora Yörünge, Mozaik Kontrol Merkezi ve Solar Buzlu Cam. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
-419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kompakt kategoriler, arama, geri alma, ayar kalıcılığı, fiziksel Menü/Geri kodları ve odak geçişleri için geliştirmeler var.
+419 katalog satırı hedeflenen otomatik denetim kapsamındadır; bu sayı doğrulanmış bağımsız özellik sayısı değildir. Kategoriler bileşene göre ayrılır; arama, kapsamlı uzun basma düzenleyicileri, geri alma, sıfırlama onayı, ayar kalıcılığı ve kumanda odak geçişleri desteklenir.
+
+### Kurulum, sistem araçları ve Galeri
+
+Gelişmiş 10 adımlı kurulum; tema uyumlu maskot, gerçek izin ve bileşen durumları. Sistem sağlık merkezi, son kullanım ile süreç kanıtlarını ayıran uygulama yönetimi, izinli telefondan TV'ye ve TV'den telefona dosya/ekran paylaşımı. Hayal Galeri, özgün yerel sanat, fotoğraf slaytları, çerçeve, parlaklık ve Android ekran koruyucu seçenekleri sunar. Uygulama kapatma, ekran paylaşımı ve sistem kurulumunda Android onayı ve donanım desteği gerekir.
 
 ### Modüler altyapı
 
@@ -50,33 +73,14 @@ PDF, OCR, çeviri ve ses tanıma gibi ihtiyaç duyulan imzalı bileşenler ayrı
 
 ## Gerçek ekran görüntüleri
 
-Görseller gerçek emülatör ve yerel Chromium çekimleridir. Mevcut temalar, sınav merkezi, telefon ana ekranı ve klasik PWA görünümü örnek olarak korunur. Yeni premium tasarımların son APK çekimleri henüz eklenmedi. Film/kanal görselleri abonelik veya yayın hakkı anlamına gelmez.
+Aşağıdaki galeri yalnızca imzalı APK'dan alınan, sürüm ve SHA-256 bilgisi doğrulanmış Android TV/telefon emülatör çekimleri ile APK'nın içindeki gerçek PWA Chromium çekimleriyle otomatik güncellenir. Fiziksel TV ekranı veya canlı bağlantı testi yapıldığı anlamına gelmez.
 
-<details><summary>Mistik teması</summary>
+<!-- gallery-start -->
+Yeni imzalı sürümün tüm ekran çekimleri doğrulanıyor. Tamamlanan set, sürüm ve çekim bilgileriyle burada yayımlanacaktır.
+<!-- gallery-end -->
 
-![Mistik teması](docs/promotion/assets/themes/skin-mystic.webp)
-
-</details>
-
-<details><summary>Ayarlar Merkezi</summary>
-
-![Ayarlar Merkezi](docs/promotion/assets/themes/skin-mystic-settings.webp)
-
-</details>
-
-<details><summary>Sınav Merkezi</summary>
-
-![Sınav Merkezi](docs/promotion/assets/screenshots/exam.webp)
-
-</details>
-
-<details><summary>Telefon ana ekranı</summary>
-
-![Telefon ana ekranı](docs/promotion/assets/screenshots/home.png)
-
-</details>
-
-[20 mevcut temanın ana ekran ve ayar galerisi](docs/promotion/assets/themes/README.md) · [Üç yeni PWA görünümünün Chromium test görselleri](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654) (süreli CI arşivi)
+[Önceki emülatör referansları ve onaylı tema seçkisi](docs/promotion/assets/themes/README.md) · [Eski PWA görüntüleri](docs/screenshots/pwa-v71/)
+Önceki sürümlerdeki tarihsel görseller yeni APK'nın ekranı olarak gösterilmez.
 
 ## Android 8 ve üzeri için APK
 
@@ -124,7 +128,7 @@ Geniş ekranlarda kategori menüsünü, dikey telefonda kategori sayfasını kul
 - Android 13 temel çalışma zamanı ve aynı commit'in Android testleri yayın için zorunludur. Bağımsız fragman testinin sonuçları ayrıca raporlanır.
 - Bazı TV modelleri Home, Menü ve Geri tuşlarını işletim sisteminde yakalar. Fiziksel Mi Box, Mi Stick, Fire TV ve telefon doğrulamaları eksik.
 - Kanal ve radyo listelerinin ulaşılabilirliği, kalitesi ve yeniden sunum izinleri sağlayıcıya bağlıdır. Bağlantı kontrolü bir izin belgesi değildir.
-- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare Workers üzerinde canlıya alındı. [Röle sağlık adresi](https://haycast-relay.hayalos-relay.workers.dev/health); v73 yeni kaynak sürümüdür; canlı dağıtımı ve gerçek TV/telefon bağlantı testi bekliyor.
+- Mobil tarayıcılarda ekran aktarımı, mikrofon ve kurulum desteği değişir. HayCast v72, 24 Aralık 2026 tarihinde Cloudflare Workers üzerinde canlıya alındı. [Röle sağlık adresi](https://haycast-relay.hayalos-relay.workers.dev/health); v76 güncel kaynak sürümüdür; canlı dağıtımı ve gerçek TV/telefon bağlantı testi bekliyor.
 - Google Drive için Android OAuth istemcisi ve ilgili imza kaydı gerekir. PDF, OCR ve çeviri bileşenleri uygun sürüm ve mimari gerektirir.
 
 [Yol haritası](docs/ROADMAP_MASTER.md) · [Görev kaydı](docs/MASTER_GELISTIRME_TAKIBI.md) · [Proje durumu](PROJECT_STATUS.md) · [Sürüm notları](docs/promotion/RELEASE_NOTES.md)

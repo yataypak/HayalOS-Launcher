@@ -61,7 +61,12 @@ internal fun DetailButton(
 ) {
     val theme = LocalTheme.current
     val accent = theme.hues.a
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(when(theme.id) {
+        "skin-nova-command" -> 10.dp
+        "skin-mosaic-pro" -> 16.dp
+        "skin-ivory-lounge" -> 8.dp
+        else -> 999.dp
+    })
     val isIconOnly = label.isBlank()
     FocusBox(
         modifier = modifier
@@ -102,7 +107,7 @@ internal fun DetailButton(
                 .clip(shape)
                 .background(bgColor)
                 .border(if (focused) 2.dp else 1.dp, borderColor, shape)
-                .padding(horizontal = if (isIconOnly) 10.dp else 16.dp, vertical = 9.dp),
+                .padding(horizontal = if (isIconOnly) 10.dp else 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -134,12 +139,18 @@ internal fun DetailIconCircle(
 ) {
     val theme = LocalTheme.current
     val accent = theme.hues.a
+    val iconShape = when(theme.id) {
+        "skin-nova-command" -> RoundedCornerShape(8.dp)
+        "skin-mosaic-pro" -> RoundedCornerShape(12.dp)
+        "skin-ivory-lounge" -> RoundedCornerShape(6.dp)
+        else -> CircleShape
+    }
     FocusBox(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(48.dp)
             .testTag(focusKey.ifBlank { "detail_icon" }),
-        shape = CircleShape,
+        shape = iconShape,
         bareSurface = true,
         scaleOnFocus = true,
         focusKey = focusKey.ifBlank { buildStableFocusKey("detail_icon", contentDescription, contentId) },
@@ -151,7 +162,7 @@ internal fun DetailIconCircle(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(4.dp)
-                .clip(CircleShape)
+                .clip(iconShape)
                 .background(
                     when {
                         focused -> surfaceTint.copy(alpha = if (theme.light) 0.18f else 0.24f)
@@ -166,7 +177,7 @@ internal fun DetailIconCircle(
                         selected -> accent
                         else -> surfaceTint.copy(alpha = 0.20f)
                     },
-                    shape = CircleShape
+                    shape = iconShape
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -390,7 +401,7 @@ internal fun DetailEpisodeCard(
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(30.dp))
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(30.dp))
                 }
                 Box(
                     modifier = Modifier

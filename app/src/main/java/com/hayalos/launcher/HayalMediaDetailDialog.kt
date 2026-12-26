@@ -44,6 +44,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private fun openExternalSearch(context: Context, title: String) {
+    runCatching {
+        val query = "https://www.justwatch.com/tr/arama?q=" + Uri.encode(title)
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(query)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { Toast.makeText(context, "Bağlantı açılamadı", Toast.LENGTH_SHORT).show() }
+}
+
 @Composable
 internal fun HayalMediaDetailDialog(
     media: MosaicMediaEntry,
@@ -104,6 +111,7 @@ internal fun HayalMediaDetailDialog(
 
     var showEpisodes by remember(activeMedia.id) { mutableStateOf(false) }
     var season by remember(activeMedia.id) { mutableIntStateOf(1) }
+    var highlightedEpisode by remember(activeMedia.id) { mutableIntStateOf(-1) }
     var showCast by remember(activeMedia.id) { mutableStateOf(false) }
     var synopsis by remember(activeMedia.id) { mutableStateOf(false) }
     var sources by remember(activeMedia.id) { mutableStateOf(listOf(activeMedia)) }
@@ -120,7 +128,8 @@ internal fun HayalMediaDetailDialog(
     var infoDialog by remember(activeMedia.id) { mutableStateOf(false) }
 
     val listKey = activeMedia.kind + "|" + activeMedia.id
-    var favorite by remember(activeMedia.id) {
+    val mediaFavoriteProfile = AdvancedPrefs.get(ctx).profile
+    var favorite by remember(activeMedia.id, mediaFavoriteProfile) {
         mutableStateOf(
             if (live) IptvVault.isFavorite(IptvVault.favorites(ctx), activeMedia.sourceItemId.ifBlank { activeMedia.id }, activeMedia.sourceId)
             else prefs.getBoolean("fav.$listKey", false)
@@ -131,8 +140,8 @@ internal fun HayalMediaDetailDialog(
     val resumeEntry = remember(activeMedia.id, chosen.sourceId, chosen.sourceItemId) {
         if (live) null
         else HayTvWatchHistory.read(ctx).firstOrNull {
-            (chosen.sourceId.isNotBlank() && it.sourceId == chosen.sourceId && it.itemId == chosen.sourceItemId) ||
-                it.title.equals(activeMedia.title, ignoreCase = true)
+            chosen.sourceId.isNotBlank() && chosen.sourceItemId.isNotBlank() &&
+                it.sourceId == chosen.sourceId && it.itemId == chosen.sourceItemId
         }?.takeIf { it.positionMs > 10_000L && it.durationMs > 30_000L }
     }
 
@@ -290,9 +299,17 @@ internal fun HayalMediaDetailDialog(
     }
 
     fun toggleFavorite() {
-        favorite = !favorite
-        if (live) IptvVault.toggleFavorite(ctx, activeMedia.sourceItemId.ifBlank { activeMedia.id }, activeMedia.sourceId)
-        else prefs.edit().putBoolean("fav.$listKey", favorite).apply()
+        if (live) {
+            if (mediaFavoriteProfile == HayalProfile.GUEST) {
+                android.widget.Toast.makeText(ctx, "Misafir profilinde favoriler saklanmaz.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            val itemId = activeMedia.sourceItemId.ifBlank { activeMedia.id }
+            favorite = IptvVault.isFavorite(IptvVault.toggleFavorite(ctx, itemId, activeMedia.sourceId), itemId, activeMedia.sourceId)
+        } else {
+            favorite = !favorite
+            prefs.edit().putBoolean("fav.$listKey", favorite).apply()
+        }
     }
 
     fun dismissOrPop() {
@@ -467,7 +484,11 @@ internal fun HayalMediaDetailDialog(
         val titles = listOf(activeMedia.title, metadata?.originalTitle.orEmpty(), metadata?.turkishTitle.orEmpty()).filter { it.isNotBlank() }
         val year = metadata?.year.orEmpty().ifBlank { activeMedia.releaseYear }
         suspend fun scan() = withContext(Dispatchers.IO) {
-            HayTvHomeIndex.get(ctx).matchDetails(activeMedia.kind, titles, year, imdb).map { item ->
+            HayTvHomeIndex.get(ctx).matchDetails(activeMedia.kind, titles, year, imdb).filter { item ->
+                HAYALOS_BUILTIN_IPTV_SOURCES.firstOrNull { it.id == item.sourceId }?.let {
+                    HayTvSourceConsent.builtInAllowed(ctx, it)
+                } ?: true
+            }.map { item ->
                 activeMedia.copy(
                     id = item.id, title = item.title, sourceId = item.sourceId, sourceItemId = item.id,
                     sourceName = item.sourceName, subtitle = item.group, artwork = item.logo,
@@ -570,7 +591,29 @@ internal fun HayalMediaDetailDialog(
         .ifEmpty { activeMedia.cast.split(',').map { it.trim() }.filter { it.isNotBlank() }.map { DetailActor(it) } }
     val description = if(synopsisLanguage=="tr")synopsisSource else translatedSynopsis
 
+    fun canOpen(item: MosaicMediaEntry): Boolean {
+        val allowed = HAYALOS_BUILTIN_IPTV_SOURCES.firstOrNull { it.id == item.sourceId }?.let {
+            HayTvSourceConsent.builtInAllowed(ctx, it)
+        } ?: true
+        return allowed && MediaDetailPresentation.canOpen(
+            item.sourceId, item.sourceItemId, item.packageName, item.intentUri, item.streamUrl
+        )
+    }
+    val canOpenChosen = canOpen(chosen)
+    val canRecordChosen = live && chosen.sourceId.isNotBlank() && chosen.sourceItemId.isNotBlank() && canOpenChosen
+    val playableSources = sources.filter(::canOpen)
+    val primaryLabel = MediaDetailPresentation.playLabel(
+        canOpenChosen, live, isSeries, resumeEntry != null,
+        chosen.intentUri.startsWith("https://www.justwatch.com/")
+    )
+
     fun play() {
+        if (!canOpenChosen) {
+            stopTrailer()
+            if (live) infoDialog = true
+            else openExternalSearch(ctx, title)
+            return
+        }
         stopTrailer()
         onDismiss()
         onPlay(chosen)
@@ -1063,6 +1106,7 @@ internal fun HayalMediaDetailDialog(
     }
 
     val detailSectionId = "media_detail_${activeMedia.id}"
+    val dialogShape = RoundedCornerShape(MediaDetailPresentation.layout(theme.id, 0f, 0f).radius.dp)
     Dialog(
         onDismissRequest = { dismissOrPop() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1073,13 +1117,14 @@ internal fun HayalMediaDetailDialog(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize(0.96f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(dialogShape)
                     .background(homeBackgroundBrush(theme))
-                    .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                    .border(1.dp, (if (theme.light) Color.Black else Color.White).copy(alpha = 0.14f), dialogShape)
             ) {
-                val wide = maxWidth >= 620.dp
-                val posterWidth = (maxWidth * 0.21f).coerceIn(112.dp, 204.dp)
-                val heroHeight = if (wide) (maxHeight * 0.54f).coerceIn(240.dp, 380.dp) else 250.dp
+                val detailLayout = MediaDetailPresentation.layout(theme.id, maxWidth.value, maxHeight.value)
+                val wide = detailLayout.wide
+                val posterWidth = (maxWidth * detailLayout.posterFraction).coerceIn(112.dp, if(detailLayout.landscapeArtwork) 340.dp else 218.dp)
+                val heroHeight = if (wide) (maxHeight * 0.54f).coerceIn(170.dp, 380.dp) else 250.dp
 
                 if (!live) {
                     DetailGradientSurface(backdropUrl = backdrop, height = heroHeight)
@@ -1189,16 +1234,17 @@ internal fun HayalMediaDetailDialog(
                                     Text(title, color = homeInk(theme), fontSize = if (wide) 24.sp else 19.sp, fontWeight = FontWeight.Black, maxLines = 2)
                                     Text(chosen.sourceName.ifBlank { chosen.subtitle }, color = homeMuted(theme), fontSize = 12.sp, maxLines = 1)
                                 }
-                                if (wide) {
-                                    DetailButton("EPG", Icons.Rounded.DateRange, Modifier.widthIn(min = 90.dp), focusKey = "detail_epg_jump") {
-                                        guideFocus.safeRequest()
-                                    }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                DetailButton("Yayın akışı", Icons.Rounded.DateRange, Modifier.widthIn(min = 124.dp), focusKey = "detail_epg_jump") { guideFocus.safeRequest() }
+                                if (playableSources.isNotEmpty()) {
+                                    DetailButton("Kaynak", Icons.Rounded.SwapHoriz, Modifier.widthIn(min = 114.dp), focusKey = "detail_live_source") { sourceDialog = true }
                                 }
-                                DetailButton(if (wide) "Kaynak" else "", Icons.Rounded.SwapHoriz, Modifier.widthIn(min = if (wide) 114.dp else 48.dp)) {
-                                    sourceDialog = true
-                                }
-                                DetailButton(if (wide) "Kaydet" else "", Icons.Rounded.FiberManualRecord, Modifier.widthIn(min = if (wide) 110.dp else 48.dp)) {
-                                    if (chosen.sourceId.isNotBlank() && chosen.sourceItemId.isNotBlank()) {
+                                if (canRecordChosen) {
+                                    DetailButton("Kaydet", Icons.Rounded.FiberManualRecord, Modifier.widthIn(min = 110.dp), focusKey = "detail_live_record") {
                                         ctx.getSharedPreferences("hayal_detail_record", Context.MODE_PRIVATE).edit()
                                             .putString("source", chosen.sourceId)
                                             .putString("item", chosen.sourceItemId)
@@ -1236,7 +1282,7 @@ internal fun HayalMediaDetailDialog(
                                     Text("Sonraki: ${next?.title ?: "Bilinmiyor"}", color = homeMuted(theme), fontSize = 12.sp)
                                     DetailTrackLine("Ses", tracks?.audio, tracks?.checked == true)
                                     DetailTrackLine("Altyazı", tracks?.subtitles, tracks?.checked == true)
-                                    DetailButton("Canlı izle", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth().focusRequester(mainFocus), primary = true, focusKey = "detail_play") { play() }
+                                    DetailButton(primaryLabel, if(canOpenChosen) Icons.Rounded.PlayArrow else Icons.Rounded.Info, Modifier.fillMaxWidth().focusRequester(mainFocus), primary = true, focusKey = "detail_play") { play() }
                                 }
                             }
 
@@ -1309,10 +1355,15 @@ internal fun HayalMediaDetailDialog(
                                 }
                             }
 
-                            if (wide) {
-                                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    currentPanel(Modifier.weight(0.95f).fillMaxHeight())
-                                    guidePanel(Modifier.weight(1.05f).fillMaxHeight())
+                            if (!detailLayout.stackedGuide) {
+                                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(detailLayout.spacing.dp)) {
+                                    if (detailLayout.guideFirst) {
+                                        guidePanel(Modifier.weight(1.12f).fillMaxHeight())
+                                        currentPanel(Modifier.weight(0.88f).fillMaxHeight())
+                                    } else {
+                                        currentPanel(Modifier.weight(0.95f).fillMaxHeight())
+                                        guidePanel(Modifier.weight(1.05f).fillMaxHeight())
+                                    }
                                 }
                             } else {
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1328,36 +1379,34 @@ internal fun HayalMediaDetailDialog(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = if (wide) 22.dp else 14.dp)
+                                .padding(horizontal = detailLayout.horizontalPadding.dp)
                                 .padding(bottom = 22.dp),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                            verticalArrangement = Arrangement.spacedBy(detailLayout.spacing.dp)
                         ) {
-                            // HERO HEADER
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 14.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                // Poster
+                            // The same real content and actions, with distinct theme geometry.
+                            @Composable
+                            fun heroPoster(pictureModifier: Modifier) {
                                 Box(
-                                    modifier = Modifier
-                                        .width(if (wide) posterWidth else 108.dp)
-                                        .aspectRatio(2f/3f)
-                                        .clip(RoundedCornerShape(14.dp))
+                                    modifier = pictureModifier
+                                        .then(if (detailLayout.landscapeArtwork) Modifier.aspectRatio(16f/9f) else Modifier.aspectRatio(2f/3f))
+                                        .clip(RoundedCornerShape(detailLayout.radius.dp))
                                         .background(Color.Black.copy(alpha = 0.55f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
+                                         .border(1.dp, (if(theme.light) Color.Black else Color.White).copy(alpha = 0.16f), RoundedCornerShape(detailLayout.radius.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (poster.isNotBlank()) {
-                                        AsyncImage(poster, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    val artwork = if (detailLayout.landscapeArtwork) backdrop else poster
+                                    if (artwork.isNotBlank()) {
+                                        AsyncImage(artwork, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     } else {
                                         Icon(if (isSeries) Icons.Rounded.Tv else Icons.Rounded.Movie, null, tint = accent, modifier = Modifier.size(38.dp))
                                     }
                                 }
+                            }
 
-                                // Title, Meta, Description & Primary CTAs
+                            @Composable
+                            fun heroInformation(informationModifier: Modifier) {
                                 Column(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = informationModifier,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
@@ -1402,6 +1451,16 @@ internal fun HayalMediaDetailDialog(
                                             .take(4)
                                             .forEach { DetailTag(detailTurkishLabel(it)) }
                                     }
+                                    Text(
+                                        when {
+                                            !canOpenChosen -> "Yerel oynatılabilir kaynak yok"
+                                            chosen.intentUri.startsWith("https://www.justwatch.com/") -> "Yayın platformu araması"
+                                            chosen.sourceName.isNotBlank() -> "Seçili kaynak: ${chosen.sourceName}"
+                                            else -> "Kaynak: ${chosen.subtitle.ifBlank { "Seçili içerik" }}"
+                                        },
+                                        color = homeMuted(theme), fontSize = 12.sp,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    )
                                     if (!isSeries && metadata?.collectionFilms.orEmpty().isNotEmpty()) {
                                         Text(
                                             "${metadata?.collectionName.orEmpty()} • ${metadata?.collectionFilms.orEmpty().size} film",
@@ -1467,14 +1526,9 @@ internal fun HayalMediaDetailDialog(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            val playLabel = when {
-                                                chosen.intentUri.startsWith("https://www.justwatch.com/") -> "Yayın yerini ara"
-                                                resumeEntry != null -> "Devam et"
-                                                else -> "Oynat"
-                                            }
                                             DetailButton(
-                                                label = playLabel,
-                                                icon = Icons.Rounded.PlayArrow,
+                                                label = primaryLabel,
+                                                icon = if (canOpenChosen) Icons.Rounded.PlayArrow else Icons.Rounded.Search,
                                                 modifier = Modifier.widthIn(min = 152.dp).focusRequester(mainFocus),
                                                 primary = true,
                                                 focusKey = "detail_play",
@@ -1505,9 +1559,9 @@ internal fun HayalMediaDetailDialog(
                                                     contentId = activeMedia.id
                                                 ) { showEpisodes = true }
                                             }
-                                            if (sources.size > 1) {
+                                            if (playableSources.isNotEmpty()) {
                                                 DetailButton(
-                                                    label = "Kaynak",
+                                                    label = "Kaynaklar (${playableSources.size})",
                                                     icon = Icons.Rounded.SwapHoriz,
                                                     modifier = Modifier.widthIn(min = 110.dp),
                                                     focusKey = "detail_source_btn"
@@ -1518,17 +1572,33 @@ internal fun HayalMediaDetailDialog(
                                 }
                             }
 
+                            if (detailLayout.heroStacked) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    heroPoster(Modifier.fillMaxWidth())
+                                    heroInformation(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(detailLayout.spacing.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (detailLayout.posterOnRight) {
+                                        heroInformation(Modifier.weight(1f))
+                                        heroPoster(Modifier.width(posterWidth))
+                                    } else {
+                                        heroPoster(Modifier.width(posterWidth))
+                                        heroInformation(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+
                             // Compact mobile CTA strip
                             if (!wide) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    val playLabel = when {
-                                        chosen.intentUri.startsWith("https://www.justwatch.com/") -> "Yayın yerini ara"
-                                        resumeEntry != null -> "Devam et"
-                                        else -> "Oynat"
-                                    }
                                     DetailButton(
-                                        label = playLabel,
-                                        icon = Icons.Rounded.PlayArrow,
+                                        label = primaryLabel,
+                                        icon = if (canOpenChosen) Icons.Rounded.PlayArrow else Icons.Rounded.Search,
                                         modifier = Modifier.fillMaxWidth().focusRequester(mainFocus),
                                         primary = true,
                                         focusKey = "detail_play",
@@ -1559,8 +1629,10 @@ internal fun HayalMediaDetailDialog(
                                                 showEpisodes = true
                                             }
                                         }
-                                        DetailButton("Kaynaklar (${sources.size})", Icons.Rounded.SwapHoriz, Modifier.widthIn(min = 132.dp), focusKey = "detail_source_btn") {
-                                            sourceDialog = true
+                                        if (playableSources.isNotEmpty()) {
+                                            DetailButton("Kaynaklar (${playableSources.size})", Icons.Rounded.SwapHoriz, Modifier.widthIn(min = 132.dp), focusKey = "detail_source_btn") {
+                                                sourceDialog = true
+                                            }
                                         }
                                     }
                                 }
@@ -1814,7 +1886,7 @@ internal fun HayalMediaDetailDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    DetailSection("İzleme kaynakları", "${sources.size}", Modifier.weight(1f).padding(end = 8.dp))
+                                    DetailSection("İzleme kaynakları", "${playableSources.size}", Modifier.weight(1f).padding(end = 8.dp))
                                     if (!live) {
                                         DetailButton(
                                             label = if (catalogScanning) "Taranıyor…" else "Yeniden tara",
@@ -1826,6 +1898,9 @@ internal fun HayalMediaDetailDialog(
                                         }
                                     }
                                 }
+                                if (playableSources.isEmpty()) {
+                                    Text("Oynatılabilir yerel kaynak bulunamadı. Yayın yerini arayabilir veya yeniden tarayabilirsiniz.", color = homeMuted(theme), fontSize = 12.sp)
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1834,6 +1909,7 @@ internal fun HayalMediaDetailDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     sources.forEachIndexed { srcIdx, item ->
+                                        if (!canOpen(item)) return@forEachIndexed
                                         val active = detailSourceKey(item) == detailSourceKey(chosen)
                                         DetailButton(
                                             label = detailTurkishLabel(item.sourceName.ifBlank { item.subtitle.ifBlank { "Kaynak" } }),
@@ -1852,7 +1928,7 @@ internal fun HayalMediaDetailDialog(
                             if (isSeries && metadata?.episodes.orEmpty().isNotEmpty()) {
                                 val episodes = metadata!!.episodes
                                 val seasons = episodes.map { it.season }.distinct().sorted()
-                                val currentSeason = if (season in seasons) season else seasons.first()
+                                val currentSeason = MediaDetailPresentation.selectedSeason(seasons, season)
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1884,7 +1960,11 @@ internal fun HayalMediaDetailDialog(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         episodes.filter { it.season == currentSeason }.take(24).forEachIndexed { idx, ep ->
-                                            DetailEpisodeCard(ep, idx) { play() }
+                                            DetailEpisodeCard(ep, idx) {
+                                                season = ep.season
+                                                highlightedEpisode = ep.number
+                                                showEpisodes = true
+                                            }
                                         }
                                     }
                                 }
@@ -1972,7 +2052,7 @@ internal fun HayalMediaDetailDialog(
                                                 focusKey = "detail_provider_$provIdx",
                                                 contentId = "${provider.name}|${provider.access}",
                                                 focusIndex = provIdx
-                                            ) { if (uri.isNotBlank()) openUrl(uri) }
+                                            ) { openUrl(uri.ifBlank { "https://www.justwatch.com/tr/arama?q=${Uri.encode(title)}" }) }
                                         }
                                     }
                                     Text(
@@ -2062,7 +2142,7 @@ internal fun HayalMediaDetailDialog(
     if (sourceDialog) {
         DetailSourcePickerDialog(
             mediaId = activeMedia.id,
-            sources = sources,
+            sources = playableSources,
             chosen = chosen,
             onSelect = { chosen = it },
             onDismiss = { sourceDialog = false }
@@ -2082,7 +2162,9 @@ internal fun HayalMediaDetailDialog(
             mediaId = activeMedia.id,
             episodes = metadata?.episodes.orEmpty(),
             selectedSeason = season,
-            onSelectSeason = { season = it },
+            onSelectSeason = { season = it; highlightedEpisode = -1 },
+            highlightedEpisode = highlightedEpisode,
+            canOpenPlayer = canOpenChosen && chosen.sourceId.isNotBlank() && chosen.sourceItemId.isNotBlank() && chosen.sourceId != "builtin-stremio-cinemeta",
             onPlayInPlayer = { play() },
             onDismiss = { showEpisodes = false }
         )

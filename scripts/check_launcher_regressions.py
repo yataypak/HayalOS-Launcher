@@ -75,7 +75,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         for file in ("TopIconAppearance.kt", "TvHome.kt"):
             self.assertNotRegex(source(file).lower(), "haylife|hayfeed|hayuniverse")
         self.assertNotRegex(main.lower(), "haylife|hayuniverse|hayfeed")
-        self.assertIn("else -> HomeLayout(ui, theme)", main)
+        self.assertRegex(main, r"else -> HomeLayout\(ui, theme(?:[,)]|\s)")
         self.assertNotIn("HayLifePage(ui", main)
         self.assertIn('"haybook" -> HayBookPage(', main)
         self.assertNotIn('"hayuniverse" -> HayUniversePage(ui', main)
@@ -210,7 +210,12 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("LaunchedEffect(page, windowFocused, overlayOpen, television)", main)
         self.assertIn("Directions always reach Compose", main)
         self.assertIn("it.pkg !in stoppedPackages.orEmpty()", recent)
-        self.assertIn("requestForceStop(app.pkg)", recent)
+        self.assertNotIn("requestForceStop(app.pkg)", recent)
+        self.assertNotIn("requestForceStopBatch(closable", recent)
+        self.assertIn("HayalShizukuAccess.forceStop(ctx, app.pkg)", recent)
+        self.assertIn("RecentAppPolicy.batchTargets", recent)
+        self.assertIn("RecentAppPolicy.canManage", recent)
+        self.assertIn("openAppInfo(app.pkg)", recent)
         self.assertIn("FLAG_STOPPED", service)
         self.assertIn("targetShown&&button!=null", service)
         self.assertIn("warning!=null&&positive!=null", service)
@@ -262,7 +267,8 @@ class LauncherRegressionGuards(unittest.TestCase):
         self.assertIn("recordPlans.take(25)", player)
         self.assertIn("acceptedRights", center)
         self.assertIn("CC BY 3.0", iptv)
-        self.assertIn("TELİF, YAYIN HAKLARI VE KULLANIM KOŞULLARI", pages)
+        self.assertIn("Yayın hakları ve içerik kullanımı", source("HayalInformationUi.kt"))
+        self.assertIn("yayıncı lisansı yerine geçmez", source("HayalInformationUi.kt"))
         self.assertIn("HayalSections.pageEnabled", main)
         self.assertIn("HayTvPhoneRemote.stop()", modules)
         self.assertIn("tvListingsGranted,playerEnabled", home)
@@ -540,7 +546,17 @@ class LauncherRegressionGuards(unittest.TestCase):
     def test_player_single_entry_and_focus_routing(self):
         player = source("HayTvPlayer.kt")
         helper = source("HayTvRemoteNavigation.kt")
-        self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 1)
+        # One primary EPG control per placement, not one literal for every layout:
+        # legacy/compact top, Nova bottom, Mosaic right, Ivory bottom.
+        self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 3)
+        self.assertIn('if (mediaMode == "live" && !approvedWide) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
+        self.assertIn('if (novaPanel && mediaMode == "live") nowNextStrip(true)', player)
+        self.assertIn('if (mosaicPanel && mediaMode == "live") nowNextStrip(false)', player)
+        self.assertIn('if (nova) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
+        self.assertIn('focusIdentity = "mosaic_epg") { epgDialog = true }', player)
+        self.assertIn('focusIdentity = "ivory_bottom_epg") { epgDialog = true }', player)
+        self.assertIn('if (mediaMode == "live" && !novaPanel && !mosaicPanel)', player)
+        self.assertIn('else if (!ivoryPanel) {', player)
         self.assertNotIn('PlayerBottomIcon(Icons.Rounded.EventNote, "EPG rehberi"', player)
         self.assertNotIn("quickMenuDialog", player)
         self.assertNotIn("TrackSelectionDialogBuilder", player)
@@ -564,7 +580,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_full_bleed_backdrops(self):
         scene = source("SignatureBackdrop.kt")
-        for name in ("nature", "love", "islamic", "space", "light", "tech", "art", "animals", "history", "gs", "fb", "bjk", "ts", "sunset", "sea", "polar", "copper", "pearl", "mystic", "aurora-glass", "obsidian-cinema", "solar-luxe"):
+        for name in ("nature", "islamic", "space", "aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge"):
             self.assertIn('"skin-' + name + '"', scene)
         self.assertIn("SignatureSceneBackdrop(theme, modifier)", source("TvThemeCatalog.kt"))
         self.assertIn("540.dp * (maxWidth / maxHeight)", source("TvHome.kt"))
@@ -581,8 +597,8 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_signature_skin_catalog(self):
         themes = source("Themes.kt")
-        self.assertEqual(themes.count('    signatureSkin("skin-'), 22)
-        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe"):
+        self.assertEqual(themes.count('    signatureSkin("skin-'), 11)
+        for name in ("aurora-glass", "obsidian-cinema", "solar-luxe", "nova-command", "mosaic-pro", "ivory-lounge", "aurora-tv", "gold-vista"):
             self.assertIn('signatureSkin("skin-' + name + '"', themes)
         self.assertIn('val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map', themes)
         self.assertIn('mainSignatureTheme.copy(', themes)
@@ -597,10 +613,27 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_premium_visual_routes(self):
         player = source("HayTvPlayer.kt")
-        self.assertIn('player_visual_style', player)
+        policy = source("HayTvApprovedPlayerPolicy.kt")
+        self.assertIn('HayTvApprovedPlayerPolicy.preferenceKey(themeId)', player)
+        self.assertIn('HayTvApprovedPlayerPolicy.preferenceKey(playerThemeId)', player)
+        self.assertIn('HayTvApprovedPlayerPolicy.resolve(themeId, visualStyle)', player)
+        self.assertIn('player_visual_style', policy)
+        for theme_id in ("skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge"):
+            self.assertIn(theme_id, policy)
+        for tag in ("hayplayer_nova_channels", "hayplayer_nova_epg", "hayplayer_mosaic_actions",
+                    "hayplayer_mosaic_carousel", "hayplayer_ivory_channels", "hayplayer_ivory_epg",
+                    "hayplayer_ivory_top_controls"):
+            self.assertIn(tag, player)
+        self.assertIn('val frameActive = frameLayout != null && controlsVisible', player)
+        self.assertIn('surfaceModifier = videoViewport', player)
+        self.assertIn('modifier = videoViewport.focusProperties', player)
+        self.assertIn('if (frameActive) Modifier.fillMaxSize().padding(', player)
         self.assertIn('LocalPlayerCinema provides premium', player)
         self.assertIn('PremiumPlayerRibbon(', player)
-        self.assertIn('player_visual_style', source("HayalSettingsCatalog.kt"))
+        catalog = source("HayalSettingsCatalog.kt")
+        self.assertIn("val policy = HayTvApprovedPlayerPolicy", catalog)
+        self.assertIn("val visualKey = policy.preferenceKey(themeId)", catalog)
+        self.assertIn("p.edit().putString(visualKey", catalog)
         self.assertIn('showDetailPanel=wide&&maxWidth>=850.dp', source("HayBookPage.kt"))
         self.assertIn('HayCastConnectionHero(', source("PhoneEditCenter.kt"))
         self.assertIn('premiumControlShape', source("Widgets.kt"))
@@ -683,7 +716,7 @@ class LauncherRegressionGuards(unittest.TestCase):
 
     def test_premium_setup_and_brand(self):
         setup = source("HayalSetup.kt")
-        for chapter in ("Hoş geldiniz", "Gerekli izinler", "Bildirim izni", "Launcher ayarı", "Tamamlandı"):
+        for chapter in ("Hoş geldiniz", "İsteğe bağlı izinler", "Bildirim izni", "Launcher ayarı", "Tamamlandı"):
             self.assertIn(chapter, setup)
         for marker in ("setup_step_v4", "ON_RESUME", "POST_NOTIFICATIONS", "ACTION_NOTIFICATION_LISTENER_SETTINGS", "requestHayalOsHomeRole", "evaluateSystemPermissions"):
             self.assertIn(marker, setup)

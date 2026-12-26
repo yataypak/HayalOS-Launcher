@@ -53,6 +53,11 @@ jobs:
           python3 -m pip install Pillow
           python3 -m unittest discover -s scripts -p 'test_release_ui.py'
           python3 -m unittest discover -s scripts -p 'test_gallery_quality.py'
+          python3 scripts/test_experience_readiness.py
+          python3 scripts/test_integrated_experience.py
+          python3 scripts/test_ambient_gallery.py
+          python3 -m unittest discover -s scripts -p 'test_gallery_contract.py'
+          python3 -m py_compile scripts/capture-app-screenshots.py scripts/install_gallery.py
           python3 scripts/audit_ready_catalog.py --report "${{ runner.temp }}/ready-catalog-audit.json"
       - name: Katalog denetim raporunu sakla
         if: always()
@@ -77,6 +82,7 @@ jobs:
           node --check /tmp/haycast-inline.js
           node --check haycast-pwa/sw.js
           node scripts/test_haycast_relay.mjs
+          node --test scripts/test_haycast_sync_contract.mjs
 
       - name: Premium PWA tarayıcı testi ve ekran görüntüleri
         env:

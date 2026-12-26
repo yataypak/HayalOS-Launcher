@@ -462,7 +462,7 @@ fun GlassButton(
     val btnSlot = Integer.toHexString(androidx.compose.runtime.currentCompositeKeyHash)
     val elementId = "button.${text.hashCode()}"
     val appearance = ThemeElementAppearancePrefs.get(context, theme.id, elementId, defaultRadius = 3)
-    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else RoundedCornerShape(if (theme.isSignatureTheme()) 8.dp else if (mobile) 11.dp else 14.dp)
+    val shape = if (appearance.radius != 3) RoundedCornerShape((appearance.radius.coerceIn(0, 5) * 4).dp) else if (theme.isArtReferenceTheme()) RoundedCornerShape(50) else premiumControlShape(theme, if (theme.isSignatureTheme()) 8.dp else if (mobile) 11.dp else 14.dp)
     var showAppearance by remember(theme.id, elementId) { mutableStateOf(false) }
     val customSurface = theme.isSignatureTheme() || theme.isArtReferenceTheme() || appearance.background != 0x332A3548 || appearance.border != 0x667E9AB8 || appearance.backgroundPack > 0
     val widthScale = 0.85f + appearance.width * 0.075f
@@ -510,7 +510,7 @@ fun GlassButton(
                 .padding(horizontal = if (mobile) 9.dp else 14.dp, vertical = if (mobile) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else if(theme.isArtReferenceTheme()) homeInk(theme) else Ink.muted, h.a),
+            Icon(icon, null, tint = themeElementIconTint(appearance, if (focused || selected) h.a else homeMuted(theme), h.a),
                 modifier = Modifier.size(if (mobile) 15.dp else 18.dp))
             Spacer(Modifier.width(if (mobile) 5.dp else 8.dp))
             Text(text,
@@ -553,7 +553,7 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
             .then(if (appearance.border != 0x667E9AB8) Modifier.border(1.dp, Color(appearance.border), shape) else Modifier) else Modifier),
             contentAlignment = Alignment.Center) {
             Icon(icon, null,
-                tint = themeElementIconTint(appearance, if (focused) h.a else Ink.text, h.a),
+                tint = themeElementIconTint(appearance, if (focused) h.a else homeInk(theme), h.a),
                 modifier = Modifier.size(if (mobile) 17.dp else 20.dp))
         }
     }
@@ -565,6 +565,7 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit) {
 
 @Composable
 fun Gauge(pct: Int, title: String, sub: String, modifier: Modifier = Modifier) {
+    val theme = LocalTheme.current
     val h = LocalHues.current
     val v by animateFloatAsState(pct.coerceIn(0, 100) / 100f, tween(900), label = "gauge")
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -576,10 +577,10 @@ fun Gauge(pct: Int, title: String, sub: String, modifier: Modifier = Modifier) {
                 drawArc(color = Ink.line, startAngle = 135f, sweepAngle = 270f, useCenter = false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
                 drawArc(brush = Brush.linearGradient(listOf(h.a, h.b)), startAngle = 135f, sweepAngle = 270f * v, useCenter = false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
             }
-            Text("$pct%", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("$pct%", color = homeInk(theme), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        Text(title, color = Ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(sub, color = Ink.muted, fontSize = 10.sp, maxLines = 1)
+        Text(title, color = homeInk(theme), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(sub, color = homeMuted(theme), fontSize = 10.sp, maxLines = 1)
     }
 }
 

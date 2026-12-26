@@ -10,6 +10,7 @@ on:
       - "scripts/check_haycast_remote.py"
       - "scripts/test_haycast_browser.py"
       - "scripts/test_haycast_relay.mjs"
+      - "scripts/test_haycast_sync_contract.mjs"
       - "cloudflare/haycast-relay/**"
       - "app/src/main/assets/haycast/**"
       - "app/src/main/java/com/hayalos/launcher/HayTvPhoneRemote.kt"
@@ -38,6 +39,7 @@ jobs:
           node --check /tmp/haycast-inline.js
           node --check haycast-pwa/sw.js
           node scripts/test_haycast_relay.mjs
+          node --test scripts/test_haycast_sync_contract.mjs
 
       - uses: actions/setup-python@v5
         with:
