@@ -128,7 +128,7 @@ try:
                 assert page.locator("#inputFold #touchpad").count()==1
             if style in ("nova-command", "mosaic-pro", "ivory-lounge"):
                 assert page.locator("#remoteThemeBrand").is_visible()
-                assert page.locator("#remoteThemeName").inner_text() == style.replace("-", " ").upper()
+                assert page.locator("#remoteThemeName").inner_text() == {"nova-command":"YILDIZ KOMUTA","mosaic-pro":"MOZAİK","ivory-lounge":"FİLDİŞİ SALONU"}[style]
                 assert page.locator(".v8split").evaluate("(e) => e.firstElementChild.classList.contains('v8apps')") == (style == "mosaic-pro")
             for width, height in ((390, 844), (320, 640), (844, 390), (1024, 768)):
                 page.set_viewport_size({"width": width, "height": height})

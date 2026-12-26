@@ -848,7 +848,7 @@ function arrangeRemote(style){
  arrangeReferenceControls(shell,name);
  arrangeFrostPad(shell,name);
  if(focus&&shell.contains(focus)&&document.activeElement!==focus&&focus.getClientRects().length)focus.focus({preventScroll:true});
- const brand=$('remoteThemeName');if(brand)brand.textContent=isApprovedStyle(name)?approvedStyles[name].toUpperCase():shell.dataset.referenceLayout?'PWA Kumanda':'';
+ const brand=$('remoteThemeName');if(brand)brand.textContent=isApprovedStyle(name)?approvedStyles[name].toLocaleUpperCase("tr-TR"):shell.dataset.referenceLayout?'PWA Kumanda':'';
 }
 function applyPrefs(){const doc=document.documentElement,css=doc.style,p={...pwaPrefs,style:effectiveRemoteStyle(pwaPrefs,tvThemeId)},scale=p.size/100;
 css.setProperty('--remote-key-height',Math.round(32*scale)+'px');css.setProperty('--remote-key-font',Math.round(14*scale)+'px');css.setProperty('--remote-wheel',Math.round(160*scale)+'px');css.setProperty('--remote-key-radius',p.radius+'px');css.setProperty('--remote-key-gap',p.gap+'px');css.setProperty('--remote-pad',p.padHeight+'px');css.setProperty('--remote-keyboard',p.keyHeight+'px');
