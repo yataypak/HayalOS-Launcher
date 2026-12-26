@@ -59,7 +59,7 @@ class HayPlayerReferenceGeometryInstrumentationTest {
         val src=IptvSource("reference-geometry-fixture","Yerel test kaynağı","m3u",url)
         val entries= listOf(
             IptvEntry("ref-live-1","Test Kanalı 1",url,"Ulusal",logo=logoUrl,sourceId=src.id,epgId="ref-live-1"),
-            IptvEntry("ref-live-2","Test Kanalı 2",url,"Belgesel",logo=logoUrl,sourceId=src.id,epgId="ref-live-2"),
+            IptvEntry("ref-live-2","Test Kanalı 2",url,"Ulusal • Belgesel",logo=logoUrl,sourceId=src.id,epgId="ref-live-2"),
             IptvEntry("ref-film","Test Film",url,"Macera",logo=logoUrl,kind="movie",sourceId=src.id),
             IptvEntry("ref-series","Test Dizi","","Dram",kind="series",seriesId="ref-series",sourceId=src.id),
             IptvEntry("ref-ep-1","Test Dizi S01E01",url,"Sezon 1",kind="episode",seriesId="ref-series",sourceId=src.id,seasonNumber=1,episodeNumber=1),
@@ -102,7 +102,11 @@ class HayPlayerReferenceGeometryInstrumentationTest {
                 val categories=screen.onNodeWithTag(rowTag,useUnmergedTree=true)
                 val categoryBounds=categories.fetchSemanticsNode().boundsInRoot
                 val railBounds=screen.onNodeWithTag(railTag,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
-                if(placement=="prism") assertTrue("Prism categories must be immediately above the horizontal channel strip",categoryBounds.bottom<=railBounds.top+2f)
+                if(placement=="prism") {
+                    assertTrue("Prism categories must be immediately above the horizontal channel strip",categoryBounds.bottom<=railBounds.top+2f)
+                    val modes=screen.onNodeWithTag("hayplayer_context_prism_modes",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                    assertTrue("Prism mode panel must never cover the enlarged category rail",modes.bottom<=categoryBounds.top+2f)
+                }
                 else assertTrue("$placement categories belong to the channel panel",categoryBounds.left>=railBounds.left-2f&&categoryBounds.right<=railBounds.right+2f)
                 val filter="hayplayer_inline_category_Belgesel"
                 categories.performScrollToNode(hasTestTag(filter))
