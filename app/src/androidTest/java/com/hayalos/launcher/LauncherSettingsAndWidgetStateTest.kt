@@ -159,7 +159,8 @@ class LauncherSettingsAndWidgetStateTest {
         val prefs = context.getSharedPreferences("hayalos_android_test_sort", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         val cfg = Cfg(prefs)
-        val store = Store(prefs, context)
+        val store = Store(prefs, context, db = null, migrateLegacy = false)
+        store.updateGuestMode(false)
         val icon = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
         val apps = listOf(
             TvApp("Beta", "test.beta", icon, Kind.TOOLS, installed = 100L),
@@ -183,6 +184,52 @@ class LauncherSettingsAndWidgetStateTest {
         assertEquals(listOf("Beta", "Gamma", "Alfa"), orderApps(apps, cfg, store).map { it.label })
         cfg.setInt("sort", cfg.sort, 6)
         assertEquals("Alfa", orderApps(apps, cfg, store).first().label)
+    }
+
+    @Test
+    fun staleRoomMirrorCannotEraseNewUsageOrResurrectClearedHistory() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("hayalos_android_test_library_mirror", Context.MODE_PRIVATE)
+        prefs.edit().clear().putInt("cnt.test.beta", 9).putLong("last.test.beta", 300L).commit()
+        val database = androidx.room.Room.inMemoryDatabaseBuilder(context, HayalDatabase::class.java).build()
+        val dao = database.appUsage()
+        var store: Store? = null
+        try {
+            kotlinx.coroutines.runBlocking {
+                dao.upsertAll(listOf(AppUsageEntity("test.beta", 1, 100L), AppUsageEntity("test.stale", 7, 200L)))
+                val current = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    Store(prefs, context, db = dao, migrateLegacy = false).also { it.updateGuestMode(false) }
+                }
+                store = current
+                kotlinx.coroutines.withTimeout(8000) {
+                    while (dao.all().singleOrNull()?.launchCount != 9) kotlinx.coroutines.delay(25)
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    assertEquals(9, current.counts["test.beta"])
+                    assertFalse(current.counts.containsKey("test.stale"))
+                    current.recordLaunch("test.beta")
+                    current.recordLaunch("test.beta")
+                    current.clearUsage()
+                }
+                kotlinx.coroutines.withTimeout(8000) {
+                    while (dao.all().isNotEmpty()) kotlinx.coroutines.delay(25)
+                }
+                current.close()
+                // Simulate old Room data surviving a failed mirror write before restart.
+                dao.upsertAll(listOf(AppUsageEntity("test.beta", 44, 500L)))
+                val restored = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store(prefs, context, db = dao, migrateLegacy = false) }
+                store = restored
+                kotlinx.coroutines.withTimeout(8000) {
+                    while (dao.all().isNotEmpty()) kotlinx.coroutines.delay(25)
+                }
+                assertTrue(restored.counts.isEmpty())
+                assertTrue(restored.last.isEmpty())
+            }
+        } finally {
+            store?.close()
+            database.close()
+            prefs.edit().clear().commit()
+        }
     }
 
     @Test

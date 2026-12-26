@@ -21,6 +21,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -41,7 +42,7 @@ private val Context.hayalDataStore by preferencesDataStore(
             )
         val mainPrefs = context.getSharedPreferences("hayalos_v2", Context.MODE_PRIVATE)
         val storeKeys = mainPrefs.all.keys.filter { key ->
-            key in setOf("fav", "hidden", "dock", "app_widgets") ||
+            key in setOf("fav", "hidden", "dock", "app_widgets", LIBRARY_STATE_INITIALIZED) ||
                 key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.")
         }.toSet()
         listOf(
@@ -178,6 +179,11 @@ interface AppUsageDao {
     suspend fun upsertAll(items: List<AppUsageEntity>)
     @Query("DELETE FROM app_usage")
     suspend fun clear()
+    @Transaction
+    suspend fun replaceAll(items: List<AppUsageEntity>) {
+        clear()
+        if (items.isNotEmpty()) upsertAll(items)
+    }
 }
 
 @Entity(tableName = "feed_cache")

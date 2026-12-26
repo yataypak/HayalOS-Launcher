@@ -887,7 +887,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                                 BookKey("Sınav merkezi",Icons.Rounded.Quiz,Modifier.fillMaxWidth()){examOpen=true}
                                 Spacer(Modifier.height(8.dp))
                                 BookKey("Tüm bölümler",Icons.Rounded.Menu,Modifier.fillMaxWidth()){drawerOpen=true}
-                                BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth()){savePosition();stopSpeech();onBack()}
                             }
                         }
                     }

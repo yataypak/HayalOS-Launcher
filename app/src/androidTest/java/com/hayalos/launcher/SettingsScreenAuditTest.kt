@@ -95,7 +95,7 @@ class SettingsScreenAuditTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("search_navigation", Context.MODE_PRIVATE)
         val actions = mutableListOf<String>()
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context, db = null, migrateLegacy = false), Live(), emptyList(),
             {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
         screen.setContent { SettingsPage(ui, emptyList()) {} }
         val field = screen.onNodeWithTag("settings-search")
@@ -115,7 +115,7 @@ class SettingsScreenAuditTest {
         val prefs = context.getSharedPreferences("settings_scope_audit", Context.MODE_PRIVATE)
         val oldMode = SettingsCenterStore.viewMode(context)
         val actions = mutableListOf<String>()
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context, db = null, migrateLegacy = false), Live(), emptyList(),
             {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
         try {
             SettingsCenterStore.setViewMode(context, SettingsViewMode.ADVANCED)
@@ -156,7 +156,7 @@ class SettingsScreenAuditTest {
         val oldMode = SettingsCenterStore.viewMode(context)
         val descriptions = SettingsPresentationPrefs.showDescriptions(context)
         val actions = mutableListOf<String>()
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context, db = null, migrateLegacy = false), Live(), emptyList(),
             {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
         try {
             SettingsCenterStore.setViewMode(context, SettingsViewMode.ADVANCED)
