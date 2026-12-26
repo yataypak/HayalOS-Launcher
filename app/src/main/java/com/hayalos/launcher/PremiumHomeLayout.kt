@@ -34,7 +34,7 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
 
     /** Home rail defaults follow the actual reference; optional extra rails stay editable. */
     fun referenceShelfDefault(key: String): Boolean = when (this) {
-        CLASSIC -> key != "widgets"
+        CLASSIC -> key in setOf("movies", "series", "channels")
         GOLD_VISTA -> key in setOf("movies", "series", "channels")
         else -> false
     }

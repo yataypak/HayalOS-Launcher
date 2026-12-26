@@ -50,6 +50,7 @@ class PremiumHomeLayoutTest {
     @Test fun referenceScreensDoNotAppendTheMainThemeByDefault() {
         val shelfKeys = listOf("movies","series","channels","radio","favorite_tv","favorite_radio","widgets")
         assertEquals(listOf("movies","series","channels"),shelfKeys.filter(PremiumHomeLayout.GOLD_VISTA::referenceShelfDefault))
+        assertEquals(listOf("movies","series","channels"),shelfKeys.filter(PremiumHomeLayout.CLASSIC::referenceShelfDefault))
         PremiumHomeLayout.entries.filter { it !in setOf(PremiumHomeLayout.CLASSIC,PremiumHomeLayout.GOLD_VISTA) }
             .forEach { layout -> assertTrue(shelfKeys.none(layout::referenceShelfDefault)) }
         assertTrue(PremiumHomeLayout.NOVA_COMMAND.defaultVerticalDock)

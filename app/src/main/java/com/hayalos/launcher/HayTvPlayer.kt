@@ -3302,7 +3302,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 HayalFocusHub.reportFocusLost(activeRailSection, durableKey)
                             }
                         }
-                        .then(if (vertical) Modifier.fillMaxWidth().height(when { referenceAtlas -> (playerMaxHeight*.064f).coerceIn(30.dp,45.dp); contentTv -> (playerMaxHeight*.075f).coerceIn(34.dp,48.dp); contextWide -> 48.dp; else -> 44.dp })
+                        .then(if (vertical) Modifier.fillMaxWidth().height(when { referenceAtlas -> (playerMaxHeight*.056f).coerceIn(27.dp,38.dp); contentTv -> (playerMaxHeight*.075f).coerceIn(34.dp,48.dp); contextWide -> 48.dp; else -> 44.dp })
                               else Modifier.width(if (slim) slimCardWidth else channelCardWidth).fillMaxHeight())
                         .clip(cardShape)
                         .background(if (slim || vertical) hayPlayerGlassBrush(selected || remoteFocused) else hayPlayerKeyBrush(selected || remoteFocused))
@@ -3320,11 +3320,13 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                     }
                     if(prismPosterRail&&slim&&!vertical){
-                        Box(cardModifier.testTag("hayplayer_prism_card")){
-                            if(hayChannelLogoUrl(entry).isNotBlank())AsyncImage(hayChannelLogoUrl(entry),entry.name,Modifier.fillMaxSize(),contentScale=if(entry.kind=="live")ContentScale.Fit else ContentScale.Crop)
-                            else Text(entry.name.take(2).uppercase(Locale.ROOT),color=panelInk,fontSize=23.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.Center))
-                            Text(entry.name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
-                                modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xD9120A1D)).padding(4.dp))
+                        Box(cardModifier){
+                            Box(Modifier.fillMaxSize().testTag("hayplayer_prism_card")){
+                                if(hayChannelLogoUrl(entry).isNotBlank())AsyncImage(hayChannelLogoUrl(entry),entry.name,Modifier.fillMaxSize(),contentScale=if(entry.kind=="live")ContentScale.Fit else ContentScale.Crop)
+                                else Text(entry.name.take(2).uppercase(Locale.ROOT),color=panelInk,fontSize=23.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.Center))
+                                Text(entry.name,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,
+                                    modifier=Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xD9120A1D)).padding(4.dp))
+                            }
                         }
                     }else if (vertical) {
                         val entryIsFav = IptvVault.isFavorite(favorites, entry.id, entry.sourceId)
@@ -3376,7 +3378,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val channelRailVertical: @Composable (Modifier) -> Unit = { modifier ->
                 CompositionLocalProvider(LocalFocusSection provides channelRailSection) {
                     LazyColumn(modifier.focusRestorer().focusGroup(), state = channelRailState,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(if(referenceAtlas)3.dp else 5.dp)) {
                         itemsIndexed(visibleChannels, key = { _, entry -> "${entry.sourceId}|${entry.id}" }) { absoluteIndex, entry ->
                             channelCard(absoluteIndex, entry, false, true)
                         }
@@ -3479,10 +3481,17 @@ private fun HayTvPlayerSession.PlayerContent(
                     .padding(start = if (infoSide == Alignment.TopStart || infoSide==Alignment.BottomStart) horizontal else 0.dp, end = if (infoSide == Alignment.TopEnd || infoSide==Alignment.BottomEnd) horizontal else 0.dp, top = if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd) 0.dp else cinemaPanelTop, bottom=if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd)cinemaPanelBottom else 0.dp)
                     .width(if(signatureColumns)signatureInfoWidth else (playerMaxWidth * referenceGeometry.infoFraction).coerceIn(150.dp, 320.dp)).heightIn(max = cinemaPanelHeight).then(panelShell)
                     .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(contentKind.label.uppercase(Locale.ROOT), color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                    Text(metadataEntry?.name ?: "İçerik seçilmedi", color = playerPanelInk(), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val compactGuide = contentKind==HayTvAdaptiveKind.TV && !signatureColumns
+                    if(!compactGuide){
+                        Text(contentKind.label.uppercase(Locale.ROOT), color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                        Text(metadataEntry?.name ?: "İçerik seçilmedi", color = playerPanelInk(), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                     when (contentKind) {
                         HayTvAdaptiveKind.TV -> {
+                            if(compactGuide){
+                                ReferenceCompactLiveGuide(metadataEntry?.name.orEmpty(),guide.currentProgram,guide.nextProgram,guide.guideNow,
+                                    archiveSelection?.second.orEmpty(),mayPlaySelectedEntry){epgDialog=true}
+                            } else {
                             if(signatureColumns){
                                 Text("PROGRAM REHBERİ",Modifier.testTag("hayplayer_signature_epg_column"),color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold)
                                 guide.channelPrograms.filter { mayPlaySelectedEntry && it.endMillis>guide.guideNow }.take(6).forEach { program ->
@@ -3506,6 +3515,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 }
                             }
                             HayPlayerKey(Icons.Rounded.CalendarMonth, "Yayın akışı", 30.dp, Modifier.fillMaxWidth().testTag("hayplayer_context_tv_epg"), enabled = mayPlaySelectedEntry) { epgDialog = true }
+                            }
                         }
                         HayTvAdaptiveKind.FILM, HayTvAdaptiveKind.SERIES -> {
                             metadataEntry?.let { entry ->
@@ -6188,6 +6198,28 @@ private fun ReferencePlayerHeader(modifier:Modifier,style:String,mode:String,cat
         Column(horizontalAlignment=Alignment.CenterHorizontally){
             HayPlayerKey(Icons.Rounded.Fullscreen,"",32.dp,description="Tam ekran",onClick=onFullscreen)
             Text("Tam ekran",color=playerPanelInk(),fontSize=9.sp)
+        }
+    }
+}
+
+/** Two concise real EPG entries keep the screen clear while live playback continues. */
+@Composable
+private fun ReferenceCompactLiveGuide(name:String,current:IptvProgram?,next:IptvProgram?,now:Long,archive:String,enabled:Boolean,onGuide:()->Unit){
+    val accent=playerAccent()
+    Column(Modifier.fillMaxWidth().testTag("hayplayer_compact_live_guide"),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            Icon(Icons.Rounded.CalendarMonth,null,tint=accent,modifier=Modifier.size(15.dp))
+            Text(name.ifBlank{"Yayın akışı (EPG)"},Modifier.weight(1f),color=playerPanelInk(),fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            HayPlayerKey(Icons.Rounded.ExpandMore,"",24.dp,Modifier.testTag("hayplayer_context_tv_epg"),enabled=enabled,description="Yayın akışı",onClick=onGuide)
+        }
+        if(archive.isNotBlank())Text("Arşiv · $archive",color=playerPanelMuted(),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(enabled)listOf("Şimdi" to current,"Sonra" to next).forEach{(label,program)->
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(label,color=accent,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(34.dp),maxLines=1)
+                Text(program?.title?:"Program bilgisi yok",Modifier.weight(1f),color=playerPanelInk(),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(program!=null)Text(SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(program.startMillis)),color=playerPanelMuted(),fontSize=9.sp,maxLines=1)
+            }
+            if(label=="Şimdi"&&program!=null)LinearProgressIndicator(progress={((now-program.startMillis).toDouble()/(program.endMillis-program.startMillis).coerceAtLeast(1L)).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(3.dp),color=accent)
         }
     }
 }
