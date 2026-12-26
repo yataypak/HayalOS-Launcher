@@ -541,7 +541,9 @@ class LauncherRegressionGuards(unittest.TestCase):
         for state in ("pinDialog", "pinSetupDialog", "infoDialog", "historyDialog", "backupDialog", "captionDialog", "trackDialogType", "remoteResetConfirm", "receivedDeleteCandidate", "sourceCenterVisible", "settingsDialog", "recordingsDialog"):
             self.assertIn(state, modal)
         self.assertIn("val playerPanelOpen = toolsDrawer || libraryDialog || epgDialog || playerModalOpen || adaptiveTray", player)
-        self.assertIn("if (controlsVisible && !playerPanelOpen && controlsHideSeconds > 0)", player)
+        self.assertIn("HayPlayerControlPolicy.canAutoHide(",player)
+        policy=source("HayPlayerControlPolicy.kt")
+        self.assertIn("hasPlayable && isPlaying && !browsing && !panelOpen && timeoutSeconds > 0",policy)
 
     def test_player_single_entry_and_focus_routing(self):
         player = source("HayTvPlayer.kt")
@@ -549,7 +551,7 @@ class LauncherRegressionGuards(unittest.TestCase):
         # One primary EPG control per placement, not one literal for every layout:
         # legacy/compact top, Nova bottom, Mosaic right, Ivory bottom.
         self.assertEqual(player.count('HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"'), 3)
-        self.assertIn('if (mediaMode == "live" && !approvedWide) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
+        self.assertIn('if (mediaMode == "live" && !approvedWide && !contextWide) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)
         self.assertIn('if (novaPanel && mediaMode == "live") nowNextStrip(true)', player)
         self.assertIn('if (mosaicPanel && mediaMode == "live") nowNextStrip(false)', player)
         self.assertIn('if (nova) HayPlayerKey(Icons.Rounded.CalendarMonth, "EPG"', player)

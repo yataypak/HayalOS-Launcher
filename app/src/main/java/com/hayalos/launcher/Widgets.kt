@@ -370,6 +370,7 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             appearance.background != 0x332A3548 -> Brush.linearGradient(listOf(customBase, customBase.copy(alpha = .82f)))
             else -> if (activeTheme.isParchmentTheme()) Brush.radialGradient(listOf(Color(0xFF66421E), Color(0xFF38200C), Color(0xFFC59A52))) else if (activeTheme.id == "watercolor") Brush.verticalGradient(listOf(Color(0xFFFFFDF8), Color(0xFFF3EEE5))) else tileFill
         }
+        val compactDockTile = dockTileHeight != null && dockTileHeight < 42.dp
         val effectiveBorder = if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileBorder
         Column(
             Modifier.width(dockTileWidth ?: ((if (activeTheme.isSignatureTheme()) size + 19.dp else if (activeTheme.isArtReferenceTheme()) size + 10.dp else if (angledDockTile) size + 14.dp else size + 26.dp) * widthScale))
@@ -393,27 +394,31 @@ fun AppTile(app: TvApp, ui: UiCtx, size: Dp = 48.dp, label: Boolean = true, focu
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement=if(dockTileHeight!=null)Arrangement.Center else Arrangement.Top
         ) {
-            Image(
-                rememberAppIcon(app),
-                app.label,
-                Modifier.size(if (dockTileWidth != null) (size * heightScale).coerceAtMost((dockTileWidth - 14.dp).coerceAtLeast(1.dp)) else size * heightScale)
-                    .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (appearance.radius != 4) appShape else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) premiumControlShape(activeTheme,10.dp) else tileShape(shapeKind, 14.dp))
-                    .border(
-                        if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
-                        if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
-                        if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp)
-                    )
-            )
-            if (label) Text(
-                app.label,
-                color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
-                fontSize = if (angledDockTile) 7.sp else if(dockTileWidth != null) labelSize.value.coerceIn(8f,11f).sp else labelSize,
-                fontFamily = themeElementFontFamily(appearance),
-                modifier=Modifier.fillMaxWidth().padding(top=2.dp),
-                maxLines = if(dockTileWidth != null) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            val iconContent: @Composable () -> Unit = {
+                Image(
+                    rememberAppIcon(app), app.label,
+                    Modifier.size(if (compactDockTile) (size * heightScale).coerceAtMost(18.dp) else if (dockTileWidth != null) (size * heightScale).coerceAtMost((dockTileWidth - 14.dp).coerceAtLeast(1.dp)) else size * heightScale)
+                        .clip(if (activeTheme.isParchmentTheme()) RoundedCornerShape(50) else if (appearance.radius != 4) appShape else if (activeTheme.id == "watercolor" || activeTheme.isSignatureTheme()) premiumControlShape(activeTheme,10.dp) else tileShape(shapeKind, 14.dp))
+                        .border(if (appearance.border != 0x667E9AB8 || tileAccentOverride != null) 1.dp else 0.dp,
+                            if (appearance.border != 0x667E9AB8) Color(appearance.border) else tileAccentOverride?.copy(alpha = if (focused) 1f else .78f) ?: Color.Transparent,
+                            if (appearance.radius != 4) appShape else tileShape(shapeKind, 14.dp))
+                )
+            }
+            val labelContent: @Composable (Modifier) -> Unit = { labelModifier ->
+                Text(app.label,
+                    color = if (appearance.foreground != 0xFFFFFFFF.toInt()) Color(appearance.foreground) else if (activeTheme.isArtReferenceTheme()) (labelColorOverride ?: homeInk(activeTheme)) else if (activeTheme.light) homeInk(activeTheme) else if (focused) Color.White else (labelColorOverride ?: Ink.muted),
+                    fontSize = if (angledDockTile) 7.sp else if(compactDockTile)labelSize.value.coerceIn(8f,10f).sp else if(dockTileWidth != null) labelSize.value.coerceIn(8f,11f).sp else labelSize,
+                    fontFamily = themeElementFontFamily(appearance), modifier=labelModifier,
+                    maxLines = if(compactDockTile) 1 else if(dockTileWidth != null) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,textAlign = TextAlign.Center)
+            }
+            if (compactDockTile) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+                iconContent()
+                if(label)labelContent(Modifier.weight(1f,fill=false))
+            }else{
+                iconContent()
+                if(label)labelContent(Modifier.fillMaxWidth().padding(top=2.dp))
+            }
         }
     }
 }
@@ -1323,7 +1328,12 @@ fun DockBar(ui: UiCtx, modifier: Modifier = Modifier, size: Dp = 38.dp, angledTi
         ).filter{HayalSections.pageEnabled(context,it.first)}else emptyList()
         val moduleTile:@Composable (String,String,androidx.compose.ui.graphics.vector.ImageVector,Dp)->Unit={route,title,icon,width->
             FocusBox(Modifier.width(width).fillMaxHeight(),t.shape(),onClick={ui.go(route)},onLongClick={showDockAppearance=true}){focused->
-                Column(Modifier.fillMaxSize().background(hayalSurfaceBrush(t,focused),t.shape()).border(if(focused)2.dp else .7.dp,hayalOutline(t,focused),t.shape()).padding(3.dp),
+                val tileModifier=Modifier.fillMaxSize().background(hayalSurfaceBrush(t,focused),t.shape()).border(if(focused)2.dp else .7.dp,hayalOutline(t,focused),t.shape()).padding(3.dp)
+                val compactModuleTile=dockViewportHeight<42.dp
+                if (compactModuleTile) Row(tileModifier,horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
+                    Icon(icon,null,tint=homeFocus(t),modifier=Modifier.size(18.dp))
+                    if(showLabels)Text(title,color=homeInk(t),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false))
+                }else Column(tileModifier,
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                     Icon(icon,null,tint=homeFocus(t),modifier=Modifier.size(22.dp))
                     if(showLabels)Text(title,color=homeInk(t),fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)

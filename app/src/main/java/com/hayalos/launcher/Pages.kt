@@ -908,7 +908,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
         }
         }
         }
-        if (!compactLayout) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        if(htmlAppLayout.htmlReference)HtmlModuleDock(Modifier.fillMaxWidth().height(39.dp)) else if (!compactLayout) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("OK: Aç  •  Uzun bas: Düzenle / gruba ekle", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
             Text("Yön tuşları: Gezin  •  Geri: Ana ekran", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         }

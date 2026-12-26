@@ -176,7 +176,8 @@ internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,verti
         .filter{HayalSections.pageEnabled(context,it.route)}
     val key:@Composable (Item,Modifier,Boolean)->Unit={item,m,tight->
         FocusBox(m.testTag("html-nav-"+item.name),theme.shape(),selected=item.route==activeRoute,scaleOnFocus=false,focusKey="html_nav_"+item.name,onLongClick=onEdit,onClick={
-            if(item.panel!=null){
+            if(item.route==activeRoute)Unit
+            else if(item.panel!=null){
                 IptvHomeContentRepository.requestOpen(context,"__browse_mode__",item.panel);ui.go("haytv")
             }else if(item.route=="apps")ui.goApps("Tümü")else ui.go(item.route)
         }){focused->
@@ -228,4 +229,11 @@ internal fun HtmlThemeNavigation(ui:UiCtx,theme:AppTheme,modifier:Modifier,verti
         if(onTools!=null)FocusBox(Modifier.size(31.dp),theme.shape(),onClick=onTools){focused->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Tune,"Arama ve araçlar",tint=if(focused)homeFocus(theme)else homeInk(theme),modifier=Modifier.size(17.dp))}}
         Text(clock,color=homeInk(theme),fontSize=17.sp,fontWeight=FontWeight.Bold)
     }
+}
+
+
+@Composable internal fun HtmlModuleDock(modifier:Modifier=Modifier){
+    val ui=LocalUiCtx.current
+    if(ui!=null&&ui.cfg.wDock.value&&!LocalHideDock.current)
+        DockBar(ui,modifier.testTag("html-module-dock"),size=24.dp,referenceModules=true,colorfulTiles=true)
 }

@@ -421,6 +421,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
     val settingsRepository = remember { HayalSettingsRepository(ctx) }
     val cfg = remember { Cfg(prefs, settingsRepository) }
     val store = remember { Store(prefs, ctx) }
+    DisposableEffect(store) { onDispose { store.close() } }
     val advanced = remember { AdvancedPrefs.get(ctx) }
     val live = remember { Live() }
     // Tek zamanlayıcı sahibi: ekran değişse de çalışan launcher oturumu boyunca alarm sürer.

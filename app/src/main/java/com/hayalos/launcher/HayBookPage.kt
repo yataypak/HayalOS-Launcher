@@ -630,7 +630,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
         val referenceReadingWidth=(maxWidth*.34f).coerceIn(184.dp,310.dp)
         val htmlBook=bookLayout.htmlReference&&wide
         val htmlHeaderHeight=(maxHeight*(79f/720f)).coerceIn(40.dp,64.dp)
-        val htmlSideWidth=(maxWidth*(if(bookLayout==HayBookLayout.NEON).18f else if(bookLayout==HayBookLayout.THEATER).215f else .24f)).coerceIn(150.dp,260.dp)
+        val htmlFrameInset=(maxWidth*(34f/1280f)).coerceAtLeast(10.dp)
+        val htmlGridViewport=(maxHeight*(558f/720f)-91.dp).coerceAtLeast(210.dp)
+        var htmlBookTools by rememberSaveable(bookLayout.name){mutableStateOf(false)}
+        val htmlSideWidth=(maxWidth*(when(bookLayout){HayBookLayout.NEON->215f/1280f;HayBookLayout.THEATER->260f/1280f;HayBookLayout.TERRA->280f/1280f;else->290f/1280f})).coerceIn(130.dp,260.dp)
         val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen&&!htmlBook
         val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
@@ -713,10 +716,10 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         if(htmlBook)Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
                             Text("Kitap koleksiyonu",color=BookInk,fontSize=20.sp,fontWeight=FontWeight.Bold)
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("html_book_genre")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                listOf("Tümü","Roman","Tarih","Bilim","Çocuk ve masal","Din").forEach{genre->BookKey(genre,Icons.Rounded.MenuBook,Modifier.width(if(genre=="Çocuk ve masal")112.dp else 68.dp),genreFilter==genre){genreFilter=genre;tab=0;query=""}}
+                                listOf("Tümü","Roman","Tarih","Bilim","Çocuk ve masal","Din").forEach{genre->BookKey(genre,Icons.Rounded.MenuBook,Modifier.width(if(genre=="Çocuk ve masal")108.dp else 82.dp),genreFilter==genre){genreFilter=genre;tab=0;query=""}}
                             }
                         }
-                        MosaicReferenceBookGrid(coverWall,wide,if(htmlBook)(shelfViewport-62.dp).coerceAtLeast(220.dp)else shelfViewport,referenceFirst,columns)
+                        MosaicReferenceBookGrid(coverWall,wide,if(htmlBook)htmlGridViewport else shelfViewport,referenceFirst,columns)
                     }
                     if(recommendationsFirst&&!mosaicCoverWall) {
                         val visibleCount=bookLayout.gridColumns(wide)
@@ -846,8 +849,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             if(busy){if(operationProgress>=0f)LinearProgressIndicator(progress={operationProgress.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=BookGold)else LinearProgressIndicator(Modifier.fillMaxWidth(),color=BookGold);if(operationLabel.isNotBlank())Text(operationLabel,color=BookGold,fontSize=11.sp)}
             if(error.isNotBlank())Text(error,color=Color(0xFFFFBBA5),fontSize=12.sp)
             if(showLibrary&&controls){
-                if(htmlBook)HtmlModuleHeader(LocalTheme.current,"haybook",Modifier.height(htmlHeaderHeight),{savePosition();stopSpeech();onBack()})
-                Row(Modifier.fillMaxWidth().height(if(htmlBook)38.dp else if(wide)52.dp else 48.dp).background(Brush.horizontalGradient(if(bookLayout==HayBookLayout.LEGACY)listOf(Color(0xFF2C201C),Color(0xFF192337),Color(0xFF111722)) else listOf(visiblePalette.panel,visiblePalette.surface))).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                if(htmlBook)HtmlModuleHeader(LocalTheme.current,"haybook",Modifier.height(htmlHeaderHeight),{savePosition();stopSpeech();onBack()},{htmlBookTools=!htmlBookTools})
+                if(!htmlBook||htmlBookTools)Row(Modifier.fillMaxWidth().height(if(htmlBook)38.dp else if(wide)52.dp else 48.dp).background(Brush.horizontalGradient(if(bookLayout==HayBookLayout.LEGACY)listOf(Color(0xFF2C201C),Color(0xFF192337),Color(0xFF111722)) else listOf(visiblePalette.panel,visiblePalette.surface))).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     BookKey("",if(drawerOpen)Icons.Rounded.Close else Icons.Rounded.Menu,Modifier.width(39.dp).focusRequester(menuToggle)){drawerOpen=!drawerOpen}
                     Icon(Icons.Rounded.MenuBook,null,tint=homeFocus(LocalTheme.current),modifier=Modifier.size(28.dp))
                     Text("HayBook",color=if(bookLayout==HayBookLayout.LEGACY)Color(0xFFFFE2AE) else BookGold,fontFamily=FontFamily.Serif,fontSize=if(wide)27.sp else 20.sp,fontWeight=FontWeight.Bold)
@@ -869,11 +872,11 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                         }else bookTabs.forEachIndexed{i,label->BookKey(label,bookIcons[i],Modifier.width(if(wide)138.dp else 124.dp),tab==i,contentId="mosaic_tab_$i"){if(i==6){savePosition();stopSpeech();examOpen=true}else{tab=i;popularShelf=false}}}
                     }
                 }
-                Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal=if(htmlBook)htmlFrameInset else 0.dp),horizontalArrangement=Arrangement.spacedBy(if(htmlBook)9.dp else 6.dp)){
                     val htmlSideRight=bookLayout in setOf(HayBookLayout.TERRA,HayBookLayout.THEATER)
                     val htmlSidebar:@Composable ()->Unit={
                         Column(Modifier.width(htmlSideWidth).fillMaxHeight().verticalScroll(rememberHayalScrollState("html_book_side")).testTag("haybook-html-sidebar")){
-                            if(drawerOpen)menu()else BookPanel(Modifier.fillMaxWidth().heightIn(min=360.dp)){
+                            if(drawerOpen)menu()else BookPanel(Modifier.fillMaxWidth().heightIn(min=300.dp)){
                                 Text("HAYBOOK • KİTAPLIK",color=BookMuted,fontSize=10.sp,fontWeight=FontWeight.Bold)
                                 Text("Dijital okuma odan",color=BookInk,fontSize=25.sp,fontWeight=FontWeight.Bold,maxLines=3)
                                 Text("Kitaplar, kategoriler ve kaldığın sayfa.",color=BookMuted,fontSize=12.sp)
@@ -884,7 +887,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                                 BookKey("Sınav merkezi",Icons.Rounded.Quiz,Modifier.fillMaxWidth()){examOpen=true}
                                 Spacer(Modifier.height(8.dp))
                                 BookKey("Tüm bölümler",Icons.Rounded.Menu,Modifier.fillMaxWidth()){drawerOpen=true}
-                                BookKey("Ana ekran",Icons.Rounded.Home,Modifier.fillMaxWidth()){savePosition();stopSpeech();onBack()}
                             }
                         }
                     }
@@ -949,6 +951,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     if(!htmlBook&&drawerOpen&&wide&&bookLayout==HayBookLayout.TERRA)Column(Modifier.width(210.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
                     if(showIvoryReading&&bookLayout!=HayBookLayout.THEATER)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
                 }
+                if(htmlBook)HtmlModuleDock(Modifier.fillMaxWidth().padding(horizontal=htmlFrameInset,vertical=4.dp).height(39.dp))
             }
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_reader_${book?.id ?: "none"}"))){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){returnToLibrary()};reader()}}
         }

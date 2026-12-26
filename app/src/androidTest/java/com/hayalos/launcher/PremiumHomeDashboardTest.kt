@@ -35,7 +35,7 @@ class PremiumHomeDashboardTest {
         val routes = mutableListOf<String>()
         val live = Live().apply { dockOrientation = DockOrientation.VERTICAL }
         val cfg = Cfg(prefs).apply { wDock.value = true; wContinue.value = true }
-        val ui = UiCtx(cfg, Store(prefs, context), live, emptyList(), {}, {}, { routes.add(it) }, {}, {}, {}, {})
+        val ui = UiCtx(cfg, Store(prefs, context, db = null, migrateLegacy = false), live, emptyList(), {}, {}, { routes.add(it) }, {}, {}, {}, {})
         fun assertReferenceOrder(first:String,second:String,horizontal:Boolean){
             val a=screen.onNodeWithTag(first,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
             val b=screen.onNodeWithTag(second,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot

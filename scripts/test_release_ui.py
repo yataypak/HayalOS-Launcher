@@ -44,6 +44,22 @@ class ReleaseDumpTest(unittest.TestCase):
         self.assertIsNone(release_ui.is_pixel_launcher_anr(None))
 
 
+class VerifiedNavigationTest(unittest.TestCase):
+    def test_retries_missed_tap_only_while_origin_is_visible(self):
+        from verify_release_runtime import open_haycast_for_picker
+        from xml.etree import ElementTree as ET
+        home=ET.fromstring("<hierarchy><node package='com.hayalos.launcher' enabled='true' clickable='true' text='HAYCAST' bounds='[0,0][100,40]'/><node package='com.hayalos.launcher' enabled='true' text='İzlemeye devam et' bounds='[0,40][100,80]'/></hierarchy>")
+        with patch.object(release_ui,"wait",side_effect=[None,RuntimeError("target missing"),None,None]) as wait,patch.object(release_ui,"tree",return_value=home):
+            open_haycast_for_picker()
+            self.assertEqual(sum(bool(c.kwargs.get("tap")) for c in wait.call_args_list),2)
+    def test_does_not_retry_or_hide_unexpected_screen(self):
+        from verify_release_runtime import open_haycast_for_picker
+        from xml.etree import ElementTree as ET
+        other=ET.fromstring("<hierarchy><node package='android' enabled='true' text='Security prompt' bounds='[0,0][100,40]'/></hierarchy>")
+        with patch.object(release_ui,"wait",side_effect=[None,RuntimeError("target missing")]) as wait,patch.object(release_ui,"tree",return_value=other):
+            with self.assertRaises(RuntimeError):open_haycast_for_picker()
+            self.assertEqual(sum(bool(c.kwargs.get("tap")) for c in wait.call_args_list),1)
+
 class ReleaseSuiteSeparationTest(unittest.TestCase):
     def _run_suite(self, suite, verify_trailer_side_effect=None):
         import tempfile

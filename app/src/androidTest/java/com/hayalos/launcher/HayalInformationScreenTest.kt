@@ -17,7 +17,7 @@ class HayalInformationScreenTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("guide_navigation_test", Context.MODE_PRIVATE)
         val actions = mutableListOf<String>()
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), Live(), emptyList(),
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context, db = null, migrateLegacy = false), Live(), emptyList(),
             {}, {}, { actions.add(it) }, { actions.add("apps/$it") }, { actions.add(it) }, {}, {})
         screen.setContent { HayalGuidePage(ui) {} }
         screen.onNodeWithText("HAYALOS • KULLANIM KILAVUZU").assertIsDisplayed()

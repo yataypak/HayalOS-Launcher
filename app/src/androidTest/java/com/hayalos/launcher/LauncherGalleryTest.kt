@@ -75,7 +75,7 @@ class LauncherGalleryTest {
             IptvProgram("gallery-channel-1","Sonraki örnek yayın",fixtureNow+600000,fixtureNow+1200000,fixtureSource.id))
         val live=Live()
         val dockRepository=HayalSettingsRepository(context)
-        val ui = UiCtx(Cfg(prefs), Store(prefs, context), live, loadApps(context), {}, {}, {}, {}, {}, {}, {})
+        val ui = UiCtx(Cfg(prefs), Store(prefs, context, db = null, migrateLegacy = false), live, loadApps(context), {}, {}, {}, {}, {}, {}, {})
         val mode = mutableIntStateOf(0)
         val savedSources=IptvVault.load(context)
         val radioPrefs=context.getSharedPreferences("haytv_radio_mini",0)

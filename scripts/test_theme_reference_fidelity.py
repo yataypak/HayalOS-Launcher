@@ -46,6 +46,13 @@ class ReferenceFidelity(unittest.TestCase):
         self.assertIn('guide_link("İzin merkezi")',capture)
         self.assertIn('ui.scroll_to("Yardım", tap=True, attempts=15)',capture)
 
+    def test_short_module_dock_uses_horizontal_icon_and_label(self):
+        widgets=read("Widgets.kt")
+        self.assertIn("val compactDockTile =",widgets)
+        self.assertIn('if (compactDockTile) Row(',widgets)
+        self.assertIn('if (compactModuleTile) Row(',widgets)
+        self.assertIn('maxLines = if(compactDockTile) 1',widgets)
+
     def test_tv_settings_dashboard_is_real_category_grid(self):
         settings=read("Pages.kt")
         self.assertTrue('settings-dashboard-grid' in settings)

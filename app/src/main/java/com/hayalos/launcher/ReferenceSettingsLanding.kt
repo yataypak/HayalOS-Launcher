@@ -159,7 +159,7 @@ private data class ReferenceSettingAction(val label:String,val detail:String,val
     FocusBox(Modifier.fillMaxWidth().height(46.dp).testTag("html-setting-"+label),theme.shape(),bareSurface=true,scaleOnFocus=false,onClick=onToggle){focused->
         Row(Modifier.fillMaxSize().background(hayalSurfaceBrush(theme,focused),theme.shape()).border(1.dp,hayalOutline(theme,focused),theme.shape()).padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(1f)){Text(label,color=homeInk(theme),fontWeight=FontWeight.Bold,fontSize=13.sp);Text(detail,color=homeMuted(theme),fontSize=10.sp)}
-            androidx.compose.material3.Switch(checked=value,onCheckedChange=null)
+            androidx.compose.material3.Switch(checked=value,onCheckedChange=null,colors=androidx.compose.material3.SwitchDefaults.colors(checkedThumbColor=androidx.compose.ui.graphics.Color.White,checkedTrackColor=homeFocus(theme),checkedBorderColor=homeFocus(theme),uncheckedThumbColor=homeMuted(theme),uncheckedTrackColor=homePanel(theme)))
         }
     }
 }

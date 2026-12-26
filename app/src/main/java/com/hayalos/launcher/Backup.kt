@@ -607,8 +607,7 @@ object HayalBackup {
             )
         }
         val dao = HayalDatabase.get(context).appUsage()
-        dao.clear()
-        if (rows.isNotEmpty()) dao.upsertAll(rows)
+        dao.replaceAll(rows)
     }
 
     private fun encode(values: Map<String, *>): JSONObject {

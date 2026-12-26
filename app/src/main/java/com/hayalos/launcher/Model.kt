@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
@@ -415,8 +416,10 @@ class Cfg(private val p: SharedPreferences, private val settings: HayalSettingsR
 }
 
 /** Favoriler, gizli uygulamalar ve kullanım sayaçları. */
-class Store(private val p: SharedPreferences, context: Context) {
-    private val db = HayalDatabase.get(context).appUsage()
+internal const val LIBRARY_STATE_INITIALIZED = "library_state_initialized_v2"
+class Store(private val p: SharedPreferences, context: Context, private val db: AppUsageDao? = HayalDatabase.get(context).appUsage(), private val migrateLegacy: Boolean = true) {
+    // One latest-state queue prevents older async Room writes from winning a race.
+    private val libraryWrites = Channel<List<AppUsageEntity>>(Channel.CONFLATED)
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     var guestMode by mutableStateOf(
         context.getSharedPreferences("hayalos_advanced", Context.MODE_PRIVATE)
@@ -453,15 +456,25 @@ class Store(private val p: SharedPreferences, context: Context) {
     }
 
     private fun persistRoom() {
-        val rows = snapshotRows()
-        io.launch {
-            try {
-                if (rows.isEmpty()) db.clear() else db.upsertAll(rows)
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                // Yerel tercih dosyası ana kaynak olarak kalır; Room yazma hatası süreci düşürmez.
-            }
+        if (db == null) return
+        p.edit().putBoolean(LIBRARY_STATE_INITIALIZED, true).apply()
+        libraryWrites.trySend(snapshotRows())
+    }
+
+    /** Drain the last queued state rather than keeping a departed UI store alive. */
+    fun close() { libraryWrites.close() }
+
+    private fun isLibraryKey(key: String): Boolean = key in setOf("fav", "hidden", "dock", "app_widgets") ||
+        key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.") || key.startsWith("app_folder.")
+
+    private fun roomPreferences(rows: List<AppUsageEntity>): Map<String, Any> = buildMap {
+        put("fav", rows.filter { it.favorite }.map { it.packageName }.toSet())
+        put("hidden", rows.filter { it.hidden }.map { it.packageName }.toSet())
+        put("dock", rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.joinToString(",") { it.packageName })
+        rows.forEach { row ->
+            if (row.launchCount > 0) put("cnt.${row.packageName}", row.launchCount)
+            if (row.lastLaunched > 0) put("last.${row.packageName}", row.lastLaunched)
+            if (row.customName.isNotBlank()) put("name.${row.packageName}", row.customName)
         }
     }
 
@@ -501,35 +514,40 @@ class Store(private val p: SharedPreferences, context: Context) {
             if (k.startsWith("last.") && v is Long) last[k.removePrefix("last.")] = v
             if (k.startsWith("name.") && v is String) names[k.removePrefix("name.")] = v
         }
-        io.launch {
+        val dao = db
+        if (dao != null) io.launch {
             try {
-            val repository = HayalSettingsRepository(context)
-            val legacyKeys = repository.configValues().first().filterKeys { key ->
-                key in setOf("fav", "hidden", "dock", "app_widgets") ||
-                    key.startsWith("cnt.") || key.startsWith("last.") || key.startsWith("name.") ||
-                    key.startsWith("app_folder.")
-            }
-            if (legacyKeys.isNotEmpty() && withContext(Dispatchers.Main.immediate) { restoreLegacyPreferences(legacyKeys) }) {
-                repository.removeConfigValues(legacyKeys.keys)
-            }
-            val rows = db.all()
-            if (rows.isEmpty()) {
-                val legacy = withContext(Dispatchers.Main.immediate) { snapshotRows() }
-                if (legacy.isNotEmpty()) db.upsertAll(legacy)
-            } else {
-                withContext(Dispatchers.Main.immediate) {
-                    favorites = rows.filter { it.favorite }.map { it.packageName }.toSet()
-                    hidden = rows.filter { it.hidden }.map { it.packageName }.toSet()
-                    counts.clear(); rows.filter { it.launchCount > 0 }.forEach { counts[it.packageName] = it.launchCount }
-                    last.clear(); rows.filter { it.lastLaunched > 0 }.forEach { last[it.packageName] = it.lastLaunched }
-                    names.clear(); rows.filter { it.customName.isNotBlank() }.forEach { names[it.packageName] = it.customName }
-                    dock = rows.filter { it.dockPosition >= 0 }.sortedBy { it.dockPosition }.map { it.packageName }
+                val repository = if(migrateLegacy)HayalSettingsRepository(context)else null
+                val legacyKeys = if (!p.getBoolean(LIBRARY_STATE_INITIALIZED, false))
+                    repository?.configValues()?.first()?.filterKeys(::isLibraryKey).orEmpty() else emptyMap()
+                val rows = if (!p.getBoolean(LIBRARY_STATE_INITIALIZED, false)) dao.all() else emptyList()
+                val migrated = withContext(Dispatchers.Main.immediate) {
+                    // SharedPreferences is the source of truth. A launch/favorite/reset
+                    // that arrives during IO sets this marker and is never overwritten.
+                    if (!p.getBoolean(LIBRARY_STATE_INITIALIZED, false)) {
+                        val localExists = p.all.keys.any(::isLibraryKey)
+                        val recovered = when {
+                            legacyKeys.isNotEmpty() -> restoreLegacyPreferences(legacyKeys)
+                            !localExists && rows.isNotEmpty() -> restoreLegacyPreferences(roomPreferences(rows))
+                            else -> true
+                        }
+                        if(recovered)persistRoom()
+                        recovered
+                    } else {
+                        persistRoom()
+                        false
+                    }
                 }
-            }
+                if (migrated && legacyKeys.isNotEmpty()) repository?.removeConfigValues(legacyKeys.keys)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                // Room veya DataStore açılamazsa SharedPreferences'tan okunan yerel veriler korunur.
+                // Preserve the local snapshot on migration failure. User changes still mirror.
+            }
+            for (rows in libraryWrites) {
+                try { dao.replaceAll(rows) }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (_: Exception) { /* Preferences remain authoritative. */ }
             }
         }
     }
