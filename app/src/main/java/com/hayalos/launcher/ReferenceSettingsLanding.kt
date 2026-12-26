@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import android.provider.Settings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,7 +35,24 @@ internal enum class ReferenceSettingsLayout { NOVA, MOSAIC, IVORY, CATALOG;
     }
 }
 private data class ReferenceSettingAction(val label:String,val detail:String,val icon:ImageVector,val open:()->Unit)
-@Composable internal fun ReferenceSettingsLanding(kind:ReferenceSettingsLayout,theme:AppTheme,rows:List<SRow>,modifier:Modifier=Modifier,onGroup:(Int)->Unit,onAll:()->Unit){
+@Composable internal fun ReferenceSettingsLanding(kind:ReferenceSettingsLayout,theme:AppTheme,ui:UiCtx,modifier:Modifier=Modifier,onGroup:(Int)->Unit,onAll:()->Unit){
+    // These shortcuts invoke the same real Settings destinations; no duplicate stored
+    // preferences and no capture of the large SettingsPage rowsForTab closure.
+    val ctx=LocalContext.current
+    val rows=listOf(
+        SRow("Dil ve bölge","Android dil ve bölge", "Aç"){ui.system(Settings.ACTION_LOCALE_SETTINGS)},
+        SRow("Tarih ve saat","Sistem saati ve saat dilimi","Aç"){ui.system(Settings.ACTION_DATE_SETTINGS)},
+        SRow("Ekran koruyucu ayarları","Android ekran koruyucu","Aç"){ui.system(Settings.ACTION_DREAM_SETTINGS)},
+        SRow("Varsayılan ana ekran uygulaması","Home uygulamasını seç","Seç"){requestHayalOsHomeRole(ctx)},
+        SRow("Pil tasarrufu","Enerji tasarrufu ayarları","Aç"){ui.system(Settings.ACTION_BATTERY_SAVER_SETTINGS)},
+        SRow("Güncelleme Merkezi","Yeni HayalOS sürümleri","Aç"){ui.go("update")},
+        SRow("Android ağ ayarları","Wi-Fi ve Ethernet","Aç"){ui.system(Settings.ACTION_WIFI_SETTINGS)},
+        SRow("Android görüntü ayarları","Ekran çözünürlüğü ve görüntü","Aç"){ui.system(Settings.ACTION_DISPLAY_SETTINGS)},
+        SRow("Hesap eşitleme","Cihaz hesapları","Aç"){ui.system(Settings.ACTION_SYNC_SETTINGS)},
+        SRow("Depolama yönetimi","Dahili depolama","Aç"){ui.system(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)},
+        SRow("Güvenlik ve ekran kilidi","Android güvenlik seçenekleri","Aç"){ui.system(Settings.ACTION_SECURITY_SETTINGS)},
+        SRow("İzinler ve sistem erişimleri","İzinler ve güvenli erişimler","Yönet"){ui.go("permissions")}
+    )
     fun action(label:String,title:String,icon:ImageVector):ReferenceSettingAction?=rows.firstOrNull{it.title==title}?.let{ReferenceSettingAction(label,it.value+" · "+it.desc,icon,it.onClick)}
     val language=action("Dil ve Bölge","Dil ve bölge",Icons.Rounded.Language)
     val date=action("Tarih ve Saat","Tarih ve saat",Icons.Rounded.Schedule)

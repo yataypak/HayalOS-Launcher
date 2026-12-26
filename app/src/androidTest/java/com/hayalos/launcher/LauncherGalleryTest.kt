@@ -15,6 +15,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
@@ -81,13 +85,33 @@ class LauncherGalleryTest {
             .put("data".toByteArray()).putInt(byteCount)
         radioFixture.outputStream().use{it.write(waveHeader.array());it.write(ByteArray(byteCount))}
         val radioHttp=object:fi.iki.elonen.NanoHTTPD("127.0.0.1",0){
-            override fun serve(session:fi.iki.elonen.NanoHTTPD.IHTTPSession):fi.iki.elonen.NanoHTTPD.Response=
-                newFixedLengthResponse(fi.iki.elonen.NanoHTTPD.Response.Status.OK,"audio/wav",radioFixture.inputStream(),radioFixture.length())
+            override fun serve(session:fi.iki.elonen.NanoHTTPD.IHTTPSession):fi.iki.elonen.NanoHTTPD.Response {
+                if(session.uri.startsWith("/art/")){
+                    val n=session.uri.substringAfterLast('/').substringBefore('.').toIntOrNull()?:0
+                    val artwork=originalArtwork[n.mod(originalArtwork.size)]
+                    return newFixedLengthResponse(fi.iki.elonen.NanoHTTPD.Response.Status.OK,"image/png",artwork.inputStream(),artwork.length())
+                }
+                return newFixedLengthResponse(fi.iki.elonen.NanoHTTPD.Response.Status.OK,"audio/wav",radioFixture.inputStream(),radioFixture.length())
+            }
         }
         radioHttp.start()
         val radioUrl="http://127.0.0.1:${radioHttp.listeningPort}/silent.wav"
         val radioSource=IptvSource("gallery-radio-fixture","Yerel sessiz radyo testi","m3u",radioUrl)
         val radioEntry=IptvEntry("gallery-radio-test","Örnek Radyo (sessiz test)",radioUrl,"Radyo",kind="radio",sourceId=radioSource.id)
+        val baseUrl="http://127.0.0.1:${radioHttp.listeningPort}"
+        val homeFixtureSource=IptvSource("gallery-home-fixture","Yerel katalog görsel testi","m3u",baseUrl+"/test.m3u")
+        val homeFixtureItems=(1..7).map{i->IptvEntry("gallery-home-live-$i","Örnek TV $i","$baseUrl/art/$i.png",
+            group=listOf("Ulusal","Haber","Belgesel","Spor","Çocuk")[i%5],logo="$baseUrl/art/$i.png",sourceId=homeFixtureSource.id)}+
+            (1..8).map{i->IptvEntry("gallery-home-film-$i","Örnek Film $i","$baseUrl/art/$i.png",group="Macera",logo="$baseUrl/art/$i.png",kind="movie",sourceId=homeFixtureSource.id)}
+        val savedWatchHistory=playerPrefs.getString("home_watch_history_v1",null)
+        // Exercise the production catalogue index and watch-history APIs rather than drawing a mock UI.
+        IptvVault.save(context,savedSources.filterNot{it.id==homeFixtureSource.id}+homeFixtureSource)
+        IptvHomeContentRepository.save(context,homeFixtureSource,homeFixtureItems)
+        val homeCachePrefs=context.getSharedPreferences("hayalos_iptv_home_cache",0)
+        homeCachePrefs.edit().putLong("catalog_refreshed_at_v2_"+homeFixtureSource.id.hashCode(),System.currentTimeMillis())
+            .putBoolean("catalog_refresh_success_v2_"+homeFixtureSource.id.hashCode(),true).apply()
+        homeFixtureItems.filter{it.kind=="movie"}.take(4).forEachIndexed{i,item->HayTvWatchHistory.record(context,item,null,(i+1)*600000L,3600000L)}
+
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val drawn = AtomicReference<Pair<Int, Int>?>(null)
         val captured = mutableSetOf<String>()
@@ -130,7 +154,19 @@ class LauncherGalleryTest {
                 screen.waitForIdle()
             }
             if(page==5){
-                screen.waitUntil(timeoutMillis=15_000){screen.onAllNodesWithText("Örnek Kanal",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                val frameNode=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
+                SystemClock.sleep(850);screen.waitForIdle()
+                if(screen.onAllNodesWithText("Örnek Kanal",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isEmpty()){
+                    // Classic intentionally opens in full-screen playback; activate the real control overlay.
+                    frameNode.performTouchInput{click(center)}
+                }
+                try{
+                    screen.waitUntil(timeoutMillis=15_000){screen.onAllNodesWithText("Örnek Kanal",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                }catch(e:Exception){
+                    screen.onRoot(useUnmergedTree=true).printToLog("GalleryPlayerLayout")
+                    automation.takeScreenshot()?.let{b->File(folder,"FAILED-$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)};b.recycle()}
+                    throw e
+                }
                 SystemClock.sleep(900);screen.waitForIdle()
             }
             if(page==1&&Themes[index].id=="skin-nova-command")screen.onNodeWithTag("settings-reference-nova").assertExists()
@@ -206,7 +242,7 @@ class LauncherGalleryTest {
                 capture(index,5,t.id+"-hayplayer")
             }
             // Use the real mini-radio engine and isolated localhost audio fixture.
-            IptvVault.save(context,savedSources.filterNot{it.id==radioSource.id}+radioSource)
+            IptvVault.save(context,savedSources.filterNot{it.id in setOf(radioSource.id,homeFixtureSource.id)}+homeFixtureSource+radioSource)
             val aurora=Themes.indexOfFirst{it.id=="skin-aurora-tv"}
             val gold=Themes.indexOfFirst{it.id=="skin-gold-vista"}
             screen.runOnIdle {mode.intValue=0;ui.cfg.theme.intValue=aurora}
@@ -224,7 +260,9 @@ class LauncherGalleryTest {
             assertTrue(captured.size == 5 * Themes.size + 4)
         } finally {
             screen.runOnIdle { HayRadioMini.close();ThemeAppearanceScope.activate("midnight") }
+            IptvHomeContentRepository.removeSource(context,homeFixtureSource.id)
             IptvVault.save(context,savedSources)
+            playerPrefs.edit().apply{if(savedWatchHistory==null)remove("home_watch_history_v1")else putString("home_watch_history_v1",savedWatchHistory)}.apply()
             radioPrefs.edit().clear().apply{savedRadioPrefs.forEach{(k,v)->when(v){is String->putString(k,v);is Boolean->putBoolean(k,v);is Int->putInt(k,v);is Long->putLong(k,v);is Float->putFloat(k,v);is Set<*>->putStringSet(k,v.filterIsInstance<String>().toSet())}}}.apply()
             radioHttp.stop();radioFixture.delete()
             playerPrefs.edit().apply{

@@ -18,6 +18,10 @@
 -keepclassmembers class com.hayalos.launcher.HayTv** { *; }
 -keep class com.hayalos.launcher.HayCast** { *; }
 -keep class com.hayalos.launcher.HayCast**$** { *; }
+# SettingsPage's generated Compose method exceeded safe ART register allocation.
+# Keep only that method family (including synthetic lambdas), not the whole app.
+-keepclassmembers class com.hayalos.launcher.PagesKt { *** SettingsPage*(...); }
+-keep class com.hayalos.launcher.PagesKt$SettingsPage$** { *; }
 -keep class com.hayalos.launcher.PhoneEditCenterKt { *; }
 -keep class com.hayalos.launcher.PhoneEditCenterKt$** { *; }
 -keep class com.hayalos.launcher.ComposableSingletons$PhoneEditCenterKt** { *; }

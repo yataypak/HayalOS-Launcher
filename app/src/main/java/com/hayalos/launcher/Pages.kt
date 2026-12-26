@@ -2855,6 +2855,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         else -> emptyList()
     }
     val rows = rowsForTab(tab)
+    val searchRowsProvider:(Int)->List<SRow> = {id->rowsForTab(id)}
     val tabCountMap = remember(tabCatalog19.size, tabCatalog20.size, tabCatalog21.size, all.size, store.hidden.size, driveFiles.size) {
         mapOf(
             1 to 12, 2 to 7, 19 to tabCatalog19.size, 20 to tabCatalog20.size,
@@ -2893,7 +2894,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
         androidx.activity.compose.BackHandler(enabled = query.isNotEmpty()) { settingQuery = "" }
         val filteredRows = if (query.isNotEmpty()) {
             val globalIndex = visibleTabs.flatMap { (tabId, tabLabel) ->
-                rowsForTab(tabId).map { row ->
+                searchRowsProvider(tabId).map { row ->
                     IndexedSettingRow(tabId, tabLabel, row.title, row.desc, row.value) {
                         // Do not persist a different view mode just to reveal an advanced result.
                         if (SettingsCenterStore.isAdvancedOnlyRow(row.title)) {
@@ -3030,7 +3031,7 @@ fun SettingsPage(ui: UiCtx, all: List<TvApp>, initialAppearance:Boolean=false, o
             }
 
             if(categoriesOnly&&referenceSettings!=ReferenceSettingsLayout.CATALOG&&!fullSettingsCatalog){
-                ReferenceSettingsLanding(referenceSettings,activeTheme,rowsForTab(14)+rowsForTab(12),Modifier.weight(1f),
+                ReferenceSettingsLanding(referenceSettings,activeTheme,ui,Modifier.weight(1f),
                     onGroup={index->settingsQuickFilter="all";openSettingsGroup(index);showCategories=false},onAll={fullSettingsCatalog=true})
             }else if(categoriesOnly){
                 val groupColumns=if(portrait)1 else if(settingsMaxWidth>=1050.dp)3 else 2
