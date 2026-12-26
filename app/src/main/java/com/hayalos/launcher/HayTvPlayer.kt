@@ -2907,7 +2907,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val signatureListWidth=referenceWidth*referenceGeometry.listFraction
         val signatureInfoWidth=referenceWidth*referenceGeometry.infoFraction
         // Signature is a true middle grid; narrower devices retain one safe vertical list.
-        val contextualGrid = signatureColumns || contextWide && contextLayout == HayTvAdaptiveLayout.SIGNATURE && maxWidth >= 960.dp
+        val contextualGrid = signatureColumns || contextWide && contextLayout == HayTvAdaptiveLayout.SIGNATURE && maxWidth >= 760.dp
         val contextGridSection = channelRailSection + "_signature"
         val gridState = if (contextualGrid) rememberHayalLazyGridState(contextGridSection, itemCount = visibleChannels.size, itemIds = channelRailItemIds) else null
         val activeRailSection = if (contextualGrid) contextGridSection else channelRailSection
@@ -3128,7 +3128,7 @@ private fun HayTvPlayerSession.PlayerContent(
             val ivoryPanel = approvedWide && approvedLayout == HayTvApprovedPlayerLayout.IVORY
             val expandedGuide = contextWide || approvedWide || (LocalPlayerCinema.current && wide && maxWidth >= 760.dp &&
                 maxHeight >= 500.dp && adaptiveTray == "none" && !playerControlsLocked && (!useCenter || maxHeight >= 520.dp))
-            val cinemaLayout = expandedGuide && !useCenter && !mosaicPanel && (!contextWide || contextRail != "bottom" || contentFilm)
+            val cinemaLayout = expandedGuide && !useCenter && !mosaicPanel && (!contextWide || contextRail != "bottom")
             val bottomInfo = !expandedGuide && infoPanelPosition == "bottom" && adaptiveTray == "none"
             // Reserve the bottom playback and seek controls, and keep the central video visible.
             val seekVisible = if (contextLayout != null) HayTvAdaptivePolicy.canSeek(contentKind,
@@ -3147,7 +3147,8 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val cinemaPanelBottom = when {
                 referenceSingleHeader || contentTv -> referenceFooterHeight+12.dp
-                contentFilm || contentSeries -> (playerMaxHeight*.20f).coerceIn(90.dp,145.dp)+10.dp
+                contentFilm -> (playerMaxHeight*.34f).coerceIn(145.dp,205.dp)+10.dp
+                contentSeries -> (playerMaxHeight*.20f).coerceIn(90.dp,145.dp)+10.dp
                 contextWide -> (if (contextRail == "bottom") if (contentKind == HayTvAdaptiveKind.FILM) 210.dp else 164.dp else if (seekVisible) 160.dp else 122.dp)*contextScale
                 ivoryPanel -> 16.dp // sidebars extend beside the bottom center info card
                 novaPanel || mosaicPanel -> frameBottom
@@ -3224,7 +3225,7 @@ private fun HayTvPlayerSession.PlayerContent(
             if (expandedGuide && !referenceSingleHeader && !ivoryPanel && !novaPanel && !contentFilm && !contentSeries && !(contextWide && contextLayout == HayTvAdaptiveLayout.PRISM)) {
                 PremiumPlayerRibbon(
                     Modifier.align(Alignment.TopCenter).padding(start = horizontal, end = horizontal, top = if(contextWide) contextRibbonTop else 64.dp),
-                    mediaMode, category, if(atlasNavigation || contentTv || signatureColumns || contentFilm) emptyList() else visibleCategoryItems.map { it.title to it.filterKey },
+                    mediaMode, category, emptyList(),
                     onMode = { target ->
                         if (mediaMode != target) setMediaMode(target)
                         else if (target == "series" && selectedSeries != null) {
@@ -3308,10 +3309,11 @@ private fun HayTvPlayerSession.PlayerContent(
                         .border(if (remoteFocused) 2.dp else if (selected) 1.8.dp else 1.dp,
                             if (remoteFocused) panelFocus else if (selected) playerAccent() else Color(0x8053677C), cardShape)
                         .clickable(enabled = !playerControlsLocked) { selectChannel(absoluteIndex) }
-                        .padding(if (vertical) 5.dp else if (slim) 1.dp else 2.dp)
+                        .testTag("hayplayer_channel_${entry.id}")
+                        .padding(if (contextualGrid && vertical) 3.dp else if (vertical) 5.dp else if (slim) 1.dp else 2.dp)
                     val logo: @Composable () -> Unit = {
-                        Box(Modifier.width(if (vertical) 40.dp else if (slim && vodPosterRail) 55.dp else if (slim) slimLogoHeight * 1.65f else channelLogoSize)
-                            .height(if (vertical) 30.dp else if (slim) slimLogoHeight else channelLogoSize)
+                        Box(Modifier.width(if (contextualGrid && vertical) 30.dp else if (vertical) 40.dp else if (slim && vodPosterRail) 55.dp else if (slim) slimLogoHeight * 1.65f else channelLogoSize)
+                            .height(if (contextualGrid && vertical) 25.dp else if (vertical) 30.dp else if (slim) slimLogoHeight else channelLogoSize)
                             .clip(RoundedCornerShape(4.dp)).background(Color.White.copy(.08f)), contentAlignment = Alignment.Center) {
                             if (hayChannelLogoUrl(entry).isNotBlank()) AsyncImage(model = hayChannelLogoUrl(entry), contentDescription = entry.name, contentScale = if (entry.kind == "live") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).padding(2.dp))
                             else Text(entry.name.trim().take(2).uppercase(Locale("tr", "TR")), color = panelInk, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
@@ -3329,7 +3331,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         Row(cardModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val episodeNumber = if (contextLayout != null && entry.kind == "episode") entry.episodeNumber ?: HayTvAdaptivePolicy.episode("", entry.name) else null
                             val rowNumber = if (contextLayout != null && entry.kind in setOf("episode","series","movie")) episodeNumber?.toString().orEmpty() else "${absoluteIndex + 1}"
-                            if (rowNumber.isNotEmpty()) Text(rowNumber, color = if (selected || remoteFocused) playerAccent() else panelMuted,
+                            if (rowNumber.isNotEmpty() && !contextualGrid) Text(rowNumber, color = if (selected || remoteFocused) playerAccent() else panelMuted,
                                 fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 18.dp),
                                 textAlign = TextAlign.End, maxLines = 1)
                             logo()
@@ -3341,7 +3343,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                     else -> entry.group.ifBlank { modeLabel }
                                 }, color = if (selected) playerAccent() else panelMuted, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Icon(
+                            if (!contextualGrid || entryIsFav) Icon(
                                 if (entryIsFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 contentDescription = if (entryIsFav) "Favori" else null,
                                 tint = if (entryIsFav) Color(0xFFFF6B9E) else panelMuted.copy(alpha = 0.75f),
@@ -3356,6 +3358,9 @@ private fun HayTvPlayerSession.PlayerContent(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                     }
+            }
+            val selectInlineCategory: (String) -> Unit = { target ->
+                category = target; browseChannelIndex = 0; browseFocusSignal++
             }
             val channelRail: @Composable (Boolean) -> Unit = { slim ->
                 val railHeight = if (slim) slimHeight else channelStripHeight
@@ -3398,12 +3403,10 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                         Text("$heading · ${visibleChannels.size}", color = playerAccent(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         if(atlasNavigation || signatureColumns){
-                            HayPlayerKey(Icons.Rounded.Search,"Kanal ara",28.dp,Modifier.fillMaxWidth(),description="Kanal ara",focusIdentity="atlas_channel_search"){searchDialog=true}
-                            Row(Modifier.fillMaxWidth().testTag("hayplayer_context_categories").horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                visibleCategoryItems.forEach { item -> key(item.filterKey) {
-                                    HayPlayerKey(null,item.title,25.dp,selected=category==item.filterKey,focusIdentity="atlas_category_${item.filterKey}"){category=item.filterKey;browseChannelIndex=0;browseFocusSignal++}
-                                } }
-                            }
+                            HayPlayerKey(Icons.Rounded.Search,"Kanal ara",26.dp,Modifier.fillMaxWidth(),description="Kanal ara",focusIdentity="atlas_channel_search"){searchDialog=true}
+                        }
+                        if(!contentTv && !(contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode")) {
+                            ReferenceInlineCategories(visibleCategoryItems,category,if(signatureColumns)"signature" else if(atlasNavigation)"atlas" else "side",selectInlineCategory)
                         }
                         if (contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode") {
                             selectedSeries?.name?.let { Text(it, color = playerPanelInk(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -3423,9 +3426,9 @@ private fun HayTvPlayerSession.PlayerContent(
                         }
                         if(contentTv) {
                             Row(Modifier.weight(1f).fillMaxWidth().testTag("hayplayer_content_tv_separate_categories"),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                Column(Modifier.width((referenceWidth*referenceGeometry.categoryFraction).coerceIn(62.dp,105.dp)).fillMaxHeight().verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                Column(Modifier.width((referenceWidth*referenceGeometry.categoryFraction).coerceIn(62.dp,105.dp)).fillMaxHeight().testTag("hayplayer_inline_categories_content_tv").verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(3.dp)){
                                     visibleCategoryItems.forEach{item -> key(item.filterKey){
-                                        HayPlayerKey(null,item.title,29.dp,Modifier.fillMaxWidth(),selected=category==item.filterKey,focusIdentity="content_tv_category_${item.filterKey}"){category=item.filterKey;browseChannelIndex=0;browseFocusSignal++}
+                                        HayPlayerKey(null,item.title,26.dp,Modifier.fillMaxWidth().testTag("hayplayer_inline_category_${item.filterKey}"),selected=category==item.filterKey,focusIdentity="content_tv_category_${item.filterKey}"){selectInlineCategory(item.filterKey)}
                                     }}
                                 }
                                 if(visibleChannels.isEmpty())Text(if(loading)"Yükleniyor…" else "İçerik yok",Modifier.weight(1f),color=playerPanelMuted(),fontSize=11.sp)
@@ -3455,7 +3458,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 browseChannelIndex = 0; browseFocusSignal++
                             }
                         }
-                        HayPlayerKey(Icons.Rounded.ExpandMore, "Kategori", 29.dp, Modifier.fillMaxWidth(), description = "Kategori seç") { adaptiveTray = "categories" }
+                        // Categories are inline directly above the Prism channel carousel.
                     }
                 }
                 val infoSide = when{
@@ -3463,15 +3466,6 @@ private fun HayTvPlayerSession.PlayerContent(
                     contentSeries -> Alignment.BottomStart
                     signatureColumns||contentTv||contextRail=="left" -> Alignment.TopEnd
                     else -> Alignment.TopStart
-                }
-                if(contentFilm) Column(Modifier.align(Alignment.BottomStart).testTag("hayplayer_content_film_categories")
-                    .padding(start=horizontal,bottom=cinemaPanelBottom).width((playerMaxWidth*.40f).coerceIn(205.dp,440.dp)).then(panelShell),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Text("Film Kategorileri",color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        visibleCategoryItems.forEach { item -> key(item.filterKey){
-                            HayPlayerKey(null,item.title,27.dp,selected=category==item.filterKey,focusIdentity="content_film_category_${item.filterKey}"){category=item.filterKey;browseChannelIndex=0;adaptiveTray="channels";browseFocusSignal++}
-                        }}
-                    }
                 }
                 val metadataEntry = currentChannel?.takeIf { mayPlaySelectedEntry }
                 val watchedMetadata = if (favoriteProfile == HayalProfile.MAIN && contentKind == HayTvAdaptiveKind.FILM)
@@ -3579,17 +3573,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                 HayPlayerKey(Icons.Rounded.Search, "", 30.dp, description = "Kanal ara",
                                     focusIdentity = "nova_search") { searchDialog = true }
                             }
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                visibleCategoryItems.forEach { item ->
-                                    key(item.filterKey) {
-                                        HayPlayerKey(null, item.title, 28.dp, selected = category == item.filterKey,
-                                            description = "Kategori: ${item.title}", focusIdentity = "nova_category_${item.filterKey}") {
-                                            category = item.filterKey; browseChannelIndex = 0; browseFocusSignal++
-                                        }
-                                    }
-                                }
-                            }
+                            ReferenceInlineCategories(visibleCategoryItems,category,"nova",selectInlineCategory)
                         }
                         if (ivoryPanel) {
                             Text("KATEGORİLER", color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -3608,8 +3592,7 @@ private fun HayTvPlayerSession.PlayerContent(
                                     }
                                 }
                             }
-                            HayPlayerKey(Icons.Rounded.ExpandMore, category, 30.dp, Modifier.fillMaxWidth(),
-                                description = "Kategori seç", focusIdentity = "ivory_category") { adaptiveTray = "categories" }
+                            ReferenceInlineCategories(visibleCategoryItems,category,"ivory",selectInlineCategory)
                         }
                         Text("$modeLabel · ${visibleChannels.size} içerik", color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3656,6 +3639,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 } else Column(Modifier.align(Alignment.TopStart).padding(start = horizontal, top = cinemaPanelTop).then(panelModifier),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("$modeLabel · ${visibleChannels.size} içerik", color = playerAccent(), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ReferenceInlineCategories(visibleCategoryItems,category,"side",selectInlineCategory)
                     if (visibleChannels.isEmpty()) {
                         Text(if (loading) "İçerikler yükleniyor…" else "Bu kategoride içerik yok.", color = HayTextMuted, fontSize = 11.sp)
                     } else {
@@ -3761,6 +3745,14 @@ private fun HayTvPlayerSession.PlayerContent(
                     if (bottomInfo) {
                         PlayerInfoCard(infoTitle, infoSubtitle, infoLogo, wide, infoPanelScale, infoCardWidth, infoCardHeight) { infoDialog = true }
                     }
+                    if (!cinemaLayout && !playerControlsLocked) {
+                        if(contentFilm) Box(Modifier.fillMaxWidth().testTag("hayplayer_content_film_categories")) {
+                            ReferenceInlineCategories(visibleCategoryItems,category,"film",selectInlineCategory)
+                        } else ReferenceInlineCategories(visibleCategoryItems,category,if(contextWide && contextLayout==HayTvAdaptiveLayout.PRISM) "prism" else if(mosaicPanel) "mosaic" else "bottom",selectInlineCategory)
+                    }
+                    if (!cinemaLayout && !playerControlsLocked && visibleChannels.isEmpty()) {
+                        Text(if(loading) "İçerikler yükleniyor…" else "Bu kategoride içerik yok.", color=playerPanelMuted(),fontSize=11.sp,modifier=Modifier.padding(horizontal=6.dp))
+                    }
                     if (!cinemaLayout && !playerControlsLocked && visibleChannels.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().then(if (contextWide) Modifier.testTag("hayplayer_context_${contextLayout?.key}_rail") else if (mosaicPanel) Modifier.testTag("hayplayer_mosaic_carousel") else Modifier)
                             .clip(RoundedCornerShape(8.dp)).background(hayPlayerGlassBrush())
@@ -3794,7 +3786,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         val timeShiftAction=if(canLocalTimeshift||localTimeshiftEnabled)listOf(ReferencePlayerAction(Icons.Rounded.History,"Zaman",selected=localTimeshiftEnabled,enabled=!recordingActive&&mayPlaySelectedEntry){if(localTimeshiftEnabled){localTimeshiftEnabled=false;localTimeshiftUrl=null}else localTimeshiftEnabled=true})else emptyList()
                         ReferencePlayerTvFooter(
                             (if(contextLayout==HayTvAdaptiveLayout.PRISM)utilityActions+transportActions else transportActions+utilityActions)+timeShiftAction+displayActions,
-                            volume,muted,onVolume={adjustVolume(it-volume)},onFullscreen={controlsVisible=false}
+                            volume,muted,onVolume={adjustVolume(it-volume)},onFullscreen={controlsVisible=false},layout=contextLayout
                         )
                     } else if(contentFilm || contentSeries) {
                         val episodeRange=if(contentSeries&&currentChannel?.kind=="episode") {
@@ -6168,15 +6160,26 @@ private fun ReferencePlayerHeader(modifier:Modifier,style:String,mode:String,cat
         if(program.isNotBlank())Text(program,color=Color.White,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
-@Composable private fun ReferencePlayerTvFooter(actions:List<ReferencePlayerAction>,volume:Float,muted:Boolean,onVolume:(Float)->Unit,onFullscreen:()->Unit){
+@Composable private fun ReferencePlayerTvFooter(actions:List<ReferencePlayerAction>,volume:Float,muted:Boolean,onVolume:(Float)->Unit,onFullscreen:()->Unit,layout:HayTvAdaptiveLayout?){
     Row(Modifier.fillMaxWidth().height(58.dp).testTag("hayplayer_context_tv_controls")
         .clip(RoundedCornerShape(13.dp)).background(hayPlayerPanelBrush()).border(1.dp,playerAccent().copy(alpha=.45f),RoundedCornerShape(13.dp)).padding(horizontal=5.dp,vertical=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.weight(1f).testTag("hayplayer_reference_tv_footer").horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
-            actions.forEach{action->Column(Modifier.widthIn(min=42.dp,max=60.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                HayPlayerKey(action.icon,"",32.dp,Modifier.width(42.dp),selected=action.selected,enabled=action.enabled,description=action.title,focusIdentity="ref_footer_${action.title}",onClick=action.run)
-                Text(action.title,color=playerPanelInk(),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }}
+        Row(Modifier.weight(1f).testTag("hayplayer_reference_tv_footer"),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
+            if(layout==HayTvAdaptiveLayout.PRISM){
+                val transport=actions.filter{it.title in setOf("Önceki","Oynat","Duraklat","Sonraki")}
+                val utilities=actions.filterNot{it in transport}
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                    utilities.take(4).forEach{ReferenceTvActionKey(it,false)}
+                }
+                Row(Modifier.testTag("hayplayer_prism_transport").focusGroup(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
+                    transport.forEach{ReferenceTvActionKey(it,true)}
+                }
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                    utilities.drop(4).forEach{ReferenceTvActionKey(it,false)}
+                }
+            }else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
+                actions.forEach{ReferenceTvActionKey(it,layout==HayTvAdaptiveLayout.SIGNATURE)}
+            }
         }
         Box(Modifier.width(1.dp).height(32.dp).background(playerAccent().copy(.42f)))
         HayTvSlider(value=if(muted)0f else volume.coerceIn(0f,1f),onValueChange=onVolume,modifier=Modifier.width(104.dp).height(26.dp),
@@ -6186,6 +6189,17 @@ private fun ReferencePlayerHeader(modifier:Modifier,style:String,mode:String,cat
             HayPlayerKey(Icons.Rounded.Fullscreen,"",32.dp,description="Tam ekran",onClick=onFullscreen)
             Text("Tam ekran",color=playerPanelInk(),fontSize=9.sp)
         }
+    }
+}
+
+@Composable
+private fun ReferenceTvActionKey(action:ReferencePlayerAction,emphasizePlay:Boolean){
+    val isPlay=action.title=="Oynat"||action.title=="Duraklat"
+    val width=if(emphasizePlay&&isPlay)54.dp else 42.dp
+    Column(Modifier.width(width),horizontalAlignment=Alignment.CenterHorizontally){
+        HayPlayerKey(action.icon,"",if(emphasizePlay&&isPlay)36.dp else 32.dp,Modifier.width(width),selected=action.selected,enabled=action.enabled,
+            description=action.title,focusIdentity="ref_footer_${action.title}",onClick=action.run)
+        Text(action.title,color=playerPanelInk(),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
@@ -6221,6 +6235,21 @@ private fun ReferenceVodKey(action:ReferencePlayerAction,height:androidx.compose
         HayPlayerKey(action.icon,"",height,Modifier.width(height+8.dp).then(if(tag.isNotEmpty())Modifier.testTag(tag) else Modifier),
             selected=action.selected,enabled=action.enabled,description=action.title,focusIdentity="ref_vod_${action.title}",onClick=action.run)
         Text(action.title,color=playerPanelInk().copy(alpha=if(action.enabled)1f else .45f),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+/** Inline list is independent of the playback surface: selecting a category only filters the catalog. */
+@Composable
+private fun ReferenceInlineCategories(categories:List<HayCategory>, selected:String, placement:String, onSelect:(String)->Unit) {
+    if(categories.isEmpty()) return
+    val ordered=remember(categories){categories.sortedBy { if(it.filterKey=="Tümü") 0 else if(it.filterKey.startsWith("Favori")) 2 else 1 }}
+    val state=rememberLazyListState()
+    LazyRow(Modifier.fillMaxWidth().height(28.dp).testTag("hayplayer_inline_categories_$placement").focusGroup(),
+        state=state,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp),contentPadding=PaddingValues(horizontal=2.dp)) {
+        items(ordered,key={it.filterKey}){ item ->
+            HayPlayerKey(null,item.title,26.dp,Modifier.testTag("hayplayer_inline_category_${item.filterKey}"),
+                selected=selected==item.filterKey,description="Kategori: ${item.title}",focusIdentity=if(placement=="atlas") "atlas_category_${item.filterKey}" else "inline_${placement}_${item.filterKey}"){onSelect(item.filterKey)}
+        }
     }
 }
 

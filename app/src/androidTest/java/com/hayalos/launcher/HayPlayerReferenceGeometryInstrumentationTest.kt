@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
@@ -92,13 +95,37 @@ class HayPlayerReferenceGeometryInstrumentationTest {
                     File(folder,"fixture-${style}-${kind}.png").outputStream().use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
                 }finally{bitmap.recycle()}
             }
+            fun assertInlineCatalog(placement:String,railTag:String){
+                val rowTag="hayplayer_inline_categories_$placement"
+                await(rowTag)
+                await("hayplayer_channel_ref-live-1")
+                val categories=screen.onNodeWithTag(rowTag,useUnmergedTree=true)
+                val categoryBounds=categories.fetchSemanticsNode().boundsInRoot
+                val railBounds=screen.onNodeWithTag(railTag,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                if(placement=="prism") assertTrue("Prism categories must be immediately above the horizontal channel strip",categoryBounds.bottom<=railBounds.top+2f)
+                else assertTrue("$placement categories belong to the channel panel",categoryBounds.left>=railBounds.left-2f&&categoryBounds.right<=railBounds.right+2f)
+                val filter="hayplayer_inline_category_Belgesel"
+                categories.performScrollToNode(hasTestTag(filter))
+                screen.onNodeWithTag(filter,useUnmergedTree=true).performClick()
+                screen.waitUntil(timeoutMillis=10000){
+                    screen.onAllNodesWithTag("hayplayer_channel_ref-live-2",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty() &&
+                    screen.onAllNodesWithTag("hayplayer_channel_ref-live-1",useUnmergedTree=true).fetchSemanticsNodes().isEmpty()
+                }
+                categories.performScrollToNode(hasTestTag("hayplayer_inline_category_Tümü"))
+                screen.onNodeWithTag("hayplayer_inline_category_Tümü",useUnmergedTree=true).performClick()
+                await("hayplayer_channel_ref-live-1")
+            }
             capture("atlas","live","hayplayer_context_atlas_rail")
+            assertInlineCatalog("atlas","hayplayer_context_atlas_rail")
             await("hayplayer_atlas_video")
             await("hayplayer_reference_tv_footer")
             capture("prism","live","hayplayer_context_prism_modes")
             await("hayplayer_prism_card")
+            await("hayplayer_prism_transport")
+            assertInlineCatalog("prism","hayplayer_context_prism_rail")
             capture("signature","live","hayplayer_context_signature_grid")
             await("hayplayer_signature_epg_column")
+            assertInlineCatalog("signature","hayplayer_context_signature_rail")
             val grid=screen.onNodeWithTag("hayplayer_context_signature_grid",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
             val epg=screen.onNodeWithTag("hayplayer_context_tv_info",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
             assertTrue("Signature EPG must be right of its grid",grid.right<=epg.left+2f)

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performTouchInput
@@ -152,6 +153,13 @@ class LauncherGalleryTest {
                 // Image loading is asynchronous even after a real catalogue row has appeared.
                 SystemClock.sleep(850)
                 screen.waitForIdle()
+                if(Themes[index].id in setOf("midnight","skin-nature","skin-islamic","skin-space")){
+                    // The approved classic references have three complete shelves above the dock.
+                    screen.waitUntil(timeoutMillis=15000){screen.onAllNodesWithTag("home_shelf_catalog_live",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    val categoryBounds=screen.onNodeWithTag("home_shelf_categories_live",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                    val channelBounds=screen.onNodeWithTag("home_shelf_catalog_live",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+                    assertTrue("${Themes[index].id}: the live rail must have a usable visible card height",categoryBounds.height>0f && channelBounds.height>=categoryBounds.height*1.5f)
+                }
             }
             if(page==5){
                 val frameNode=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
