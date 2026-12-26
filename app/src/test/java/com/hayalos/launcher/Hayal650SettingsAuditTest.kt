@@ -404,7 +404,7 @@ class Hayal650SettingsAuditTest {
         val allCatalogRows = HayalSettingsCatalog.topMenuAndIconRows(ctx) { _, _ -> } +
             HayalSettingsCatalog.shelvesAndCardRows(ctx, "midnight") { _, _ -> } +
             HayalSettingsCatalog.hayPlayerRows(ctx) { _, _ -> }
-        assertEquals(420, allCatalogRows.size)
+        assertEquals(423, allCatalogRows.size)
         val subtitleHits = SettingsCenterStore.filterRows(allCatalogRows, "altyazi", SettingsViewMode.ADVANCED)
         assertTrue(subtitleHits.any { it.tabId == HayalSettingsCatalog.TAB_PLAYER_MEDIA })
         val shelfHits = SettingsCenterStore.filterRows(allCatalogRows, "Film İzle", SettingsViewMode.ADVANCED)

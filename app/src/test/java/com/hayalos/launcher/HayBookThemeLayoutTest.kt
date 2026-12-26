@@ -49,7 +49,9 @@ class HayBookThemeLayoutTest {
         assertEquals(4,ivory.gridColumns(true))
         assertEquals(5,solar.gridColumns(true))
         assertEquals(2,solar.gridColumns(false))
-        assertFalse(mosaic.posterShelf)
+        assertTrue(mosaic.posterShelf)
+        assertEquals(5,mosaic.gridColumns(true))
+        assertFalse(mosaic.readingSidebar)
     }
 
     @Test fun oldAndUnknownThemesKeepLegacyNavigation() {
