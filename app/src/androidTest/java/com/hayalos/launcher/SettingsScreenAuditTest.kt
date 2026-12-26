@@ -20,7 +20,7 @@ class SettingsScreenAuditTest {
     private val counts = mapOf(
         1 to 12, 2 to 7, 3 to 19, 4 to 16, 5 to 24, 6 to 13, 7 to 14, 8 to 10,
         9 to 8, 10 to 12, 12 to 6, 13 to 17, 14 to 26, 16 to 5, 18 to 2,
-        19 to 179, 20 to 225, 21 to 15
+        19 to 179, 20 to 226, 21 to 15
     )
 
     private val routes = mapOf(

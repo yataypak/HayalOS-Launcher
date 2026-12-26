@@ -157,6 +157,21 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
     val deviceAnchor = remember { BringIntoViewRequester() }
     val castAnchor = remember { BringIntoViewRequester() }
     val relayAnchor = remember { BringIntoViewRequester() }
+    val recordAnchor=remember{BringIntoViewRequester()}
+    val transferAnchor=remember{BringIntoViewRequester()}
+    val storage=remember(context){
+        fun info(file:File,label:String):HayCastStorageInfo?=runCatching{
+            val stat=android.os.StatFs(file.absolutePath)
+            HayCastStorageInfo(label,(stat.totalBytes-stat.availableBytes).coerceAtLeast(0L),stat.totalBytes)
+        }.getOrNull()
+        listOfNotNull(info(context.filesDir,"Dahili Depolama"))+
+            context.getExternalFilesDirs(null).filterNotNull().filter{runCatching{android.os.Environment.isExternalStorageRemovable(it)}.getOrDefault(false)}
+                .mapNotNull{info(it,"Harici Depolama")}
+    }
+    fun openPicker(types:Array<String>,media:Boolean=false){
+        runCatching{if(media)mediaPicker.launch(types)else documentPicker.launch(types)}
+            .onFailure{Toast.makeText(context,"Android dosya seçicisi açılamadı.",Toast.LENGTH_SHORT).show()}
+    }
     val pairedFocus = remember { FocusRequester() }
     var restoreDeviceFocus by remember { mutableStateOf(false) }
     LaunchedEffect(restoreDeviceFocus,pairedDevices.size) {
@@ -209,7 +224,11 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                 onPair = { runCatching { pairingFocus.requestFocus() } },
                 onMirror = { uiScope.launch { castAnchor.bringIntoView() } },
                 onPwa = { uiScope.launch { relayAnchor.bringIntoView() } },
-                onDevices = { uiScope.launch { deviceAnchor.bringIntoView(); runCatching { pairedFocus.requestFocus() } } }
+                onDevices = { uiScope.launch { deviceAnchor.bringIntoView(); runCatching { pairedFocus.requestFocus() } } },
+                deviceNames=pairedDevices.map{it.deviceName},storage=storage,
+                onRecord={uiScope.launch{recordAnchor.bringIntoView()}},onUsb={openPicker(arrayOf("*/*"))},
+                onFiles={openPicker(arrayOf("*/*"))},onTransfer={uiScope.launch{transferAnchor.bringIntoView()}},
+                onPhoto={openPicker(arrayOf("image/*"))},onVideo={openPicker(arrayOf("video/*"),true)},onMusic={openPicker(arrayOf("audio/*"),true)}
             )
         } else {
         HayCastConnectionHero(theme, connectionUrl.isNotBlank(), relayRunning, pairedDevices.size)
@@ -220,7 +239,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             GlassButton("Cihazlar",Icons.Rounded.Devices,Modifier.weight(1f)) { uiScope.launch{deviceAnchor.bringIntoView();runCatching{pairedFocus.requestFocus()}} }
         }
         }
-        Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if(approvedLayout==null)Row(Modifier.fillMaxWidth().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 runCatching {
                     mediaPicker.launch(
@@ -244,7 +263,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
                     .onFailure { Toast.makeText(context, "Dosya veya USB seçicisi açılamadı.", Toast.LENGTH_SHORT).show() }
             }, modifier = Modifier.weight(1f)) { Text("Dosyalar / USB") }
         }
-        Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
+        if(approvedLayout==null)Text("Yerel ve USB dosyalarını Android dosya seçicisinden aç. Video ve müzik HayPlayer ile oynatılır.", color = homeMuted(LocalTheme.current), fontSize = 11.sp)
         val pairingPanel: @Composable (Modifier) -> Unit = { panelModifier ->
             Column(
                 panelModifier.background(hayalSurfaceBrush(theme), premiumControlShape(theme,10.dp)).border(1.dp, hayalOutline(theme), premiumControlShape(theme,10.dp)).artFrame(theme).padding(16.dp),
@@ -430,7 +449,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
         }
         Column(
-            Modifier.fillMaxWidth().background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
+            Modifier.fillMaxWidth().bringIntoViewRequester(recordAnchor).background(hayalSurfaceBrush(theme), RoundedCornerShape(10.dp)).border(1.dp, hayalOutline(theme), RoundedCornerShape(10.dp)).artFrame(theme).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text("GERÇEK EKRAN KAYDI • MEDIAPROJECTION", color = homeCardOutline(theme), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -568,7 +587,7 @@ internal fun PhoneEditCenterPage(onBack: () -> Unit, onOpenMedia: (String) -> Un
             }
             Text("Bir cihazın iznini kaldırmak yalnızca o cihazın bağlantısını kapatır; diğer eşleştirilmiş cihazlar çalışmaya devam eder.", color = homeMuted(theme), fontSize = 10.sp, lineHeight = 15.sp)
         }
-        HayCastTransferPanel(context, pairedDevices)
+        Column(Modifier.fillMaxWidth().bringIntoViewRequester(transferAnchor)){HayCastTransferPanel(context,pairedDevices)}
         Spacer(Modifier.height(4.dp))
     }
 

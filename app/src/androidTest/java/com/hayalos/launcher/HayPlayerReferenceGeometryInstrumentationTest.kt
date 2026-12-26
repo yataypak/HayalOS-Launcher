@@ -47,19 +47,26 @@ class HayPlayerReferenceGeometryInstrumentationTest {
             .put("data".toByteArray()).putInt(bytes)
         audio.outputStream().use{it.write(hdr.array());it.write(ByteArray(bytes))}
         val url=Uri.fromFile(fixture).toString()
+        val logoServer=object:fi.iki.elonen.NanoHTTPD("127.0.0.1",0){
+            override fun serve(session:fi.iki.elonen.NanoHTTPD.IHTTPSession):fi.iki.elonen.NanoHTTPD.Response =
+                newFixedLengthResponse(fi.iki.elonen.NanoHTTPD.Response.Status.OK,"image/png",fixture.inputStream(),fixture.length())
+        }
+        logoServer.start()
+        val logoUrl="http://127.0.0.1:${logoServer.listeningPort}/fixture.png"
         val src=IptvSource("reference-geometry-fixture","Yerel test kaynağı","m3u",url)
         val entries= listOf(
-            IptvEntry("ref-live-1","Test Kanalı 1",url,"Ulusal",sourceId=src.id,epgId="ref-live-1"),
-            IptvEntry("ref-live-2","Test Kanalı 2",url,"Belgesel",sourceId=src.id,epgId="ref-live-2"),
-            IptvEntry("ref-film","Test Film",url,"Macera",kind="movie",sourceId=src.id),
+            IptvEntry("ref-live-1","Test Kanalı 1",url,"Ulusal",logo=logoUrl,sourceId=src.id,epgId="ref-live-1"),
+            IptvEntry("ref-live-2","Test Kanalı 2",url,"Belgesel",logo=logoUrl,sourceId=src.id,epgId="ref-live-2"),
+            IptvEntry("ref-film","Test Film",url,"Macera",logo=logoUrl,kind="movie",sourceId=src.id),
             IptvEntry("ref-series","Test Dizi","","Dram",kind="series",seriesId="ref-series",sourceId=src.id),
             IptvEntry("ref-ep-1","Test Dizi S01E01",url,"Sezon 1",kind="episode",seriesId="ref-series",sourceId=src.id,seasonNumber=1,episodeNumber=1),
             IptvEntry("ref-ep-2","Test Dizi S01E02",url,"Sezon 1",kind="episode",seriesId="ref-series",sourceId=src.id,seasonNumber=1,episodeNumber=2),
             IptvEntry("ref-radio","Sessiz test istasyonu",Uri.fromFile(audio).toString(),"Radyo",kind="radio",sourceId=src.id)
-        )
+        )+(3..12).map{i->IptvEntry("ref-live-$i","Test Kanalı $i",url,listOf("Ulusal","Haber","Belgesel","Spor","Çocuk")[i%5],logo=logoUrl,sourceId=src.id,epgId="ref-live-$i")}
         val now=System.currentTimeMillis()
         val programs=listOf(IptvProgram("ref-live-1","Test programı",now-900000,now+900000,src.id),
-            IptvProgram("ref-live-1","Sonraki test programı",now+900000,now+1800000,src.id))
+            IptvProgram("ref-live-1","Sonraki test programı",now+900000,now+1800000,src.id))+
+            (2..5).map{i->IptvProgram("ref-live-1","Test programı ${i+1}",now+i*900000,now+(i+1)*900000,src.id)}
         fun selected(kind:String)=entries.first{it.kind==kind}
         prefs.edit().putString(styleKey,"atlas").putInt("controls_hide_seconds",0).apply()
         try {
@@ -86,7 +93,10 @@ class HayPlayerReferenceGeometryInstrumentationTest {
                 }finally{bitmap.recycle()}
             }
             capture("atlas","live","hayplayer_context_atlas_rail")
+            await("hayplayer_atlas_video")
+            await("hayplayer_reference_tv_footer")
             capture("prism","live","hayplayer_context_prism_modes")
+            await("hayplayer_prism_card")
             capture("signature","live","hayplayer_context_signature_grid")
             await("hayplayer_signature_epg_column")
             val grid=screen.onNodeWithTag("hayplayer_context_signature_grid",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
@@ -110,7 +120,7 @@ class HayPlayerReferenceGeometryInstrumentationTest {
                 }}
                 e.apply()
             }
-            fixture.delete();audio.delete()
+            logoServer.stop();fixture.delete();audio.delete()
         }
     }
 }

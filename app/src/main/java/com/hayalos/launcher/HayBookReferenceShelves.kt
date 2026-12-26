@@ -184,19 +184,31 @@ internal data class ReferenceShelfBook(
     val palette=LocalHayBookPalette.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.surface)
         .border(1.dp,palette.edge,RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
+        if(layout==HayBookLayout.IVORY)FocusBox(Modifier.fillMaxWidth().height(30.dp)
+            .then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus)else Modifier),RoundedCornerShape(6.dp),
+            bareSurface=true,focusKey="ivory_shelf_$title",onClick=onMore){focused->
+            Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(title,color=if(focused)palette.accent else palette.ink,fontSize=17.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f),maxLines=1)
+                Icon(Icons.Rounded.ChevronRight,"Tümünü gör",tint=palette.accent,modifier=Modifier.size(20.dp))
+            }
+        }else BookKey(title,icon,Modifier.fillMaxWidth().then(if(books.isEmpty()&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),contentId="modern_shelf_$title",action=onMore)
         if(books.isEmpty()){
             Text(hint.ifBlank{"Bu bölümde henüz kitap yok."},color=palette.muted,fontSize=12.sp,modifier=Modifier.padding(6.dp))
         } else if(layout.topCategories || layout.posterShelf){
             val columns=layout.gridColumns(wide)
+            BoxWithConstraints(Modifier.fillMaxWidth()){
+            val posterCardHeight=(((maxWidth-7.dp*(columns-1))/columns)*1.55f).coerceIn(112.dp,246.dp)
+            Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
             books.chunked(columns).forEachIndexed{rowIndex,row->
                 Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     row.forEachIndexed{columnIndex,book->
-                        ModernBookCard(book,Modifier.weight(1f).height(if(wide && layout.posterShelf) 170.dp else if(wide)174.dp else 158.dp)
+                        ModernBookCard(book,Modifier.weight(1f).height(if(wide&&layout.posterShelf)posterCardHeight else if(wide)174.dp else 158.dp)
                             .then(if(rowIndex==0&&columnIndex==0&&firstFocus!=null)Modifier.focusRequester(firstFocus) else Modifier),false,"$title|$rowIndex|$columnIndex")
                     }
                     repeat(columns-row.size){Spacer(Modifier.weight(1f))}
                 }
+            }
+            }
             }
         } else {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberHayalScrollState("haybook_ivory_$title")).focusGroup(),horizontalArrangement=Arrangement.spacedBy(7.dp)){

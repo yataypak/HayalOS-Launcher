@@ -344,6 +344,7 @@ internal object HayTvPhoneRemote {
                                         JSONObject()
                                             .put("packageName", app.packageName)
                                             .put("label", pm.getApplicationLabel(app).toString().take(80))
+                                            .also { row -> hayCastRemoteAppIcon(pm, app)?.let { row.put("icon",it) } }
                                     }
                                     .sortedBy { it.optString("label").lowercase(java.util.Locale.ROOT) }
                                 val items = JSONArray()
@@ -1481,3 +1482,20 @@ internal object HayTvPhoneRemote {
     private val NATIVE_GAMEPAD_ACTIONS = setOf("gamepad_a", "gamepad_b", "gamepad_x", "gamepad_y", "gamepad_l1", "gamepad_r1", "gamepad_l2", "gamepad_r2", "gamepad_l3", "gamepad_r3", "gamepad_start", "gamepad_select", "gamepad_up", "gamepad_down", "gamepad_left", "gamepad_right")
     private val ALLOWED_ACTIONS = setOf("open_notifications", "open_haybook", "book_read", "book_pause", "book_scroll_up", "book_scroll_down", "book_a", "book_b", "book_c", "book_d", "book_e", "book_next", "book_previous", "book_library", "up", "down", "left", "right", "ok", "back", "menu", "home", "device_home", "apps", "recent", "quick_settings", "power", "epg", "pip", "sources", "tools", "library", "settings", "search", "a", "b", "x", "y", "start", "select", "vol_up", "vol_down", "play_pause", "prev", "next", "channel_prev", "channel_next", "item_prev", "item_next", "seek_back", "seek_forward", "mute", "aspect", "subtitle_toggle", "audio_track", "sleep_timer", "speed", "quality", "lock_controls", "open_haytv", "open_hayapps", "open_haygame", "color_red", "color_green", "color_yellow", "color_blue", "exit", "info", "favorite_toggle", "stop", "page_next", "page_prev")
 }
+
+
+/** The existing apps permission also authorizes scaled icons of these installed apps.
+ * No third-party image fetch, unbounded bitmap or icon lookup outside the filtered list. */
+private fun hayCastRemoteAppIcon(pm:android.content.pm.PackageManager,app:android.content.pm.ApplicationInfo):String? =
+    runCatching {
+        val drawable=pm.getApplicationIcon(app)
+        val bitmap=Bitmap.createBitmap(40,40,Bitmap.Config.ARGB_8888)
+        try {
+            drawable.setBounds(0,0,40,40)
+            drawable.draw(android.graphics.Canvas(bitmap))
+            val bytes=java.io.ByteArrayOutputStream()
+            if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,bytes))return@runCatching null
+            val data=bytes.toByteArray()
+            if(data.size>10000)null else "data:image/png;base64,"+android.util.Base64.encodeToString(data,android.util.Base64.NO_WRAP)
+        } finally { bitmap.recycle() }
+    }.getOrNull()

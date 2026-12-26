@@ -7,11 +7,9 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +18,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class HayCastApprovedLayout(val themeId: String, val pwaStyle: String, val label: String) {
+    LEGACY("midnight","3d","HayalOS"),
     NOVA("skin-nova-command", "nova-command", "Nova Command"),
     MOSAIC("skin-mosaic-pro", "mosaic-pro", "Mosaic Pro"),
     IVORY("skin-ivory-lounge", "ivory-lounge", "Ivory Lounge"),
@@ -46,6 +47,7 @@ internal enum class HayCastApprovedLayout(val themeId: String, val pwaStyle: Str
 
         /** Theme hint is public presentation metadata; pairing credentials stay unchanged. */
         fun pairingUrl(raw: String, themeId: String): String {
+            if(themeId=="midnight")return raw
             val style = forTheme(themeId)?.pwaStyle ?: return raw
             if (raw.isBlank()) return raw
             val base = raw.substringBefore('#')
@@ -84,6 +86,8 @@ private fun HayCastApprovedLayout.palette() = when (this) {
     }
 }
 
+internal data class HayCastStorageInfo(val label:String,val used:Long,val total:Long)
+
 private data class HayCastConceptAction(
     val key: String, val title: String, val description: String, val icon: ImageVector, val invoke: () -> Unit
 )
@@ -91,14 +95,20 @@ private data class HayCastConceptAction(
 @Composable
 internal fun HayCastApprovedPanel(
     layout: HayCastApprovedLayout, compact: Boolean, localReady: Boolean, relayReady: Boolean,
-    deviceCount: Int, pairingQr: ImageBitmap?, onPair: () -> Unit, onMirror: () -> Unit, onPwa: () -> Unit, onDevices: () -> Unit
+    deviceCount: Int, pairingQr: ImageBitmap?, onPair: () -> Unit, onMirror: () -> Unit, onPwa: () -> Unit, onDevices: () -> Unit,
+    deviceNames:List<String>,storage:List<HayCastStorageInfo>,onRecord:()->Unit,onUsb:()->Unit,onFiles:()->Unit,onTransfer:()->Unit,
+    onPhoto:()->Unit,onVideo:()->Unit,onMusic:()->Unit
 ) {
     val p = layout.palette()
-    val actions = listOf(
-        HayCastConceptAction("pair", "Eşleştir", "QR ve PIN", Icons.Rounded.QrCodeScanner, onPair),
-        HayCastConceptAction("mirror", "Yansıt", "Ekran aktarımı", Icons.Rounded.Cast, onMirror),
-        HayCastConceptAction("pwa", "Telefon Kumandası", "PWA • HTTPS", Icons.Rounded.PhoneAndroid, onPwa),
-        HayCastConceptAction("devices", "Cihazlar", "$deviceCount eşleşme", Icons.Rounded.Devices, onDevices)
+    val context=LocalContext.current
+    val actions=listOf(
+        HayCastConceptAction("pwa","Kumanda","PWA • HTTPS",Icons.Rounded.PhoneAndroid,onPwa),
+        HayCastConceptAction("pair","Cihaz Eşleştir","QR ve PIN",Icons.Rounded.QrCodeScanner,onPair),
+        HayCastConceptAction("mirror","Ekran Yansıt","İzinli aktarım",Icons.Rounded.Cast,onMirror),
+        HayCastConceptAction("record","Ekran Kaydı","Android izni",Icons.Rounded.Videocam,onRecord),
+        HayCastConceptAction("usb","USB","Harici depolama",Icons.Rounded.Usb,onUsb),
+        HayCastConceptAction("files","Dosya Yönetimi","Yerel dosyalar",Icons.Rounded.FolderOpen,onFiles),
+        HayCastConceptAction("transfer","Medya Aktarımı","Cihazlar arası",Icons.Rounded.SyncAlt,onTransfer)
     )
     val radius = when (layout) {
         HayCastApprovedLayout.NOVA -> 9.dp
@@ -138,9 +148,10 @@ internal fun HayCastApprovedPanel(
                                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 val color = if (focused) p.selectedInk else p.ink
-                                Icon(action.icon, contentDescription = null, tint = color, modifier = Modifier.size(23.dp))
-                                Text(action.title, color = color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                if (showDescription) Text(action.description, color = if (focused) color else p.muted, fontSize = 10.sp)
+                                Icon(action.icon,contentDescription=null,tint=if(focused)color else p.accent,modifier=Modifier.size(if(compact)25.dp else 35.dp))
+                                Spacer(Modifier.height(3.dp))
+                                Text(action.title,color=color,fontWeight=FontWeight.Bold,fontSize=if(compact)12.sp else 13.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                if(showDescription)Text(action.description,color=if(focused)color else p.muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -166,49 +177,77 @@ internal fun HayCastApprovedPanel(
         }
     }
     @Composable fun titleBlock() {
-        Text("HAYCAST • " + layout.label,color=p.accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Text(if(localReady||relayReady)"Kontrol merkezi hazır" else "Telefonunu TV'ye bağla",color=p.ink,fontSize=22.sp,fontWeight=FontWeight.Bold)
-        statusLine()
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Icon(Icons.Rounded.Cast,null,tint=p.accent,modifier=Modifier.size(if(compact)45.dp else 76.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Text("HayCast",color=p.accent,fontSize=if(compact)30.sp else 42.sp,fontWeight=FontWeight.Black)
+                Text("Bağlantı ve Paylaşım Merkezi  •  "+layout.label,color=p.ink,fontSize=if(compact)12.sp else 17.sp,fontWeight=FontWeight.SemiBold)
+                statusLine()
+            }
+        }
+        if(!compact)Text("Kumanda  •  İzinli ekran aktarımı  •  Dosya paylaşımı  •  Çoklu cihaz",color=p.muted,fontSize=12.sp)
     }
     Column(
         Modifier.fillMaxWidth().testTag("haycast-layout-"+layout.themeId).background(p.surface, shape)
             .border(1.dp, if (layout == HayCastApprovedLayout.NOVA) p.accent else p.line, shape)
             .padding(if (compact) 12.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        when {
-            !compact && layout in setOf(HayCastApprovedLayout.NOVA,HayCastApprovedLayout.GOLD_VISTA,HayCastApprovedLayout.WEB_SIGNATURE,HayCastApprovedLayout.OBSIDIAN) -> {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Top){
-                    pairingCard(Modifier.width(190.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        titleBlock()
-                        actionRows(2,76.dp,true)
+        if(compact){
+            titleBlock()
+            pairingCard(Modifier.fillMaxWidth())
+        }else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+            val leftQr=layout in setOf(HayCastApprovedLayout.NOVA,HayCastApprovedLayout.GOLD_VISTA,HayCastApprovedLayout.WEB_SIGNATURE,HayCastApprovedLayout.OBSIDIAN)
+            if(leftQr)pairingCard(Modifier.width(190.dp))
+            Column(Modifier.weight(1f).background(Brush.horizontalGradient(listOf(p.surface,p.key)),tileShape).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){titleBlock()}
+            if(!leftQr)pairingCard(Modifier.width(190.dp))
+        }
+        Column(Modifier.fillMaxWidth().testTag("haycast-reference-seven-actions")){
+            actionRows(if(compact)2 else 7,if(compact)78.dp else 112.dp,true)
+        }
+        val panel:Modifier=Modifier.background(p.key,tileShape).border(1.dp,p.line,tileShape).padding(12.dp)
+        val devices:@Composable (Modifier)->Unit={m->
+            Column(m.then(panel).testTag("haycast-reference-devices"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                Text("Bağlı Cihazlar",color=p.ink,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                if(deviceNames.isEmpty())Text("Henüz eşleştirilmiş cihaz yok.",color=p.muted,fontSize=12.sp)
+                else deviceNames.take(3).forEach{name->
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        Icon(Icons.Rounded.Devices,null,tint=p.accent,modifier=Modifier.size(22.dp))
+                        Text(name,color=p.ink,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
-            }
-            !compact && layout in setOf(HayCastApprovedLayout.IVORY,HayCastApprovedLayout.SOLAR,HayCastApprovedLayout.ISLAMIC) -> {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.Top){
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        titleBlock()
-                        actionRows(2,72.dp,false)
-                    }
-                    pairingCard(Modifier.width(190.dp))
+                FocusBox(Modifier.fillMaxWidth().height(35.dp),tileShape,onClick=onDevices){focused->
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Cihazları yönet ($deviceCount)",color=if(focused)p.accent else p.ink,fontSize=12.sp)}
                 }
             }
-            layout in setOf(HayCastApprovedLayout.MOSAIC,HayCastApprovedLayout.AURORA_TV,HayCastApprovedLayout.WEB_AURORA,HayCastApprovedLayout.NATURE) -> {
-                titleBlock()
-                if(compact){
-                    pairingCard(Modifier.fillMaxWidth())
-                    actionRows(2,74.dp,true)
-                }else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){
-                    Column(Modifier.weight(1f)){ actionRows(2,86.dp,true) }
-                    pairingCard(Modifier.width(180.dp))
+        }
+        val disk:@Composable (Modifier)->Unit={m->
+            Column(m.then(panel).testTag("haycast-reference-storage"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                Text("Dosya Depolama",color=p.ink,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                if(storage.isEmpty())Text("Depolama verisi alınamadı.",color=p.muted,fontSize=12.sp)
+                storage.take(2).forEach{item->
+                    Text(item.label,color=p.ink,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                    Text(android.text.format.Formatter.formatFileSize(context,item.used)+" / "+android.text.format.Formatter.formatFileSize(context,item.total),color=p.muted,fontSize=12.sp)
+                    LinearProgressIndicator(progress={(item.used.toFloat()/item.total.coerceAtLeast(1L)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=p.accent,trackColor=p.surface)
                 }
             }
-            else -> {
-                titleBlock()
-                actionRows(if(compact)2 else 4,74.dp,true)
-                if(compact)pairingCard(Modifier.fillMaxWidth())
+        }
+        val quick:@Composable (Modifier)->Unit={m->
+            Column(m.then(panel).testTag("haycast-reference-quick"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                Text("Hızlı İşlemler",color=p.ink,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                listOf(Triple("Fotoğraflar",Icons.Rounded.PhotoLibrary,onPhoto),Triple("Videolar",Icons.Rounded.Movie,onVideo),Triple("Müzikler",Icons.Rounded.MusicNote,onMusic),Triple("Tüm Dosyalar",Icons.Rounded.FolderOpen,onFiles))
+                    .chunked(2).forEach{row->Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        row.forEach{(label,icon,action)->FocusBox(Modifier.weight(1f).height(55.dp),tileShape,onClick=action){focused->
+                            Column(Modifier.fillMaxSize().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                Icon(icon,null,tint=p.accent,modifier=Modifier.size(24.dp))
+                                Text(label,color=if(focused)p.accent else p.ink,fontSize=10.sp,maxLines=1)
+                            }
+                        }}
+                    }}
             }
+        }
+        if(compact){devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth());quick(Modifier.fillMaxWidth())}
+        else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
+            devices(Modifier.weight(1f));disk(Modifier.weight(1.15f));quick(Modifier.weight(1.12f))
         }
     }
 }

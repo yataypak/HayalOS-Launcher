@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -626,7 +627,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
     }){
         val wide=maxWidth>=650.dp&&maxWidth>maxHeight
         val showDetailPanel=wide&&maxWidth>=850.dp
-        val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen&&book!=null
+        val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen
         val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
         val portrait=maxHeight>maxWidth
@@ -844,8 +845,14 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(drawerOpen)Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
                     if(!showIvoryReading&&(wide||!drawerOpen))Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
-                    if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)220.dp else 196.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_detail"))){
-                        val currentBook=book ?: return@Column
+                    if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)(maxWidth*.34f).coerceIn(184.dp,310.dp) else 196.dp).fillMaxHeight()
+                        .then(if(showIvoryReading)Modifier.testTag("haybook-reference-reading-sidebar")else Modifier).verticalScroll(rememberHayalScrollState("haybook_detail"))){
+                        val currentBook=book
+                        if(currentBook==null)BookPanel(Modifier.fillMaxWidth()){
+                            Text("Henüz okumaya başlamadın",color=BookGold,fontSize=15.sp,fontWeight=FontWeight.Bold)
+                            Text("Gerçek bir kitap seçtiğinde burada kapak, sayfa ve okuma durumun görünür.",color=BookMuted,fontSize=12.sp)
+                            BookKey("Kitap keşfet",Icons.Rounded.AutoStories,Modifier.fillMaxWidth().focusRequester(libraryReturnFocus),contentId="detail_empty_discover"){tab=3;popularShelf=false}
+                        }else{
                         val detailTags = remember(currentBook.id, tagRefresh) { HayBookLibrary.tags(ctx, currentBook.id) }
                         val detailPos = remember(currentBook.id, openedRevision) { HayBookLibrary.position(ctx, currentBook.id) }
                         BookPanel(Modifier.fillMaxWidth()) {
@@ -882,6 +889,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                                 BookKey("Sesli Oku", Icons.Rounded.Headphones, Modifier.weight(1f), contentId = "detail_audio") { selectBook(currentBook.id); dialog = "Ses" }
                                 BookKey("Aktar", Icons.Rounded.Share, Modifier.weight(1f), contentId = "detail_transfer") { dialog = "Cihazlar arası aktarım" }
                             }
+                        }
                         }
                         if(showIvoryReading)BookPanel(Modifier.fillMaxWidth()){
                             listOf(3,0,1,4,5,6,7,11).forEach { index ->

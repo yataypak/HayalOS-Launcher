@@ -90,6 +90,7 @@ stores.set('haycast-shell:'+scope+':v74',new Map());
 stores.set('haycast-shell:'+scope+':v76',new Map());
 stores.set('haycast-shell:'+scope+':v77',new Map());
 stores.set('haycast-shell:'+scope+':v78',new Map());
+stores.set('haycast-shell:'+scope+':v79',new Map());
 stores.set('unrelated-cache',new Map());
 await lifecycle('activate');
 assert.equal(stores.has('haycast-shell:'+scope+':v72'),false);
@@ -98,7 +99,8 @@ assert.equal(stores.has('haycast-shell:'+scope+':v74'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v76'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v77'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v78'),false);
-assert.equal(stores.has('haycast-shell:'+scope+':v79'),true);
+assert.equal(stores.has('haycast-shell:'+scope+':v79'),false);
+assert.equal(stores.has('haycast-shell:'+scope+':v80'),true);
 assert.equal(stores.has('unrelated-cache'),true);
 function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
 assert.equal(runFetch('index.html?token=secret'),undefined);
@@ -131,21 +133,20 @@ const names={'nova-command':'Nova Command','mosaic-pro':'Mosaic Pro','ivory-loun
 const layoutContext=vm.createContext({document:{querySelector:()=>shell,activeElement:null},isApprovedStyle:style=>style in names,approvedStyles:names,$:()=>brand});
 vm.runInContext(arrangement,layoutContext);
 for(const [style,expected] of Object.entries(expectedOrders)){
- vm.runInContext('arrangeRemote('+JSON.stringify(style)+')',layoutContext);
+ vm.runInContext('reorderRemoteGroups(document.querySelector(),'+JSON.stringify(['flat','glass','3d'].includes(style)?'classic':style)+')',layoutContext);
  assert.deepEqual(shell.children.map(node=>node.selector),expected);
  assert.equal(shell.dataset.premiumLayout,style);
  assert.equal(split.firstElementChild,style==='mosaic-pro'?apps:numbers);
- assert.equal(brand.textContent,names[style].toUpperCase());
  assert.equal(new Set(shell.children).size,9);
 }
 for(const style of ['orbit','mosaic','frost','flat','glass','3d']){
- vm.runInContext('arrangeRemote('+JSON.stringify(style)+')',layoutContext);
+ vm.runInContext('reorderRemoteGroups(document.querySelector(),'+JSON.stringify(['flat','glass','3d'].includes(style)?'classic':style)+')',layoutContext);
  assert.equal(new Set(shell.children).size,9);
 }
 assert.deepEqual(shell.children.map(node=>node.selector),defaultGroups);
 assert.equal(split.firstElementChild,numbers);
 assert.equal(shell.dataset.premiumLayout,undefined);
-console.log('HayCast all nine layout switches preserve the original DOM controls and restore the classic order.');
+console.log('HayCast nine main group orders preserve the original nodes; browser checks the relocated controls.');
 
 // Execute the actual PWA download code with a mock TV; check bytes, progress,
 // cancellation and that a revoked scope cannot begin a request.

@@ -88,10 +88,13 @@ class LauncherGalleryTest {
             screen.waitUntil(timeoutMillis = 10_000) { drawn.get() == (index to page) }
             screen.waitForIdle()
             // A load-complete frame, not the immediate empty first composition.
-            if (page==0 && Themes[index].id in setOf("skin-web-aurora-experience","skin-web-signature-studio","skin-aurora-tv","skin-nova-command")) {
+            if (page==0) {
                 screen.waitUntil(timeoutMillis=15_000) {
                     screen.onAllNodesWithText("Örnek ",substring=true,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()
                 }
+                // Image loading is asynchronous even after a real catalogue row has appeared.
+                SystemClock.sleep(850)
+                screen.waitForIdle()
             }
             val node=screen.onNodeWithTag("gallery-frame-${Themes[index].id}-$page",useUnmergedTree=true)
             node.assertExists().assertIsDisplayed()
