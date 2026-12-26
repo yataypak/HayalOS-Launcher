@@ -100,7 +100,7 @@ assert.equal(stores.has('haycast-shell:'+scope+':v76'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v77'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v78'),false);
 assert.equal(stores.has('haycast-shell:'+scope+':v79'),false);
-assert.equal(stores.has('haycast-shell:'+scope+':v80'),true);
+assert.equal(stores.has('haycast-shell:'+scope+':v81'),true);
 assert.equal(stores.has('unrelated-cache'),true);
 function runFetch(path,{method='GET',mode='cors'}={}){let promise;handlers.fetch({request:{url:new URL(path,scope).href,method,mode},respondWith(value){promise=value;}});return promise;}
 assert.equal(runFetch('index.html?token=secret'),undefined);
