@@ -1381,7 +1381,7 @@ fun HayalApp(homeSignal: Int, updateSignal: Int, incomingMediaSignal: Int, incom
                 "update" -> UpdateCenterPage(ui) { page = "settings" }
                 "guide" -> HayalGuidePage(ui) { page = "settings" }
                 "about" -> HayalAboutPage { page = "settings" }
-                "contact" -> HayalAboutPage { page = settingsSubpageReturnPage }
+                "contact" -> HayalContactPage { page = settingsSubpageReturnPage }
                 "perf" -> PerfLabPage(ui) { page = perfReturnPage }
                 "advanced" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 0)
                 "advanced_remote" -> AdvancedCenterPage(ui, apps, { page = "settings" }, 1)
