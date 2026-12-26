@@ -556,6 +556,8 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val compactLayout = configuration.screenWidthDp < 760 || configuration.screenHeightDp < 400
     val shortLayout = configuration.screenHeightDp < 420
+    val htmlAppLayout=PremiumHomeLayout.forWindow(LocalTheme.current.id,configuration.screenWidthDp.toFloat(),configuration.screenHeightDp.toFloat())
+    val htmlAppColumns=when(htmlAppLayout){PremiumHomeLayout.ECLIPSE,PremiumHomeLayout.TERRA->4;PremiumHomeLayout.GOLD_AURORA,PremiumHomeLayout.SKY,PremiumHomeLayout.THEATER->5;PremiumHomeLayout.NEON->6;else->0}
     val layoutPrefs = LocalContext.current.getSharedPreferences("hayalos_app_center_layout", Context.MODE_PRIVATE)
     val iconSizes = listOf(36, 44, 52, 60)
     val gridSizes = listOf(100, 116, 132, 148)
@@ -695,7 +697,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             TvTextEditActions(appQuery, onValueChange = { appQuery = it })
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!compactLayout) {
+        if (!compactLayout && !htmlAppLayout.htmlReference) {
             Column(Modifier.width(154.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                 .background(hayalSurfaceBrush(LocalTheme.current)).border(1.dp, hayalOutline(LocalTheme.current), RoundedCornerShape(12.dp))
                 .padding(7.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -817,7 +819,7 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
             }
         }
         if (list.isNotEmpty() || shortcuts.isNotEmpty()) LazyVerticalGrid(
-            columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
+            columns = if (listMode) GridCells.Fixed(1) else if(htmlAppColumns>0)GridCells.Fixed(htmlAppColumns) else GridCells.Adaptive(appGridDp + if (compactLayout) 12.dp else 38.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
             contentPadding = PaddingValues(if (compactLayout) 2.dp else 5.dp)
         ) {
             shortcuts.forEachIndexed{i,(label,icon)->

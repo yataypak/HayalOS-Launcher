@@ -177,6 +177,13 @@ class LauncherGalleryTest {
                 }
                 SystemClock.sleep(900);screen.waitForIdle()
             }
+            val html=PremiumHomeLayout.forWindow(Themes[index].id,960f,540f)
+            if(page==0&&html.htmlReference){
+                screen.onNodeWithTag("html-native-"+Themes[index].id,useUnmergedTree=true).assertExists()
+                val expected=when(html){PremiumHomeLayout.ECLIPSE->"stage";PremiumHomeLayout.TERRA->"atelier";PremiumHomeLayout.GOLD_AURORA->"stage";else->"hero"}
+                screen.onNodeWithTag("html-home-"+expected,useUnmergedTree=true).assertExists()
+            }
+            if(page==1&&html.htmlReference)screen.onNodeWithTag("settings-reference-"+ReferenceSettingsLayout.forTheme(Themes[index].id,true).name.lowercase()).assertExists()
             if(page==1&&Themes[index].id=="skin-nova-command")screen.onNodeWithTag("settings-reference-nova").assertExists()
             if(page==1&&Themes[index].id=="skin-mosaic-pro")screen.onNodeWithTag("settings-reference-mosaic").assertExists()
             if(page==1&&Themes[index].id=="skin-ivory-lounge")screen.onNodeWithTag("settings-reference-ivory").assertExists()

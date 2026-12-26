@@ -6,11 +6,17 @@ BASE_SCREENS = (
 SETUP_SCREENS = tuple(f"kurulum-{i:02}" for i in range(1,11))
 TV_THEME_NAMES = (
     ("skin-nature","Doğa"),("skin-islamic","İslami"),("skin-space","Uzay"),
-    ("skin-aurora-glass","Aurora Glass"),("skin-obsidian-cinema","Obsidian Cinema"),
-    ("skin-solar-luxe","Solar Luxe"),("skin-nova-command","Nova Command"),
-    ("skin-mosaic-pro","Mosaic Pro"),("skin-ivory-lounge","Ivory Lounge"),
-    ("skin-aurora-tv","Hayal Aurora TV"),("skin-gold-vista","Hayal Gold Vista"),
-    ("skin-web-aurora-experience","Aurora Experience"),("skin-web-signature-studio","Signature Studio"),
+    ("skin-aurora-glass","Kuzey Işığı Camı"),("skin-obsidian-cinema","Obsidyen Sinema"),
+    ("skin-solar-luxe","Güneş Işıltısı"),("skin-nova-command","Yıldız Komuta"),
+    ("skin-mosaic-pro","Mozaik"),("skin-ivory-lounge","Fildişi Salonu"),
+    ("skin-aurora-tv","Kuzey Işığı TV"),("skin-gold-vista","Altın Manzara"),
+    ("skin-web-aurora-experience","Kuzey Işığı Deneyimi"),("skin-web-signature-studio","İmza Stüdyosu"),
+    ("skin-eclipse-orbit","Tutulma Yörüngesi"),
+    ("skin-terra-atelier","Toprak Atölyesi"),
+    ("skin-gold-aurora","Altın Şafak"),
+    ("skin-sky-cloud","Bulut Gökyüzü"),
+    ("skin-neon-circuit","Neon Devre"),
+    ("skin-grand-theater","Büyük Perde"),
 )
 PREMIUM_IDS = tuple(id for id, _ in TV_THEME_NAMES)
 PWA_STYLES = ("orbit","mosaic","frost","nova-command","mosaic-pro","ivory-lounge")

@@ -24,12 +24,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal enum class ReferenceSettingsLayout { NOVA, MOSAIC, IVORY, CATALOG;
+internal enum class ReferenceSettingsLayout { NOVA, MOSAIC, IVORY, HTML_LEFT, HTML_RIGHT, CATALOG;
     companion object {
         fun forTheme(id:String,wide:Boolean)=if(!wide)CATALOG else when(id){
             "skin-nova-command","skin-web-signature-studio"->NOVA
             "skin-mosaic-pro"->MOSAIC
             "skin-ivory-lounge","skin-solar-luxe"->IVORY
+            "skin-eclipse-orbit","skin-neon-circuit","skin-gold-aurora"->HTML_LEFT
+            "skin-terra-atelier","skin-sky-cloud","skin-grand-theater"->HTML_RIGHT
             else->CATALOG
         }
     }
@@ -73,6 +75,17 @@ private data class ReferenceSettingAction(val label:String,val detail:String,val
     val all=ReferenceSettingAction("Tüm Ayarlar","Bütün kategorileri ve gelişmiş seçenekleri aç",Icons.Rounded.Tune,onAll)
     Column(modifier.fillMaxWidth().testTag("settings-reference-"+kind.name.lowercase()),verticalArrangement=Arrangement.spacedBy(6.dp)){
         when(kind){
+            ReferenceSettingsLayout.HTML_LEFT,ReferenceSettingsLayout.HTML_RIGHT->Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                val nav:@Composable (Modifier)->Unit={m->Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    listOfNotNull(ReferenceSettingAction("Genel","Genel Ayarlar",Icons.Rounded.Settings){onGroup(6)},network,display,apps,account,accessories,ReferenceSettingAction("HayPlayer","Oynatıcı",Icons.Rounded.PlayArrow){onGroup(1)},ReferenceSettingAction("HayCast","Bağlantılar",Icons.Rounded.Cast){onGroup(7)},all).forEachIndexed{i,a->ReferenceSettingTile(a,theme,Modifier.fillMaxWidth().height(40.dp),false,i==0)}
+                }}
+                if(kind==ReferenceSettingsLayout.HTML_LEFT)nav(Modifier.weight(.25f))
+                Column(Modifier.weight(.75f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text("Genel Ayarlar",color=homeInk(theme),fontSize=21.sp,fontWeight=FontWeight.Bold)
+                    listOfNotNull(language,date,dream,home,power,update,permissions,security,storage,system).forEach{ReferenceSettingTile(it,theme,Modifier.fillMaxWidth().height(45.dp),false)}
+                }
+                if(kind==ReferenceSettingsLayout.HTML_RIGHT)nav(Modifier.weight(.25f))
+            }
             ReferenceSettingsLayout.NOVA->Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Column(Modifier.weight(.33f).fillMaxHeight().background(hayalSurfaceBrush(theme),RoundedCornerShape(10.dp))
                     .border(1.dp,hayalOutline(theme),RoundedCornerShape(10.dp)).padding(7.dp).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(5.dp)){

@@ -28,19 +28,25 @@ import androidx.compose.ui.unit.sp
 
 internal enum class HayCastApprovedLayout(val themeId: String, val pwaStyle: String, val label: String) {
     LEGACY("midnight","3d","HayalOS"),
-    NOVA("skin-nova-command", "nova-command", "Nova Command"),
-    MOSAIC("skin-mosaic-pro", "mosaic-pro", "Mosaic Pro"),
-    IVORY("skin-ivory-lounge", "ivory-lounge", "Ivory Lounge"),
-    AURORA_TV("skin-aurora-tv", "mosaic-pro", "Hayal Aurora TV"),
-    GOLD_VISTA("skin-gold-vista", "nova-command", "Hayal Gold Vista"),
+    NOVA("skin-nova-command", "nova-command", "Yıldız Komuta"),
+    MOSAIC("skin-mosaic-pro", "mosaic-pro", "Mozaik"),
+    IVORY("skin-ivory-lounge", "ivory-lounge", "Fildişi Salonu"),
+    AURORA_TV("skin-aurora-tv", "mosaic-pro", "Kuzey Işığı TV"),
+    GOLD_VISTA("skin-gold-vista", "nova-command", "Altın Manzara"),
     NATURE("skin-nature", "mosaic-pro", "Doğa"),
     ISLAMIC("skin-islamic", "nova-command", "İslami"),
     SPACE("skin-space", "orbit", "Uzay"),
-    AURORA_GLASS("skin-aurora-glass", "orbit", "Aurora Glass"),
-    OBSIDIAN("skin-obsidian-cinema", "3d", "Obsidian Cinema"),
-    SOLAR("skin-solar-luxe", "frost", "Solar Luxe"),
-    WEB_AURORA("skin-web-aurora-experience", "mosaic-pro", "Aurora Experience"),
-    WEB_SIGNATURE("skin-web-signature-studio", "nova-command", "Signature Studio");
+    AURORA_GLASS("skin-aurora-glass", "orbit", "Kuzey Işığı Camı"),
+    OBSIDIAN("skin-obsidian-cinema", "3d", "Obsidyen Sinema"),
+    SOLAR("skin-solar-luxe", "frost", "Güneş Işıltısı"),
+    WEB_AURORA("skin-web-aurora-experience", "mosaic-pro", "Kuzey Işığı Deneyimi"),
+    WEB_SIGNATURE("skin-web-signature-studio", "nova-command", "İmza Stüdyosu"),
+    ECLIPSE("skin-eclipse-orbit", "orbit", "Tutulma Yörüngesi"),
+    TERRA("skin-terra-atelier", "ivory-lounge", "Toprak Atölyesi"),
+    GOLD_AURORA("skin-gold-aurora", "nova-command", "Altın Şafak"),
+    SKY("skin-sky-cloud", "frost", "Bulut Gökyüzü"),
+    NEON("skin-neon-circuit", "orbit", "Neon Devre"),
+    THEATER("skin-grand-theater", "3d", "Büyük Perde");
 
     companion object {
         fun forTheme(themeId: String) = entries.firstOrNull { it.themeId == themeId }
@@ -243,6 +249,22 @@ internal fun HayCastApprovedPanel(
             compact->{
                 titleBlock();pairingCard(Modifier.fillMaxWidth());allActions(Modifier.fillMaxWidth(),2,78.dp,false)
                 devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth());quick(Modifier.fillMaxWidth())
+            }
+            layout in setOf(HayCastApprovedLayout.ECLIPSE,HayCastApprovedLayout.TERRA,HayCastApprovedLayout.GOLD_AURORA,HayCastApprovedLayout.SKY,HayCastApprovedLayout.NEON,HayCastApprovedLayout.THEATER)->{
+                val left=layout in setOf(HayCastApprovedLayout.ECLIPSE,HayCastApprovedLayout.GOLD_AURORA,HayCastApprovedLayout.NEON)
+                val columns=if(layout in setOf(HayCastApprovedLayout.TERRA,HayCastApprovedLayout.SKY))2 else 3
+                Row(Modifier.fillMaxWidth().testTag("haycast-html-"+layout.name.lowercase()),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.Top){
+                    val devicePanel:@Composable (Modifier)->Unit={m->
+                        Column(m,verticalArrangement=Arrangement.spacedBy(8.dp)){pairingCard(Modifier.fillMaxWidth());devices(Modifier.fillMaxWidth());disk(Modifier.fillMaxWidth())}
+                    }
+                    if(left)devicePanel(Modifier.weight(.30f))
+                    Column(Modifier.weight(.70f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        hero(Modifier.fillMaxWidth())
+                        allActions(Modifier.fillMaxWidth(),columns,if(columns==2)58.dp else 76.dp,true)
+                        quick(Modifier.fillMaxWidth())
+                    }
+                    if(!left)devicePanel(Modifier.weight(.30f))
+                }
             }
             layout==HayCastApprovedLayout.NOVA||layout==HayCastApprovedLayout.WEB_SIGNATURE||layout==HayCastApprovedLayout.OBSIDIAN->{
                 Row(Modifier.fillMaxWidth().testTag("haycast-reference-command-layout"),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top){

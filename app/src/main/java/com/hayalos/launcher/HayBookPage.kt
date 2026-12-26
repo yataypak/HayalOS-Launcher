@@ -859,8 +859,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                     }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(drawerOpen)Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
-                    if(!showIvoryReading&&(wide||!drawerOpen))Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
+                    if(drawerOpen&&!(wide&&bookLayout==HayBookLayout.TERRA))Column((if(wide)Modifier.width(210.dp)else Modifier.weight(1f)).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
+                    if((!showIvoryReading||bookLayout==HayBookLayout.THEATER)&&(wide||!drawerOpen))Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
                     if((showDetailPanel && book != null && !bookLayout.topCategories && !bookLayout.readingSidebar)||showIvoryReading) Column(Modifier.width(if(showIvoryReading)referenceReadingWidth else 196.dp).fillMaxHeight()
                         .then(if(showIvoryReading)Modifier.testTag("haybook-reference-reading-sidebar")else Modifier).verticalScroll(rememberHayalScrollState("haybook_detail"))){
                         val currentBook=book
@@ -915,7 +915,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                             }
                         }
                     }
-                    if(showIvoryReading)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
+                    if(drawerOpen&&wide&&bookLayout==HayBookLayout.TERRA)Column(Modifier.width(210.dp).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_drawer"))){menu()}
+                    if(showIvoryReading&&bookLayout!=HayBookLayout.THEATER)Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberHayalScrollState("haybook_shelf_$tab"))){shelf()}
                 }
             }
             else{Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberHayalScrollState("haybook_reader_${book?.id ?: "none"}"))){if(controls)BookKey("Kütüphanem",Icons.Rounded.ArrowBack,Modifier.fillMaxWidth()){returnToLibrary()};reader()}}

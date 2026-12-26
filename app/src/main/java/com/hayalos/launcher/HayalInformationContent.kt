@@ -26,7 +26,7 @@ internal object HayalInformationContent {
             "Kontrol merkezi, kurulum, izinler, uygulamalar ve kişiselleştirme alanlarına hızlı bağlantılarını kullan."
         )),
         GuideSection("home", "Ana ekran", "Ana ekran, poster, raflar ve widget'lar", listOf(
-            "HayalOS'un temaları ortak özellikleri paylaşır; Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV ve Hayal Gold Vista gibi düzenlerde kart, poster, yan alan ve gezinme yerleşimi farklı olabilir.",
+            "HayalOS'un temaları ortak özellikleri paylaşır; Yıldız Komuta, Mozaik, Fildişi Salonu, Kuzey Işığı TV ve Altın Manzara gibi düzenlerde kart, poster, yan alan ve gezinme yerleşimi farklı olabilir.",
             "Ana ekran kartlarında OK/Enter ile aç, desteklenen kartlarda uzun basarak görünüm ve yönetim seçeneklerini kullan. Sağ/sol aynı rafta, yukarı/aşağı raflar arasında gezinir.",
             "Ana ekranın uygun öğelerinde uzun basarak renk, boyut, yazı, çerçeve ve simge ayarlarına ulaş. Seçili öğenin ayarları otomatik kaydedilir; sunulan Geri al düğmesiyle son değişiklikleri geri alabilirsin.",
             "Saat, hava durumu, namaz, takvim, zamanlayıcı, Kur’an, medya ve devam gibi mevcut widget'ları seç. İçerik erişimi uygulamanın paylaştığı veri, cihaz ve ağ desteğine bağlıdır.",

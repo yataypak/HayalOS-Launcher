@@ -1,0 +1,38 @@
+[
+  {
+    "id": "skin-eclipse-orbit",
+    "title": "Tutulma Yörüngesi",
+    "file": "HayalOS-Eclipse-Orbit-3D.html",
+    "sha256": "b8eef68b9df3acf3c6e4066b5e74bc717332cc6a1b0c9ff1b3ef686cc28b92e9"
+  },
+  {
+    "id": "skin-terra-atelier",
+    "title": "Toprak Atölyesi",
+    "file": "HayalOS-Terra-Atelier-3D.html",
+    "sha256": "ce3de9a1128249630e69735abec8fad6396207c27d1c6d0520d5fafb99c4c29f"
+  },
+  {
+    "id": "skin-gold-aurora",
+    "title": "Altın Şafak",
+    "file": "HayalOS-Gold-Aurora-Reference.html",
+    "sha256": "e5356061ecd103243afb4a135eb6ebd105cbb7aaea2013df7d6617fd5af4b2ce"
+  },
+  {
+    "id": "skin-sky-cloud",
+    "title": "Bulut Gökyüzü",
+    "file": "HayalOS-Sky-Cloud-AndroidTV.html",
+    "sha256": "94be14809aba988ce2e7fe32d7d128d05bbc22aecff2633dfda16453efd5d6ad"
+  },
+  {
+    "id": "skin-neon-circuit",
+    "title": "Neon Devre",
+    "file": "HayalOS-Neon-Circuit-AndroidTV.html",
+    "sha256": "879042d780ffb5e73382efe419a14de6259fe3137f9f6922fc41805a15244138"
+  },
+  {
+    "id": "skin-grand-theater",
+    "title": "Büyük Perde",
+    "file": "HayalOS-Grand-Theater-AndroidTV.html",
+    "sha256": "5ea5509b355d2fd53c7bca729c68c5c825c19b814a90dafea552201a8b8fbe3c"
+  }
+]

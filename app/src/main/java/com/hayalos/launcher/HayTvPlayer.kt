@@ -2868,10 +2868,12 @@ private fun HayTvPlayerSession.PlayerContent(
         val contextRail = contextLayout?.railFor(contentKind).orEmpty()
         val referenceGeometry=HayTvReferenceGeometry.resolve(contextLayout,contentKind,playerMaxWidth.value)
         val signatureColumns=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.SIGNATURE_COLUMNS
+        val htmlRight=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.HTML_RIGHT
+        val htmlTheater=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.HTML_THEATER
         val contentTv=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_TV
         val contentFilm=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_FILM
         val contentSeries=contextWide&&referenceGeometry.mode==HayTvReferencePanelMode.CONTENT_SERIES
-        val referenceSingleHeader=contextWide&&contentKind==HayTvAdaptiveKind.TV&&referenceGeometry.mode in setOf(HayTvReferencePanelMode.ATLAS,HayTvReferencePanelMode.SIGNATURE_COLUMNS)
+        val referenceSingleHeader=contextWide&&(htmlRight||htmlTheater||contentKind==HayTvAdaptiveKind.TV&&referenceGeometry.mode in setOf(HayTvReferencePanelMode.ATLAS,HayTvReferencePanelMode.SIGNATURE_COLUMNS))
         val referenceAtlas=referenceSingleHeader&&referenceGeometry.mode==HayTvReferencePanelMode.ATLAS
         val atlasRailWidth=(playerMaxWidth*referenceGeometry.listFraction).coerceIn(160.dp,340.dp)
         val referenceHeaderHeight=if(referenceSingleHeader)(playerMaxHeight*.095f).coerceIn(43.dp,62.dp) else 118.dp
@@ -2879,6 +2881,7 @@ private fun HayTvPlayerSession.PlayerContent(
         val referenceWidth=(playerMaxWidth-horizontal*2-12.dp).coerceAtLeast(1.dp)
         val signatureListWidth=referenceWidth*referenceGeometry.listFraction
         val signatureInfoWidth=referenceWidth*referenceGeometry.infoFraction
+        val theaterCategoryWidth=referenceWidth*referenceGeometry.categoryFraction
         // Signature is a true middle grid; narrower devices retain one safe vertical list.
         val contextualGrid = signatureColumns || contextWide && contextLayout == HayTvAdaptiveLayout.SIGNATURE && maxWidth >= 760.dp
         val contextGridSection = channelRailSection + "_signature"
@@ -2915,6 +2918,10 @@ private fun HayTvPlayerSession.PlayerContent(
             start=horizontal,end=horizontal+signatureListWidth+signatureInfoWidth+12.dp,
             top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp
         ).clip(RoundedCornerShape(10.dp)).testTag("hayplayer_signature_video")
+        else if(htmlRight||htmlTheater) Modifier.fillMaxSize().padding(
+            start=horizontal+if(htmlTheater)theaterCategoryWidth+6.dp else 0.dp,
+            end=horizontal+signatureListWidth+6.dp,top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp
+        ).clip(RoundedCornerShape(10.dp)).testTag("hayplayer_html_video")
         else if(referenceAtlas)Modifier.fillMaxSize().padding(start=horizontal+atlasRailWidth+6.dp,end=horizontal,top=referenceHeaderHeight+4.dp,bottom=referenceFooterHeight+8.dp)
             .clip(RoundedCornerShape(10.dp)).testTag("hayplayer_atlas_video")
         else if (frameActive) Modifier.fillMaxSize().padding(
@@ -3134,7 +3141,7 @@ private fun HayTvPlayerSession.PlayerContent(
             }
             val cinemaPanelHeight = if(prismModePanel) prismModeHeight else if(contentTv)(playerMaxHeight*.47f).coerceAtLeast(116.dp) else (playerMaxHeight - cinemaPanelTop - cinemaPanelBottom - (if (useCenter) 52.dp else 0.dp)).coerceAtLeast(100.dp)
             val cinemaPanelWidth = when {
-                signatureColumns -> signatureListWidth
+                signatureColumns||htmlRight||htmlTheater -> signatureListWidth
                 referenceAtlas -> atlasRailWidth
                 contentTv -> (referenceWidth*(referenceGeometry.categoryFraction+referenceGeometry.listFraction)).coerceAtLeast(208.dp)
                 contextWide -> (playerMaxWidth * referenceGeometry.listFraction).coerceIn(160.dp, if (contextualGrid) 470.dp else 340.dp)
@@ -3369,6 +3376,14 @@ private fun HayTvPlayerSession.PlayerContent(
                 val panelShell = Modifier.clip(shape).background(hayPlayerPanelBrush())
                     .border(1.dp, playerAccent().copy(alpha = .65f), shape).padding(8.dp)
                 val listSide = if (contextRail == "left") Alignment.TopStart else Alignment.TopEnd
+                if(htmlTheater)Column(Modifier.align(Alignment.TopStart).padding(start=horizontal,top=cinemaPanelTop)
+                    .width(theaterCategoryWidth).height(cinemaPanelHeight).then(panelShell).verticalScroll(rememberScrollState()).focusGroup()
+                    .testTag("hayplayer_html_theater_categories"),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text("KATEGORİLER",color=playerAccent(),fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    visibleCategoryItems.forEach{item->key(item.filterKey){
+                        HayPlayerKey(null,item.title,30.dp,Modifier.fillMaxWidth().testTag("hayplayer_inline_category_${item.filterKey}"),selected=category==item.filterKey,focusIdentity="theater_category_${item.filterKey}"){selectInlineCategory(item.filterKey)}
+                    }}
+                }
                 if (contextRail != "bottom") {
                     Column(Modifier.align(listSide).testTag("hayplayer_context_${contextLayout?.key}_rail")
                         .padding(start = if (contextRail == "left") horizontal else 0.dp, end = if(signatureColumns) horizontal+signatureInfoWidth+6.dp else if (contextRail == "right") horizontal else 0.dp, top = cinemaPanelTop)
@@ -3384,7 +3399,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         if(atlasNavigation || signatureColumns){
                             HayPlayerKey(Icons.Rounded.Search,"Kanal ara",26.dp,Modifier.fillMaxWidth(),description="Kanal ara",focusIdentity="atlas_channel_search"){searchDialog=true}
                         }
-                        if(!contentTv && !(contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode")) {
+                        if(!contentTv && !htmlTheater && !(contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode")) {
                             ReferenceInlineCategories(visibleCategoryItems,category,if(signatureColumns)"signature" else if(atlasNavigation)"atlas" else "side",selectInlineCategory)
                         }
                         if (contentKind == HayTvAdaptiveKind.SERIES && currentChannel?.kind == "episode") {
@@ -3442,6 +3457,7 @@ private fun HayTvPlayerSession.PlayerContent(
                 }
                 val infoSide = when{
                     atlasNavigation||contentFilm -> Alignment.BottomEnd
+                    htmlRight||htmlTheater -> Alignment.BottomStart
                     contentSeries -> Alignment.BottomStart
                     signatureColumns||contentTv||contextRail=="left" -> Alignment.TopEnd
                     else -> Alignment.TopStart
@@ -3455,7 +3471,7 @@ private fun HayTvPlayerSession.PlayerContent(
                         .take(3).toList()
                 }
                 Column(Modifier.align(infoSide).testTag("hayplayer_context_${contentKind.name.lowercase()}_info")
-                    .padding(start = if (infoSide == Alignment.TopStart || infoSide==Alignment.BottomStart) horizontal else 0.dp, end = if (infoSide == Alignment.TopEnd || infoSide==Alignment.BottomEnd) horizontal else 0.dp, top = if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd) 0.dp else cinemaPanelTop, bottom=if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd)cinemaPanelBottom else 0.dp)
+                    .padding(start = if (infoSide == Alignment.TopStart || infoSide==Alignment.BottomStart) horizontal+if(htmlTheater)theaterCategoryWidth+6.dp else 0.dp else 0.dp, end = if (infoSide == Alignment.TopEnd || infoSide==Alignment.BottomEnd) horizontal else 0.dp, top = if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd) 0.dp else cinemaPanelTop, bottom=if(infoSide==Alignment.BottomStart||infoSide==Alignment.BottomEnd)cinemaPanelBottom else 0.dp)
                     .width(if(signatureColumns)signatureInfoWidth else (playerMaxWidth * referenceGeometry.infoFraction).coerceIn(150.dp, 320.dp)).heightIn(max = cinemaPanelHeight).then(panelShell)
                     .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     val compactGuide = contentKind==HayTvAdaptiveKind.TV && !signatureColumns
@@ -6039,7 +6055,8 @@ private val LocalPlayerCinema = compositionLocalOf { false }
 private val LocalApprovedPlayerLayout = compositionLocalOf<HayTvApprovedPlayerLayout?> { null }
 private val LocalPlayerVisualStyle = compositionLocalOf { "classic" }
 private val LocalReferenceContentMode = compositionLocalOf { "live" }
-@Composable private fun playerAccent(): Color = when (LocalApprovedPlayerLayout.current) {
+@Composable private fun htmlPlayerTheme():Boolean=PremiumHomeLayout.forWindow(LocalTheme.current.id,1280f,720f).htmlReference
+@Composable private fun playerAccent(): Color = if(htmlPlayerTheme())LocalTheme.current.hues.a else when (LocalApprovedPlayerLayout.current) {
     HayTvApprovedPlayerLayout.NOVA -> Color(0xFFEBC58C)
     HayTvApprovedPlayerLayout.MOSAIC -> Color(0xFF9CED42)
     HayTvApprovedPlayerLayout.IVORY -> Color(0xFF780D2C)
@@ -6052,16 +6069,17 @@ private val LocalReferenceContentMode = compositionLocalOf { "live" }
         }
         HayTvAdaptiveLayout.PRISM -> Color(0xFFFFC66B)
         HayTvAdaptiveLayout.SIGNATURE -> Color(0xFFE7C58E)
+        HayTvAdaptiveLayout.HTML_RIGHT, HayTvAdaptiveLayout.HTML_THEATER -> Color(0xFFE7C58E)
         null -> if(LocalTheme.current.id!="midnight")LocalTheme.current.hues.a
             else if(LocalLiveCenter.current)Color(0xFF72ECDE) else if(LocalPlayerCinema.current)Color(0xFFD9B6FF) else HayPlayerGold
     }
 }
 @Composable private fun playerPanelInk(): Color =
-    if (LocalApprovedPlayerLayout.current == HayTvApprovedPlayerLayout.IVORY) Color(0xFF2E261B) else Color.White
+    if(htmlPlayerTheme())homeInk(LocalTheme.current) else if (LocalApprovedPlayerLayout.current == HayTvApprovedPlayerLayout.IVORY) Color(0xFF2E261B) else Color.White
 @Composable private fun playerPanelMuted(): Color =
-    if (LocalApprovedPlayerLayout.current == HayTvApprovedPlayerLayout.IVORY) Color(0xFF665A4D) else HayTextMuted
+    if(htmlPlayerTheme())homeMuted(LocalTheme.current) else if (LocalApprovedPlayerLayout.current == HayTvApprovedPlayerLayout.IVORY) Color(0xFF665A4D) else HayTextMuted
 @Composable private fun hayPlayerGlassBrush(selected: Boolean = false): Brush = Brush.verticalGradient(
-    when (LocalApprovedPlayerLayout.current) {
+    if(htmlPlayerTheme()) listOf(if(selected)androidx.compose.ui.graphics.lerp(LocalTheme.current.panelFill,LocalTheme.current.hues.a,.24f) else LocalTheme.current.panelFill,LocalTheme.current.panelFill) else when (LocalApprovedPlayerLayout.current) {
         HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xEF57472E), Color(0xEA2E2B28)) else listOf(Color(0xEC17293F), Color(0xEC0A1728))
         HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xEF294C2C), Color(0xEF163620)) else listOf(Color(0xEC142E25), Color(0xEC0B2119))
         HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFF5E1DD), Color(0xFFEBC9C2)) else listOf(Color(0xFFF8F1E5), Color(0xFFF0E5D4))
@@ -6079,14 +6097,14 @@ private val LocalReferenceContentMode = compositionLocalOf { "live" }
     }
 )
 @Composable private fun hayPlayerPanelBrush(): Brush = Brush.linearGradient(
-    when (LocalApprovedPlayerLayout.current) {
+    if(htmlPlayerTheme()) listOf(LocalTheme.current.panelFill,LocalTheme.current.hues.b) else when (LocalApprovedPlayerLayout.current) {
         HayTvApprovedPlayerLayout.NOVA -> listOf(Color(0xF513263C), Color(0xFA080F1E))
         HayTvApprovedPlayerLayout.MOSAIC -> listOf(Color(0xF5182F24), Color(0xFA0B2017))
         HayTvApprovedPlayerLayout.IVORY -> listOf(Color(0xFBFFF8EC), Color(0xFBEDDFCA))
         null -> when (HayTvAdaptiveLayout.fromKey(LocalPlayerVisualStyle.current)) {
             HayTvAdaptiveLayout.ATLAS -> listOf(Color(0xDD142D42), Color(0xEF07141F))
             HayTvAdaptiveLayout.PRISM -> listOf(Color(0xDD25203B), Color(0xEF100A20))
-            HayTvAdaptiveLayout.SIGNATURE -> listOf(Color(0xEF252522), Color(0xFA10100F))
+            HayTvAdaptiveLayout.SIGNATURE,HayTvAdaptiveLayout.HTML_RIGHT,HayTvAdaptiveLayout.HTML_THEATER -> listOf(Color(0xEF252522), Color(0xFA10100F))
             HayTvAdaptiveLayout.CONTENT -> when(LocalReferenceContentMode.current){
                 "movie" -> listOf(Color(0xEB30231F),Color(0xF2100C0B))
                 "series" -> listOf(Color(0xEB31203F),Color(0xF2110B1C))
@@ -6097,7 +6115,7 @@ private val LocalReferenceContentMode = compositionLocalOf { "live" }
     }
 )
 @Composable private fun hayPlayerKeyBrush(selected: Boolean): Brush = Brush.verticalGradient(
-    when (LocalApprovedPlayerLayout.current) {
+    if(htmlPlayerTheme()) listOf(if(selected)androidx.compose.ui.graphics.lerp(LocalTheme.current.panelFill,LocalTheme.current.hues.a,.24f) else LocalTheme.current.panelFill,LocalTheme.current.panelFill) else when (LocalApprovedPlayerLayout.current) {
         HayTvApprovedPlayerLayout.NOVA -> if (selected) listOf(Color(0xFF594B32), Color(0xFF332B21)) else listOf(Color(0xFF23405D), Color(0xFF111E30))
         HayTvApprovedPlayerLayout.MOSAIC -> if (selected) listOf(Color(0xFF2C592D), Color(0xFF153D1F)) else listOf(Color(0xFF244339), Color(0xFF122B21))
         HayTvApprovedPlayerLayout.IVORY -> if (selected) listOf(Color(0xFFF2D9D7), Color(0xFFE7BBB9)) else listOf(Color(0xFFFDF7E9), Color(0xFFF0DFC4))
@@ -6122,7 +6140,7 @@ private fun ReferencePlayerHeader(modifier:Modifier,style:String,mode:String,cat
     onMode:(String)->Unit,onFavorites:(String)->Unit,onSources:()->Unit,onAdd:()->Unit,onSearch:()->Unit,onSettings:()->Unit){
     Row(modifier.fillMaxWidth().height(height).background(hayPlayerPanelBrush()).padding(horizontal=8.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        Text("HayPlayer",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black,maxLines=1)
+        Text("HayPlayer",color=playerPanelInk(),fontSize=18.sp,fontWeight=FontWeight.Black,maxLines=1)
         Text(style,color=playerAccent(),fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1)
         Box(Modifier.width(1.dp).height(23.dp).background(playerAccent().copy(alpha=.4f)))
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(),horizontalArrangement=Arrangement.spacedBy(5.dp)){

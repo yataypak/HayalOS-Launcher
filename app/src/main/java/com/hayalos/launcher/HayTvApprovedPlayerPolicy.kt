@@ -2,14 +2,20 @@ package com.hayalos.launcher
 
 /** Approved theme-dependent Player placements; they share the existing playback session. */
 internal enum class HayTvApprovedPlayerLayout(val themeId: String, val title: String) {
-    NOVA("skin-nova-command", "Nova Command"),
-    MOSAIC("skin-mosaic-pro", "Mosaic Pro"),
-    IVORY("skin-ivory-lounge", "Ivory Lounge")
+    NOVA("skin-nova-command", "Yıldız Komuta"),
+    MOSAIC("skin-mosaic-pro", "Mozaik"),
+    IVORY("skin-ivory-lounge", "Fildişi Salonu")
 }
 
 internal object HayTvApprovedPlayerPolicy {
     const val THEME_AUTO = "theme_auto"
     private val adaptiveThemeDefaults = mapOf(
+        "skin-eclipse-orbit" to "atlas",
+        "skin-terra-atelier" to "html_right",
+        "skin-gold-aurora" to "atlas",
+        "skin-sky-cloud" to "html_right",
+        "skin-neon-circuit" to "prism",
+        "skin-grand-theater" to "html_theater",
         "skin-nature" to "content_adaptive", "skin-islamic" to "signature", "skin-space" to "prism",
         "skin-aurora-glass" to "prism", "skin-obsidian-cinema" to "cinema", "skin-solar-luxe" to "live_center",
         "skin-aurora-tv" to "atlas", "skin-gold-vista" to "signature",

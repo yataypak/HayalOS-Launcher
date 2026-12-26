@@ -16,11 +16,19 @@ internal enum class PremiumHomeLayout(val themeId: String, val layoutTag: String
     OBSIDIAN_CINEMA("skin-obsidian-cinema", "premium-home-obsidian-cinema", true),
     SOLAR_LUXE("skin-solar-luxe", "premium-home-solar-luxe", true),
     WEB_AURORA("skin-web-aurora-experience", "premium-home-web-aurora", true),
-    WEB_SIGNATURE("skin-web-signature-studio", "premium-home-web-signature", true);
+    WEB_SIGNATURE("skin-web-signature-studio", "premium-home-web-signature", true),
+    ECLIPSE("skin-eclipse-orbit", "premium-home-html-eclipse", true),
+    TERRA("skin-terra-atelier", "premium-home-html-terra", true),
+    GOLD_AURORA("skin-gold-aurora", "premium-home-html-gold-aurora", true),
+    SKY("skin-sky-cloud", "premium-home-html-sky", true),
+    NEON("skin-neon-circuit", "premium-home-html-neon", true),
+    THEATER("skin-grand-theater", "premium-home-html-theater", true);
 
-    val scenic: Boolean get() = this in setOf(AURORA_TV, GOLD_VISTA)
+    val htmlReference: Boolean get() = this in setOf(ECLIPSE, TERRA, GOLD_AURORA, SKY, NEON, THEATER)
+    val embeddedRadio: Boolean get() = this in setOf(ECLIPSE,TERRA,SKY,NEON,THEATER)
+    val scenic: Boolean get() = this in setOf(AURORA_TV, GOLD_VISTA, GOLD_AURORA)
     val showcase: Boolean get() = this in setOf(AURORA_GLASS, OBSIDIAN_CINEMA, SOLAR_LUXE)
-    val sideNavigation: Boolean get() = this == NOVA_COMMAND || this == WEB_SIGNATURE
+    val sideNavigation: Boolean get() = this == NOVA_COMMAND || this == WEB_SIGNATURE || this == TERRA
     fun referenceShortcutOrder():List<String> = when(this){
         WEB_AURORA -> listOf("apps","tv","cast","book","radio","settings")
         AURORA_GLASS,OBSIDIAN_CINEMA,SOLAR_LUXE -> listOf("tv","book","cast","settings")

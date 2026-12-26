@@ -129,7 +129,7 @@ Object.defineProperty(split,'firstElementChild',{get:()=>split.children[0]});
 split.prepend=node=>{split.children=[node,...split.children.filter(child=>child!==node)];};
 const shell={children:[...groupNodes],dataset:{}, querySelector:selector=>groupNodes.find(node=>node.selector===selector.replace(':scope > ','')),
  append(node){this.children=this.children.filter(child=>child!==node);this.children.push(node);},contains(node){return this.children.includes(node);}};
-const names={'nova-command':'Nova Command','mosaic-pro':'Mosaic Pro','ivory-lounge':'Ivory Lounge'},brand={textContent:''};
+const names={'nova-command':'Yıldız Komuta','mosaic-pro':'Mozaik','ivory-lounge':'Fildişi Salonu'},brand={textContent:''};
 const layoutContext=vm.createContext({document:{querySelector:()=>shell,activeElement:null},isApprovedStyle:style=>style in names,approvedStyles:names,$:()=>brand});
 vm.runInContext(arrangement,layoutContext);
 for(const [style,expected] of Object.entries(expectedOrders)){

@@ -1,6 +1,6 @@
 # HayalOS Launcher tanıtım paketi
 
-## 14 tema • Görsel koleksiyon
+## 20 tema • Görsel koleksiyon
 
 [![APK sürümleri](https://img.shields.io/badge/APK-S%C3%BCr%C3%BCmler-168264?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/releases) [![HayCast](https://img.shields.io/badge/HayCast-PWA-31568D?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/releases/tag/latest-pwa) [![Kılavuz](https://img.shields.io/badge/Kullan%C4%B1m-K%C4%B1lavuzu-A87A30?style=for-the-badge)](../HAYALOS-TAM-UYGULAMA-REHBERI.md) [![Destek](https://img.shields.io/badge/Destek-GitHub-485B72?style=for-the-badge)](https://github.com/yataypak/HayalOS-Launcher/issues)
 
@@ -10,20 +10,20 @@
 | :---: | :---: |
 | **HayalOS**<br>![HayalOS Önceki emülatör](assets/themes/midnight.webp)<br>Önceki emülatör · Mat lacivert | **Doğa**<br>![Doğa Önceki emülatör](assets/themes/skin-nature.webp)<br>Önceki emülatör · Orman ve toprak |
 | **İslami**<br>![İslami Önceki emülatör](assets/themes/skin-islamic.webp)<br>Önceki emülatör · Zümrüt ve altın | **Uzay**<br>![Uzay Önceki emülatör](assets/themes/skin-space.webp)<br>Önceki emülatör · Gece mavisi |
-| **Aurora Glass**<br>![Aurora Glass Konsept](assets/designs/aurora-glass.webp)<br>Konsept · Mor ve turkuaz | **Obsidian Cinema**<br>![Obsidian Cinema Konsept](assets/designs/obsidian-cinema.webp)<br>Konsept · Siyah, amber ve bakır |
-| **Solar Luxe**<br>![Solar Luxe Konsept](assets/designs/solar-luxe.webp)<br>Konsept · Aydınlık mercan ve mavi | **Nova Command**<br>![Nova Command Konsept](assets/designs/nova-command.webp)<br>Konsept · Sol menü, sağ dock |
-| **Mosaic Pro**<br>![Mosaic Pro Konsept](assets/designs/mosaic-pro.webp)<br>Konsept · Zümrüt modüler kartlar | **Ivory Lounge**<br>![Ivory Lounge Konsept](assets/designs/ivory-lounge.webp)<br>Konsept · Fildişi ve bordo |
-| **Hayal Aurora TV**<br>![Hayal Aurora TV Yeni konsept](assets/designs/aurora-tv.webp)<br>Yeni konsept · Sinematik vitrin, üst radyo | **Hayal Gold Vista**<br>![Hayal Gold Vista Yeni konsept](assets/designs/gold-vista.webp)<br>Yeni konsept · Altın raflar, sağ radyo |
+| **Kuzey Işığı Camı**<br>![Kuzey Işığı Camı Konsept](assets/designs/aurora-glass.webp)<br>Konsept · Mor ve turkuaz | **Obsidyen Sinema**<br>![Obsidyen Sinema Konsept](assets/designs/obsidian-cinema.webp)<br>Konsept · Siyah, amber ve bakır |
+| **Güneş Işıltısı**<br>![Güneş Işıltısı Konsept](assets/designs/solar-luxe.webp)<br>Konsept · Aydınlık mercan ve mavi | **Yıldız Komuta**<br>![Yıldız Komuta Konsept](assets/designs/nova-command.webp)<br>Konsept · Sol menü, sağ dock |
+| **Mozaik**<br>![Mozaik Konsept](assets/designs/mosaic-pro.webp)<br>Konsept · Zümrüt modüler kartlar | **Fildişi Salonu**<br>![Fildişi Salonu Konsept](assets/designs/ivory-lounge.webp)<br>Konsept · Fildişi ve bordo |
+| **Kuzey Işığı TV**<br>![Kuzey Işığı TV Yeni konsept](assets/designs/aurora-tv.webp)<br>Yeni konsept · Sinematik vitrin, üst radyo | **Altın Manzara**<br>![Altın Manzara Yeni konsept](assets/designs/gold-vista.webp)<br>Yeni konsept · Altın raflar, sağ radyo |
 
-| **Aurora Experience** | **Signature Studio** |
+| **Kuzey Işığı Deneyimi** | **İmza Stüdyosu** |
 | :---: | :---: |
-| ![Aurora Experience web konsepti](assets/designs/web-aurora-experience.webp) | ![Signature Studio web konsepti](assets/designs/web-signature-studio.webp) |
+| ![Kuzey Işığı Deneyimi web konsepti](assets/designs/web-aurora-experience.webp) | ![İmza Stüdyosu web konsepti](assets/designs/web-signature-studio.webp) |
 
 **[Ayrıntılı görselli tanıtım](index.html)** · 14 kaynak tema, Player, PWA kumanda, tüm modüller, kurulum ve iletişim. Android debug ve önceki PWA görüntüleri yayınlanan yeni APK ekranı olarak sunulmaz.
 
 ### HayCast gerçek Chromium v77 referansları
 
-| Nova Command | Mosaic Pro | Ivory Lounge |
+| Yıldız Komuta | Mozaik | Fildişi Salonu |
 | :---: | :---: | :---: |
 | ![Nova](assets/verified-pr37/kumanda-nova-command.webp) | ![Mosaic](assets/verified-pr37/kumanda-mosaic-pro.webp) | ![Ivory](assets/verified-pr37/kumanda-ivory-lounge.webp) |
 
@@ -58,9 +58,9 @@ https://hayalos.tech · info@hayalos.tech
 
 **Güncel ana dal (`main`) — 23 Aralık 2026:** PR #8 ana dala birleştirildi. Kaynak kodundaki yenilikler ile yayımlanan APK sürümü farklı olabilir. Güncel imzalı paketler ve sürüm notları GitHub Releases sayfasındadır.
 
-### 14 tema ve kişiselleştirme
+### 20 tema ve kişiselleştirme
 
-14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Aurora Glass, Obsidian Cinema, Solar Luxe, Nova Command, Mosaic Pro, Ivory Lounge, Hayal Aurora TV, Hayal Gold Vista, Aurora Experience ve Signature Studio. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
+14 seçilebilir tema: HayalOS, Doğa, İslami, Uzay, Kuzey Işığı Camı, Obsidyen Sinema, Güneş Işıltısı, Yıldız Komuta, Mozaik, Fildişi Salonu, Kuzey Işığı TV, Altın Manzara, Kuzey Işığı Deneyimi ve İmza Stüdyosu. On referans odaklı tema ayırt edici ana ekran düzenleri ve tema uyumlu HayPlayer, HayBook, HayCast yüzeyleri sunar. Kaldırılan tema seçimi ana temaya güvenli biçimde taşınır; kişisel veriler silinmez. Üst menü, widget, kart, ikon, dock ve yüzeyler özelleştirilebilir; yedi rafın sırası ve görünürlüğü değiştirilebilir.
 
 ### HayPlayer
 
@@ -74,7 +74,7 @@ Kişisel kitaplar, indirilenler, çocuk kitaplığı, sınav merkezi, okuma konu
 
 ### HayCast ve PWA v79 (kaynak)
 
-QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Nova Command, Mosaic Pro, Ivory Lounge. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
+QR ile eşleştirme, cihaz izinleri, ekran yansıtma, medya paylaşımı, klavye, dokunmatik alan ve fiziksel kumanda komutları. Dokuz seçilebilir kumanda görünümü: önceki altı seçenek ve Yıldız Komuta, Mozaik, Fildişi Salonu. Yeni temalarda eşleştirme QR kodu uygun görünümü önerir. Otomatik JPEG ekran karelerinde %35–85 kalite ve 1–8 sn yenileme; WebRTC ayrı çalışır.
 
 ### Ayarlar ve kumanda
 
@@ -103,3 +103,15 @@ Görseller daha önceki gerçek emülatör ve yerel Chromium çekimleridir; son 
 ![Telefon ana ekranı](assets/screenshots/home.png)
 
 [Premium PWA Chromium galeri arşivi](https://github.com/yataypak/HayalOS-Launcher/actions/runs/51333562708/artifacts/17662898654)
+
+
+### Altı yeni Android TV teması: özgün HTML referansları
+
+- [Tutulma Yörüngesi](approved-html/HayalOS-Eclipse-Orbit-3D.html)
+- [Toprak Atölyesi](approved-html/HayalOS-Terra-Atelier-3D.html)
+- [Altın Şafak](approved-html/HayalOS-Gold-Aurora-Reference.html)
+- [Bulut Gökyüzü](approved-html/HayalOS-Sky-Cloud-AndroidTV.html)
+- [Neon Devre](approved-html/HayalOS-Neon-Circuit-AndroidTV.html)
+- [Büyük Perde](approved-html/HayalOS-Grand-Theater-AndroidTV.html)
+
+Bu bağlantılar onaylı etkileşimli tasarım dosyalarını açar, APK ekran görüntüsü değildir. Gerçek APK galerisi doğrulama sonrası ayrı yayımlanır.

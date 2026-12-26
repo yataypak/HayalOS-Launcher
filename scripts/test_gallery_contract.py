@@ -11,7 +11,7 @@ class GalleryContractTest(unittest.TestCase):
         for name in ("about","contact","updates","health","control","ambient","themes","wallpaper","hayplayer","haybook","haycast"):
             self.assertIn(name,c.required_screens("tv"))
             self.assertIn(name,c.required_screens("phone"))
-        self.assertEqual(len(c.TV_THEME_NAMES),13)  # main layout is already captured as home
+        self.assertEqual(len(c.TV_THEME_NAMES),19)  # main layout is already captured as home
         for theme_id,_ in c.TV_THEME_NAMES:
             for section in ("hayplayer","haybook","haycast"):
                 self.assertIn("theme-"+theme_id.removeprefix("skin-")+"-"+section,c.required_screens("tv"))

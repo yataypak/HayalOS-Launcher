@@ -86,7 +86,7 @@ data class AppTheme(
 }
 
 // 19.12.2026 onaylanan mat lacivert ana görünüm.
-private val mainSignatureTheme = AppTheme("midnight", "HayalOS", "Mat lacivert • ana görünüm", Hues("HayalOS", Color(0xFF91CDDC), Color(0xFF142536), Color(0xFFE8D0A0)), Color(0xFF1B2B3B), Color(0xFF718798), Color(0xFF33485C), 9.dp, false, FontWeight.SemiBold, false, light = false, tile = 0, dockStyle = 1)
+private val mainSignatureTheme = AppTheme("midnight", "HayalOS Ana Tema", "Mat lacivert • ana görünüm", Hues("HayalOS", Color(0xFF91CDDC), Color(0xFF142536), Color(0xFFE8D0A0)), Color(0xFF1B2B3B), Color(0xFF718798), Color(0xFF33485C), 9.dp, false, FontWeight.SemiBold, false, light = false, tile = 0, dockStyle = 1)
 
 internal data class SignatureSkin(val theme: AppTheme, val base: Color, val palette: List<Color>)
 private fun signatureSkin(id: String, title: String, description: String, base: Long, panel: Long, accent: Long, secondary: Long, outline: Long, p1: Long, p2: Long, p3: Long, p4: Long, p5: Long, light: Boolean): SignatureSkin {
@@ -99,19 +99,25 @@ internal val SignatureSkins = listOf(
     signatureSkin("skin-islamic", "İslami", "Zümrüt ve altın", 0xFF082D34, 0xFF104D4C, 0xFFE7CB87, 0xFFB9E3D6, 0xFFC0A469, 0xFF4C8772, 0xFF648D79, 0xFF9E884F, 0xFF728766, 0xFF567B86, light = false),
     signatureSkin("skin-space", "Uzay", "Yıldızlar ve yörünge", 0xFF0D122F, 0xFF202446, 0xFF97C9F5, 0xFFC0AFF4, 0xFF7577B1, 0xFF6263A0, 0xFF5D77AD, 0xFF7763A0, 0xFF477E9C, 0xFF8E729F, light = false),
     // Existing theme IDs and their visual styles remain stable.
-    signatureSkin("skin-aurora-glass", "Aurora Glass", "Kuzey ışıkları • mor ve turkuaz", 0xFF080C24, 0xFF151B39, 0xFFB699FF, 0xFF62E6EC, 0xFF766DB9, 0xFF7350C9, 0xFF267EB4, 0xFF319FA6, 0xFFA655B6, 0xFF4359A1, light = false),
-    signatureSkin("skin-obsidian-cinema", "Obsidian Cinema", "Sinematik siyah • amber ve bakır", 0xFF101013, 0xFF24201E, 0xFFFFCB83, 0xFFE2A36C, 0xFFA47E56, 0xFF885632, 0xFFAB7842, 0xFF76665B, 0xFF805047, 0xFF545F69, light = false),
-    signatureSkin("skin-solar-luxe", "Solar Luxe", "Aydınlık cam • mercan ve gök mavisi", 0xFFEAF2FC, 0xFFF9FAFF, 0xFFAE492F, 0xFF286690, 0xFF8DACC7, 0xFF567EAC, 0xFFB56A55, 0xFFAB8964, 0xFF508C91, 0xFF8D75AD, light = true),
-    signatureSkin("skin-nova-command", "Nova Command", "Lacivert ve şampanya altını • sol gezinme, sağ dock", 0xFF090F1A, 0xFF182638, 0xFFF1D19A, 0xFF7EA5DA, 0xFFB69B72, 0xFF304765, 0xFF62543B, 0xFF435F82, 0xFF32465B, 0xFF71654D, light = false),
-    signatureSkin("skin-mosaic-pro", "Mosaic Pro", "Zümrüt ve nane • modüler kartlar", 0xFF071A13, 0xFF102C23, 0xFF7CFF68, 0xFF55DCC0, 0xFF397D62, 0xFF20553F, 0xFF216E50, 0xFF71562E, 0xFF32536B, 0xFF31594E, light = false),
-    signatureSkin("skin-ivory-lounge", "Ivory Lounge", "Fildişi ve bordo • editoryal düzen", 0xFFF6EEE3, 0xFFFFF9F1, 0xFF7C1933, 0xFF986541, 0xFFC2A88D, 0xFFE6D7C7, 0xFFE9CFC1, 0xFFD4BDAB, 0xFFC39F8C, 0xFFECE0CF, light = true),
-    signatureSkin("skin-aurora-tv", "Hayal Aurora TV", "Gece mavisi ve turkuaz • sinematik vitrin", 0xFF031822, 0xFF123541, 0xFF28E4F1, 0xFF80D6D9, 0xFF4A8E9D, 0xFF095D75, 0xFF1B718C, 0xFF287B75, 0xFF24556E, 0xFF335A83, light = false),
-    signatureSkin("skin-gold-vista", "Hayal Gold Vista", "Dağ manzarası • siyah ve altın raflar", 0xFF17130E, 0xFF2B241A, 0xFFFFC95B, 0xFFE4BD78, 0xFF947345, 0xFF67542D, 0xFF70462B, 0xFF9B7138, 0xFF3A564C, 0xFF5B4B79, light = false),
-    signatureSkin("skin-web-aurora-experience", "Aurora Experience", "Web vitrini • kuzey ışıkları, modül dock ve geniş raflar", 0xFF061722, 0xFF142E3B, 0xFF32E5DF, 0xFFF1CF8D, 0xFF4C8991, 0xFF1C6372, 0xFF315B78, 0xFF286D64, 0xFF2B465C, 0xFF67593C, light = false),
-    signatureSkin("skin-web-signature-studio", "Signature Studio", "Web vitrini • grafit, şampanya altını, sol menü", 0xFF121111, 0xFF282523, 0xFFF1CE91, 0xFFCCB38D, 0xFF8D7759, 0xFF6A5437, 0xFF4E4741, 0xFF755C45, 0xFF3A4541, 0xFF655347, light = false),
+    signatureSkin("skin-aurora-glass", "Kuzey Işığı Camı", "Kuzey ışıkları • mor ve turkuaz", 0xFF080C24, 0xFF151B39, 0xFFB699FF, 0xFF62E6EC, 0xFF766DB9, 0xFF7350C9, 0xFF267EB4, 0xFF319FA6, 0xFFA655B6, 0xFF4359A1, light = false),
+    signatureSkin("skin-obsidian-cinema", "Obsidyen Sinema", "Sinematik siyah • amber ve bakır", 0xFF101013, 0xFF24201E, 0xFFFFCB83, 0xFFE2A36C, 0xFFA47E56, 0xFF885632, 0xFFAB7842, 0xFF76665B, 0xFF805047, 0xFF545F69, light = false),
+    signatureSkin("skin-solar-luxe", "Güneş Işıltısı", "Aydınlık cam • mercan ve gök mavisi", 0xFFEAF2FC, 0xFFF9FAFF, 0xFFAE492F, 0xFF286690, 0xFF8DACC7, 0xFF567EAC, 0xFFB56A55, 0xFFAB8964, 0xFF508C91, 0xFF8D75AD, light = true),
+    signatureSkin("skin-nova-command", "Yıldız Komuta", "Lacivert ve şampanya altını • sol gezinme, sağ dock", 0xFF090F1A, 0xFF182638, 0xFFF1D19A, 0xFF7EA5DA, 0xFFB69B72, 0xFF304765, 0xFF62543B, 0xFF435F82, 0xFF32465B, 0xFF71654D, light = false),
+    signatureSkin("skin-mosaic-pro", "Mozaik", "Zümrüt ve nane • modüler kartlar", 0xFF071A13, 0xFF102C23, 0xFF7CFF68, 0xFF55DCC0, 0xFF397D62, 0xFF20553F, 0xFF216E50, 0xFF71562E, 0xFF32536B, 0xFF31594E, light = false),
+    signatureSkin("skin-ivory-lounge", "Fildişi Salonu", "Fildişi ve bordo • editoryal düzen", 0xFFF6EEE3, 0xFFFFF9F1, 0xFF7C1933, 0xFF986541, 0xFFC2A88D, 0xFFE6D7C7, 0xFFE9CFC1, 0xFFD4BDAB, 0xFFC39F8C, 0xFFECE0CF, light = true),
+    signatureSkin("skin-aurora-tv", "Kuzey Işığı TV", "Gece mavisi ve turkuaz • sinematik vitrin", 0xFF031822, 0xFF123541, 0xFF28E4F1, 0xFF80D6D9, 0xFF4A8E9D, 0xFF095D75, 0xFF1B718C, 0xFF287B75, 0xFF24556E, 0xFF335A83, light = false),
+    signatureSkin("skin-gold-vista", "Altın Manzara", "Dağ manzarası • siyah ve altın raflar", 0xFF17130E, 0xFF2B241A, 0xFFFFC95B, 0xFFE4BD78, 0xFF947345, 0xFF67542D, 0xFF70462B, 0xFF9B7138, 0xFF3A564C, 0xFF5B4B79, light = false),
+    signatureSkin("skin-web-aurora-experience", "Kuzey Işığı Deneyimi", "Web vitrini • kuzey ışıkları, modül dock ve geniş raflar", 0xFF061722, 0xFF142E3B, 0xFF32E5DF, 0xFFF1CF8D, 0xFF4C8991, 0xFF1C6372, 0xFF315B78, 0xFF286D64, 0xFF2B465C, 0xFF67593C, light = false),
+    signatureSkin("skin-web-signature-studio", "İmza Stüdyosu", "Web vitrini • grafit, şampanya altını, sol menü", 0xFF121111, 0xFF282523, 0xFFF1CE91, 0xFFCCB38D, 0xFF8D7759, 0xFF6A5437, 0xFF4E4741, 0xFF755C45, 0xFF3A4541, 0xFF655347, light = false),
+    signatureSkin("skin-eclipse-orbit", "Tutulma Yörüngesi", "Mor-mavi yörüngeler • iki sütunlu vitrin", 0xFF07101B,0xFF19283D,0xFF83CDFE,0xFFA68DFF,0xFF527BB9,0xFF19283D,0xFF527BB9,0xFF83CDFE,0xFFA68DFF,0xFF07101B, light = false).let { it.copy(theme=it.theme.copy(corner=12.dp)) },
+    signatureSkin("skin-terra-atelier", "Toprak Atölyesi", "Toprak ve krem • sol menü, sağ vitrin", 0xFFE7E0D4,0xFFFDF9EE,0xFFA44A31,0xFF356C62,0xFFC9B49D,0xFFFDF9EE,0xFFC9B49D,0xFFA44A31,0xFF356C62,0xFFE7E0D4, light = true).let { it.copy(theme=it.theme.copy(corner=12.dp)) },
+    signatureSkin("skin-gold-aurora", "Altın Şafak", "Altın manzara • üst radyo, beş afiş, geniş dock", 0xFF12100D,0xFF26231E,0xFFE6BF7A,0xFFB77A39,0xFFBCA77D,0xFF26231E,0xFFBCA77D,0xFFE6BF7A,0xFFB77A39,0xFF12100D, light = false).let { it.copy(theme=it.theme.copy(corner=8.dp)) },
+    signatureSkin("skin-sky-cloud", "Bulut Gökyüzü", "Gökyüzü ve bulut • Android TV rafları", 0xFFCBE7F6,0xFFEDF9FF,0xFF2081B6,0xFF66CFE6,0xFFFFFFFF,0xFFEDF9FF,0xFFFFFFFF,0xFF2081B6,0xFF66CFE6,0xFFCBE7F6, light = true).let { it.copy(theme=it.theme.copy(corner=19.dp)) },
+    signatureSkin("skin-neon-circuit", "Neon Devre", "Turkuaz ışık • uygulamalar önce, keskin çizgiler", 0xFF0A0C17,0xFF141A2A,0xFF42F9C9,0xFF6868FF,0xFF62E6CB,0xFF141A2A,0xFF62E6CB,0xFF42F9C9,0xFF6868FF,0xFF0A0C17, light = false).let { it.copy(theme=it.theme.copy(corner=6.dp)) },
+    signatureSkin("skin-grand-theater", "Büyük Perde", "Bordo ve altın • sinema perdesi ve afişler", 0xFF170E19,0xFF301B27,0xFFFFC783,0xFFB75470,0xFFE1BD83,0xFF301B27,0xFFE1BD83,0xFFFFC783,0xFFB75470,0xFF170E19, light = false).let { it.copy(theme=it.theme.copy(corner=11.dp)) },
 ).associateBy { it.theme.id }
 val Themes = listOf(mainSignatureTheme) + SignatureSkins.values.map { it.theme }
-internal val approvedLayoutThemeIds = setOf("skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio")
+internal val approvedLayoutThemeIds = setOf("skin-eclipse-orbit","skin-terra-atelier","skin-gold-aurora","skin-sky-cloud","skin-neon-circuit","skin-grand-theater","skin-aurora-glass", "skin-obsidian-cinema", "skin-solar-luxe", "skin-nova-command", "skin-mosaic-pro", "skin-ivory-lounge", "skin-aurora-tv", "skin-gold-vista", "skin-web-aurora-experience", "skin-web-signature-studio")
 internal fun unifiedThemeIndex(index: Int, artCatalog: Boolean = false, stableId: String? = null): Int =
     ThemeSelectionPolicy.resolve(stableId, index, artCatalog, Themes.map { it.id })
 internal fun signatureLayoutId(id: String): String = id

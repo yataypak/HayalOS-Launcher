@@ -25,13 +25,15 @@ import kotlin.random.Random
 internal fun SignatureSceneBackdrop(theme: AppTheme, modifier: Modifier = Modifier) {
     val originalArt = when (theme.id) {
         "skin-aurora-tv", "skin-web-aurora-experience" -> R.drawable.hayal_ref_aurora
-        "skin-gold-vista", "skin-web-signature-studio" -> R.drawable.hayal_ref_gold
+        "skin-gold-vista", "skin-web-signature-studio", "skin-gold-aurora" -> R.drawable.hayal_ref_gold
+        "skin-sky-cloud" -> R.drawable.hayal_ref_cloud
+        "skin-neon-circuit" -> R.drawable.hayal_ref_circuit
         else -> 0
     }
     if (originalArt != 0) {
         Box(modifier.fillMaxSize()) {
             Image(painterResource(originalArt), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+            if (theme.id !in setOf("skin-sky-cloud","skin-neon-circuit")) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                 Color.Black.copy(alpha=.22f), Color.Black.copy(alpha=if (theme.id == "skin-gold-vista") .30f else .16f), Color.Black.copy(alpha=.60f)))))
         }
         return

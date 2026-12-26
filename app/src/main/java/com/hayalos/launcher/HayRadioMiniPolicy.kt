@@ -29,7 +29,7 @@ internal object HayRadioMiniPolicy {
     fun preferredPosition(stored: String?, themeId: String): String =
         stored?.takeIf { it in setOf("top","bottom","left","right") }
             ?: when(themeId) {
-                "skin-aurora-tv", "skin-web-aurora-experience", "skin-solar-luxe" -> "top"
+                "skin-gold-aurora", "skin-aurora-tv", "skin-web-aurora-experience", "skin-solar-luxe" -> "top"
                 "skin-gold-vista", "skin-web-signature-studio", "skin-nova-command" -> "right"
                 "skin-ivory-lounge" -> "left"
                 else -> "bottom"
