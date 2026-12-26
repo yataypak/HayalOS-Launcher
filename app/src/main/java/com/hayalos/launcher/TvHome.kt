@@ -2560,6 +2560,7 @@ private fun MosaicMediaPanels(
         return if(fraction>0f && viewportHeight.value.isFinite())
             (viewportHeight*fraction).coerceAtLeast(fallback*.62f) else fallback
     }
+    val classicReferenceCompact = compact && premiumLayout == PremiumHomeLayout.CLASSIC && homeTheme.id in setOf("midnight","skin-nature","skin-islamic","skin-space")
     val contentScroll = rememberScrollState()
     val artAnchors = remember { UnifiedHomeSections.shelfKeys.associateWith { BringIntoViewRequester() } }
     LaunchedEffect(artTarget) {
@@ -2576,7 +2577,7 @@ private fun MosaicMediaPanels(
     Column(
         modifier.fillMaxSize().clipToBounds().verticalScroll(contentScroll)
             .then(if (premiumLayout == PremiumHomeLayout.GOLD_VISTA) Modifier.testTag("premium-home-gold-shelves") else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (classicReferenceCompact) 4.dp else if (compact) 8.dp else 12.dp)
     ) {
         val heroSize = sections.sizeScale("poster")
         val continueSize = sections.sizeScale("continue")
@@ -3095,7 +3096,7 @@ private fun MosaicMediaPanels(
                 "skin-aurora-glass" -> if(compact) 158.dp else 230.dp
                 "skin-obsidian-cinema" -> if(compact) 166.dp else 260.dp
                 "skin-solar-luxe" -> if(compact) 144.dp else 205.dp
-                else -> if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if(homeTheme.isSignatureTheme()) { if(compact) 132.dp else 210.dp } else if (compact) 126.dp else 154.dp
+                else -> if (homeTheme.isParchmentTheme()) { if (compact) 154.dp else 230.dp } else if(homeTheme.isSignatureTheme()) { if(classicReferenceCompact) 120.dp else if(compact) 132.dp else 210.dp } else if (compact) 126.dp else 154.dp
             }
             Row(Modifier.fillMaxWidth().height(mediaHeight * mediaRowSize),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -3393,8 +3394,9 @@ private fun openMosaicContent(context: android.content.Context, item: MosaicMedi
 
 @Composable
 private fun MosaicShelfDivider() {
+    val tightReference = LocalTheme.current.id in setOf("midnight","skin-nature","skin-islamic","skin-space")
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp).height(1.dp)
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp).then(if(tightReference) Modifier.padding(top = 1.dp, bottom = 1.dp) else Modifier.padding(top = 7.dp, bottom = 7.dp)).height(1.dp)
             .background(if (LocalTheme.current.id == "midnight") Brush.horizontalGradient(listOf(Color.Transparent, HayalMainDockPalette[2].copy(alpha = .22f), HayalMainDockPalette[6], HayalMainDockPalette[4].copy(alpha = .35f), Color.Transparent)) else Brush.horizontalGradient(listOf(Color.Transparent, themeColor(Color(0x66B88618), LocalTheme.current), themeColor(Color(0xFFFFD45A), LocalTheme.current), themeColor(Color(0x66B88618), LocalTheme.current), Color.Transparent)))
     )
 }
@@ -3569,8 +3571,10 @@ private fun MosaicContentShelf(
     val visibleCategories = 8
     val cardGap = listOf(2.dp, 5.dp, 9.dp, 13.dp, 18.dp)[shelfAppearance.cardGap]
     val referenceCardWidth = ((innerWidth - cardGap * (visibleCards - 1)) / visibleCards).coerceAtLeast(56.dp)
-    val shelfCardHeight = (if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 52.dp else 76.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
-    val shelfCategoryHeight = (if(homeTheme.isSignatureTheme()) { if(compact) 19.dp else 28.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
+    val classicReferenceCompact = compact && homeTheme.id in setOf("midnight","skin-nature","skin-islamic","skin-space")
+    val referenceClassicShelfHeight = when(categoryType){"live"->45.dp;"series"->51.dp;else->58.dp}
+    val shelfCardHeight = (if(classicReferenceCompact) referenceClassicShelfHeight else if(homeTheme.isSignatureTheme()) { if(categoryType=="live") { if(compact) 52.dp else 76.dp } else if(categoryType=="series") { if(compact) 56.dp else 94.dp } else { if(compact) 63.dp else 105.dp } } else if (homeTheme.isArtReferenceTheme()) { if (categoryType == "live") { if (compact) 37.dp else 52.dp } else if (homeTheme.isParchmentTheme()) { if (compact) 58.dp else 82.dp } else { if (compact) 67.dp else 92.dp } } else if (categoryType == "live") { if (compact) 46.dp else 66.dp } else if (categoryType == "series") { if (compact) 58.dp else 82.dp } else { if (compact) 66.dp else 90.dp }) * dimensionScale[shelfAppearance.cardHeight] * sectionSize
+    val shelfCategoryHeight = (if(classicReferenceCompact) 18.dp else if(homeTheme.isSignatureTheme()) { if(compact) 19.dp else 28.dp } else if (homeTheme.isArtReferenceTheme()) { if (compact) 16.dp else 22.dp } else if (compact) 22.dp else 26.dp) * dimensionScale[shelfAppearance.categoryHeight] * sectionSize
     val shelfContentHeight = shelfCategoryHeight + 5.dp + shelfCardHeight
     val shelfIcon = when (if (radioShelf && shelfAppearance.titleIcon !in 0..7) 6 else shelfAppearance.titleIcon) {
         0 -> Icons.Rounded.Movie
@@ -3744,7 +3748,7 @@ private fun MosaicContentShelf(
         }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(shelfCategoryHeight), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(shelfCategoryHeight).testTag("home_shelf_categories_$shelfId"), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                     LazyRow(
                         modifier = Modifier.fillMaxSize().clipToBounds().focusGroup(),
@@ -3842,7 +3846,7 @@ private fun MosaicContentShelf(
             }
         } else {
             androidx.compose.runtime.CompositionLocalProvider(LocalFocusSection provides shelfSection) {
-            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds(),
+            LazyRow(state = posterRowState, modifier = Modifier.fillMaxWidth().clipToBounds().testTag("home_shelf_catalog_$shelfId"),
                 horizontalArrangement = Arrangement.spacedBy(cardGap)) {
                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, item ->
                     val cardAccent = if (shelfAppearance.cardColor >= 0) titleTextPalette[shelfAppearance.cardColor] else palette[index % palette.size]
@@ -4340,7 +4344,11 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         val novaWidth = if (novaNavigation) (maxWidth*.155f*sections.sizeScale("top")*frameWidths[frameAppearance.widthScale]).coerceIn(101.dp,180.dp) + 6.dp else 0.dp
         val artSidebar = theme.isArtReferenceTheme() && sections.visible("top") && maxWidth > maxHeight && maxWidth >= 640.dp
         val artSidebarWidth = if (!artSidebar) 0.dp else if (theme.isParchmentTheme()) (maxWidth * .105f).coerceIn(82.dp,132.dp) else (maxWidth * .055f).coerceIn(36.dp,60.dp)
-        val canvasWidth = (maxWidth - artSidebarWidth - novaWidth).coerceAtLeast(1.dp)
+        // Keep the actual decorative margins visible as in each approved classic theme.
+        // Custom backgrounds and user-defined element scales still work inside this frame.
+        val referenceFrameX = when(theme.id){"skin-islamic"->18.dp;"skin-nature"->10.dp;"skin-space"->8.dp;else->0.dp}
+        val referenceFrameY = when(theme.id){"skin-islamic"->8.dp;"skin-nature"->5.dp;"skin-space"->5.dp;else->0.dp}
+        val canvasWidth = (maxWidth - artSidebarWidth - novaWidth - referenceFrameX*2).coerceAtLeast(1.dp)
         if (backgroundAppearance.backgroundPack == 0 && backgroundAppearance.background == 0x332A3548) UnifiedHomeBackdrop(theme)
         Box(Modifier.fillMaxSize().pointerInput(theme.id) {
             detectTapGestures(onLongPress = { showBackgroundAppearance = true })
@@ -4363,7 +4371,7 @@ private fun MosaicTvHomeCanvas(ui: UiCtx, theme: AppTheme, showRadio: Boolean, o
         val radioViewportWidth = (canvasWidth - (if (ultraTiny) 8.dp else if (narrow) 16.dp else 28.dp)).value.toInt()
         val radioViewportHeight = maxHeight.value.toInt()
         val glassTheme = false
-        Row(Modifier.fillMaxSize().testTag(if (premiumLayout == PremiumHomeLayout.CLASSIC) "home-classic" else premiumLayout.layoutTag)) {
+        Row(Modifier.fillMaxSize().padding(horizontal=referenceFrameX,vertical=referenceFrameY).testTag(if (premiumLayout == PremiumHomeLayout.CLASSIC) "home-classic" else premiumLayout.layoutTag)) {
         if (novaNavigation) NovaCommandNavigation(ui, theme, Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
             .width((novaWidth - 6.dp).coerceAtLeast(1.dp)).fillMaxHeight(),
             onEdit = { key -> topNavSelectedIcon = key; showTopMenuActions = true },

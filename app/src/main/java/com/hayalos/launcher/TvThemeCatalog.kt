@@ -332,7 +332,8 @@ internal class UnifiedHomeSections(private val context: android.content.Context,
     fun visible(key: String): Boolean {
         revision.intValue
         val layout = PremiumHomeLayout.forWindow(themeId, 960f, 540f)
-        val fallback = if (key in shelfKeys && layout != PremiumHomeLayout.CLASSIC)
+        val classicReference = themeId in setOf("midnight","skin-nature","skin-islamic","skin-space")
+        val fallback = if (key in shelfKeys && (layout != PremiumHomeLayout.CLASSIC || classicReference))
             layout.referenceShelfDefault(key)
         else if (key=="catalog_permission" && layout!=PremiumHomeLayout.CLASSIC) false
         else if(key=="poster" && layout==PremiumHomeLayout.GOLD_VISTA) false
