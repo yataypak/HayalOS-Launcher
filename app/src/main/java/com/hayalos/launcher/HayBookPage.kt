@@ -629,6 +629,8 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
         val showDetailPanel=wide&&maxWidth>=850.dp
         val referenceReadingWidth=(maxWidth*.34f).coerceIn(184.dp,310.dp)
         val htmlBook=bookLayout.htmlReference&&wide
+        val htmlHeaderHeight=(maxHeight*(79f/720f)).coerceIn(40.dp,64.dp)
+        val htmlSideWidth=(maxWidth*(if(bookLayout==HayBookLayout.NEON).18f else if(bookLayout==HayBookLayout.THEATER).215f else .24f)).coerceIn(150.dp,260.dp)
         val showIvoryReading=bookLayout.readingSidebar&&wide&&maxWidth>=650.dp&&!drawerOpen&&!htmlBook
         val shelfViewport=(maxHeight-if(bookLayout.topCategories)96.dp else 48.dp).coerceAtLeast(240.dp)
         val referenceHome=tab==0&&query.isBlank()&&ageFilter=="Tümü"&&languageFilter=="Tümü"&&genreFilter=="Tümü"
@@ -844,7 +846,7 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
             if(busy){if(operationProgress>=0f)LinearProgressIndicator(progress={operationProgress.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth(),color=BookGold)else LinearProgressIndicator(Modifier.fillMaxWidth(),color=BookGold);if(operationLabel.isNotBlank())Text(operationLabel,color=BookGold,fontSize=11.sp)}
             if(error.isNotBlank())Text(error,color=Color(0xFFFFBBA5),fontSize=12.sp)
             if(showLibrary&&controls){
-                if(htmlBook)HtmlModuleHeader(LocalTheme.current,"haybook",Modifier.height((maxHeight*(79f/720f)).coerceIn(40.dp,64.dp)),{savePosition();stopSpeech();onBack()})
+                if(htmlBook)HtmlModuleHeader(LocalTheme.current,"haybook",Modifier.height(htmlHeaderHeight),{savePosition();stopSpeech();onBack()})
                 Row(Modifier.fillMaxWidth().height(if(htmlBook)38.dp else if(wide)52.dp else 48.dp).background(Brush.horizontalGradient(if(bookLayout==HayBookLayout.LEGACY)listOf(Color(0xFF2C201C),Color(0xFF192337),Color(0xFF111722)) else listOf(visiblePalette.panel,visiblePalette.surface))).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     BookKey("",if(drawerOpen)Icons.Rounded.Close else Icons.Rounded.Menu,Modifier.width(39.dp).focusRequester(menuToggle)){drawerOpen=!drawerOpen}
                     Icon(Icons.Rounded.MenuBook,null,tint=homeFocus(LocalTheme.current),modifier=Modifier.size(28.dp))
@@ -869,7 +871,6 @@ internal fun HayBookPage(initialUri:String="",onBack:()->Unit){
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     val htmlSideRight=bookLayout in setOf(HayBookLayout.TERRA,HayBookLayout.THEATER)
-                    val htmlSideWidth=(maxWidth*(if(bookLayout==HayBookLayout.NEON).18f else if(bookLayout==HayBookLayout.THEATER).215f else .24f)).coerceIn(150.dp,260.dp)
                     val htmlSidebar:@Composable ()->Unit={
                         Column(Modifier.width(htmlSideWidth).fillMaxHeight().verticalScroll(rememberHayalScrollState("html_book_side")).testTag("haybook-html-sidebar")){
                             if(drawerOpen)menu()else BookPanel(Modifier.fillMaxWidth().heightIn(min=360.dp)){

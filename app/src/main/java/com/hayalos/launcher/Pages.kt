@@ -636,7 +636,6 @@ fun AppsPage(ui: UiCtx, all: List<TvApp>, initialTab: String, onBack: () -> Unit
     }
     val query = appQuery.trim()
     val list = categoryApps.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
-    val appContext=LocalContext.current
     val moduleShortcuts=if(htmlAppLayout.htmlReference&&tab=="Tümü")listOf(
         Triple("HayPlayer",Icons.Rounded.LiveTv,"haytv"),Triple("HayBook",Icons.Rounded.MenuBook,"haybook"),Triple("HayCast",Icons.Rounded.Cast,"haycast")
     ).filter{HayalSections.pageEnabled(appContext,it.third)}.map{it.first to it.second}else emptyList()
