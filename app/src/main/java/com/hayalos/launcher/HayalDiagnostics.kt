@@ -140,8 +140,8 @@ internal object HayalDiagnostics {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("share_consent", allowed).apply()
     }
 
-    fun createShareIntent(context: Context): Intent {
-        check(shareConsent(context)) { "Rapor paylaşım izni verilmedi." }
+    /** Construct the exact export locally; the preview may be shown without granting share consent. */
+    fun sharePreview(context: Context): String {
         val updateHistory = context.getSharedPreferences("hayalos_update", Context.MODE_PRIVATE)
             .getString("download_history_json", "[]").orEmpty()
         val network = readNetworkSnapshot(context)
@@ -149,7 +149,7 @@ internal object HayalDiagnostics {
         val display = readDisplayCapabilities(context)
         val inputs = readConnectedInputDevices()
         val systemSummary = buildString {
-            appendLine("HayalOS anonim sistem özeti")
+            appendLine("HayalOS sistem tanılama özeti (hassas alanlar maskelenir)")
             appendLine("Sürüm: ${BuildConfig.VERSION_NAME} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Cihaz ailesi: ${detectDeviceFamily(context)} • ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("Ağ: ${network.transportLabel} • İnternet: ${if (network.hasInternet) "var" else "yok"} • Ölçülü: ${if (network.isMetered) "evet" else "hayır"}")
@@ -160,7 +160,7 @@ internal object HayalDiagnostics {
             appendLine("Güvenli mod: ${if (isSafeModeActive(context)) "evet" else "hayır"} • Aktif arka plan görevleri: ${HayalBackgroundTasks.activeTasks().joinToString().ifBlank { "yok" }}")
             appendLine("Son odak geçişleri: ${HayalFocusHub.recentTransitions().take(8).joinToString(" -> ").ifBlank { "yok" }}")
         }
-        val report = redactSensitiveDiagnostics(
+        return HayalInformationContent.redactSupportExport(redactSensitiveDiagnostics(
             buildString {
                 appendLine(systemSummary)
                 appendLine()
@@ -169,11 +169,23 @@ internal object HayalDiagnostics {
                 appendLine("Güncelleme geçmişi (yerel kayıt):")
                 append(updateHistory.take(4000))
             }
-        ).take(MAX_REPORT_CHARS)
+        )).take(MAX_REPORT_CHARS)
+    }
+
+    fun clearLocalReports(context: Context): Boolean =
+        listOf(CRASH_FILE, "hayalos-exit-history.txt").map { filename ->
+            val file = File(context.filesDir, filename)
+            !file.exists() || runCatching { file.delete() }.getOrDefault(false)
+        }.all { it }
+
+    fun createShareIntent(context: Context, reviewedReport: String? = null): Intent {
+        check(shareConsent(context)) { "Rapor paylaşım izni verilmedi." }
+        val report = reviewedReport?.let { HayalInformationContent.redactSupportExport(redactSensitiveDiagnostics(it)).take(MAX_REPORT_CHARS) }
+            ?: sharePreview(context)
         return Intent.createChooser(
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "HayalOS anonim tanılama raporu")
+                putExtra(Intent.EXTRA_SUBJECT, "HayalOS maskelenmiş tanılama raporu")
                 putExtra(Intent.EXTRA_TEXT, report)
             },
             "Tanılama raporunu paylaş"
